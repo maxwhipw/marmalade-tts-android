@@ -263,6 +263,9 @@ pack is held back too (#307).
   go to a cloud voice: they stay quiet, with the "couldn't read some text"
   notification. The same goes for the reader and shared text, which a cloud
   primary no longer reads in a language you have no voice for.
+- **A cloud alias's language counts as supported** (#328). An app that asks
+  whether a language is available, or sets it, is told yes for a language a
+  cloud alias is primary for, such as a cloud alias set to Hindi.
 - **A new install that finished setup with no voice** gets the "voice not
   installed" notification when an app asks it to speak (#317). Until now only
   updated installs did.

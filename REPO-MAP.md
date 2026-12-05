@@ -3274,6 +3274,12 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     `VoiceForLanguage.installedVoiceFor`); a cloud voice answers only for a
     language no on-device voice speaks. Whether other apps may pick or be
     offered cloud voices at all is #122.
+  - **A cloud primary's language is available** (#328, Max 2026-12-04):
+    `onIsLanguageAvailable` counts the installed voices' languages plus
+    `cloudPrimaryLanguages()` (the languages a cloud alias is primary for; a
+    cloud voice is listed in its catalog language, OpenAI's as en-US), and
+    `onLoadLanguage` then reports that language. Not every language a provider
+    could speak with no alias of it: asked of Max.
   - **Country matches** (`TtsLocales.availability`): a language/region is
     `LANG_COUNTRY_AVAILABLE` when an installed voice carries that region;
     English with any voice installed is at least `LANG_AVAILABLE`, and en-US

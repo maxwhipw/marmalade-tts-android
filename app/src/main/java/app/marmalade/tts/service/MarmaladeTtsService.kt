@@ -344,7 +344,7 @@ class MarmaladeTtsService : TextToSpeechService() {
         lang: String?,
         country: String?,
         variant: String?,
-    ): Int = TtsLocales.availability(lang, country, installedVoices().flatMap(ScreenReaderGrace::languagesOf)).also {
+    ): Int = TtsLocales.availability(lang, country, installedVoices().flatMap(ScreenReaderGrace::languagesOf) + cloudPrimaryLanguages()).also {
         // A client asking for a language no installed voice speaks (#267, #269):
         // setLanguage only asks this for one, it never loads it.
         if (it == TextToSpeech.LANG_NOT_SUPPORTED || it == TextToSpeech.LANG_MISSING_DATA) engineMissing(lang)
@@ -384,11 +384,24 @@ class MarmaladeTtsService : TextToSpeechService() {
                     if (voice.id == ScreenReaderGrace.SIWIS && asked != null) TtsLocales.iso3TripleFor(asked)
                     else TtsLocales.iso3TripleFor(voice.languageCode)
                 }
+                // A cloud primary's language no on-device voice speaks (#328).
+                ?: TtsLocales.toIso2Language(lang)?.takeIf { it in cloudPrimaryLanguages() }?.let(TtsLocales::iso3TripleFor)
                 ?: DEFAULT_LANGUAGE
             warmUpEngine(lang, country)
         }
         return result
     }
+
+    /**
+     * The languages a cloud alias is primary for: it reads their text, so they
+     * are available (#328, Max 2026-12-04: a cloud provider the user set up
+     * "should be factored into the mix"). A cloud voice is listed in its
+     * catalog's language (OpenAI's as en-US), not in the one its alias speaks.
+     * Not every language a provider could speak: with no alias of it, nothing
+     * reads that text (#325), and whether it counts is asked of Max.
+     */
+    private fun cloudPrimaryLanguages(): Set<String> =
+        runBlocking { primaryAliases.of(storedPrimaries()) }.byLanguage.filterValues(PrimaryAliases::isCloud).keys
 
     /**
      * Speech, or a language load, failed for want of [language]'s Pocket

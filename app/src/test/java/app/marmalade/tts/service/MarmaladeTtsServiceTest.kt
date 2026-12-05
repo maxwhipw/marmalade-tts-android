@@ -3486,6 +3486,30 @@ class MarmaladeTtsServiceTest {
         assertEquals(0, cloud.calls)
     }
 
+    // -- #328: a cloud alias's language counts as available -------------------------
+
+    /**
+     * Max 2026-12-04 (#328): a cloud provider the user set up "should be
+     * factored into the mix". A cloud alias that is Hindi's primary makes
+     * Hindi available, loaded and reported; a provider's other languages
+     * don't count (asked of Max), nor a cloud alias that is no primary.
+     */
+    @Test
+    fun cloudPrimaryLanguage_isAvailable_loaded_andReported() {
+        installCloudVoices("bf_alice")
+        val alloy = "${CloudApiVoiceCatalog.ENGINE}:openai:gpt-4o-mini-tts:alloy"
+        installPrimary(engine = CloudApiVoiceCatalog.ENGINE, voiceId = alloy, phonemizationLanguage = "hi")
+        fakeSettings.setPrimaries(mapOf("hi" to "id-test"))
+        assertEquals(TextToSpeech.LANG_AVAILABLE, service.onIsLanguageAvailable("hin", "IND", ""))
+        assertEquals(TextToSpeech.LANG_AVAILABLE, service.onLoadLanguage("hin", "IND", ""))
+        assertEquals("hin", service.onGetLanguage()[0])
+        // A language the provider could speak, with no alias of it: not counted.
+        assertEquals(TextToSpeech.LANG_NOT_SUPPORTED, service.onIsLanguageAvailable("jpn", "JPN", ""))
+        // No longer a primary: Hindi isn't available.
+        fakeSettings.setPrimaries(emptyMap())
+        assertEquals(TextToSpeech.LANG_NOT_SUPPORTED, service.onIsLanguageAvailable("hin", "IND", ""))
+    }
+
     /** #302C's stand-in that could read nothing spoke for nobody: no "is speaking for", and its six hours aren't used up. */
     @Test
     fun unreadText_aStandInThatReadsNothingIsntSpeakingForAnyone() {
