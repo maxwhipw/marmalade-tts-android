@@ -115,9 +115,10 @@ fun UpgradeFlow(onFinished: () -> Unit) {
     // Its own key: never the fresh-install wizard's ViewModel.
     val setup: OnboardingViewModel = viewModel(key = "upgrade-setup")
     // A screen-reader grace user still speaks with Kitten or Kokoro: the intro
-    // tells them it keeps their voice for now.
+    // tells them it keeps their voice for now. Start-up may not have decided
+    // yet when the app's first start after the update opens here (R4 C L1).
     val grace by produceState(initialValue = false) {
-        value = withContext(Dispatchers.IO) { ScreenReaderGrace.read(context.filesDir)?.isNotEmpty() == true }
+        value = withContext(Dispatchers.IO) { ScreenReaderGrace.awaitDecision(context.filesDir).isNotEmpty() }
     }
     fun startSetup() {
         val filesDir = context.filesDir

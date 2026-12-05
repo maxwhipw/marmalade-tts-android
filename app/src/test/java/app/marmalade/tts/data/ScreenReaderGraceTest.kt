@@ -12,6 +12,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import org.junit.Test
 
 /**
@@ -224,6 +227,20 @@ class ScreenReaderGraceTest {
             state.setReadable(true)
         }
         assertEquals(setOf(bella), ScreenReaderGrace.read(files))
+    }
+
+    /** R4 C L1: the upgrade intro can open before start-up has decided; its note waits for the decision. */
+    @Test
+    fun `waiting for the decision returns once start-up has stored it`() = kotlinx.coroutines.test.runTest {
+        val files = dir()
+        val decision = async { ScreenReaderGrace.awaitDecision(files) }
+        advanceTimeBy(1_000)
+        runCurrent()
+        assertFalse(decision.isCompleted)
+        ScreenReaderGrace.write(files, setOf(bella))
+        advanceTimeBy(300)
+        runCurrent()
+        assertEquals(setOf(bella), decision.await())
     }
 
     @Test

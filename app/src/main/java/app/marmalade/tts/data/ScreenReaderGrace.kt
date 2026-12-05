@@ -13,6 +13,7 @@ import app.marmalade.tts.lang.LangDetector
 import app.marmalade.tts.service.MarmaladeTtsService
 import app.marmalade.tts.service.TtsLocales
 import java.io.File
+import kotlinx.coroutines.delay
 import java.util.Locale
 
 /**
@@ -382,6 +383,19 @@ object ScreenReaderGrace {
         return runCatching { file.readLines().map { it.trim() }.filterTo(LinkedHashSet()) { it.isNotEmpty() } }
             .onFailure { Log.w(TAG, "couldn't read $STATE_FILE (${it.javaClass.simpleName})") }
             .getOrNull()
+    }
+
+    /**
+     * The kept voices once start-up has decided ([updateAtStart]): [read],
+     * again every [pollMs] until it isn't null. For the upgrade intro's
+     * screen-reader note (R4 C L1): the app's first start after the update
+     * can open the intro before start-up's steps get to the decision.
+     */
+    suspend fun awaitDecision(filesDir: File, pollMs: Long = 250L): Set<String> {
+        while (true) {
+            read(filesDir)?.let { return it }
+            delay(pollMs)
+        }
     }
 
     /** Store [voices] (atomically: a torn write would read as a different decision). */
