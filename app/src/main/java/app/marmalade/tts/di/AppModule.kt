@@ -11,16 +11,7 @@ import app.marmalade.tts.audio.SpeechPlayer
 import app.marmalade.tts.audio.Synthesizer
 import app.marmalade.tts.data.db.AppAliasMappingDao
 import app.marmalade.tts.data.db.EffectDao
-import app.marmalade.tts.data.db.MIGRATION_2_3
-import app.marmalade.tts.data.db.MIGRATION_3_4
-import app.marmalade.tts.data.db.MIGRATION_4_5
-import app.marmalade.tts.data.db.MIGRATION_5_6
-import app.marmalade.tts.data.db.MIGRATION_6_7
-import app.marmalade.tts.data.db.MIGRATION_7_8
-import app.marmalade.tts.data.db.MIGRATION_8_9
-import app.marmalade.tts.data.db.MIGRATION_10_11
-import app.marmalade.tts.data.db.MIGRATION_11_12
-import app.marmalade.tts.data.db.MIGRATION_12_13
+import app.marmalade.tts.data.db.MIGRATIONS
 import app.marmalade.tts.data.db.MarmaladeDb
 import app.marmalade.tts.data.db.VoiceAliasDao
 import app.marmalade.tts.data.db.VoiceMetaDao
@@ -98,7 +89,7 @@ object AppModule {
             // MIGRATION_3_4 (additive CREATE TABLE only — no other tables
             // touched). Fallback stays as a belt-and-braces option for any
             // future hash drift.
-            .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13)
+            .addMigrations(*MIGRATIONS)
             // v10 re-keyed voice_alias from its display name to a UUID and
             // repointed every reference at it. A migration for that is four
             // statements of correlated-subquery SQL whose failure mode is
@@ -109,7 +100,9 @@ object AppModule {
             // (Room forbids pairing fallbackToDestructiveMigrationFrom(9)
             // with a migration that ENDS at 9 — crashed at first launch —
             // and the scoped variant bought nothing: without 9→10, older
-            // versions have no complete path either way.)
+            // versions have no complete path either way.) A later version
+            // without its migration would be wiped the same way, so
+            // MigrationChainTest fails the build when one is missing (R4 Fa L6).
             .fallbackToDestructiveMigration()
             .build()
     }

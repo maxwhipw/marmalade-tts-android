@@ -15,6 +15,7 @@ import app.marmalade.tts.data.RetiredEngineFiles
 import app.marmalade.tts.data.KokoroDirectVoiceCatalog
 import app.marmalade.tts.install.AppUpgrade
 import app.marmalade.tts.install.AutoUpdates
+import app.marmalade.tts.install.EngineCatalog
 import app.marmalade.tts.install.FirstVoice
 import app.marmalade.tts.service.FirstVoiceNotification
 import app.marmalade.tts.data.ScreenReaderGrace
@@ -316,6 +317,10 @@ class MarmaladeTtsApplication : Application() {
             (RetiredEngineFiles.delete(filesDir, RetiredEngineFiles.deletable(ScreenReaderGrace.protectedEngines(kept))) + espeakFreed)
                 .takeIf { it > 0 }
                 ?.let { freed -> Log.i("MarmaladeTtsApplication", "deleted retired engine files: $freed bytes") }
+            // A 1.3.x Pocket download's voice encoder (#241): 2.0.0 never runs it.
+            RetiredEngineFiles.deletePocketEncoders(filesDir, EngineCatalog.all.filterNot { it.isPackBased }.map { it.name })
+                .takeIf { it > 0 }
+                ?.let { freed -> Log.i("MarmaladeTtsApplication", "deleted Pocket voice encoders: $freed bytes") }
             // Cloud API voices are not seeded from a static catalog — the
             // provider store owns those rows (descriptors + live discovery)
             // and rebuilds them from its local caches on every start. This

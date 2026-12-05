@@ -13,6 +13,7 @@ import app.marmalade.tts.lang.LangDetector
 import app.marmalade.tts.service.MarmaladeTtsService
 import app.marmalade.tts.service.TtsLocales
 import java.io.File
+import kotlinx.coroutines.delay
 import java.util.Locale
 
 /**
@@ -370,12 +371,31 @@ object ScreenReaderGrace {
         }
     }
 
-    /** The stored kept voices; null when not decided yet. */
+    /**
+     * The stored kept voices; null when not decided yet, or when the file
+     * is there but can't be read (R4 Fa L3): that counts as undecided, so a
+     * per-request check keeps a voice whose engine is on disk ([isKept]),
+     * and [updateAtStart] stops before anything is decided again or deleted.
+     */
     fun read(filesDir: File): Set<String>? {
         val file = File(filesDir, STATE_FILE)
         if (!file.isFile) return null
         return runCatching { file.readLines().map { it.trim() }.filterTo(LinkedHashSet()) { it.isNotEmpty() } }
-            .getOrElse { emptySet() }
+            .onFailure { Log.w(TAG, "couldn't read $STATE_FILE (${it.javaClass.simpleName})") }
+            .getOrNull()
+    }
+
+    /**
+     * The kept voices once start-up has decided ([updateAtStart]): [read],
+     * again every [pollMs] until it isn't null. For the upgrade intro's
+     * screen-reader note (R4 C L1): the app's first start after the update
+     * can open the intro before start-up's steps get to the decision.
+     */
+    suspend fun awaitDecision(filesDir: File, pollMs: Long = 250L): Set<String> {
+        while (true) {
+            read(filesDir)?.let { return it }
+            delay(pollMs)
+        }
     }
 
     /** Store [voices] (atomically: a torn write would read as a different decision). */
@@ -490,6 +510,10 @@ object ScreenReaderGrace {
         siwisCleared: Boolean = SIWIS_CLEARED,
     ): Start {
         val stored = read(filesDir)
+        // Decided, but unreadable now: deciding again could end a grace period
+        // the first start began, and the caller would delete its engines.
+        // This start's steps stop here, and the next start tries again.
+        check(stored != null || !File(filesDir, STATE_FILE).isFile) { "$STATE_FILE exists but can't be read" }
         val decided = stored ?: run {
             val p = phone()
             decide(referenced, p, { File(filesDir, "engines/$it").isDirectory }, pocketInstalled, siwisCleared).also {

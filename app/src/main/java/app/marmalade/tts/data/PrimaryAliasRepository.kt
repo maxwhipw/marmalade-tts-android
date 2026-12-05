@@ -1,6 +1,7 @@
 package app.marmalade.tts.data
 
 import android.content.Context
+import android.util.Log
 import app.marmalade.tts.R
 import app.marmalade.tts.data.db.AppAliasMapping
 import app.marmalade.tts.data.db.AppAliasMappingDao
@@ -17,6 +18,7 @@ import app.marmalade.tts.lang.VoiceForLanguage
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
+import java.io.File
 import java.util.Locale
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -55,6 +57,12 @@ class PrimaryAliasRepository internal constructor(
     private val spokenByUser: suspend () -> Set<String>,
     /** A copy's name, "%1$s · %2$s" ([copyName]): the string resource, in the phone's language. */
     private val copyPattern: () -> String = { "%1\$s · %2\$s" },
+    /**
+     * Present once [ensureOneLanguage] has run on this install, outside the
+     * settings file, so a reset of that file ([SettingsCorruptionHandler])
+     * doesn't run it again; null: none (tests).
+     */
+    private val oneLanguageMarker: File? = null,
 ) {
 
     @Inject
@@ -79,6 +87,7 @@ class PrimaryAliasRepository internal constructor(
         home = route::localeLanguage,
         spokenByUser = { languages.languages.first().mapTo(LinkedHashSet(), UserLanguages::code) },
         copyPattern = { context.getString(R.string.alias_copy_name) },
+        oneLanguageMarker = File(context.filesDir, ONE_LANGUAGE_MARKER),
     )
 
     /**
@@ -232,13 +241,27 @@ class PrimaryAliasRepository internal constructor(
      * phone's language changed), not made twice (#325 review L8). While Room
      * or DataStore fails here every read of [stored] fails with it, so system
      * TTS errors until a later start succeeds.
+     *
+     * Once per install, not once per settings file (R4 Fa L4): a reset of
+     * that file clears [PrimaryPointers.oneLanguage], and running again then
+     * read every copy as an alias of its own and gave it its voice's
+     * language or the phone's ("Nova · German" became English). With
+     * [oneLanguageMarker] there, the aliases keep their languages; the
+     * pointers start over like the rest of the settings.
      */
     suspend fun ensureOneLanguage() {
         if (hasOneLanguage) return
         oneLanguage.withLock {
             if (hasOneLanguage) return
             settings.updatePrimaryPointers { pointers ->
-                if (pointers.oneLanguage) pointers else splitCloudAliases(pointers)
+                when {
+                    pointers.oneLanguage -> pointers
+                    oneLanguageMarker?.exists() == true -> pointers.copy(oneLanguage = true)
+                    else -> splitCloudAliases(pointers)
+                }
+            }
+            oneLanguageMarker?.let { marker ->
+                runCatching { marker.createNewFile() }.onFailure { Log.w(TAG, "couldn't create ${marker.name}", it) }
             }
             hasOneLanguage = true
         }
@@ -326,5 +349,12 @@ class PrimaryAliasRepository internal constructor(
         val pattern = copyPattern()
         val room = VoiceAlias.MAX_NAME_LENGTH - reserve - pattern.format("", languageName).length
         return pattern.format(name.take(room.coerceAtLeast(1)).trimEnd(), languageName)
+    }
+
+    companion object {
+        private const val TAG = "PrimaryAliases"
+
+        /** [oneLanguageMarker]'s name, in `filesDir`. */
+        const val ONE_LANGUAGE_MARKER = "one-language-per-alias"
     }
 }
