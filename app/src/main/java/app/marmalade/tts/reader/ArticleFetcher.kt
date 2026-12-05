@@ -133,7 +133,9 @@ open class ArticleFetcher internal constructor(
      * could hold a fetch until the size cap: [deadlineMs] bounds the whole
      * fetch. Blocking I/O doesn't see a coroutine cancel, so on a cancel or
      * the deadline the open connection is disconnected from a watcher, and
-     * the blocked read throws (C L3, Fa L14, B L4).
+     * the blocked read throws (C L3, Fa L14, B L4). A host-name lookup has no
+     * connection to close: a cancel or the deadline waits for the resolver
+     * there, then the result is the time-out.
      */
     open suspend fun fetch(url: String): FetchResult = withContext(Dispatchers.IO) {
         val live = AtomicReference<HttpURLConnection?>()

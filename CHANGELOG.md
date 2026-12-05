@@ -766,9 +766,9 @@ pack is held back too (#307).
   first, a long silence for a long paragraph.
 - **"Loading article…" gives up after a minute on a site that answers very
   slowly** (#340), instead of waiting until it had sent 5 MB.
-- **An automatic update waits for its engine to stop speaking** (#340)
-  before switching to the new version, instead of cutting off the screen
-  reader or the reader mid-sentence. One cut off by a dropped connection is
+- **An automatic update never cuts off speech** (#340): while the screen
+  reader, the reader or Speak is using an engine, its update waits and is
+  applied once the engine is free. One cut off by a dropped connection is
   tried again within 15 minutes while the phone stays on Wi-Fi.
 - **Stop works while Speak is still preparing a very long text** (#340). A
   tap in that moment was missed, and the text then played anyway.

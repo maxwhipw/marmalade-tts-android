@@ -984,12 +984,18 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   on every Wi-Fi spell. AutoUpdates itself (Fa L25) doesn't count a
   connection loss as a try even with the app on screen (that one still shows
   Failed: a Wi-Fi drop reaches the socket before the network change), and
-  retries a cut-off download every `RETRY_CUT_OFF_MS` (15 min) while the
-  network stays allowed. Its swap's release goes through
-  `InstallStop.releaseWhenIdle` → `EngineResidency.releaseWhenIdle` (Fa M10):
-  it waits until no synthesis holds the engine (or 10 min), marking it
-  `evicting` in the same locked section, so TalkBack or the reader isn't cut
-  off mid-sentence and a synthesis starting then waits and reloads. Only AutoUpdates' stops
+  retries a cut-off download every `RETRY_MS` (15 min) while the network
+  stays allowed, at most `MAX_CUT_OFFS` (4) times per process. **An
+  automatic update never cuts speech off** (Fa M10, R3 review M1): a target
+  whose engine is `EngineResidency.inUse` (a synthesis holds it: TalkBack
+  per utterance, a reader session for the whole article, Speak) isn't
+  started, and the final swap goes through `InstallStop.swapIfIdle` →
+  `EngineResidency.swapIfIdle`, which never waits: idle, it marks the engine
+  `evicting` in the same locked section and runs the renames and the release
+  (a synthesis starting then waits in `awaitRelease` and loads the new
+  files); in use, the install returns `InstallDeferredException`, the old
+  engine stays, and the verified archive is kept (deleted only after a swap)
+  so the retry every `RETRY_MS` swaps from it without the network. Only AutoUpdates' stops
   carry it: a user's download that fails stays Failed with Retry (which
   resumes), since onboarding's Installing step has no Retry for a
   NotInstalled row and couldn't continue. Nothing holds the process during a
@@ -4209,10 +4215,12 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
 - **The app's own HTTP requests** (cloud speech, the provider and voice
   lists, engine downloads) send `HttpLimits.USER_AGENT`, never Android's
   default, which names the phone model and build (Fa M7). A request that
-  carries an API key doesn't follow redirects (Fa L12); bodies read whole
-  are capped (`HttpLimits.readCapped`; 16 MB for compressed speech, which
-  also may decode to at most 10 minutes, 8 MB for JSON), and a download
-  stops past the catalog's exact `sizeBytes` (Fa L13). The reader's
+  carries an API key follows a redirect only by hand, on the same scheme,
+  host and port (Fa L12); bodies read whole are capped
+  (`HttpLimits.readCapped`; 16 MB for compressed speech, which also may
+  decode to at most 10 minutes, 8 MB for JSON), and a download stops once
+  10% past the catalog's `sizeBytes` (Fa L13; the sizes are exact, checked
+  against the files for 2.0.0, and the SHA-256 is what proves the bytes). The reader's
   article fetch keeps its own browser headers and redirect handling.
 
 - **A list row at width 0 crashes Material 3 1.3.1's `ListItem`** (#298).
