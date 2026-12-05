@@ -195,6 +195,13 @@ class SpeakerResolverTest {
         assertNull((choice.speaker as Speaker.OfVoice).like)
     }
 
+    /** Review M2 (Max 2026-12-01): a picked voice that can't speak here (its engine removed) gets the next row's speaker. */
+    @Test
+    fun `row 2 - a picked voice that cannot speak gives way to the text's primary`() {
+        val ramone = alias("ramone", PocketVoiceCatalog.voiceId("ramone"))
+        assertEquals("de", rig(en, de, silent = setOf(ramone)).said(ask(german).copy(voiceName = ramone.voiceId)))
+    }
+
     @Test
     fun `row 2 - an echo of a default we advertise is no pick`() {
         for (echo in listOf(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, en.voiceId, de.voiceId)) {
@@ -222,6 +229,19 @@ class SpeakerResolverTest {
     fun `row 2 - a cloud voice we never named as a default stays the app's pick`() {
         val choice = rig(en, cloud).choose(ask(english).copy(voiceName = cloud.voiceId))
         assertEquals(cloud.voiceId, (choice.speaker as Speaker.OfVoice).voiceId)
+    }
+
+    /**
+     * Review M5: the first cloud voice of a language, which the service never
+     * names as a default (no cloud voice but a primary's), is the app's pick,
+     * not an echo.
+     */
+    @Test
+    fun `row 2 - the first cloud voice of a language is a real pick`() {
+        val alpha = CloudApiVoiceCatalog.voiceId("venice", "tts-kokoro", "jf_alpha")
+        val listed = VoiceMeta(alpha, CloudApiVoiceCatalog.ENGINE, "Alpha", "ja-JP", 24_000, null)
+        val choice = rig(en, cloud, installed = listOf(listed)).choose(ask(japanese, language = "jpn").copy(voiceName = alpha))
+        assertEquals(alpha, (choice.speaker as Speaker.OfVoice).voiceId)
     }
 
     /**

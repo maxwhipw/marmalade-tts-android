@@ -102,7 +102,7 @@ private val DUTCH_NOT_ENGLISH = setOf("de", "van", "en", "te", "je")
  *     instead of a cloud primary. Letters its voice can't read go to an on-device primary
  *     whose voice reads them.
  *  2. A voice the app picked by name, at 1.0x ([pickedByName]: not an echo of
- *     a default we advertise).
+ *     a default we advertise), if it can speak here ([works]).
  *  3. The primary of the text's language ([languageOfText]: the one it is
  *     clearly in, else the request's, else the phone's).
  *  4. With no alias in it: an installed on-device voice of it, then a grace
@@ -157,8 +157,10 @@ internal class SpeakerResolver(
     fun choose(ask: SpeechAsk): SpeakerChoice {
         // 1
         ask.appAlias?.let { return routed(it, ask) }
-        // 2
-        if (pickedByName(ask)) {
+        // 2: only a voice that can speak here; one that can't (its engine
+        // removed, a hidden language's) gets the next row's speaker (review M2,
+        // Max 2026-12-01: "failed requests fall back to an engine default voice")
+        if (pickedByName(ask) && works(ask.voiceName!!)) {
             val id = ask.voiceName!!
             return SpeakerChoice(Speaker.OfVoice(id, id, like = null), home)
         }
@@ -620,9 +622,13 @@ internal class SpeakerResolver(
         if (primaries.byLanguage.isEmpty()) return true
         if (name == PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID || name == RetiredKitten.voiceId("Bella")) return false
         if (primaries.byLanguage.values.any { live(it.voiceId) == name }) return false
-        return name != MarmaladeTtsService.englishDefaultVoiceId(primaries.byLanguage["en"]?.voiceId, ask.country, advertised) &&
+        // What the service names a default from: never a cloud voice but a
+        // primary's, checked above (review M5: a language's first cloud voice,
+        // never named, was taken for an echo and dropped).
+        val named = advertised.filter { it.engine != CloudApiVoiceCatalog.ENGINE }
+        return name != MarmaladeTtsService.englishDefaultVoiceId(primaries.byLanguage["en"]?.voiceId, ask.country, named) &&
             name != MarmaladeTtsService.localeDefaultVoice(
-                ask.language, ask.country, advertised, TtsLocales.pocketVoiceKeyOf(primaries.main?.voiceId),
+                ask.language, ask.country, named, TtsLocales.pocketVoiceKeyOf(primaries.main?.voiceId),
             )?.id
     }
 

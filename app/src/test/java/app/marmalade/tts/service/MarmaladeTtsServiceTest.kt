@@ -387,14 +387,12 @@ class MarmaladeTtsServiceTest {
 
     @Test
     fun onSynthesizeText_engineNotInstalled_callsErrorExactlyOnce() {
-        // Explicit VITS voice → VITS engine. Configure that fake to throw.
-        // (English Pocket stays installed, so the service has a voice and
-        // gets as far as the engine.)
-        fakeVits.installedPacks = listOf(chaowenPack)
-        fakeVits.synthesizeException = EngineNotInstalledException(VitsVoiceCatalog.ENGINE)
+        // An explicit voice whose files are on disk, so it is the one asked;
+        // its engine throws as an engine that fails to load does.
+        fakeEngine.synthesizeException = EngineNotInstalledException(PocketVoiceCatalog.ENGINE)
 
         val callback = FakeSynthesisCallback()
-        val request = newRequestWithVoice("hello world", chaowenVoiceId)
+        val request = newRequestWithVoice("hello world", ramone)
 
         service.onSynthesizeText(request, callback)
 
@@ -1435,18 +1433,37 @@ class MarmaladeTtsServiceTest {
     @Test
     fun onSynthesizeText_deliberateVoicePick_stillBeatsPrimaryAlias() {
         installPocketPrimary()
-        fakeVits.installedPacks = listOf(chaowenPack)
-        fakeVits.nextPcm = ShortArray(1024) { 0 }
+        fakeEngine.nextPcm = ShortArray(1024) { 0 }
 
-        // Chaowen is neither the advertised default nor the primary's
+        // Ramone is neither the advertised default nor the primary's
         // voice — a deliberate caller pick, honored at 1.0× with no effect.
-        val request = newRequestWithVoice("hello", chaowenVoiceId)
+        val request = newRequestWithVoice("hello", ramone)
         service.onSynthesizeText(request, FakeSynthesisCallback())
 
-        assertEquals(0, fakeEngine.calls.size)
-        val (_, voiceId, speed) = fakeVits.calls.single()
-        assertEquals(chaowenVoiceId, voiceId)
+        val (_, voiceId, speed) = fakeEngine.calls.single()
+        assertEquals(ramone, voiceId)
         assertEquals(1.0f, speed)
+    }
+
+    /**
+     * Review M2 (Max 2026-12-01: "failed requests fall back to an engine
+     * default voice"): a picked voice that can't speak here, its engine
+     * removed, gets the primary instead of failing every request.
+     */
+    @Test
+    fun onSynthesizeText_aPickedVoiceThatCannotSpeak_getsTheNextRowsSpeaker() {
+        installPocketPrimary()
+        fakeEngine.nextPcm = ShortArray(1024) { 0 }
+        // French Pocket isn't downloaded.
+        val estelle = PocketLanguages.FRENCH.voiceId("estelle")
+
+        val callback = FakeSynthesisCallback()
+        service.onSynthesizeText(newRequestWithVoice("hello", estelle), callback)
+
+        val (_, voiceId, speed) = fakeEngine.calls.single()
+        assertEquals(kathleen, voiceId)
+        assertEquals(1.5f, speed)
+        assertEquals(FakeSynthesisCallback.Event.Done, callback.events.last())
     }
 
     @Test
@@ -2934,36 +2951,23 @@ class MarmaladeTtsServiceTest {
 
     @Test
     fun onSynthesizeText_vitsVoiceRoutesToVitsEngineNotTheDefault() {
-        fakeVits.installedPacks = listOf(chaowenPack)
+        // Chaowen as the primary: a by-name pick of a hidden language's voice
+        // can't speak here and goes to the next row (review M2), and Chaowen
+        // is the only released pack. English Pocket would speak the English
+        // text; a cloud voice keeps system TTS from having no voice at all.
+        installPrimary(engine = VitsVoiceCatalog.ENGINE, voiceId = chaowenVoiceId, phonemizationLanguage = null)
+        uninstallEverything()
+        installCloudVoices("af_heart")
         fakeVits.nextPcm = ShortArray(2048) { 0 }
 
         val callback = FakeSynthesisCallback()
-        service.onSynthesizeText(newRequestWithVoice("hello", chaowenVoiceId), callback)
+        service.onSynthesizeText(SynthesisRequest("hello", Bundle()), callback)
 
         // Routed to VITS, never the default engine (English Pocket).
         assertEquals("VITS voice must hit the vits engine exactly once", 1, fakeVits.calls.size)
         assertEquals("VITS voice must NOT touch the Pocket engine", 0, fakeEngine.calls.size)
         assertEquals(chaowenVoiceId, fakeVits.calls.single().second)
         // Committed rate is the pack's 22.05 kHz, not a 24 kHz engine default.
-        val start = callback.events.first() as FakeSynthesisCallback.Event.Start
-        assertEquals(22_050, start.sampleRate)
-    }
-
-    @Test
-    fun onSynthesizeText_vitsSampleRateIsPerPackNotAnEngineDefault() {
-        // Packs differ (16 kHz x_low, 22.05 kHz medium/high), so the service
-        // must commit the requested VOICE's rate, not one engine constant. The
-        // Chaowen row is 22.05 kHz while the fake engine's constant is 16 kHz
-        // — so a Start of 22.05 kHz proves the per-pack VoiceMeta rate won,
-        // exactly as it must in the system stream (streamPcm honours only the
-        // committed rate).
-        fakeVits.engineRate = 16_000
-        fakeVits.nextPcm = ShortArray(1024) { 0 }
-
-        val callback = FakeSynthesisCallback()
-        service.onSynthesizeText(newRequestWithVoice("hi", chaowenVoiceId), callback)
-
-        assertEquals(1, fakeVits.calls.size)
         val start = callback.events.first() as FakeSynthesisCallback.Event.Start
         assertEquals(22_050, start.sampleRate)
     }

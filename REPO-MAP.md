@@ -3523,7 +3523,10 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   `cloud_default_voices`, review N1: a client keeps the name across our
   process's death): a request carrying one is an echo even once that alias
   is no longer a primary (review M1). A different voice picked by name stays deliberate, a cloud
-  one too if we never named it.
+  one too if we never named it (the echo check compares only the on-device
+  defaults the service names, review B M5). A picked voice that can't speak
+  here (its engine removed, a hidden language's) gives way to row 3 (review
+  Fa M2).
 - **The no-voice line** (#327, Max 2026-12-04; `service/NoVoiceLine.kt`,
   `SpeakerResolver.noVoiceLine`). A screen reader that is on (an enabled
   spoken-feedback accessibility service of the caller's package that can
