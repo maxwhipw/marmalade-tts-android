@@ -115,6 +115,8 @@ import app.marmalade.tts.ui.components.MarmaladeSheet
 import app.marmalade.tts.ui.components.RefusedSaveEffect
 import app.marmalade.tts.ui.components.SpeedSlider
 import app.marmalade.tts.ui.components.SteppedSliderTrack
+import app.marmalade.tts.ui.components.effectDisplayName
+import app.marmalade.tts.ui.components.effectDisplayOrder
 import app.marmalade.tts.ui.components.languageName
 import app.marmalade.tts.ui.theme.MarmaladeMotion
 import app.marmalade.tts.ui.theme.MarmaladeStarOn
@@ -379,7 +381,8 @@ fun AliasScreen(
                             alias = alias,
                             language = aliasLanguages[alias.id],
                             primaryFor = primaryLabel(primaries.languagesOf(alias.id), severalLanguages),
-                            effectName = effects.firstOrNull { it.id == alias.effectId }?.name
+                            effectName = effects.firstOrNull { it.id == alias.effectId }
+                                ?.let { effectDisplayName(it.id, it.name) }
                                 ?: stringResource(R.string.alias_no_effect),
                             voicePath = viewModel.voicePathFor(alias),
                             routedApps = mappings.filter { it.aliasId == alias.id },
@@ -1388,7 +1391,14 @@ private fun EffectPicker(
     // scrollable content surface handles arbitrary list length reliably.
     var showPicker by remember { mutableStateOf(false) }
     val noEffect = stringResource(R.string.alias_no_effect)
-    val selectedLabel = effects.firstOrNull { it.id == selectedId }?.name ?: noEffect
+    val selectedLabel = effects.firstOrNull { it.id == selectedId }
+        ?.let { effectDisplayName(it.id, it.name) } ?: noEffect
+    // Built-ins by their names in the app language, as on the Effects tab.
+    val resources = LocalContext.current.resources
+    val locale = LocalConfiguration.current.locales[0]
+    val ordered = remember(effects, locale) {
+        effectDisplayOrder(effects, locale, Effect::isBuiltin) { effectDisplayName(resources, it.id, it.name) }
+    }
     PickerField(
         label = stringResource(R.string.alias_effect_label),
         value = selectedLabel,
@@ -1402,8 +1412,8 @@ private fun EffectPicker(
             text = {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     EffectPickerRow(noEffect) { onPick(null); showPicker = false }
-                    for (effect in effects) {
-                        EffectPickerRow(effect.name) { onPick(effect.id); showPicker = false }
+                    for (effect in ordered) {
+                        EffectPickerRow(effectDisplayName(effect.id, effect.name)) { onPick(effect.id); showPicker = false }
                     }
                 }
             },
