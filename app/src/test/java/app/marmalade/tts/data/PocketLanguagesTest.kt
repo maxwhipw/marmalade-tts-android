@@ -88,7 +88,7 @@ class PocketLanguagesTest {
         // Japanese's default, Mahiro (Max, #205), leads its women.
         assertEquals("mahiro", PocketLanguages.fallbackKeysFor(PocketLanguages.JAPANESE.engine, "female").first())
         assertEquals(listOf("matsukaze"), PocketLanguages.fallbackKeysFor(PocketLanguages.JAPANESE.engine, "male"))   // FM44 is withheld (#274)
-        // German offers only Thorsten in 1.4.0 (#261): no woman, so its default.
+        // German offers only Thorsten in 2.0.0 (#261): no woman, so its default.
         assertEquals(listOf("thorsten"), PocketLanguages.fallbackKeysFor(PocketLanguages.GERMAN.engine, "female"))
         assertEquals(listOf("thorsten"), PocketLanguages.fallbackKeysFor(PocketLanguages.GERMAN.engine, "male"))
         // Portuguese has no woman, Italian no man: the default, for now (Portuguese: Cadu since #274 withheld Edresson).

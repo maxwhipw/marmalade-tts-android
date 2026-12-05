@@ -511,7 +511,7 @@ object EngineCatalog {
      * ([HiddenLanguages], #264: Pocket Hindi) is dropped everywhere, and a
      * pack-based engine with no released pack left shows only where one of
      * its staged packs is listed ([VoicePackCatalog.showsUnreleased],
-     * [VoicePackCatalog.listedForEngine]): VITS nowhere in 1.4.0, with
+     * [VoicePackCatalog.listedForEngine]): VITS nowhere in 2.0.0, with
      * Chinese and Ukrainian both hidden. Routing must keep using [byName]
      * — never this — so aliases on a hidden engine still resolve.
      */

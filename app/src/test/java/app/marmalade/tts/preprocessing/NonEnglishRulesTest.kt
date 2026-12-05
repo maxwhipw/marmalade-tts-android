@@ -63,7 +63,7 @@ class NonEnglishRulesTest {
     @Test
     fun `the phonemization language narrows no Pocket rules`() {
         // Pocket doesn't phonemize through espeak, so only a VITS voice's
-        // pack decides. (Kitten narrows on it again for 1.4.0's grace
+        // pack decides. (Kitten narrows on it again for 2.0.0's grace
         // period, #266: EngineProfilesTest.)
         for (engine in listOf("pocket-tts-en-v2026_04")) {
             val rules = EngineProfiles.defaultsFor(engine)

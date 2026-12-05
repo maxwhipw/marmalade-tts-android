@@ -610,7 +610,7 @@ class MarmaladeTtsServiceTest {
     /** #294: a client that saved a voice which can't speak here gets ERROR, so its framework falls back. */
     @Test
     fun onLoadVoice_refusesAVoiceThatCannotSpeakHere() {
-        // A 1.3.x Kokoro Hindi voice: it maps onto Pocket Hindi, hidden in 1.4.0 (#264).
+        // A 1.3.x Kokoro Hindi voice: it maps onto Pocket Hindi, hidden in 2.0.0 (#264).
         fakeDao.rows += PocketLanguages.all.flatMap { it.voices }.associateBy { it.id }
         assertEquals(TextToSpeech.ERROR, service.onLoadVoice(RetiredKokoro.voiceId("hf_alpha")))
         assertEquals(TextToSpeech.ERROR, service.onLoadVoice(RetiredKokoro.voiceId("zf_xiaobei")))
@@ -2967,7 +2967,7 @@ class MarmaladeTtsServiceTest {
     @Test
     fun onLoadVoice_refusesAHiddenLanguagesVitsVoiceEvenOnDisk() {
         // The system voice picker round-trips a VITS voice id once its pack is
-        // on disk (#294). Both packs are hidden in 1.4.0, Chaowen with Chinese
+        // on disk (#294). Both packs are hidden in 2.0.0, Chaowen with Chinese
         // (#264) and the Ukrainian one with Ukrainian (#307, Lada included), so
         // each is refused even then.
         val ctx: Context = ApplicationProvider.getApplicationContext()

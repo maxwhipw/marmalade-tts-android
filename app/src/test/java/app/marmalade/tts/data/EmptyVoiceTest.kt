@@ -81,7 +81,7 @@ class EmptyVoiceTest {
     @Test
     fun `a VITS voice needs its own pack`() {
         val pack = VoicePackCatalog.forEngine(VitsVoiceCatalog.ENGINE).firstOrNull { !HiddenLanguages.hidesPack(it.id) }
-        // Every VITS pack is hidden in 1.4.0 (Chinese #264, Ukrainian #307); the next case covers that.
+        // Every VITS pack is hidden in 2.0.0 (Chinese #264, Ukrainian #307); the next case covers that.
         org.junit.Assume.assumeTrue(pack != null)
         pack!!
         val voice = "${VitsVoiceCatalog.ENGINE}:${pack.voices.first().voiceKey}"

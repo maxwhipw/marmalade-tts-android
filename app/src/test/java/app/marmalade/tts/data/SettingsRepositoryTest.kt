@@ -120,7 +120,7 @@ class SettingsRepositoryTest {
         assertEquals(updated, repo.primaryPointers.first())
     }
 
-    /** An early 1.4.0 build's "de=!" (a cloud primary turned off) reads as no pointer (one language per alias, #319). */
+    /** An early 2.0.0 build's "de=!" (a cloud primary turned off) reads as no pointer (one language per alias, #319). */
     @Test
     fun primaryPointers_anOldTurnedOffMarkIsNoPointer() = runTest {
         val store = newDataStore()

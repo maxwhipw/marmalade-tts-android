@@ -483,7 +483,7 @@ class SpeechNoticesTest {
 
     @Test
     fun `unread text - a download offer opens Engines on that engine, and goes once it is installed`() {
-        // PENDING: whether fresh installs get the offer is Max's answer, to be settled before the 1.4.0 release.
+        // PENDING: whether fresh installs get the offer is Max's answer, to be settled before the 2.0.0 release.
         assertTrue(SpeechNotices.OFFER_DOWNLOAD_ON_FRESH_INSTALLS)
         assertTrue(SpeechNotices.onSpeechAttempt(context, unread = unread(japaneseText)))
         val notice = unreadNotice()

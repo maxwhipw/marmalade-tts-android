@@ -226,7 +226,7 @@ data class EngineCardState(
 }
 
 /**
- * ViewModel for the onboarding flow, and for the 1.4.0 upgrade's setup in
+ * ViewModel for the onboarding flow, and for the 2.0.0 upgrade's setup in
  * upgrader mode ([startUpgrade], #268).
  *
  * Holds:
@@ -525,7 +525,7 @@ class OnboardingViewModel internal constructor(
     // -- upgrader mode (#268) ---------------------------------------------------
 
     /**
-     * Setup for someone upgrading from before 1.4.0 (#268, Max 2026-11-28): the
+     * Setup for someone upgrading from 1.3.x or earlier (#268, Max 2026-11-28): the
      * upgrade intro stands in for Welcome, so setup opens on the engine step;
      * there is no voice step (#290, Max 2026-11-29: aliases keep the voices
      * the update gave them, and the user edits them on the Aliases list
@@ -634,7 +634,7 @@ class OnboardingViewModel internal constructor(
      * only past the downloads, so with the new engine installed (#287, #290).
      *
      * The voices-changed card's record goes here too, with the intro flag
-     * ([onUpgradeComplete]): the flow explains the 1.4.0 upgrade's moves, so
+     * ([onUpgradeComplete]): the flow explains the 2.0.0 upgrade's moves, so
      * the card never shows for them (Max, 2026-11-28), even if the app is
      * closed on "Update completed" before its Next (which clears it as well,
      * #287), when the intro is no longer due to bring the flow back.

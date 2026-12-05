@@ -41,7 +41,7 @@ class SharedVoicesTest {
     }
 
     @Test
-    fun `German offers only Thorsten in 1_4_0, and Kerstin stays in the app for later (#261)`() {
+    fun `German offers only Thorsten in 2_0_0, and Kerstin stays in the app for later (#261)`() {
         val de = PocketLanguages.GERMAN
         assertEquals(listOf("thorsten"), keys(de.engine))
         assertEquals(listOf("thorsten"), de.voices.map { it.id.substringAfter(':') })
@@ -287,7 +287,7 @@ class SharedVoicesTest {
         val retired = SharedVoices.ownLanguageRetirements
         // The one released case: English Pocket's Rita (since v27) goes to its first woman (Max, 2026-11-23), Kathleen since #269.
         assertEquals("$en:kathleen", retired["$en:rita"])
-        // German offers only Thorsten in 1.4.0 (#261): no woman, so its default.
+        // German offers only Thorsten in 2.0.0 (#261): no woman, so its default.
         assertEquals("$de:thorsten", retired["$de:rita"])
         assertEquals("$de:thorsten", retired["$de:kerstin"])
         assertEquals("$de:thorsten", retired["$de:alba"])
@@ -309,7 +309,7 @@ class SharedVoicesTest {
 
     @Test
     fun `a voice on another language's engine carries its speaker's accent`() {
-        // No offered row has a note under the 1.4.0 rule (#259); the note is kept for when cross-language use returns.
+        // No offered row has a note under the 2.0.0 rule (#259); the note is kept for when cross-language use returns.
         fun row(engine: String, key: String) = VoiceMeta("$engine:$key", engine, key, "x", 24000, null)
         assertEquals("es", VoiceAccents.languageOf(row(PocketVoiceCatalog.ENGINE, "rita")))
         assertNull(VoiceAccents.languageOf(row(PocketLanguages.SPANISH.engine, "rita")))

@@ -1,7 +1,7 @@
 # Kokoro German engine — third-party license notice
 
-> **1.4.0: kept only for screen-reader users (#266).** Kokoro German left the app in
-> #209. 1.4.0 runs it only for screen-reader users who already have it and
+> **2.0.0: kept only for screen-reader users (#266).** Kokoro German left the app in
+> #209. 2.0.0 runs it only for screen-reader users who already have it and
 > no Pocket voice for its language, until they switch, and a later release
 > removes it. Nobody can download it any more; the engines releases still
 > host the bundles.

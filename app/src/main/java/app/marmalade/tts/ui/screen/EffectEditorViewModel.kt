@@ -45,7 +45,7 @@ import kotlinx.coroutines.launch
  * What an effect preview speaks, editor and Effects tab alike: the default
  * voice's own preview line ([PreviewLines.lineFor]), in the language the
  * voice speaks, never a fixed English sentence or the UI language's (#312
- * M10: since 1.4.0 each voice speaks only its own language).
+ * M10: since 2.0.0 each voice speaks only its own language).
  */
 internal suspend fun effectPreviewLine(voiceDao: VoiceMetaDao, voiceId: String): String =
     voiceDao.findById(voiceId)?.let(PreviewLines::lineFor) ?: PreviewLines.lines.getValue("en").plain

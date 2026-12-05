@@ -64,10 +64,10 @@ _POCKET_CATALOG = (REPO / "app/src/main/java/app/marmalade/tts/data/PocketVoiceC
 DEFAULT_VOICE = (re.search(r'const val ENGINE = "([^"]+)"', _POCKET_CATALOG).group(1) + ":" +
                  re.search(r'const val ENGLISH_DEFAULT_KEY = "([^"]+)"', _POCKET_CATALOG).group(1))
 # APK entries of espeak-ng (GPL-3.0-or-later) and Open JTalk/MeCab (#235 removed
-# them, so the APK was MIT). 1.4.0 carries them again for the screen-reader grace
-# period (#266, Max 2026-11-27: 1.4.0 is GPL-3.0-or-later), so APK_CARRIES_GPL is
+# them, so the APK was MIT). 2.0.0 carries them again for the screen-reader grace
+# period (#266, Max 2026-11-27: 2.0.0 is GPL-3.0-or-later), so APK_CARRIES_GPL is
 # True and the gate instead fails an APK that LACKS one of GPL_EXPECTED. The
-# release that drops the grace period (1.4.1) flips it back to False: then any
+# release that drops the grace period (2.0.1) flips it back to False: then any
 # GPL_LEFTOVERS match fails the gate again.
 APK_CARRIES_GPL = True
 GPL_LEFTOVERS = re.compile(r"(?i)espeak|jtalk|mecab")
@@ -236,7 +236,7 @@ def gpl_leftovers(apk: Path) -> list[str]:
 
 
 def gpl_missing(apk: Path) -> list[str]:
-    """The GPL_EXPECTED patterns no entry of the APK matches: empty for a 1.4.0 build that
+    """The GPL_EXPECTED patterns no entry of the APK matches: empty for a 2.0.0 build that
     carries espeak-ng and Open JTalk for the grace period (#266)."""
     with zipfile.ZipFile(apk) as z:
         names = z.namelist()
@@ -244,11 +244,11 @@ def gpl_missing(apk: Path) -> list[str]:
 
 
 def gpl_problem(apk: Path, carries_gpl: bool = APK_CARRIES_GPL) -> str | None:
-    """Why the APK fails the GPL check, or None: with [carries_gpl] (1.4.0, #266) it must hold
+    """Why the APK fails the GPL check, or None: with [carries_gpl] (2.0.0, #266) it must hold
     espeak-ng, Open JTalk and their licences; without, none of their files (#235)."""
     if carries_gpl:
         missing = gpl_missing(apk)
-        return f"lacks espeak/Open JTalk files 1.4.0 must carry for the grace period (#266): {missing}" if missing else None
+        return f"lacks espeak/Open JTalk files 2.0.0 must carry for the grace period (#266): {missing}" if missing else None
     leftovers = gpl_leftovers(apk)
     return f"carries espeak/Open JTalk files (the APK must stay MIT, #235): {leftovers[:5]}" if leftovers else None
 

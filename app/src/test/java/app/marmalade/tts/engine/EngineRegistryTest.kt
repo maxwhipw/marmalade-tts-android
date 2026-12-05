@@ -71,7 +71,7 @@ class EngineRegistryTest {
 
     @Test
     fun `Kokoro routes to itself for the screen-reader grace period`() {
-        // #209 removed Kokoro; #266 keeps it registered for 1.4.0's grace
+        // #209 removed Kokoro; #266 keeps it registered for 2.0.0's grace
         // period, so a kept voice speaks. Everyone else's Kokoro ids move
         // before routing (liveVoiceId), and its files are deleted. With
         // Siwis held (#272) multilingual Kokoro isn't registered; Kokoro
@@ -91,7 +91,7 @@ class EngineRegistryTest {
 
     @Test
     fun `Kitten routes to itself for the grace period, Kitten Mini to the default`() {
-        // #235 removed Kitten; #266 keeps it registered for 1.4.0's grace
+        // #235 removed Kitten; #266 keeps it registered for 2.0.0's grace
         // period. Kitten Mini stays gone: a 1.3.x id of it that slips past
         // liveVoiceId lands on English Pocket.
         assertEquals(RetiredKitten.ENGINE, EngineRegistry.engineNameFor(RetiredKitten.voiceId("Bella")))

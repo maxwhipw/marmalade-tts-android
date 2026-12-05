@@ -795,7 +795,7 @@ open class KokoroDirectEngine @Inject constructor(
         // A retired voice never gets here: its replacement is on another
         // engine (#171), so system TTS and the in-app resolver map it first
         // (liveVoiceId). The exception is a screen-reader user's kept voice
-        // in 1.4.0's grace period (#266), which isn't retired for them.
+        // in 2.0.0's grace period (#266), which isn't retired for them.
         val voiceName = voiceId.substringAfter(':', voiceId)
         // Resolve effective phonemization language: explicit override > voice's
         // natural language. espeakVoiceFor maps each voice prefix (af_*→en-us,

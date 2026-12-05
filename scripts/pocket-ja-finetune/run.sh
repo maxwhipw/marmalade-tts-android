@@ -1,5 +1,5 @@
 #!/bin/bash
-# #258, #275 on the heavy-work box: the Japanese Pocket download 1.4.0 ships (#275), from data-curator #154's
+# #258, #275 on the heavy-work box: the Japanese Pocket download 2.0.0 ships (#275), from data-curator #154's
 # fine-tune at step 1,250 (Max's pick, 2026-11-23), and its checks. #258 built it lab-only as pocket-tts-ja-ft1250.
 # Run the whole file inside the house rules: flock -o ~/.cache/tts-heavy.lock, after the gatekeeper's GO.
 #   run.sh all | <stage> [<stage> ...]   (setup base convert ft parity guard score)

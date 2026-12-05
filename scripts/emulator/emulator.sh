@@ -61,7 +61,7 @@ path.rel=avd/$avd.avd
 target=android-35
 EOF
     # A Pixel-6-sized phone with 4 GB and 4 cores: Kokoro's whole-model path
-    # (removed in 1.4.0) peaked near +500 MB, which a 2 GB AVD couldn't hold
+    # (removed in 2.0.0) peaked near +500 MB, which a 2 GB AVD couldn't hold
     # next to the system.
     cat > "$avd_home/$avd.avd/config.ini" <<EOF
 avd.ini.encoding=UTF-8

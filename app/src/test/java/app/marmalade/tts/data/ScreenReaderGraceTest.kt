@@ -15,7 +15,7 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 /**
- * #266, #267: who keeps Kitten or Kokoro (as Siwis) through 1.4.0's
+ * #266, #267: who keeps Kitten or Kokoro (as Siwis) through 2.0.0's
  * screen-reader grace period, and when it ends. #272: the Siwis tests pass
  * `siwisCleared = true` (or assume it, where a production entry point reads
  * [ScreenReaderGrace.SIWIS_CLEARED] itself), so flipping that switch to
@@ -77,7 +77,7 @@ class ScreenReaderGraceTest {
         assertEquals(PocketVoiceCatalog.ENGINE, ScreenReaderGrace.pocketEngineFor("en"))
         assertEquals(PocketLanguages.PORTUGUESE.engine, ScreenReaderGrace.pocketEngineFor("pt"))
         assertNull(ScreenReaderGrace.pocketEngineFor("zh"))
-        // Pocket Hindi is hidden in 1.4.0 (#264): it doesn't count as having Pocket.
+        // Pocket Hindi is hidden in 2.0.0 (#264): it doesn't count as having Pocket.
         assertNull(ScreenReaderGrace.pocketEngineFor("hi"))
     }
 
@@ -102,7 +102,7 @@ class ScreenReaderGraceTest {
     }
 
     @Test
-    fun `an unset default is 1_3's Bella while Kitten is on disk, else 1_4's own`() {
+    fun `an unset default is 1_3's Bella while Kitten is on disk, else 2_0's own`() {
         val files = dir()
         assertNull(ScreenReaderGrace.defaultVoiceAtUpdate(null, files))
         assertEquals(mary, ScreenReaderGrace.defaultVoiceAtUpdate(mary, files))
@@ -184,7 +184,7 @@ class ScreenReaderGraceTest {
         File(files, "engines/$engine").apply { mkdirs(); File(this, PocketVoiceLatents.PROJECTION).writeText("x") }
 
     @Test
-    fun `only a Pocket 1_4 can speak with counts as having Pocket`() {
+    fun `only a Pocket 2_0 can speak with counts as having Pocket`() {
         val files = dir()
         val pocket = File(files, "engines/${PocketVoiceCatalog.ENGINE}").apply { mkdirs() }
         // A 1.3.x download (before v35): no speaker projection, a voice encoder.
@@ -281,7 +281,7 @@ class ScreenReaderGraceTest {
     }
 
     @Test
-    fun `a state an earlier 1_4_0 build stored with another Kokoro voice moves to Siwis`() {
+    fun `a state an earlier 2_0_0 build stored with another Kokoro voice moves to Siwis`() {
         val files = dir().withEngines(KokoroDirectVoiceCatalog.ENGINE)
         ScreenReaderGrace.write(files, setOf(sara))
         val start = ScreenReaderGrace.updateAtStart(files, setOf(sara, mary), { error("decided already") }, siwisCleared = true)
@@ -359,7 +359,7 @@ class ScreenReaderGraceTest {
         assertEquals("ja", ScreenReaderGrace.siwisPhonemization("ja"))
         assertNull(ScreenReaderGrace.siwisPhonemization("fr"))
         assertNull(ScreenReaderGrace.siwisPhonemization("nl"))
-        // Hidden in 1.4.0 (#264).
+        // Hidden in 2.0.0 (#264).
         assertNull(ScreenReaderGrace.siwisPhonemization("hi"))
         assertNull(ScreenReaderGrace.siwisPhonemization("zh"))
     }
@@ -453,7 +453,7 @@ class ScreenReaderGraceTest {
     }
 
     @Test
-    fun `Siwis's row is seeded for a state an earlier 1_4_0 build stored with another Kokoro voice`() {
+    fun `Siwis's row is seeded for a state an earlier 2_0_0 build stored with another Kokoro voice`() {
         val files = dir().withEngines(KokoroDirectVoiceCatalog.ENGINE)
         ScreenReaderGrace.write(files, setOf(sara))
         assertTrue(ScreenReaderGrace.siwisMayBeKept(files, siwisCleared = true))
@@ -468,7 +468,7 @@ class ScreenReaderGraceTest {
 
     /**
      * A 1.3.4 install's voice table: Kitten's voices and every Kokoro speaker
-     * but af_sky, the one Kokoro voice 1.3.x had retired (1.4.0's catalog
+     * but af_sky, the one Kokoro voice 1.3.x had retired (2.0.0's catalog
      * retires more, #171, so its rows are built from the keys here).
      */
     private fun voiceTable134(): List<VoiceMeta> = KittenDirectVoiceCatalog.voices +

@@ -23,7 +23,7 @@ class VoicePackRowsTest {
     private val chaowen = VoicePackCatalog.ZH_CHAOWEN_MEDIUM
 
     /**
-     * Packs to drive the grouping and counts with: no list shows a pack in 1.4.0 (Chinese, #264, and
+     * Packs to drive the grouping and counts with: no list shows a pack in 2.0.0 (Chinese, #264, and
      * Ukrainian, #307, are hidden), so the logic is pinned on an explicit list, a second Ukrainian
      * pack included.
      */

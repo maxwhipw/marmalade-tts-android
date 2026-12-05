@@ -104,7 +104,7 @@ a release-list row, stops the sync.
 --keep-keys ignores `add`.
 
 Each voice is offered only by the Pocket engine of the language its clip is
-recorded in (#259, Max 2026-11-23, for 1.4.0; the app's rule is
+recorded in (#259, Max 2026-11-23, for 2.0.0; the app's rule is
 `SharedVoices.offers`). So `add` refuses a voice whose language has no Pocket
 engine (the languages are read from PocketLanguages.kt, plus English): no
 engine would offer it. A voice already shipped in such a language stays

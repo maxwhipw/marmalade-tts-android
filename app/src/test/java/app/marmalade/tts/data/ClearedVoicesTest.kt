@@ -13,7 +13,7 @@ import java.io.File
 import java.nio.file.Files
 
 /**
- * #274 (Max, 2026-11-27): 1.4.0 ships only the voices he has cleared. Every
+ * #274 (Max, 2026-11-27): 2.0.0 ships only the voices he has cleared. Every
  * voice data-curator doesn't mark `ready` is withheld (config.json, one switch
  * each): kept in code, offered by no list, with no latent, sample or credit.
  * And Kokoro's Siwis is the screen-reader grace period's bridge only: she
@@ -21,12 +21,12 @@ import java.nio.file.Files
  *
  * #276 (Max, 2026-11-27): his native-voices-lab clone ratings are rulings, so a voice whose clone he rated "no"
  * is withheld too, but for three he cleared afterwards: Kathleen (rated on an older clip; she ships on ref8) and
- * Kurage and Ei (rated on the stock Japanese engine; cleared on the fine-tune 1.4.0 ships). What ships is
- * exactly data-curator's 1.4.0 release list's `ship` rows that the app carries (research/release-1.4.0-voices.tsv,
+ * Kurage and Ei (rated on the stock Japanese engine; cleared on the fine-tune 2.0.0 ships). What ships is
+ * exactly data-curator's 2.0.0 release list's `ship` rows that the app carries (research/release-1.4.0-voices.tsv,
  * cdd0cc3).
  *
- * #283 (Max, 2026-11-29, data-curator 23d7164): his seven English shortlist picks ship in 1.4.0 too, so English
- * offers ten and 1.4.0 the 30 voices that list's `offer` column names. They go where the ordering rule puts them
+ * #283 (Max, 2026-11-29, data-curator 23d7164): his seven English shortlist picks ship in 2.0.0 too, so English
+ * offers ten and 2.0.0 the 30 voices that list's `offer` column names. They go where the ordering rule puts them
  * (after Alba, Kathleen and Ramone, in library order); the English defaults stay Kathleen and Alba (#271 picks the
  * order, the defaults and the handles' names).
  */
@@ -107,7 +107,7 @@ class ClearedVoicesTest {
     }
 
     @Test
-    fun `each language offers exactly data-curator's 1_4_0 voices`() {
+    fun `each language offers exactly data-curator's 2_0_0 voices`() {
         // research/release-1.4.0-voices.tsv's `ship` rows the app carries, per engine, in the engine's order.
         fun keys(engine: String) = SharedVoices.forEngine(engine).map { it.key }
         assertEquals(

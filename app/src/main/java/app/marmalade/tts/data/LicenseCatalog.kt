@@ -365,7 +365,7 @@ object LicenseCatalog {
         Component(
             key = "kokoro",
             name = "Kokoro-82M", role = "Neural voice model",
-            shipsIn = "Engine bundle (downloaded up to 1.3.x; 1.4.0 keeps it only for " +
+            shipsIn = "Engine bundle (downloaded up to 1.3.x; 2.0.0 keeps it only for " +
                 "screen-reader users who already have it, #266)",
             licenseId = "Apache-2.0",
             copyright = listOf(
@@ -383,13 +383,13 @@ object LicenseCatalog {
                 "8-bit integers, and English text is read by a smaller " +
                 "encoder Marmalade trained to give the same output, on " +
                 "public-domain and CC0 text. 1.3.x offered 6 of the " +
-                "model's 53 voices; 1.4.0 offers none.",
+                "model's 53 voices; 2.0.0 offers none.",
         ),
         Component(
             key = "kokoro-de",
             name = "Thorsten-Voice/Kokoro (German fine-tune)",
             role = "Neural voice model (German)",
-            shipsIn = "Engine bundle (downloaded up to 1.3.x; 1.4.0 keeps it only for " +
+            shipsIn = "Engine bundle (downloaded up to 1.3.x; 2.0.0 keeps it only for " +
                 "screen-reader users who already have it, #266)",
             licenseId = "Apache-2.0",
             copyright = listOf(
@@ -439,7 +439,7 @@ object LicenseCatalog {
         Component(
             key = "kittentts",
             name = "KittenTTS (nano)", role = "Neural voice model",
-            shipsIn = "Engine bundle (built into the APK up to 1.3.x; 1.4.0 " +
+            shipsIn = "Engine bundle (built into the APK up to 1.3.x; 2.0.0 " +
                 "keeps it only for screen-reader users who already have it, #266)",
             licenseId = "Apache-2.0",
             copyright = listOf(
@@ -558,7 +558,7 @@ object LicenseCatalog {
                 "voices (azelma, eponine, fantine), no longer offered since #160 and dropped from " +
                 "the rebuilt bundles.",
         ),
-        // Withheld in 1.4.0 (#274), as FM44's line below: the entry comes back
+        // Withheld in 2.0.0 (#274), as FM44's line below: the entry comes back
         // with the voice, its text asset kept for that (#307 M6).
         Component(
             key = "pocket-voice-jenny",
@@ -634,14 +634,14 @@ object LicenseCatalog {
                     "https://replicadoll.studio.site/) (Mahiro, Ei)",
                 "黄琴海月 ITAコーパス読み上げ音声 (CV.黄鏡博人, れぷりかどーる, " +
                     "https://replicadoll.studio.site/) (Kurage)",
-                // Withheld in 1.4.0 (#274: not cleared yet); the line comes back with the voice.
+                // Withheld in 2.0.0 (#274: not cleared yet); the line comes back with the voice.
                 "FM44 CORPUS by f-matano44 (https://gitlab.com/f-matano44/fm44-corpus) (FM44)".takeIf { shipped("fm44") },
                 "松風 MANAコーパス読み上げ音声 (Matsukaze): CC BY, version not stated, taken as 4.0",
             ) + voiceNoticeLines(*listOf("kurage", "mahiro", "ei", "fm44", "matsukaze").filter(::shipped).toTypedArray()),
             note = "Each reference joins published readings, 11–14 seconds: Mahiro's, Ei's and Matsukaze's five or six of the " +
                 "MANA corpus's SETSUZOKU lines, levelled to -19 LUFS; Kurage's two ITA corpus recitation lines, not levelled.",
         ),
-        // Withheld in 1.4.0 (#274), as Jenny above (#307 M6).
+        // Withheld in 2.0.0 (#274), as Jenny above (#307 M6).
         Component(
             key = "pocket-ja-voice-ritsu",
             name = "Pocket TTS Japanese voice Ritsu", role = "Reference voice prompt",

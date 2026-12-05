@@ -41,11 +41,11 @@ its entry here in the same change.
   projection. Same key, name and credit wherever it is offered. The set is
   data-curator's voice library (`ready` voices), synced by
   `scripts/voice-library/sync_library.py`. Code: `SharedVoices` in
-  `data/SharedVoices.kt`. "Shared" is the code's name only: in 1.4.0 each
+  `data/SharedVoices.kt`. "Shared" is the code's name only: in 2.0.0 each
   voice is offered by its own language's pack (below), so in prose and to Max
   say **library voice**, never "shared", and don't treat it as a drift check
   on other engines.
-- **Own-language rule** (#259, Max 2026-11-23, for 1.4.0). **Each voice is
+- **Own-language rule** (#259, Max 2026-11-23, for 2.0.0). **Each voice is
   offered only by the engine of the language its reference clip is recorded
   in** (his standing heuristic: a voice's cloning reference clip must be in
   the language of its target engine). Ramone, recorded in English with a
@@ -60,14 +60,14 @@ its entry here in the same change.
   is a retired voice on that engine, moved to the engine's own voice of the
   same gender. Code: `SharedVoices.offers`, the one place **cross-language
   use** (a voice on another language's engine, with its speaker's
-  **accent**, which the pickers would show) comes back after 1.4.0, per
+  **accent**, which the pickers would show) comes back after 2.0.0, per
   voice x engine with evidence from the voice roster. For that, each
   engine's order still puts **native** speakers first, then the
   **accent-region tier** (#184: Ramone's `en-DE` right after German's
   natives), then **related languages**, then the rest.
 - **Held-back voice** (#261, Max 2026-11-27). A voice its own language's
   engine doesn't offer *yet*, though the own-language rule would: German
-  offers only Thorsten in 1.4.0, on the engine fine-tuned on his recordings,
+  offers only Thorsten in 2.0.0, on the engine fine-tuned on his recordings,
   and Kerstin comes later. Hidden by data, not deleted: its latent, credit
   and gains still ship, and an alias on it moves to the engine's fallback
   like a retired voice's. Code: `PocketLanguages.ONLY_VOICE_KEYS`, read by
@@ -93,7 +93,7 @@ its entry here in the same change.
   also keeps a voice off the labs. Code: `scripts/voice-library/licences.py`,
   `ShareAlikeVoicesTest`.
 - **Held voice.** A voice the app already carries that data-curator doesn't
-  mark `ready` (pending-max, or blocked): Max hasn't cleared it, so 1.4.0
+  mark `ready` (pending-max, or blocked): Max hasn't cleared it, so 2.0.0
   doesn't ship it (Max, 2026-11-27, #274: a release carries only the voices
   he has cleared). Held, not deleted: it stays in code, listed with its
   status and reason in `scripts/voice-library/config.json`'s `held`, and is
@@ -111,11 +111,11 @@ its entry here in the same change.
   "no" in the native-voices lab (#276), but three he cleared afterwards
   (Kathleen, Kurage, Ei).
 - **Consent trail** (#276, Max 2026-11-27). Each shipped voice's link to the
-  data-curator record behind it: its `record` in data-curator's 1.4.0
+  data-curator record behind it: its `record` in data-curator's 2.0.0
   release list, at a `ship` row (`VoiceLibraryData.consentRecords`), or a
   documented exception in config.json's `consent_exceptions`. data-curator
   curates the voices; the app ships exactly its list and judges no consent.
-- **Grace-period bridge.** Kokoro's Siwis in 1.4.0 (Max, 2026-11-27, option
+- **Grace-period bridge.** Kokoro's Siwis in 2.0.0 (Max, 2026-11-27, option
   b): she keeps speaking for screen-reader users who already have Kokoro,
   and what already named her still resolves to her, but she is never offered
   as a voice to pick (no picker lists a removed engine's voice). Pocket
@@ -159,16 +159,16 @@ its entry here in the same change.
   pack), and its download is deleted on start. Code: `RetiredKokoro`,
   `RetiredKitten`, `genderRetirement` and `RetiredEngineFiles` in `data/`. Not Venice's
   hosted "tts-kokoro" cloud voices, which stay.
-- **Grace period** (#266, Max 2026-11-27, 1.4.0 only). Kitten and Kokoro
+- **Grace period** (#266, Max 2026-11-27, 2.0.0 only). Kitten and Kokoro
   voices a **grace user** keeps: a screen-reader user whose alias or default
-  voice used one at 1.4.0's first start, with Marmalade as the phone's speech
+  voice used one at 2.0.0's first start, with Marmalade as the phone's speech
   engine and no Pocket engine for that voice's language. Their **kept
   voices** stay off the retirements until nothing names them; speech in one
   starts with the **grace warning** at most every 10 minutes. A kept Kokoro
   voice is kept as **Siwis** (`ff_siwis`, #267), the one Kokoro voice with
   consent; she reads the phone's language. Nobody else can
   get Kitten or Kokoro. Code: `ScreenReaderGrace` (`data/`), `GraceWarning`
-  (`engine/`). 1.4.1 removes it.
+  (`engine/`). 2.0.1 removes it.
 - **Voices-changed card.** The one-time card after an update that moved
   some of the user's voices off retired ones: which alias (or the default
   voice) now uses what, a way to choose another, and OK, which clears it
@@ -177,8 +177,8 @@ its entry here in the same change.
   since #270). A move off a voice whose engine left
   the app (#235) gets its own line, not the removal's consent wording.
   In no release yet: the *upgrade flow* replaces it for the update to
-  1.4.0. Code: `VoiceChangeCard` in `ui/screen/`.
-- **Upgrade flow** (#268, 1.4.0). What an upgrade from before 1.4.0 goes
+  2.0.0. Code: `VoiceChangeCard` in `ui/screen/`.
+- **Upgrade flow** (#268, 2.0.0). What an upgrade from 1.3.x or earlier goes
   through: the upgrade notice, an intro screen, setup in *upgrader mode*,
   then "Update completed", whose Next opens the Aliases list. Not a
   "walkthrough": Max ruled out extra screens. Spec: REPO-MAP, "Upgrade
@@ -459,8 +459,8 @@ its entry here in the same change.
   TTS, the request's). A lone name or loanword never moves text off it.
   Code: `LanguageRoute` in `lang/`.
 - **G2P (grapheme-to-phoneme).** Turning written words into phonemes.
-  #235 removed espeak-ng (GPL); 1.4.0 has it back only for the
+  #235 removed espeak-ng (GPL); 2.0.0 has it back only for the
   screen-reader grace period's Kitten and Kokoro (**Grace period**), and
-  1.4.1 removes it again. Otherwise only the pinyin pack converts text,
+  2.0.1 removes it again. Otherwise only the pinyin pack converts text,
   through its dictionary. See the
   agent-wiki long-term plan for the alternatives.

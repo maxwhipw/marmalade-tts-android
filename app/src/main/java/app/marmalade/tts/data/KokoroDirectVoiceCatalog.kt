@@ -6,7 +6,7 @@ import app.marmalade.tts.data.db.VoiceMeta
  * Static catalog of the Kokoro v1.0 voices, served by the direct-ORT
  * `KokoroDirectEngine`: the 53 speakers of the bundle's `voices.bin`, of
  * which [voices] lists the French, Italian and Brazilian Portuguese ones
- * ([HIDDEN]). Since 1.4.0 Kokoro is in no catalog or picker: it speaks only
+ * ([HIDDEN]). Since 2.0.0 Kokoro is in no catalog or picker: it speaks only
  * in the screen-reader grace period, as Siwis ([ScreenReaderGrace], #266,
  * #267).
  *

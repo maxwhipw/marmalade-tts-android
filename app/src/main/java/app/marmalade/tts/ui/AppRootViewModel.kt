@@ -34,7 +34,7 @@ import kotlinx.coroutines.launch
  * death an undismissed pop-up simply shows again. A release without notes
  * ([WhatsNew.CURRENT_NOTES] `null`, #273) shows and records nothing.
  *
- * And whether the 1.4.0 upgrade flow is on screen (#268, [upgradeFlow]).
+ * And whether the 2.0.0 upgrade flow is on screen (#268, [upgradeFlow]).
  */
 @HiltViewModel
 class AppRootViewModel internal constructor(
@@ -52,9 +52,9 @@ class AppRootViewModel internal constructor(
     private val _upgradeFlow = MutableStateFlow(introPending())
 
     /**
-     * The 1.4.0 upgrade flow is on screen (#268): the intro, setup in
+     * The 2.0.0 upgrade flow is on screen (#268): the intro, setup in
      * upgrader mode, then "Update completed". On at creation while the intro
-     * is due (an upgrade from before 1.4.0 whose setup hasn't reached "Update
+     * is due (an upgrade from 1.3.x or earlier whose setup hasn't reached "Update
      * completed" yet: every launch until then, Q5), and when the upgrade
      * notice is tapped ([openUpgradeFlow]). Activity-scoped: once open it
      * stays until [finishUpgradeFlow], though reaching "Update completed"
@@ -68,7 +68,7 @@ class AppRootViewModel internal constructor(
     }
 
     /**
-     * "Update completed" → Next. The flow explains the 1.4.0 upgrade's voice
+     * "Update completed" → Next. The flow explains the 2.0.0 upgrade's voice
      * moves itself, so the voices-changed card's record of them is cleared
      * and the card never shows for them (Max, 2026-11-28; #287); it stays for
      * later releases' retirements. Setup already cleared it on reaching

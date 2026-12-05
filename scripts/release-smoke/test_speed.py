@@ -281,7 +281,7 @@ class AppConstantsTest(unittest.TestCase):
 
     def test_the_prediction_is_the_app_s_for_an_unmeasured_phone(self):
         # EngineRecommender.probeKittenRtf on the reference phone with no stored Kitten RTF (every fresh
-        # 1.4 install): ANCHOR_PROBE_RTF x (score / score) x TIER1_CONSERVATISM, then x the engine's cost.
+        # 2.0 install): ANCHOR_PROBE_RTF x (score / score) x TIER1_CONSERVATISM, then x the engine's cost.
         m = speed.read_warning_model(REPO)
         self.assertEqual(1.15, m.conservatism)
         engine = "pocket-tts-en-v2026_04"

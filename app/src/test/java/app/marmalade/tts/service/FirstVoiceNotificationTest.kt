@@ -87,7 +87,7 @@ class FirstVoiceNotificationTest {
         AppUpgrade.recordStart(files, 10040000, hadDatabase = false)
         assertFalse(FirstVoiceNotification.postAfterUpgrade(context) { error("checked the engines") })
         assertTrue(shadowOf(manager).allNotifications.isEmpty())
-        // An upgrade from 1.4.0: the first start posts it, the next doesn't.
+        // An upgrade from 2.0.0: the first start posts it, the next doesn't.
         AppUpgrade.recordStart(files, 10040010, hadDatabase = true)
         assertTrue(FirstVoiceNotification.postAfterUpgrade(context) { emptySet() })
         assertEquals(1, shadowOf(manager).allNotifications.size)
@@ -101,7 +101,7 @@ class FirstVoiceNotificationTest {
     }
 
     @Test
-    fun `an upgrade from before 1_4_0 gets the upgrade notice only, which opens the intro and downloads nothing (#268)`() = kotlinx.coroutines.test.runTest {
+    fun `an upgrade from before 2_0_0 gets the upgrade notice only, which opens the intro and downloads nothing (#268)`() = kotlinx.coroutines.test.runTest {
         val files = context.filesDir
         java.io.File(files, AppUpgrade.VERSION_FILE).writeText("10030044")
         AppUpgrade.recordStart(files, 10040000, hadDatabase = true)

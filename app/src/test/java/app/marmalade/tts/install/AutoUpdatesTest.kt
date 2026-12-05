@@ -113,7 +113,7 @@ class AutoUpdatesTest {
         )
         installer.gate.complete(Result.success(Unit))
         start(installer, on = true, free = true)
-        // The pack only while its language isn't hidden: every pack is in 1.4.0 (#264, #307).
+        // The pack only while its language isn't hidden: every pack is in 2.0.0 (#264, #307).
         val packUpdate = listOfNotNull("pack:$pack".takeIf { !app.marmalade.tts.data.HiddenLanguages.hidesPack(pack) })
         assertEquals((listOf(pocket, PocketLanguages.FRENCH.engine) + packUpdate).sorted(), installer.installs.sorted())
     }

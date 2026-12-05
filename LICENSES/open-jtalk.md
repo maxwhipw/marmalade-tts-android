@@ -11,7 +11,7 @@ Open JTalk provides the Japanese text-analysis frontend (kanji→kana
 reading, mora segmentation, pitch accent) consumed by the Kokoro
 Japanese voice path. The Kotlin driver lives in
 `app/src/main/java/app/marmalade/tts/phonemizer/OpenJtalkPhonemizer.kt`.
-1.4.0 carries it only for the screen-reader grace period (#266), with
+2.0.0 carries it only for the screen-reader grace period (#266), with
 Kokoro; a later release removes it.
 
 ## 1. Open JTalk

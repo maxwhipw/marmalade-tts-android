@@ -66,7 +66,7 @@ class WithheldTest(unittest.TestCase):
         self.assertEqual(bundles.withheld_offered(config, library, hidden=set(), app={"jenny", "ritsu"}), [])
 
     def test_this_build_offers_no_withheld_voice(self):
-        # #274: 1.4.0 ships only the voices Max has cleared; every one config.json withholds, the app withholds too.
+        # #274: 2.0.0 ships only the voices Max has cleared; every one config.json withholds, the app withholds too.
         repo = Path(__file__).resolve().parents[2]
         lib = repo / "scripts/voice-library"
         config = json.loads((lib / "config.json").read_text())

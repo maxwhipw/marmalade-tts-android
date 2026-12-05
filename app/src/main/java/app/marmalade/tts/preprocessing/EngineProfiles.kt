@@ -186,7 +186,7 @@ object EngineProfiles {
             VitsVoiceCatalog.ENGINE -> VitsVoiceCatalog.packVoiceOf(voiceId)?.languageCode?.startsWith("en") == false
             // The screen-reader grace period's engines (#266), as in 1.3.4:
             // Kitten on an alias that phonemizes another language; Kokoro in
-            // its voice's own language unless the alias names one (1.4.0 has
+            // its voice's own language unless the alias names one (2.0.0 has
             // no Kokoro auto-detection), Mandarin voices always (their espeak
             // code is en-us, but Han text takes their lexicon and they read
             // its numbers in Chinese themselves).

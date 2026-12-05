@@ -1,6 +1,6 @@
 """Is this audio from Marmalade? Checks files for Marmalade's AudioSeal watermark.
 
-Marmalade (1.4.0 and later) adds Meta's AudioSeal watermark to all speech its
+Marmalade (2.0.0 and later) adds Meta's AudioSeal watermark to all speech its
 on-device voices make, carrying the fixed 16-bit message 0x4D54 ("MT"). This
 runs Meta's official AudioSeal detector on each file and reports:
 

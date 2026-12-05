@@ -35,7 +35,7 @@ class VoiceAvailabilityTest {
     )
 
     // The two packs #235 left: Ukrainian (three speakers, developer-only) and
-    // Chaowen (one speaker, released), both hidden in 1.4.0 (#264, #307).
+    // Chaowen (one speaker, released), both hidden in 2.0.0 (#264, #307).
     private val uk = VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM.id
     private val zh = VoicePackCatalog.ZH_CHAOWEN_MEDIUM.id
 

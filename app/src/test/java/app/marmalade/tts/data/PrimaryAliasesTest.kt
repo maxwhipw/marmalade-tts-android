@@ -30,7 +30,7 @@ class PrimaryAliasesTest {
     private var live: (String) -> String = { it }
     private var voices: List<VoiceMeta> = emptyList()
 
-    // -- Migration: one primary for everything, from 1.3.x or an earlier 1.4.0 ----
+    // -- Migration: one primary for everything, from 1.3.x or an earlier 2.0.0 ----
 
     @Test
     fun `an on-device primary becomes its own language's, every other starts with its first in the list`() = runTest {
@@ -225,7 +225,7 @@ class PrimaryAliasesTest {
 
     // -- One language per alias: the update (Max 2026-12-03 22:00) ---------------
 
-    /** An early 1.4.0 install: a cloud alias primary for English, German and Japanese, routed, with a picked fallback. */
+    /** An early 2.0.0 install: a cloud alias primary for English, German and Japanese, routed, with a picked fallback. */
     @Test
     fun `the update gives each language of a cloud primary its own copy, once`() = runTest {
         java.util.Locale.setDefault(java.util.Locale.US)

@@ -14,7 +14,7 @@ import app.marmalade.tts.service.TtsLocales
  * another engine), an accepted rough edge of this release (Max, 2026-11-18):
  * no relay to another engine, no download without asking. A fresh install
  * downloads one in setup. After an update, one notification
- * ([app.marmalade.tts.service.FirstVoiceNotification]): from before 1.4.0
+ * ([app.marmalade.tts.service.FirstVoiceNotification]): from 1.3.x or earlier
  * the upgrade notice, whose tap opens the upgrade flow's setup (#268); after
  * a later update, for everyone it finds without Pocket ([pocketNeeded],
  * #267), one whose tap opens the Engines tab. Speak offers no download

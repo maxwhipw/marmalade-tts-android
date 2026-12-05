@@ -1,7 +1,7 @@
 # Pocket TTS model — third-party license notice
 
 The Pocket TTS models are **not bundled in the APK**. Each is downloaded
-on demand from `marmalade-tts-android-engines` release `v35` (1.4.0) into
+on demand from `marmalade-tts-android-engines` release `v35` (2.0.0) into
 `${filesDir}/engines/` when the user opts in via the onboarding wizard or
 Settings → Engines: English (`pocket-tts-en-v2026_11b.tar.gz`, into
 `pocket-tts-en-v2026_04/`); the language engines German, French, Spanish,
@@ -95,7 +95,7 @@ converted, so CC-BY-4.0 is the licence that governs them.
 - **Voices:** none in the download since v35: the APK carries them
   (section 2 applies to every bundle).
 
-### German, fine-tuned (1.4.0, engines release v35, `pocket-tts-de-v2026_11c.tar.gz`)
+### German, fine-tuned (2.0.0, engines release v35, `pocket-tts-de-v2026_11c.tar.gz`)
 
 - **Model:** Kyutai's 6-layer `german` checkpoint (as above, sha256
   `9fe42605…`), fine-tuned by Marmalade (data-curator #192, run 2,
@@ -164,7 +164,7 @@ the three VCTK files. Alba stays in English and Kyutai's six languages
 (its consent question is with Max). The table below describes the v27
 bundle and the #68 language bundles built from it.
 
-**Since #203 (engines release v35, 1.4.0)** the voices leave the bundles:
+**Since #203 (engines release v35, 2.0.0)** the voices leave the bundles:
 the APK carries each voice once, as a shared latent
 (`assets/pocket-voices/latents.bin`, made by
 `scripts/voice-library/build_latents.py`: the recording through Pocket's Mimi
@@ -176,7 +176,7 @@ recording's licence. A v35 bundle has no `voices/`, no `voice_cache/` and no
 encoder, and each holds a short `NOTICE.md` that says so and points to
 [`pocket-voices.md`](pocket-voices.md).
 
-**Since #259 (1.4.0)** each voice is offered only by the Pocket engine of
+**Since #259 (2.0.0)** each voice is offered only by the Pocket engine of
 the language its recording is in (Alba by English Pocket alone); a voice
 whose language has no Pocket engine is offered by none, though its latent
 still ships in the APK under its licence.
@@ -203,7 +203,7 @@ attribution below still applies.
 | `azelma` (not offered) | `vctk/p303_023_enhanced.wav` | VCTK | **CC-BY-4.0** |
 | `eponine` (not offered) | `vctk/p262_023_enhanced.wav` | VCTK | **CC-BY-4.0** |
 | `fantine` (not offered) | `vctk/p244_023_enhanced.wav` | VCTK | **CC-BY-4.0** |
-| `javert` (not shipped in 1.4.0, #276) | `voice-donations/Butter.wav` | Unmute Voice Donation | **CC0** |
+| `javert` (not shipped in 2.0.0, #276) | `voice-donations/Butter.wav` | Unmute Voice Donation | **CC0** |
 | `mary` (not shipped since #269) | `voice-donations/3973.wav` | Unmute Voice Donation | **CC0** |
 | `rita` | `voice-donations/spanish-limaperu.wav` | Unmute Voice Donation | **CC0** |
 | `stephen` (not shipped since #269) | `voice-donations/thepolishdane.wav` | Unmute Voice Donation | **CC0** |
@@ -265,7 +265,7 @@ derived from:
   Speech Technology Research, University of Edinburgh, CC-BY-4.0.
   https://doi.org/10.7488/ds/2645
 - **`javert`, `mary`, `rita`, `stephen`, `ramone`** (`marius` in v21
-  only; `mary` and `stephen` in the v27–v34 bundles only, not shipped since #269; `javert` not shipped in 1.4.0, #276) — Unmute Voice Donation Project contributors, released CC0
+  only; `mary` and `stephen` in the v27–v34 bundles only, not shipped since #269; `javert` not shipped in 2.0.0, #276) — Unmute Voice Donation Project contributors, released CC0
   (no attribution required; acknowledged with thanks).
 - **`jenny`** — "Jenny (Dioco)", the jenny-tts-dataset's attribution
   (custom licence, quoted above).
@@ -287,7 +287,7 @@ This attribution is also recorded in [`../CREDITS.md`](../CREDITS.md).
 
 Two Pocket models trained by others, in the same bundle layout and run by
 the same app code, each with consented voices of its own (none of English
-Pocket's). Hindi is not offered in 1.4.0 (#264): it waits on more consented
+Pocket's). Hindi is not offered in 2.0.0 (#264): it waits on more consented
 voices and a better model. Downloaded like the others (release `v35`,
 `pocket-tts-hi-v2026_11b.tar.gz` and `pocket-tts-ja-v2026_11c.tar.gz`, into
 `${filesDir}/engines/pocket-tts-hi/` and `pocket-tts-ja/`; up to v34 from
@@ -346,7 +346,7 @@ release `v32`).
   `append_terminal_punctuation`, `capitalize_first_letter`, from
   `japanese.yaml`).
 
-### Japanese, fine-tuned (1.4.0, engines release v35, `pocket-tts-ja-v2026_11c.tar.gz`)
+### Japanese, fine-tuned (2.0.0, engines release v35, `pocket-tts-ja-v2026_11c.tar.gz`)
 
 - **Model:** takuma104's `japanese` model (as above, revision `6bfc869a`,
   weights sha256 `308ed24b…`), fine-tuned by Marmalade (data-curator #154,
@@ -389,7 +389,7 @@ under review, #274), which are not shipped, nor are the two Hindi voices.
 | Hindi `rasa_female`, `rasa_male` | The AI4Bharat **Rasa** corpus's Hindi female and male voice artists (https://huggingface.co/datasets/ai4bharat/Rasa), through **Indic Tiny TTS: Hindi** by Sulabh Katiyar (https://huggingface.co/sulabhkatiyar/indic-tiny-tts-hindi): the references are its published samples of those two voices (`samples/female_1`+`female_2`, 12.9 s; `samples/male_1`, 8.4 s), because Rasa itself needs a login | **CC-BY-4.0** (Rasa; Indic Tiny TTS's weights) |
 | Japanese `mahiro`, `ei` | 黄琴まひろ・黄琴影 MANAコーパス読み上げ音声, CV.黄鏡博人, れぷりかどーる (https://replicadoll.studio.site/terms-of-service/corpus). Each reference joins the MANA corpus's SETSUZOKU readings (mahiro SETSUZOKU_001–006, ei SETSUZOKU_001–005), trimmed and level-adjusted. The MANA corpus text is public domain (shirowanisan/coeiroink-corpus-manager); no character art is used | **CC-BY-4.0** |
 | Japanese `kurage` | 黄琴海月 ITAコーパス読み上げ音声, CV.黄鏡博人, れぷりかどーる (https://replicadoll.studio.site/terms-of-service/corpus). The reference joins two ITA corpus recitation readings (RECITATION324_080 and _081, 11.1 s; Max's pick, 2026-11-23, #269), trimmed, not level-adjusted. The ITA corpus text is public domain (mmorise/ita-corpus); no character art is used | **CC-BY-4.0** |
-| Japanese `fm44` (not in 1.4.0, #274) | FM44 CORPUS by f-matano44 (https://gitlab.com/f-matano44/fm44-corpus) | **CC-BY-4.0** |
+| Japanese `fm44` (not in 2.0.0, #274) | FM44 CORPUS by f-matano44 (https://gitlab.com/f-matano44/fm44-corpus) | **CC-BY-4.0** |
 | Japanese `ritsu` | 波音リツ's talk corpus (ITA readings) by カノン (https://www.canon-voice.com/voicebanks/); its 声優統計 readings (CC-BY-SA-4.0) are not used | **Canon's terms**: commercial use and redistribution allowed, no credit required (verbatim in the app's licence screen, `pocket-ritsu.txt`) |
 | Japanese `matsukaze` | 松風 MANAコーパス読み上げ音声, by 松風 (@mochi_jin_voice; https://drive.google.com/drive/folders/1hIPDU2blUdWr_YyweaohsbYVT8Z62Qgy). The reference joins SETSUZOKU_001–005 | **CC-BY** (version not stated; taken as 4.0), credit 「松風」 as he asks |
 

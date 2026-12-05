@@ -16,15 +16,15 @@ import java.io.File
 import java.util.Locale
 
 /**
- * The 1.4.0 grace period for screen-reader users (#266, Max 2026-11-27).
+ * The 2.0.0 grace period for screen-reader users (#266, Max 2026-11-27).
  *
- * 1.4.0 removes Kitten and Kokoro (#235, #209), and everyone else moves to
+ * 2.0.0 removes Kitten and Kokoro (#235, #209), and everyone else moves to
  * Pocket at the update ([allRetirements]). A screen-reader user who speaks
  * with one of them and has no Pocket engine for that voice's language would
  * otherwise lose speech at the update. For them, and only them, the voices
  * they already use keep working until they switch, with a spoken warning
  * every 10 minutes ([GraceWarning]). Nobody can newly get Kitten or Kokoro:
- * neither is in any catalog, picker or download list. 1.4.1 removes all of
+ * neither is in any catalog, picker or download list. 2.0.1 removes all of
  * this.
  *
  * **Decision point.** Start-up, once ([updateAtStart]): after Kitten Mini's
@@ -32,10 +32,10 @@ import java.util.Locale
  * runs. It looks at which Kitten/Kokoro voices an alias, the default voice
  * or system TTS for one of the phone's languages names ([decide]; an unset
  * default is 1.3.x's Bella, [defaultVoiceAtUpdate], and a kept one is then
- * stored, since 1.4.0's unset default is Pocket's; system TTS: [systemVoices]).
+ * stored, since 2.0.0's unset default is Pocket's; system TTS: [systemVoices]).
  *
  * **Storage.** [STATE_FILE] in `filesDir`, one kept voice id per line. No
- * file: not decided yet (the first start of 1.4.0 hasn't got there). An
+ * file: not decided yet (the first start of 2.0.0 hasn't got there). An
  * empty file: decided, no grace (or it ended). A file is read synchronously
  * by the per-request paths ([isKept]: system TTS, the in-app resolver), the
  * same way they already stat engine files ([canSpeakOnDisk]).
@@ -101,7 +101,7 @@ object ScreenReaderGrace {
     /**
      * Siwis is the grace period's Kokoro voice (#272). **Ruled (Max,
      * 2026-11-27, option b): a grace-period bridge only.** She keeps speaking
-     * for screen-reader users who already have Kokoro, until 1.4.1 removes
+     * for screen-reader users who already have Kokoro, until 2.0.1 removes
      * the grace period, and is never offered as a voice to pick: no picker
      * lists a removed engine's voice ([pickableVoices]), and system TTS
      * advertises her only on a grace device ([isKept]). What already named
@@ -171,7 +171,7 @@ object ScreenReaderGrace {
      * The ISO-639-1 languages [SIWIS] reads with Kokoro's own phonemizer for
      * them (the languages Kokoro spoke in 1.3.x, plus German from its
      * partial-support tier, [LangDetector.espeakCodeFor]), minus the ones
-     * 1.4.0 hides ([HiddenLanguages]). System TTS offers her for each, so a
+     * 2.0.0 hides ([HiddenLanguages]). System TTS offers her for each, so a
      * screen reader in Italian still has a voice; any other language she
      * reads with French phonemes.
      */
@@ -237,7 +237,7 @@ object ScreenReaderGrace {
 
     /**
      * The Pocket engine that speaks [language], or null (Mandarin has none;
-     * a hidden language's, Hindi's in 1.4.0, doesn't count: nothing would
+     * a hidden language's, Hindi's in 2.0.0, doesn't count: nothing would
      * move onto it, [HiddenLanguages]).
      */
     fun pocketEngineFor(language: String): String? =
@@ -249,7 +249,7 @@ object ScreenReaderGrace {
      * The voice the default voice names for the decision: the stored one,
      * else, while Kitten is on disk, 1.3.x's built-in default (Kitten's
      * Bella: 1.3.x stored no default until the user picked a voice, so a
-     * screen-reader user who never did speaks with Bella), else null (1.4.0's
+     * screen-reader user who never did speaks with Bella), else null (2.0.0's
      * own fallback, English Pocket's Alba since #269, applies).
      */
     fun defaultVoiceAtUpdate(stored: String?, filesDir: File): String? =
@@ -325,7 +325,7 @@ object ScreenReaderGrace {
      * Whether the Pocket engine [engine] can speak on this install: its
      * default voice's files are there and it holds no voice encoder (what
      * `PocketEngine.isInstalled` asks of a download). Every 1.3.x download
-     * predates v35: it has no speaker projection (and an encoder), so 1.4.0
+     * predates v35: it has no speaker projection (and an encoder), so 2.0.0
      * can't speak with it until it is updated (#241). Such a Pocket doesn't
      * count as having Pocket, or its screen-reader user would move onto a
      * voice that says nothing.
@@ -475,7 +475,7 @@ object ScreenReaderGrace {
      * ([Start.moves]). A later start moves the same way an alias or default
      * still on another Kokoro voice whose replacement can't speak ([retiresToSpeakingVoice]):
      * a start cut short between storing and moving, or a state an earlier
-     * 1.4.0 build stored. Stores the kept voices, and the languages of the
+     * 2.0.0 build stored. Stores the kept voices, and the languages of the
      * Kokoro voices kept as Siwis ([SIWIS_LANGUAGES_FILE]).
      * While Siwis isn't cleared ([SIWIS_CLEARED]) no Kokoro voice is kept or
      * moved, and one a build with her cleared stored (an RC device's Siwis)

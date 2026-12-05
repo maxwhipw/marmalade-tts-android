@@ -27,7 +27,7 @@ object RetiredKitten {
     /** Kitten's voice ids are `<engine>:<display name>`, capitalized: `kitten-direct-v0_8:Bella`. */
     fun voiceId(name: String): String = "$ENGINE:$name"
 
-    /** Kitten's eight voices and their genders (as [KittenDirectVoiceCatalog] has them; that catalog goes in 1.4.1, this stays). */
+    /** Kitten's eight voices and their genders (as [KittenDirectVoiceCatalog] has them; that catalog goes in 2.0.1, this stays). */
     val GENDERS: Map<String, String> = mapOf(
         "Rosie" to "female",
         "Kiki" to "female",

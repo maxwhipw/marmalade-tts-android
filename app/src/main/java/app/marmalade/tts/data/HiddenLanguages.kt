@@ -50,7 +50,7 @@ object HiddenLanguages {
 
     /** ISO-639-1 codes ([UserLanguages.code]) of the hidden languages. */
     val CODES: Set<String> = setOf(
-        // Hindi: out of 1.4.0 for the time being; it waits on more consented
+        // Hindi: out of 2.0.0 for the time being; it waits on more consented
         // voices and a better model (Max, 2026-11-27).
         "hi",
         // Chinese: hidden until Max decides, pending data-curator's research

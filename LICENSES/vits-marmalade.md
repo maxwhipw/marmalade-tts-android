@@ -12,9 +12,9 @@ bundles no voice pack.
 > longer offered; the app deletes their downloads on the first start, and
 > espeak-ng left the APK. Their sections stay as the record of what 1.3.x
 > downloaded. Chinese Chaowen (sections 14–17) is the released pack, hidden
-> in 1.4.0 (#264) while consented Chinese voices are researched, and the
+> in 2.0.0 (#264) while consented Chinese voices are researched, and the
 > grapheme Ukrainian pack (sections 2 and 11) is hidden too (#307: held by
-> data-curator, no speaker has cleared the replication bar), so 1.4.0
+> data-curator, no speaker has cleared the replication bar), so 2.0.0
 > offers no voice pack, developer mode included.
 
 ## No Piper runtime code
@@ -39,7 +39,7 @@ their own permissive licences and listed below.
 
 | Layer | Contents | License |
 |---|---|---|
-| Marmalade APK | Kotlin VITS engine (`engine/vits/`), ORT bindings | MIT source; the 1.4.0 APK, like 1.3.x's, compiles in espeak-ng (for the screen-reader grace period, #266) and is GPL-3.0-or-later as a whole |
+| Marmalade APK | Kotlin VITS engine (`engine/vits/`), ORT bindings | MIT source; the 2.0.0 APK, like 1.3.x's, compiles in espeak-ng (for the screen-reader grace period, #266) and is GPL-3.0-or-later as a whole |
 | Voice pack (downloaded) | `model.onnx`, `model.onnx.json`, `MODEL_CARD`, `PROVENANCE.md` (and `pinyin-zh.txt` in the Mandarin pack) | Weights MIT (Piper checkpoints; up to 1.3.x also the custom-attribution English "Jenny (Dioco)" build); training data per pack — Apache-2.0, CC BY 4.0, CC0, or a custom attribution licence; the Mandarin pinyin dictionary CC BY-SA 4.0 as a precaution (see below) |
 
 Some of the corpora behind these packs are **CC BY 4.0, which requires
@@ -408,7 +408,7 @@ None for the packs. Voice packs contain **no GPL material**: weights are MIT,
 every training corpus is Apache-2.0, CC BY 4.0, CC0, or a custom
 attribution licence, and the Mandarin pack's pinyin dictionary is CC BY-SA
 4.0 data, all of which permit commercial use. The voice packs don't use
-espeak-ng. The 1.4.0 APK compiles it in for the screen-reader grace
+espeak-ng. The 2.0.0 APK compiles it in for the screen-reader grace
 period's Kitten and Kokoro (#266), so, like 1.3.x, it is a
-GPL-3.0-or-later combined work; 1.4.1 removes it. Marmalade's own source
+GPL-3.0-or-later combined work; 2.0.1 removes it. Marmalade's own source
 files are MIT.

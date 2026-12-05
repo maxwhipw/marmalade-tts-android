@@ -9,7 +9,7 @@ the other files in this folder). Versions are authoritative in
 
 - **Role:** Direct ONNX inference runtime used by every on-device engine
   (Pocket TTS and VITS Marmalade; Kitten, Kokoro and Kokoro German in
-  1.4.0 only for the screen-reader grace period, #266).
+  2.0.0 only for the screen-reader grace period, #266).
 - **Upstream:** https://github.com/microsoft/onnxruntime
 - **License:** MIT
 - **Notice:** Copyright (c) Microsoft Corporation.
@@ -135,7 +135,7 @@ espeak-ng is **GPL-3.0-or-later** and ships **in the APK** as
 `app/src/main/cpp/espeak-ng/CMakeLists.txt`. The MIT JNI shim
 (`app/src/main/cpp/espeak_jni.c`) `dlopen`s it at runtime and contains
 zero espeak code. Because of this component the distributed APK is a
-GPL-3.0-or-later combined work — see `../NOTICE.md`. 1.4.0 carries it
+GPL-3.0-or-later combined work — see `../NOTICE.md`. 2.0.0 carries it
 only for the screen-reader grace period (#266, Kitten and Kokoro need it);
 a later release removes it.
 

@@ -805,7 +805,7 @@ class AliasViewModelTest {
 
     // -- Aliases whose voice can't speak (#294) ---------------------------------
 
-    /** Hindi's voices are hidden in 1.4.0: an alias still on a 1.3.x Kokoro Hindi voice can't speak. */
+    /** Hindi's voices are hidden in 2.0.0: an alias still on a 1.3.x Kokoro Hindi voice can't speak. */
     private val hindi = "kokoro-direct-v1_0:hf_alpha"
     private val hiddenHindi = EmptyVoiceCheck { if (it == hindi) EmptyVoice.HiddenLanguage("hi") else null }
 

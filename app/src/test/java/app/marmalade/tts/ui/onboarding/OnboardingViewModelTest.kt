@@ -391,7 +391,7 @@ class OnboardingViewModelTest {
 
     @Test
     fun finishSelfHealsThePrimaryToTheFirstAliasThatSpeaks_neverOneThatCannot() = runTest {
-        // #294: a 1.3.x alias on a Kokoro Hindi voice (hidden in 1.4.0) can't speak, so it is never the primary.
+        // #294: a 1.3.x alias on a Kokoro Hindi voice (hidden in 2.0.0) can't speak, so it is never the primary.
         val hindi = alias("priya").copy(voiceId = "kokoro-direct-v1_0:hf_alpha", engine = "kokoro-direct-v1_0")
         val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, initialOnboarded = false)
         val vm = newViewModel(

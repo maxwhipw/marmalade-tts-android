@@ -46,7 +46,7 @@ class MainActivity : ComponentActivity() {
 
     /** Set by a tap on the first-voice notification (#235, #270): open the Engines tab on its engine (#300). */
     private val openEnginesRequest = mutableStateOf<OpenEnginesRequest?>(null)
-    /** The 1.4.0 upgrade notice was tapped (#268): AppRoot opens the upgrade intro, then clears it. */
+    /** The 2.0.0 upgrade notice was tapped (#268): AppRoot opens the upgrade intro, then clears it. */
     private val upgradeIntroRequest = mutableStateOf(false)
     /** An alias notice was tapped ("<alias> has no voice", #302B, or the fall-back one, #302C): AppRoot opens that alias (its id) in the editor, then clears it. */
     private val openAliasRequest = mutableStateOf<String?>(null)
@@ -116,7 +116,7 @@ class MainActivity : ComponentActivity() {
     /**
      * A tap on the first-voice or engine-missing notification opens the
      * Engines tab, where the user picks what to download. It never downloads
-     * by itself (#270, Max 2026-11-27). The 1.4.0 upgrade notice's tap opens
+     * by itself (#270, Max 2026-11-27). The 2.0.0 upgrade notice's tap opens
      * the upgrade flow instead ([FirstVoiceNotification.opensIntro], #268).
      */
     private fun handleFirstVoiceNotification(intent: Intent?) {

@@ -19,7 +19,7 @@ import org.junit.Test
  * — a fake detector would only pin the fake.
  *
  * Kitten's cases (an auto-detected language phonemized by espeak on its
- * English voice, accented) are back for 1.4.0's screen-reader grace period
+ * English voice, accented) are back for 2.0.0's screen-reader grace period
  * (#266, #306 L10).
  */
 class UtteranceLanguageTest {
@@ -82,7 +82,7 @@ class UtteranceLanguageTest {
 
     /**
      * #306 L10: 1.3.4 phonemized an auto Kitten alias's text in its detected
-     * language (accented, Max 2026-08-08: "better than nothing"); 1.4.0's
+     * language (accented, Max 2026-08-08: "better than nothing"); 2.0.0's
      * restored Kitten (#266) read it all with English rules.
      */
     @Test

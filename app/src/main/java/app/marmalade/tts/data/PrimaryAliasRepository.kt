@@ -215,7 +215,7 @@ class PrimaryAliasRepository internal constructor(
      * One language per alias (Max 2026-12-03 22:00), once per install: each
      * cloud alias from before it gets one. Who is primary is read first as
      * it was (a 1.3.x cloud primary for all the user's languages, an early
-     * 1.4.0 one for the languages it was switched on for). A cloud alias
+     * 2.0.0 one for the languages it was switched on for). A cloud alias
      * primary for several languages keeps the phone's (else the first) and
      * gets a copy per other language, "Nova · German", with its voice,
      * speed, effect and pause, and its fallback where that speaks the
