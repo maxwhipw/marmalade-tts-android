@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The spoken line of #327 (service/NoVoiceLine.kt): spoken, never shown,
+    to a screen reader whose text no voice on the phone reads, in the
+    language of the voice that says it. %1$s is the screen reader's name.
+    APPROVED: Max signed off the English (2026-12-04); every locale
+    translates it.
+-->
+<resources>
+    <!-- APPROVED (Max, 2026-12-04). %1$s: the screen reader's name, e.g. TalkBack. -->
+    <string name="screen_reader_no_voice_line">%1$s requested a language with no voice set up</string>
+    <!-- TalkBack's name as the voices of this language read it: a Hindi or Japanese voice spells Latin letters out one by one. -->
+    <string name="screen_reader_talkback_spoken_name">TalkBack</string>
+</resources>

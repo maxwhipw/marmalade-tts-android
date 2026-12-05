@@ -27,7 +27,8 @@ internal sealed interface Speaker {
      * Nobody on the phone may read the text: no on-device voice at all, and
      * it isn't a cloud voice's (Max 2026-12-03, #325); or an app routed to a
      * cloud alias sent text clearly in a language nobody speaks (Max
-     * 2026-12-04, #327). Quiet, with #295's "couldn't read some text".
+     * 2026-12-04, #327). Quiet, with #295's "couldn't read some text"; a
+     * screen reader hears #327's line.
      */
     data object Nobody : Speaker
 }
@@ -57,6 +58,12 @@ internal data class SpeakerChoice(
     val standsFor: VoiceAlias? = null,
     val empty: VoiceAlias? = null,
 )
+
+/**
+ * Who says #327's line ([SpeakerResolver.noVoiceLine]), and the request it
+ * speaks: [ask]'s text is the line, in [choice]'s language.
+ */
+internal class LineChoice(val choice: SpeakerChoice, val ask: SpeechAsk)
 
 /**
  * Everyday Dutch words that are no words of English, German, French, Spanish,
@@ -165,6 +172,47 @@ internal class SpeakerResolver(
         // No alias and no on-device voice at all (setup unfinished): it fails, and the engine-missing notice says so.
         val voice = advertised.firstOrNull { it.engine != CloudApiVoiceCatalog.ENGINE }?.id ?: PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID
         return SpeakerChoice(Speaker.OfVoice(voice, voice, like = null), language)
+    }
+
+    /**
+     * Who tells a screen reader that nothing in [ask]'s text, in [textLanguage],
+     * can be read here (#327, Max 2026-12-04), and in which language; null:
+     * nobody, and it stays quiet with #295's notice.
+     *
+     * The phone language's primary, on-device or cloud, in its language; else
+     * the first primary in the list, on-device before cloud, in its own (Max,
+     * decided on #327). Each only in a language [lineIn] has the line in, and
+     * only if it can speak now: an on-device voice that works and reads the
+     * line, a cloud one online or with an on-device stand-in (asked as for any
+     * request: offline it goes straight to its fallback). A cloud voice gets
+     * only the line, never the user's text.
+     *
+     * Nobody when the text's language has a voice set up that reads it (rows 3
+     * and 4 would find one): it couldn't speak this time (offline, or its
+     * voice is gone), which the line wouldn't tell right; its own notices do.
+     */
+    fun noVoiceLine(ask: SpeechAsk, textLanguage: String, lineIn: (language: String) -> String?): LineChoice? {
+        if (hasVoiceSetUp(textLanguage, ask)) return null
+        val main = primaries.ordered.filter { it.id in primaries.ids }.sortedBy(::isCloud)
+        val candidates = listOfNotNull(primaries.byLanguage[home]?.let { home to it }) +
+            main.flatMap { alias -> primaries.languagesOf(alias.id).map { it to alias } }
+        for ((language, alias) in candidates) {
+            val line = lineIn(language) ?: continue
+            if (!isCloud(alias) && !(speaks(alias) && reads(alias, line))) continue
+            val lineAsk = SpeechAsk(line, language = language)
+            val choice = asked(alias, lineAsk, language)
+            // Offline with nobody to stand in: the next one.
+            if (isCloud(alias) && offline() && choice.speaker == Speaker.OfAlias(alias)) continue
+            return LineChoice(choice, lineAsk)
+        }
+        return null
+    }
+
+    /** Whether the user has a voice for [language] that reads [ask]'s letters: rows 3 and 4 would find one. */
+    private fun hasVoiceSetUp(language: String, ask: SpeechAsk): Boolean {
+        if (!isWrittenIn(language, ask.text)) return false
+        val primary = primaries.byLanguage[language] ?: return installedVoice(language, ask, like = null, prefer = emptyList()) != null
+        return mayRead(primary, ask.text)
     }
 
     /** Row 1: [own], the calling app's alias, or who takes over from it. */

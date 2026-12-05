@@ -873,7 +873,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     ever). Order in `decide`: the intro, "has no voice", this, then "is
     speaking for", which a request nobody could read never posts or uses up.
     Never for partly skipped, blank, emoji-only or punctuation-only text, nor
-    in-app speech. The language is the text's (`lang/UnreadLanguage.kt`, null
+    in-app speech. A screen reader also hears #327's no-voice line (under "Who
+    speaks"); the notice posts as for anyone. The language is the text's (`lang/UnreadLanguage.kt`, null
     unless the text settles it; not `LangDetector.script`, which answers "hi"
     for Marathi), never the request's. `unreadAbout`: no voice in this
     flavour's `EngineCatalog.visibleTo` (hidden languages included) →
@@ -3444,6 +3445,30 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   process's death): a request carrying one is an echo even once that alias
   is no longer a primary (review M1). A different voice picked by name stays deliberate, a cloud
   one too if we never named it.
+- **The no-voice line** (#327, Max 2026-12-04; `service/NoVoiceLine.kt`,
+  `SpeakerResolver.noVoiceLine`). A screen reader that is on (its package among
+  the enabled spoken-feedback accessibility services; `screenReaderLabelOf`,
+  which tests replace) whose request ends in `Speaker.Nobody` with letters, or
+  whose voice's `PreparedText` is blank with `unread` set, hears
+  `screen_reader_no_voice_line` ("%1$s requested a language with no voice set
+  up", %1$s its accessibility service's label, "TalkBack", not the app's
+  "Android Accessibility Suite"; TalkBack's name comes from
+  `screen_reader_talkback_spoken_name`, katakana/Devanagari where a Japanese or
+  Hindi voice would spell Latin out). Who: the phone language's primary,
+  on-device or cloud, in its language; else the first primary, on-device
+  before cloud, in its own (Max, decided on #327); each only in a language of
+  `NoVoiceLine.APP_LOCALES` (the 8 app locales) and only if it can speak now
+  (a cloud one offline needs an on-device stand-in, else the next). None when
+  the text's language has a voice set up that reads it (`hasVoiceSetUp`: an
+  offline cloud primary, or one with no voice, that couldn't speak this time).
+  `SynthParams.noVoiceLine` builds its parameters (speed, effect, pause and the
+  cloud stand-in, as `paramsOf` does for any request) with `text` = the line;
+  `MarmaladeTtsService.speak(isLine = true)` speaks it with no notices of its
+  own (the request's #295 notice still posts, rate limit as ever) through
+  `NeverAnError`: a failure ends start + done, never `error()`. A cloud voice
+  gets only the line. Partly readable text, letterless text and every other
+  caller are unchanged. Logs: `speaker: no-voice line for TalkBack (text=hi) →
+  en alias=… voice=… speed=…`, or `→ nobody can say it`.
 - A cloud alias's failure: `SynthParams.ifCloudFails` (asked only then) speaks
   the whole utterance, only while no audio was delivered. `service/StartAtFirstAudio`
   holds `callback.start()` back until the first audio, so the fallback can

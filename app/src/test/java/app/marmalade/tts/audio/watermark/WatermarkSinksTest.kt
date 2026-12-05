@@ -10,7 +10,8 @@ import org.junit.Test
  * app at exactly two places: the Narrator's AudioTrack (AudioTrackOutput's
  * writer, whose stage marks it) and system TTS's `callback.audioAvailable`
  * (MarmaladeTtsService.streamPcm, called only with marked audio; for a cloud
- * alias through StartAtFirstAudio, a wrapper that adds no audio). A new
+ * alias through StartAtFirstAudio, and #327's line through NeverAnError,
+ * wrappers that add no audio). A new
  * AudioTrack or audioAvailable call elsewhere would skip the mark: this test
  * fails until it is routed through a [WatermarkStage] and listed here.
  */
@@ -31,8 +32,12 @@ class WatermarkSinksTest {
             filesUsing(Regex("""AudioTrack\.Builder\(|AudioTrack\(""")),
         )
         assertEquals(
-            // StartAtFirstAudio only passes on what streamPcm hands it (#319).
-            listOf("app/marmalade/tts/service/MarmaladeTtsService.kt", "app/marmalade/tts/service/StartAtFirstAudio.kt"),
+            // StartAtFirstAudio (#319) and NeverAnError (#327) only pass on what streamPcm hands them.
+            listOf(
+                "app/marmalade/tts/service/MarmaladeTtsService.kt",
+                "app/marmalade/tts/service/NeverAnError.kt",
+                "app/marmalade/tts/service/StartAtFirstAudio.kt",
+            ),
             filesUsing(Regex("""\.audioAvailable\(""")),
         )
     }

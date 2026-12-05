@@ -571,6 +571,90 @@ class SpeakerResolverTest {
         assertEquals("en", rig.said(ask("a".repeat(3000))))
     }
 
+    // -- #327: the line a screen reader hears when nothing reads its text -------------
+
+    private val hindi = "यह फ़ाइल तैयार है और हम सब आज शाम को पार्क में जा रहे हैं"
+
+    /** The line as [SpeakerResolver.noVoiceLine] gets it: ours in English, French and Japanese only. */
+    private val lines = mapOf("en" to "line in English", "fr" to "ligne en français", "ja" to "日本語の行")
+
+    private fun Rig.line(ask: SpeechAsk, textLanguage: String = resolver.choose(ask).language) =
+        resolver.noVoiceLine(ask, textLanguage) { lines[it] }
+
+    /** Max 2026-12-04: "The voice for the phone's language (its primary there, offline or cloud) speaks a short line instead." */
+    @Test
+    fun `327 - Hindi text with no Hindi voice - the phone language's primary says the line in its language`() {
+        val rig = rig(en, de)
+        val line = rig.line(ask(hindi))!!
+        assertEquals("en", who(line.choice))
+        assertEquals("en", line.choice.language)
+        assertEquals("line in English", line.ask.text)
+        // Russian and Japanese letters nobody reads: the same.
+        assertEquals("en", who(rig.line(ask(russian))!!.choice))
+        assertEquals("en", who(rig.line(ask(japanese))!!.choice))
+    }
+
+    /** A cloud primary of the phone's language gets only the line; offline, its fallback says it. */
+    @Test
+    fun `327 - a cloud primary of the phone's language says only the line, offline its fallback`() {
+        val withFallback = cloud.copy(fallbackAliasId = en.id)
+        val pointers = mapOf("en" to withFallback)
+        val line = rig(withFallback, en, pointers = pointers).line(ask(hindi))!!
+        assertEquals("cloud", who(line.choice))
+        assertEquals("line in English", line.ask.text)
+        val offline = rig(withFallback, en, pointers = pointers, offline = true).line(ask(hindi))!!
+        assertEquals("en", who(offline.choice))
+        assertEquals("line in English", offline.ask.text)
+    }
+
+    /**
+     * Max (2026-12-04, decided on #327): the phone's language has no voice:
+     * the first primary, on-device before cloud, says it in its own language,
+     * where we have the line in it; quiet only when no voice can.
+     */
+    @Test
+    fun `327 - no primary for the phone's language - the first primary, on-device first, in its own language`() {
+        // A German phone (no German line), English and French primaries: English is first in the list.
+        assertEquals("line in English", rig(en, fr, home = "de").line(ask(hindi))!!.ask.text)
+        assertEquals("ligne en français", rig(fr, en, home = "de").line(ask(hindi))!!.ask.text)
+        // On-device before cloud.
+        val cloudEn = cloud.withLanguage("en")
+        val cloudFirst = rig(cloudEn, fr, pointers = mapOf("en" to cloudEn), home = "de").line(ask(hindi))!!
+        assertEquals(listOf("fr", "ligne en français"), listOf(who(cloudFirst.choice), cloudFirst.ask.text))
+        // Only a cloud one: it says it.
+        assertEquals("cloud", who(rig(cloudEn, pointers = mapOf("en" to cloudEn), home = "de").line(ask(hindi))!!.choice))
+        // The phone language's primary first, though it has no line: the next primary that has one.
+        assertEquals("line in English", rig(de, en, home = "de").line(ask(hindi))!!.ask.text)
+    }
+
+    @Test
+    fun `327 - quiet when no voice can say it`() {
+        // Only German and Dutch voices: we have the line in neither.
+        assertNull(rig(de, nl, home = "de").line(ask(hindi)))
+        // A cloud voice offline with nobody to stand in.
+        assertNull(rig(cloud, pointers = mapOf("en" to cloud), offline = true).line(ask(hindi)))
+        // An on-device primary with no voice.
+        assertNull(rig(en, silent = setOf(en)).line(ask(hindi)))
+    }
+
+    /** The text's language has a voice set up that couldn't speak now (offline, no voice): no line, which wouldn't tell it right. */
+    @Test
+    fun `327 - no line when the text's language has a voice set up`() {
+        val cloudHi = cloud.withLanguage("hi")
+        assertNull(rig(en, cloudHi, pointers = mapOf("hi" to cloudHi), offline = true).line(ask(hindi), "hi"))
+        val hindiAlias = alias("hi", PocketLanguages.HINDI.defaultVoiceId)
+        assertNull(rig(en, hindiAlias, pointers = mapOf("hi" to hindiAlias), silent = setOf(hindiAlias)).line(ask(hindi), "hi"))
+    }
+
+    /** Max 2026-12-04: an app routed to a cloud alias, clearly German text nobody speaks: a screen reader hears the line. */
+    @Test
+    fun `327 - a routed cloud alias's text nobody speaks gets the line from the phone language's primary`() {
+        val rig = rig(en, cloud)
+        val ask = ask(german, app = cloud)
+        assertEquals(Speaker.Nobody, rig.choose(ask).speaker)
+        assertEquals("en", who(rig.line(ask)!!.choice))
+    }
+
     // -- Helpers -------------------------------------------------------------------
 
     private class Rig(val resolver: SpeakerResolver) {

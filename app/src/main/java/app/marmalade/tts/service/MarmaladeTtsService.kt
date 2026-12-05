@@ -197,6 +197,9 @@ class MarmaladeTtsService : TextToSpeechService() {
     /** The last step of every on-device synthesis (#163): see [markedInOrder]. */
     @Inject lateinit var watermark: Watermark
 
+    /** The name of the screen reader of a package when it is one that is on, else null (#327; tests replace it). */
+    internal var screenReaderLabelOf: (callerPackage: String) -> String? = { NoVoiceLine.screenReaderLabel(this, it) }
+
     // Bound to the service lifecycle (cancelled in onDestroy). Used for the
     // background model warm-up kicked off from onLoadLanguage. Dispatchers.IO
     // because ensureModelLoaded() reads ~44 MB off disk before handing to JNI.
@@ -673,13 +676,52 @@ class MarmaladeTtsService : TextToSpeechService() {
         val params = resolveSpeaker(request)
         if (params.nobody) {
             // Nobody may read it (#325): quiet and no error, as for text no
-            // voice reads (#295), with its notice when the text has letters.
+            // voice reads (#295), with its notice when the text has letters;
+            // a screen reader hears #327's line instead of the quiet.
             Log.i(TAG, "onSynthesizeText: nobody on the phone may read it chars=${rawText.length}")
-            clientCallback.start(NOBODY_SAMPLE_RATE, AudioFormat.ENCODING_PCM_16BIT, 1)
-            clientCallback.done()
-            if (rawText.any(Char::isLetter)) speechNotices(null, voiceInstalled = true, fellBack = null, unread = rawText)
+            val letters = rawText.any(Char::isLetter)
+            if (!letters || !sayNoVoiceLine(request, params, clientCallback)) {
+                clientCallback.start(NOBODY_SAMPLE_RATE, AudioFormat.ENCODING_PCM_16BIT, 1)
+                clientCallback.done()
+            }
+            if (letters) speechNotices(null, voiceInstalled = true, fellBack = null, unread = rawText)
             return
         }
+        speak(request, rawText, params, clientCallback)
+    }
+
+    /**
+     * #327 (Max 2026-12-04): a screen reader that is on, whose text nothing
+     * here reads, hears "TalkBack requested a language with no voice set up"
+     * from [SpeakerResolver.noVoiceLine]'s voice, instead of silence. Never
+     * an error: a failure ends as a quiet success ([NeverAnError]). False
+     * when the caller is no screen reader that is on, or nobody can say it;
+     * then nothing was sent to [clientCallback].
+     */
+    private fun sayNoVoiceLine(request: SynthesisRequest, params: SynthParams, clientCallback: SynthesisCallback): Boolean {
+        val caller = resolveCallerPackage(request) ?: return false
+        val label = screenReaderLabelOf(caller) ?: return false
+        val line = params.noVoiceLine(caller, label)
+        if (line == null) {
+            Log.i(TAG, "speaker: no-voice line for $label → nobody can say it")
+            return false
+        }
+        speak(request, line.text!!, line, NeverAnError(clientCallback), isLine = true)
+        return true
+    }
+
+    /**
+     * [rawText] spoken by [params]'s voice: the request's text, or #327's line
+     * ([isLine]: its notices are the request's, posted by the caller, and the
+     * line has no line of its own).
+     */
+    private fun speak(
+        request: SynthesisRequest,
+        rawText: String,
+        params: SynthParams,
+        clientCallback: SynthesisCallback,
+        isLine: Boolean = false,
+    ) {
         val voiceId = params.voiceId
         val engineName = engineNameFor(voiceId)
         val activeSampleRate = sampleRateFor(voiceId, engineName)
@@ -697,12 +739,15 @@ class MarmaladeTtsService : TextToSpeechService() {
         // nothing it can read didn't speak for anyone (#295).
         val voiceInstalled = anyVoiceInstalled(voiceId)
         val prepared = if (voiceInstalled) textFor(rawText, engineName, voiceId, params.phonemizationLanguage) else PreparedText("")
+        // Nothing here reads the text: a screen reader hears #327's line.
+        val sayLine = !isLine && prepared.text.isBlank() && prepared.unread != null && sayNoVoiceLine(request, params, clientCallback)
         // A speech attempt (#302): the upgrade notice comes back while its
         // intro is due; an alias with no voice gets its own notice, which
         // replaces engine-missing for this request, and one the primary
         // spoke for gets the silent one.
-        speechNotices(params.emptyAlias, voiceInstalled, params.fellBack.takeIf { prepared.text.isNotBlank() }, prepared.unread)
-        val engineMissingMayPost = SpeechNotices.engineMissingMayPost(params.emptyAlias, voiceInstalled)
+        if (!isLine) speechNotices(params.emptyAlias, voiceInstalled, params.fellBack.takeIf { prepared.text.isNotBlank() }, prepared.unread)
+        if (sayLine) return
+        val engineMissingMayPost = !isLine && SpeechNotices.engineMissingMayPost(params.emptyAlias, voiceInstalled)
         if (!voiceInstalled) {
             // No voice yet (the APK carries none, #112): the framework's code
             // for "voice data not downloaded", without a start(). error() only
@@ -710,7 +755,7 @@ class MarmaladeTtsService : TextToSpeechService() {
             // and FileSynthesisCallback dispatch onError from done(), and the
             // framework calls done() for us only after a start()).
             Log.i(TAG, "onSynthesizeText: no voice installed")
-            engineMissing(request.language)
+            if (!isLine) engineMissing(request.language)
             callback.error(TextToSpeech.ERROR_NOT_INSTALLED_YET)
             callback.done()
             return
@@ -813,7 +858,7 @@ class MarmaladeTtsService : TextToSpeechService() {
                 val (prepared, speaker) = instead
                 // Not one that was stopped, or read nothing, before a sound.
                 val spoke = audioDelivered && !NetworkState.looksOffline(this, e)
-                speechNotices(null, voiceInstalled, speaker.fellBack.takeIf { spoke }, prepared.unread)
+                if (!isLine) speechNotices(null, voiceInstalled, speaker.fellBack.takeIf { spoke }, prepared.unread)
                 return
             }
             Log.e(TAG, "Synthesis failed", e)
@@ -1101,8 +1146,16 @@ class MarmaladeTtsService : TextToSpeechService() {
         val emptyAlias: VoiceAlias? = null,
         /** A stand-in speaks for an alias with no voice ([SpeakerChoice.standsFor]): the silent notice names both (#302C). */
         val fellBack: SpeechNotices.FellBack? = null,
-        /** [Speaker.Nobody]: nobody on the phone may read the text; the other fields are unused. */
+        /** [Speaker.Nobody]: nobody on the phone may read the text; the other fields are unused but [noVoiceLine]. */
         val nobody: Boolean = false,
+        /** What this voice says instead of the request's text: #327's line. */
+        val text: String? = null,
+        /**
+         * #327's line for the screen reader of package `caller` named `label`,
+         * asked only when nothing here reads the text: its voice's parameters,
+         * with [text]; null: nobody can say it ([SpeakerResolver.noVoiceLine]).
+         */
+        val noVoiceLine: (caller: String, label: String) -> SynthParams? = { _, _ -> null },
     )
 
     /**
@@ -1126,14 +1179,30 @@ class MarmaladeTtsService : TextToSpeechService() {
             country = request.country,
         )
         val choice = resolver.choose(ask)
+        // #327's line, asked only when nothing here reads the text, by a screen reader.
+        val noVoiceLine = { caller: String, label: String ->
+            resolver.noVoiceLine(ask, choice.language) { language -> NoVoiceLine.text(this@MarmaladeTtsService, language, caller, label) }
+                ?.let { said ->
+                    val params = runBlocking { paramsOf(said.choice, said.ask, resolver, request) }
+                    // The line is ours, never the user's text; its language and voice only.
+                    Log.i(TAG, "speaker: no-voice line for $label (text=${choice.language}) → ${said.choice.language} alias=${(said.choice.speaker as? Speaker.OfAlias)?.alias?.id} voice=${params.voiceId} speed=${params.speed}")
+                    params.copy(text = said.ask.text)
+                }
+        }
         if (choice.speaker == Speaker.Nobody) {
             Log.d(TAG, "speaker: lang=${request.language} text=${choice.language} requested=${request.voiceName} → nobody")
-            return@runBlocking SynthParams(voiceId = "", speed = 1f, effectBlocks = emptyList(), nobody = true)
+            return@runBlocking SynthParams(voiceId = "", speed = 1f, effectBlocks = emptyList(), nobody = true, noVoiceLine = noVoiceLine)
         }
+        val params = paramsOf(choice, ask, resolver, request)
+        Log.d(TAG, "speaker: lang=${request.language} text=${choice.language} requested=${request.voiceName} → alias=${(choice.speaker as? Speaker.OfAlias)?.alias?.id} voice=${params.voiceId} speed=${params.speed}")
+        params.copy(noVoiceLine = noVoiceLine)
+    }
+
+    /** [choice]'s synthesis parameters for [ask], with its stand-in for a failing cloud voice. */
+    private suspend fun paramsOf(choice: SpeakerChoice, ask: SpeechAsk, resolver: SpeakerResolver, request: SynthesisRequest): SynthParams {
         val params = paramsFor(choice.speaker, choice.language, request)
         val alias = (choice.speaker as? Speaker.OfAlias)?.alias
-        Log.d(TAG, "speaker: lang=${request.language} text=${choice.language} requested=${request.voiceName} → alias=${alias?.id} voice=${params.voiceId} speed=${params.speed}")
-        params.copy(
+        return params.copy(
             emptyAlias = choice.empty,
             fellBack = choice.standsFor?.let { SpeechNotices.FellBack(it, nameOf(choice.speaker)) },
             cloudAlias = alias?.takeIf(PrimaryAliases::isCloud),

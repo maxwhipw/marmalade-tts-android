@@ -252,7 +252,8 @@ pack is held back too (#307).
 - **An app with its own alias keeps it, except for text clearly in another
   language** (#319). A longer text in a language the alias doesn't speak goes to
   that language's primary or an installed voice of it; short or unclear
-  text stays, and so does everything when nothing speaks the language. Text of
+  text stays, and so does everything when nothing speaks the language, unless
+  the alias is a cloud one (#327, above). Text of
   an app with an on-device alias never goes to a cloud alias this way: your
   first on-device alias of the language reads it, or an installed voice.
 - **A cloud voice is never a fallback** (#317, #325). Other apps' text goes to
@@ -263,6 +264,20 @@ pack is held back too (#307).
   go to a cloud voice: they stay quiet, with the "couldn't read some text"
   notification. The same goes for the reader and shared text, which a cloud
   primary no longer reads in a language you have no voice for.
+- **A screen reader asking for a language with no voice hears a short line**
+  (#327). When nothing in a screen reader's text can be read here (a language
+  no voice speaks, or letters no voice reads), the voice of the phone's
+  language says "TalkBack requested a language with no voice set up" (the
+  screen reader's own name, in that voice's language) instead of staying
+  silent. With no voice for the phone's language, your first primary says it
+  in its own language, on-device before cloud. A cloud voice is sent only that
+  line, never your text. The screen reader still gets no error, and the
+  "couldn't read some text" notification shows as before. Other apps are
+  unchanged.
+- **An app routed to a cloud alias no longer has it read a language no voice
+  speaks** (#327). Text clearly in such a language stays quiet, with the
+  "couldn't read some text" notification (a screen reader hears the line
+  above). An app routed to an on-device alias is unchanged.
 - **A cloud alias's language counts as supported** (#328). An app that asks
   whether a language is available, or sets it, is told yes for a language a
   cloud alias is primary for, such as a cloud alias set to Hindi.

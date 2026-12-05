@@ -3510,6 +3510,116 @@ class MarmaladeTtsServiceTest {
         assertEquals(TextToSpeech.LANG_NOT_SUPPORTED, service.onIsLanguageAvailable("hin", "IND", ""))
     }
 
+    // -- #327: a screen reader whose text nothing reads hears a line ------------------
+
+    private val talkBack = NoVoiceLine.TALKBACK
+    /** The line as the engine gets it: the English rules end the sentence with a period. */
+    private val line = "TalkBack requested a language with no voice set up."
+
+    /** A request from [caller], a screen reader that is on unless [screenReader] is false. */
+    private fun fromScreenReader(text: String, caller: String = talkBack, screenReader: Boolean = true): SynthesisRequest {
+        val ctx: Context = ApplicationProvider.getApplicationContext()
+        org.robolectric.Shadows.shadowOf(ctx.packageManager).setNameForUid(CALLER_UID, caller)
+        service.screenReaderLabelOf = { if (screenReader && it == caller) "TalkBack" else null }
+        return SynthesisRequest(text, Bundle()).also { req ->
+            SynthesisRequest::class.java.getDeclaredField("mCallerUid").apply { isAccessible = true }.setInt(req, CALLER_UID)
+        }
+    }
+
+    private fun assertSpokeWithoutError(callback: FakeSynthesisCallback) {
+        assertTrue(callback.events.first() is FakeSynthesisCallback.Event.Start)
+        assertEquals(FakeSynthesisCallback.Event.Done, callback.events.last())
+        assertTrue(callback.events.none { it is FakeSynthesisCallback.Event.Error })
+        assertTrue(audioBytes(callback) > 0)
+    }
+
+    /** Max 2026-12-04: TalkBack asks for Hindi, nobody here reads it: the English primary says the line; the notice stays. */
+    @Test
+    fun noVoiceLine_talkBackAsksForHindi_theEnglishPrimarySaysTheLine_andTheNoticeStays() {
+        installPocketPrimary()
+        fakeEngine.nextPcm = ShortArray(1024) { 1 }
+        val callback = speak(fromScreenReader(devanagari))
+        assertSpokeWithoutError(callback)
+        assertEquals(line, fakeEngine.calls.single().first)
+        assertEquals(listOf(unreadTitle), shade())
+        // With the primary's own speed (Pocket applies it after the engine call, so the params say it).
+        assertEquals(1.5f, resolve(fromScreenReader(devanagari)).noVoiceLine(talkBack, "TalkBack")!!.speed)
+    }
+
+    /** Any other caller: quiet, as before #327. */
+    @Test
+    fun noVoiceLine_notAScreenReader_staysQuiet() {
+        installPocketPrimary()
+        fakeEngine.nextPcm = ShortArray(1024) { 1 }
+        assertSilentSuccess(speak(fromScreenReader(devanagari, screenReader = false)))
+        assertSilentSuccess(speak(fromScreenReader(devanagari, caller = CALLER, screenReader = false)))
+        assertTrue(fakeEngine.calls.isEmpty())
+        assertEquals(listOf(unreadTitle), shade())
+    }
+
+    /** Partly readable text is read without the rest, as before; text with no letters stays quiet. */
+    @Test
+    fun noVoiceLine_partlyReadableOrLetterlessText_isUnchanged() {
+        installPocketPrimary()
+        fakeEngine.nextPcm = ShortArray(1024) { 1 }
+        speak(fromScreenReader("Play 東京 for me."))
+        assertEquals("Play for me.", fakeEngine.calls.single().first)
+        for (text in listOf("…", "😭")) assertSilentSuccess(speak(fromScreenReader(text)))
+        assertEquals(1, fakeEngine.calls.size)
+        assertEquals(emptyList<String>(), shade())
+    }
+
+    /** A cloud primary of the phone's language: the provider gets only the line, never the text; failing, its fallback says it. */
+    @Test
+    fun noVoiceLine_aCloudPrimarySaysOnlyTheLine_andFailingItsFallbackDoes() {
+        val cloud = installCloudPrimaryWithPocketFallback()
+        cloud.nextPcm = ShortArray(1024) { 1 }
+        assertSpokeWithoutError(speak(fromScreenReader(devanagari)))
+        assertEquals(listOf(line), cloud.texts)
+
+        cloud.synthesizeException = java.io.IOException("offline")
+        fakeEngine.nextPcm = ShortArray(1024) { 1 }
+        assertSpokeWithoutError(speak(fromScreenReader(devanagari)))
+        assertEquals(line, fakeEngine.calls.single().first)
+        assertEquals(listOf(line, line), cloud.texts)
+    }
+
+    /** The line's voice failing with nobody to stand in: still no error to the screen reader. */
+    @Test
+    fun noVoiceLine_aFailingLineIsAQuietSuccess() {
+        installPocketPrimary()
+        fakeEngine.synthesizeException = IllegalStateException("broken")
+        val callback = speak(fromScreenReader(devanagari))
+        assertTrue(callback.events.first() is FakeSynthesisCallback.Event.Start)
+        assertEquals(FakeSynthesisCallback.Event.Done, callback.events.last())
+        assertTrue(callback.events.none { it is FakeSynthesisCallback.Event.Error })
+    }
+
+    /**
+     * Max 2026-12-04: an app routed to a cloud alias sends clearly German
+     * text, no voice here speaks German: the cloud alias never reads it. A
+     * screen reader hears the line from the phone language's primary; any
+     * other app is quiet with the notice.
+     */
+    @Test
+    fun noVoiceLine_aRoutedCloudAliasNeverReadsALanguageNobodySpeaks() {
+        val cloud = installCloudVoices("bf_alice")
+        installRoutes(alias("sky", cloudAlice.id), primary = alias("narrator", kathleen))
+        cloud.nextPcm = ShortArray(1024) { 1 }
+        fakeEngine.nextPcm = ShortArray(1024) { 1 }
+        val german = "das Wetter ist heute sehr schön und wir gehen mit den Kindern in den großen Park"
+        assertSilentSuccess(speak(fromCaller(german)))
+        assertEquals(0, cloud.calls)
+        assertEquals(listOf(unreadTitle), shade())
+
+        assertSpokeWithoutError(speak(fromScreenReader(german, caller = CALLER)))
+        assertEquals(0, cloud.calls)
+        assertEquals(line, fakeEngine.calls.single().first)
+        // English is still the cloud alias's.
+        speak(fromCaller("hello there, the weather is nice today and we are going out"))
+        assertEquals(1, cloud.calls)
+    }
+
     /** #302C's stand-in that could read nothing spoke for nobody: no "is speaking for", and its six hours aren't used up. */
     @Test
     fun unreadText_aStandInThatReadsNothingIsntSpeakingForAnyone() {
@@ -3939,6 +4049,9 @@ internal class FakeCloudEngine : TtsEngine {
     /** How often the provider was asked. */
     var calls = 0
 
+    /** What the provider was sent, one text per call. */
+    val texts = mutableListOf<String>()
+
     /** Runs when the provider is asked. */
     var whenAsked: () -> Unit = {}
 
@@ -3965,6 +4078,7 @@ internal class FakeCloudEngine : TtsEngine {
         sentencePauseMs: Int,
     ): SynthAudio {
         calls++
+        texts += text
         whenAsked()
         synthesizeException?.let { throw it }
         return SynthAudio(pcm = nextPcm ?: error("not used"), sampleRate = sampleRate)
