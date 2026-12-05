@@ -30,15 +30,21 @@ object AppUpgrade {
     const val UPGRADED_FILE = "upgraded-from-older"
 
     /**
-     * Present from an upgrade from before 1.4.0 until the upgrade's setup
+     * Present from an upgrade from 1.3.x or earlier until the upgrade's setup
      * reaches "Update completed" (#268; #290: with the new engine installed):
      * the app opens on the upgrade intro while it is there ([introPending],
      * [clearIntro]).
      */
     const val INTRO_PENDING_FILE = "upgrade-intro-pending"
 
-    /** 1.4.0's versionCode without the ABI digit: an older version came before the voice change (#268). */
-    const val VERSION_1_4_0 = 10_040_000L
+    /**
+     * The lowest versionCode after 1.3.x (#268, #333): an install that last ran
+     * a version below it came from 1.3.x or earlier, before the voice change,
+     * and gets the upgrade intro. 2.0.0 is 20_000_000, but its internal test
+     * builds, named 1.4.0 before Max renamed the release (#333), ran at
+     * 10_040_000: they are past the voice change and get no second intro.
+     */
+    const val FIRST_AFTER_1_3_X = 10_040_000L
 
     /**
      * Record that [currentVersion] runs, at process start before anything
@@ -47,7 +53,7 @@ object AppUpgrade {
      *
      * A version file that exists but doesn't read as a number counts as no
      * upgrade (#312 L8): only this file says which version ran, and guessing
-     * "older" would re-run the 1.4.0 intro and notice. It is written to a
+     * "older" would re-run the 2.0.0 intro and notice. It is written to a
      * temporary file and renamed into place, so a power cut can't leave a
      * truncated version ("1004") that reads as older.
      */
@@ -67,13 +73,13 @@ object AppUpgrade {
         if (upgraded) runCatching {
             File(filesDir, NOTICE_PENDING_FILE).createNewFile()
             File(filesDir, UPGRADED_FILE).createNewFile()
-            // No version file means 1.3.x or older, which is before 1.4.0 too.
-            if ((previous ?: 0L) < VERSION_1_4_0) File(filesDir, INTRO_PENDING_FILE).createNewFile()
+            // No version file means 1.3.x or older too.
+            if ((previous ?: 0L) < FIRST_AFTER_1_3_X) File(filesDir, INTRO_PENDING_FILE).createNewFile()
         }
         return upgraded
     }
 
-    /** Whether the upgrade intro is still due: an upgrade from before 1.4.0 whose setup hasn't reached "Update completed" (#268, #290). */
+    /** Whether the upgrade intro is still due: an upgrade from 1.3.x or earlier whose setup hasn't reached "Update completed" (#268, #290). */
     fun introPending(filesDir: File): Boolean = File(filesDir, INTRO_PENDING_FILE).exists()
 
     /** The upgrade's setup reached "Update completed" (#290): the intro no longer opens by itself. */
