@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="auto_update_section">Atualizações</string>
+    <string name="auto_update_label">Atualizações automáticas</string>
     <string name="auto_update_title">Atualizar os motores de voz automaticamente no Wi-Fi</string>
 </resources>

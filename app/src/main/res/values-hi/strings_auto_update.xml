@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="auto_update_section">अपडेट</string>
+    <string name="auto_update_label">अपने-आप अपडेट</string>
     <string name="auto_update_title">वाई-फ़ाई पर वॉइस इंजन अपने-आप अपडेट करें</string>
 </resources>

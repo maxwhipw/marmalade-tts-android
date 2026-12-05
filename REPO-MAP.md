@@ -1768,7 +1768,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     most +24 dB. **The target is `TARGET_LUFS` in `gains.py`** (or
     `run.sh --target`; the Kotlin header names the level it was solved at);
     a new level needs only `run.sh --steps gains` (`gains.py solve` on the
-    heavy-work box, then `gains.py table` on the hub; README there). Today
+    heavy-work box, then `gains.py table` on the hub; README there), then
+    the previews' `render.py level` (#330). Today
     −15, a placeholder: Max picks the level by ear on his 8a against YouTube
     (#285: test APKs at −14/−15/−16/−17). The earlier rule (#233, −14 aimed
     at the render *before* the limiter, Max's by-ear pick over −16) left the
@@ -3536,12 +3537,18 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   tab's cards run primary first, then aliases routing an app, then the rest,
   creation order inside each group (`aliasCardOrder` in `AliasScreen.kt`; it
   compares alias ids, #296).
-  Every card carries a language chip; a primary's chip has a ★ in toast
-  colours (`LanguageChip`; Max picked it 2026-12-03 22:05, replacing the
-  PRIMARY pill, whose code is gone). TalkBack reads "German, Primary for
-  German" (`clearAndSetSemantics`), never "star". A cloud alias's editor has
+  Every card carries a plain language chip (`LanguageChip`). A primary's one
+  star is the routing strip's all-apps tile (`AllAppsIcon`), after any routed
+  apps' icons (three at most on a primary, `stripIconCount`), so it shows in
+  every state, a primary whose voice is gone included (`showsRoutingStrip`;
+  not tappable then without routes, #294) (#337, Max 2026-12-05: two stars
+  on one card was too much; the 12-03 ★ in the chip, which had replaced the
+  PRIMARY pill, is gone). TalkBack hears "Primary for German, Routed apps: …"
+  on the strip (`routingStripSpoken`, `RoutingStripSpokenTest`), never "star". A cloud alias's editor has
   a Language row (the engines' languages, `AliasViewModel.cloudLanguages`),
-  one "Primary for <language>" switch, a fallback picker of that language's
+  one "Primary for <language>" toggle (a rounded star since #324, Max's
+  pick 2026-12-05: `PrimaryStar`, a checkbox-role toggle with the locked
+  hint as its click label; "the switch" below), a fallback picker of that language's
   on-device aliases (plus a stored fallback of another language, shown as it
   is used), and "Copy for another language", which opens an unsaved copy
   (`copyForLanguage`; with unsaved edits it asks "Discard changes?" first).
@@ -4511,7 +4518,18 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   rendered), no marker warm-up, and `TrackWriter` now makes a track's
   watermark stage only at its first marked session, so a sample (or a cloud
   read) never loads the 30 MB generator. Logcat: `Narrator: sample
-  session=… <asset> <n>ms decoded in <m>ms`. The set is
+  session=… <asset> <n>ms decoded in <m>ms`. **A clip plays at its voice's
+  live level** (#330, `audio/VoiceSampleLevel.kt`): the decoder applies the
+  manifest's `gainDb` for the clip, then `PocketLimiter`, the live output
+  stage (logcat `VoiceSampleDecoder: sample <asset> gain=…dB`). The #204 set
+  was rendered before #228's gains, at the cloned recording's own level
+  (−18 to −29.5 LUFS against live speech's −15), and later clips at older
+  gain tables, so each clip carries its own gain rather than the voice's
+  live one. `render.py level` solves it (clips untouched: a re-encode would
+  be a second lossy generation each time the target moves) through
+  `pocketpcm.py` to `PocketVoiceGainData.TARGET_LUFS`; `encode` runs it at
+  the end. `VoiceSamplesTest` fails when the target moves or a clip has no
+  gain, and `VoiceSampleLevelTest` pins the Kotlin chain to the port. The set is
   `VoiceSampleSet.voices` (every engine neither developer-only nor
   F-Droid-only, released packs only, no Pocket voice without an APK latent,
   i.e. none `scripts/voice-library/config.json` withholds, minus `EXCLUDED`

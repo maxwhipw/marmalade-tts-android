@@ -118,8 +118,8 @@ data class EngineArchive(
  * @property licenseNotice     Path inside the APK to the long-form notice
  *                             shown on the license expand panel.
  * @property licenseSummaryRes String resource for the one-liner shown on the
- *                             install card, e.g. "… No GPL
- *                             components."
+ *                             install card, e.g. "… voices CC0 /
+ *                             CC-BY-4.0."
  * @property taglineRes        String resource for the short one-line pitch
  *                             shown on the engine card.
  * @property languageCodes     BCP-47 codes this engine can speak. One: the

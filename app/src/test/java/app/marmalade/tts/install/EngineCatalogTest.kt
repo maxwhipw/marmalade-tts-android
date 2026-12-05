@@ -20,7 +20,7 @@ import org.robolectric.annotation.Config
  * The actual sha256 verification happens at install time against the
  * single archive bytes — this test only confirms the catalog schema is
  * well-formed (HTTPS URL, lower-case 64-hex sha256, non-zero sizes,
- * no GPL claimed).
+ * no GPL named).
  *
  * Robolectric because the catalog's prose lives in string resources and
  * the licence-line check reads the resolved text.
@@ -320,26 +320,17 @@ class EngineCatalogTest {
     }
 
     @Test
-    fun noLicenseSummaryClaimsAGplComponent() {
+    fun noLicenseSummaryNamesGpl() {
         // The licence line is part of the install consent UX. Kitten and VITS
         // disclosed the app's espeak-ng (GPL-3.0-or-later) there until #235
-        // removed espeak; no engine has a GPL component now, so a line that
-        // still names GPL may only do it to say there is none.
+        // removed espeak, and Pocket's said "No GPL components." until #331
+        // (Max, 2026-12-05: useless next to the weights' and voices' licences).
+        // No engine has a GPL component, so no line names GPL at all.
         for (engine in EngineCatalog.all) {
             val summary = resources.getString(engine.licenseSummaryRes).lowercase()
-            assertTrue(
-                "${engine.name} license summary must not claim GPL — was '$summary'",
-                !summary.contains("gpl") || summary.contains("no gpl"),
-            )
+            assertFalse("${engine.name} license summary names GPL — was '$summary'", summary.contains("gpl"))
             assertFalse("${engine.name}: no espeak-ng any more — was '$summary'", summary.contains("espeak"))
         }
-        // Pocket says so explicitly, so users can see the difference.
-        val pocket = EngineCatalog.byName("pocket-tts-en-v2026_04")!!
-        val pocketSummary = resources.getString(pocket.licenseSummaryRes)
-        assertTrue(
-            "pocket license summary should explicitly state it has no GPL — was '$pocketSummary'",
-            pocketSummary.lowercase().contains("no gpl"),
-        )
     }
 
     @Test

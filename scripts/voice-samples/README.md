@@ -32,7 +32,31 @@ The app renders them itself, so they are what the app says:
 2. `render.py encode` trims edge silence, encodes Ogg Opus (32 kbit/s, 120 ms
    frames, `-application audio`, bit-exact), runs the AudioSeal detector on
    every decoded clip (fails below 0.9 of frames marked), and writes the
-   clips plus `manifest.json` (file, text, sha256, duration, detector score).
+   clips plus `manifest.json` (file, text, sha256, duration, detector score),
+   then runs `level` (below).
+
+## The level a clip plays at (#330)
+
+A preview must sound as loud as the voice's live speech. The clips can't
+carry that level in their bytes: #204's set was rendered before #228's
+per-voice gains existed (at the cloned recording's own level, 4 to 21 dB
+under live speech) and later clips at older gain tables, and baking a level
+in would mean an Opus re-encode, a second lossy generation, every time the
+target moves. So `manifest.json` carries each clip's `gainDb`, and the app
+plays the clip through that gain and `PocketLimiter`, the live output stage
+(`VoiceSampleLevel`). `render.py level` solves each gain through
+`scripts/voice-roster/pocketpcm.py`'s exact port of that chain (48 kHz) to
+`PocketVoiceGainData.TARGET_LUFS`, the level live Pocket speech is solved at,
+with `gains.py`'s solver (within 0.1 LU, at most +24 dB), and records the
+clip's own `lufs` and its `lufsPlayed`. It leaves the clips byte for byte and
+takes seconds a clip: light work, fine on the hub.
+
+**Re-run `level` whenever the gain table's target changes** (`gains.py
+--target` or `TARGET_LUFS`): `VoiceSamplesTest` fails until you do.
+
+```bash
+python3 scripts/voice-samples/render.py level   # a venv with numpy, scipy, pyloudnorm; ffmpeg on the PATH
+```
 
 What keeps the mark (measured on #204's first run, where 341 of 660 clips
 fell under 0.9): the head cut starts on AudioSeal's 20 ms grid, and a clip
@@ -87,6 +111,7 @@ their WAVs on the AVD first); otherwise stop it and delete the AVD
 - The detector: `tools/watermark/export_audioseal.py` writes
   `audioseal-det16.onnx` (a rerun's SHA-256 differs from `tools/watermark/SHA256SUMS`;
   see that README).
-- The encode venv needs only `numpy` and `onnxruntime` (`uv venv` + `uv pip
-  install numpy onnxruntime`), plus ffmpeg with libopus on the PATH.
+- The encode venv needs `numpy`, `onnxruntime` and, for `level`, `pyloudnorm`
+  (`uv venv` + `uv pip install numpy onnxruntime pyloudnorm`), plus ffmpeg
+  with libopus on the PATH.
 - `python3 -m unittest discover scripts/voice-samples` tests the trimming.

@@ -324,7 +324,7 @@ class AliasViewModel @Inject constructor(
     /**
      * Each alias's one language (#319), by alias id: the cards' language
      * chips. The language its switch offers ([PrimaryAliasRepository.offeredLanguage]),
-     * so a grace user's Siwis alias that is English's primary reads "★ English"
+     * so a grace user's Siwis alias that is English's primary reads "English"
      * as its switch does (#325 review L7).
      */
     val aliasLanguages: StateFlow<Map<String, String>> = combine(aliases, primaries) { all, now ->

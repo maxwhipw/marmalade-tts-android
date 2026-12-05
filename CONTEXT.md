@@ -202,8 +202,8 @@ its entry here in the same change.
   speaks text in that language when the app has none of its own. An alias
   alone in its language is its primary by itself. A cloud alias is one only
   where the user switched it on, and can be switched off again. The UI
-  marks it with a ★ on the card's language chip ("★ German"; TalkBack:
-  "German, Primary for German"). Setup creates the first one from the voice the user picks, named
+  marks it with a ★ tile on the card's routing strip, beside its "all
+  unrouted apps" line (#337; TalkBack: "Primary for German, …"). Setup creates the first one from the voice the user picks, named
   after it ("Alba"), #87. Code: `PrimaryAliases`, `PrimaryAliasRepository`.
 - **Main alias** (#319). The alias for what carries no language (Speak's
   opening alias): the phone language's primary, else English's, else the

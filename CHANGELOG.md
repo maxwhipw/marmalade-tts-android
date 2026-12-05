@@ -231,9 +231,9 @@ pack is held back too (#307).
   is read by that language's primary: in other apps, the reader and shared
   text. With one alias per language there is nothing to choose: an alias that
   is alone in its language is its primary. With several, the editor has a
-  switch, "Primary for German", instead of the "Make primary" button, and
-  each alias's language shows on its card, with a star on a primary
-  ("★ German"). Updating keeps what you had: an on-device primary stays
+  star toggle, "Primary for German", instead of the "Make primary" button, and
+  each alias's language shows on its card, and a primary's card has a star
+  on its "all unrouted apps" line. Updating keeps what you had: an on-device primary stays
   primary for its own language, and the other languages start with the first
   alias in the list.
 - **Every alias speaks one language, cloud aliases too** (#319). A cloud
@@ -298,6 +298,9 @@ pack is held back too (#307).
   is the same level for every voice: all voices on all Pocket languages
   within about 0.2 dB of each other, at about the level of YouTube and
   Spotify (−15 LUFS).
+  A voice's preview in the voice lists now plays at that same level too
+  (#330): most previews were quieter than the voice's speech, some by more
+  than 10 dB.
 - **The Text preprocessing switches are explained in your language** (#130):
   the description under each switch on an engine's Configure screen comes in
   each of the app's languages instead of always English. Its examples stay

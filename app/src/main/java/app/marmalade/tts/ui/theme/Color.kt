@@ -126,6 +126,10 @@ val MarmaladeDarkColors = darkColorScheme(
 val MarmaladeToast = Color(0xFFFED7AA)               // Orange 200
 val MarmaladeToastInk = Color(0xFF7C2D12)            // Orange 900
 
+/** The alias editor's primary star when on (#324, Max's pick 2026-12-05): orange-700 in light, orange-300 in dark, every preset. */
+val MarmaladeStarOn = Color(0xFFC2410C)              // Orange 700
+val MarmaladeStarOnDark = Color(0xFFFDBA74)          // Orange 300
+
 // =============================================================================
 // Theme Presets
 // =============================================================================

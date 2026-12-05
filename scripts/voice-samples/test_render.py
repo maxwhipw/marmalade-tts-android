@@ -133,13 +133,38 @@ class EncodeOnlyTest(unittest.TestCase):
             w.writeframes(pcm((0.2, 0), (1.0, 0.5), (0.2, 0)))
         with mock.patch.object(render, "Detector", lambda path: (lambda x: (1.0, 16))), \
                 mock.patch.object(render, "decode16k", lambda path: None), \
+                mock.patch.object(render, "decode48k", lambda path: None), \
+                mock.patch.object(render, "solve_level", lambda x, target: (1.5, -20.0, -15.0)), \
                 mock.patch.object(render, "to_opus", lambda data, rate, dest, opus: Path(dest).write_bytes(b"greggy")):
             render.encode(argparse.Namespace(wavs=str(wavs), assets=str(assets), detector="d", only="greggy"), cfg)
         manifest = json.loads((assets / "manifest.json").read_text())
         self.assertEqual(old_clip.read_bytes(), b"alba's take")
-        self.assertEqual(manifest["samples"]["pocket-tts-en-v2026_04:alba"], old_row)
+        # Every clip's playback gain is solved again (#330); nothing else in the kept row changes.
+        self.assertEqual(manifest["samples"]["pocket-tts-en-v2026_04:alba"], {**old_row, "gainDb": 1.5, "lufs": -20.0, "lufsPlayed": -15.0})
+        self.assertEqual(manifest["level"]["targetLufs"], render.app_target_lufs())
         self.assertEqual(manifest["samples"]["pocket-tts-en-v2026_04:greggy"]["sha256"], hashlib.sha256(b"greggy").hexdigest())
         self.assertEqual((assets / "pocket-tts-en-v2026_04/greggy.opus").read_bytes(), b"greggy")
+
+
+class LevelTest(unittest.TestCase):
+    """#330: each clip's playback gain, solved to live speech's level through the app's preview chain."""
+
+    def test_reads_the_apps_target(self):
+        kt = Path(tempfile.mkdtemp()) / "PocketVoiceGainData.kt"
+        self.addCleanup(__import__("shutil").rmtree, kt.parent)
+        kt.write_text("    const val TARGET_LUFS: Float = -16.5f\n")
+        self.assertEqual(render.app_target_lufs(kt), -16.5)
+        self.assertIsInstance(render.app_target_lufs(), float)
+
+    @unittest.skipUnless(__import__("importlib").util.find_spec("pyloudnorm"), "needs pyloudnorm")
+    def test_a_quiet_clip_is_brought_to_the_target(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "voice-roster"))
+        t = np.arange(render.PLAY_RATE) / render.PLAY_RATE
+        x = (0.03 * np.sin(2 * np.pi * 220 * t) * (1 + np.sin(2 * np.pi * 3 * t))).astype(np.float32).astype(np.float64)
+        gain, own, played = render.solve_level(x, -15.0)
+        self.assertLess(own, -25)
+        self.assertGreater(gain, 8)
+        self.assertLessEqual(abs(played - -15.0), 0.1)
 
 
 if __name__ == "__main__":

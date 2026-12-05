@@ -1,7 +1,6 @@
 package app.marmalade.tts.ui.screen
 
 import android.content.res.Resources
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -68,6 +67,8 @@ import app.marmalade.tts.audio.EffectBlock
 import app.marmalade.tts.ui.components.MarmaladeCard
 import app.marmalade.tts.ui.components.effectDisplayName
 import app.marmalade.tts.ui.components.effectDisplayOrder
+import app.marmalade.tts.ui.theme.MarmaladeToast
+import app.marmalade.tts.ui.theme.MarmaladeToastInk
 import app.marmalade.tts.ui.theme.depth
 
 // -----------------------------------------------------------------------------
@@ -496,19 +497,17 @@ internal fun blockSpokenLabel(resources: Resources, block: EffectBlock): String 
     return (listOf(s(blockTitleRes(block))) + values).joinToString(", ")
 }
 
-// Outlined chip to match the Engines screen idiom (border, no fill), but tinted
-// with the theme accent (`primary`) so the blocks keep an orange identity and
-// read as the card's primary content — distinct from the muted, gray "Built-in"
-// AssistChip tag. `primary` is theme-aware, so the chips track the user's chosen
-// accent (orange by default, blue under Midnight, etc.).
+// A filled chip in the brand's Toast and its ink, no border, in both themes and
+// every accent preset (Max's pick B "Toast", 2026-12-05, #336: the orange
+// outline read "very Halloweeny"), so the blocks still read as the card's
+// content, distinct from the muted, gray "Built-in" AssistChip tag.
 @Composable
 private fun BlockChip(label: String, spoken: String) {
     Surface(
         modifier = Modifier.clearAndSetSemantics { contentDescription = spoken },
-        color = Color.Transparent,
-        contentColor = MaterialTheme.colorScheme.primary,
+        color = MarmaladeToast,
+        contentColor = MarmaladeToastInk,
         shape = MaterialTheme.shapes.small,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
     ) {
         Text(
             text = label,
