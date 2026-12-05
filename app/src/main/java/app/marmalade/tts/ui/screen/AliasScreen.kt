@@ -1,5 +1,6 @@
 package app.marmalade.tts.ui.screen
 
+import android.content.res.Resources
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
@@ -626,7 +627,7 @@ private fun AliasCardBody(
                         leadingCloud = voicePath.isCloud,
                     )
                 }
-                if (language != null) LanguageChip(language, primary = primaryFor != null)
+                if (language != null) LanguageChip(language)
                 MetaChip(text = stringResource(R.string.alias_speed_chip, alias.speed))
                 MetaChip(text = effectName)
             }
@@ -717,18 +718,7 @@ private fun RoutingStrip(
     // nothing a screen reader can read. The names replace the icon row and
     // the "3 apps" count in a single announcement.
     val appNames = rememberAppLabels(routedApps.map { it.packageName })
-    val routingSummary = when {
-        primaryFor?.languages != null -> stringResource(
-            R.string.alias_routed_apps,
-            (appNames + unrouted).joinToString(", "),
-        )
-        appNames.isEmpty() -> stringResource(R.string.alias_routed_apps_unrouted_only)
-        isPrimary -> stringResource(
-            R.string.alias_routed_apps_with_unrouted,
-            appNames.joinToString(", "),
-        )
-        else -> stringResource(R.string.alias_routed_apps, appNames.joinToString(", "))
-    }
+    val routingSummary = routingStripSpoken(LocalContext.current.resources, appNames, primaryFor)
 
     // With one language, the primary's strip is a statement, not a control:
     // routing an app to it changes nothing, it already reads every app the
@@ -755,21 +745,22 @@ private fun RoutingStrip(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // The primary gets a synthetic "every app" tile in the same
-            // slot real app icons occupy. It reads as a member of the same
-            // family instead of a bare line of text, and says "all apps"
-            // more directly than a chevron did.
-            if (routedApps.isEmpty() && isPrimary) {
-                AllAppsIcon(size = 30.dp)
-                Spacer(Modifier.size(10.dp))
-            }
             // Cap the icon stack — past four the count carries the meaning and
             // more icons just crowd the label out of the row.
             for (mapping in routedApps.take(MAX_STRIP_ICONS)) {
                 AppIcon(packageName = mapping.packageName, size = 30.dp)
                 Spacer(Modifier.size(5.dp))
             }
-            if (routedApps.isNotEmpty()) {
+            // The primary gets a synthetic "every app" tile in the same
+            // slot real app icons occupy, after its routed apps' (the
+            // "+ all unrouted" line beside it): a member of the same family
+            // instead of a bare line of text. It is the card's one star in
+            // every state (#337).
+            if (isPrimary) {
+                if (routedApps.isNotEmpty()) Spacer(Modifier.size(5.dp))
+                AllAppsIcon(size = 30.dp)
+                Spacer(Modifier.size(10.dp))
+            } else if (routedApps.isNotEmpty()) {
                 Spacer(Modifier.size(5.dp))
             }
             Column(modifier = Modifier.weight(1f)) {
@@ -810,6 +801,23 @@ private fun RoutingStrip(
 }
 
 private const val MAX_STRIP_ICONS = 4
+
+/**
+ * What TalkBack reads for the routing strip: the routed apps by name (the
+ * icons say nothing to a screen reader), and on a primary "Primary for
+ * <language>" first, which the language chip said until #337 took its star.
+ */
+internal fun routingStripSpoken(res: Resources, appNames: List<String>, primaryFor: PrimaryLabel?): String {
+    val unrouted = primaryFor?.languages?.let { res.getString(R.string.alias_language_in_unrouted_apps, it) }
+        ?: res.getString(R.string.alias_all_unrouted_apps)
+    val summary = when {
+        primaryFor?.languages != null -> res.getString(R.string.alias_routed_apps, (appNames + unrouted).joinToString(", "))
+        appNames.isEmpty() -> res.getString(R.string.alias_routed_apps_unrouted_only)
+        primaryFor != null -> res.getString(R.string.alias_routed_apps_with_unrouted, appNames.joinToString(", "))
+        else -> res.getString(R.string.alias_routed_apps, appNames.joinToString(", "))
+    }
+    return if (primaryFor == null) summary else res.getString(R.string.alias_primary_for, primaryFor.names) + ", " + summary
+}
 
 /** The voices-changed card's list key: alias cards are keyed by name, and no typed name holds a NUL. */
 private const val VOICE_CHANGE_KEY = "\u0000voiceChange"
@@ -1486,14 +1494,19 @@ private fun FallbackPicker(
     }
 }
 
-/** A primary alias's languages, by name ("German, English"); null when every alias is in one language (#319). */
-private data class PrimaryLabel(val languages: String?)
+/** A primary alias's [languages] by name ("German, English") for the unrouted-apps line, null when every alias is in one language (#319). */
+internal data class PrimaryLabel(
+    val languages: String?,
+    /** The languages it is primary for, by name: TalkBack's "Primary for <names>" on the routing strip (#337). */
+    val names: String = languages.orEmpty(),
+)
 
 @Composable
 private fun primaryLabel(languages: List<String>, several: Boolean): PrimaryLabel? {
     if (languages.isEmpty()) return null
     val locale = LocalConfiguration.current.locales[0]
-    return PrimaryLabel(if (several) languages.joinToString(", ") { languageName(it, locale) } else null)
+    val names = languages.joinToString(", ") { languageName(it, locale) }
+    return PrimaryLabel(if (several) names else null, names)
 }
 
 /**
@@ -1594,31 +1607,15 @@ private fun LanguageDialog(title: String, options: List<String>, onPick: (String
 }
 
 /**
- * The alias's language chip (one language per alias, #319). On a primary it
- * carries ★ in the toast colours (Max 2026-12-03 22:05: "Like a star within
- * the chip"); TalkBack reads "German, Primary for German", never the star.
+ * The alias's language chip (one language per alias, #319): the plain
+ * language name, a primary's too. The primary's one star is the routing
+ * strip's all-apps tile (Max 2026-12-05, #337: "two stars on the same alias
+ * card at the same time, I think that's too much"), and the strip announces
+ * "Primary for <language>".
  */
 @Composable
-private fun LanguageChip(language: String, primary: Boolean) {
-    val name = languageName(language, LocalConfiguration.current.locales[0])
-    if (!primary) {
-        MetaChip(text = name)
-        return
-    }
-    val spoken = name + ", " + stringResource(R.string.alias_primary_for, name)
-    Surface(
-        shape = PillShape,
-        color = MarmaladeToast,
-        modifier = Modifier.clearAndSetSemantics { contentDescription = spoken },
-    ) {
-        Text(
-            text = "★ $name",
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold,
-            color = MarmaladeToastInk,
-            modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
-        )
-    }
+private fun LanguageChip(language: String) {
+    MetaChip(text = languageName(language, LocalConfiguration.current.locales[0]))
 }
 
 /**

@@ -3537,10 +3537,12 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   tab's cards run primary first, then aliases routing an app, then the rest,
   creation order inside each group (`aliasCardOrder` in `AliasScreen.kt`; it
   compares alias ids, #296).
-  Every card carries a language chip; a primary's chip has a ★ in toast
-  colours (`LanguageChip`; Max picked it 2026-12-03 22:05, replacing the
-  PRIMARY pill, whose code is gone). TalkBack reads "German, Primary for
-  German" (`clearAndSetSemantics`), never "star". A cloud alias's editor has
+  Every card carries a plain language chip (`LanguageChip`). A primary's one
+  star is the routing strip's all-apps tile (`AllAppsIcon`), after any routed
+  apps' icons, so it shows in every state (#337, Max 2026-12-05: two stars
+  on one card was too much; the 12-03 ★ in the chip, which had replaced the
+  PRIMARY pill, is gone). TalkBack hears "Primary for German, Routed apps: …"
+  on the strip (`routingStripSpoken`, `RoutingStripSpokenTest`), never "star". A cloud alias's editor has
   a Language row (the engines' languages, `AliasViewModel.cloudLanguages`),
   one "Primary for <language>" switch, a fallback picker of that language's
   on-device aliases (plus a stored fallback of another language, shown as it

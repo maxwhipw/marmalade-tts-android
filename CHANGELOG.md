@@ -232,8 +232,8 @@ pack is held back too (#307).
   text. With one alias per language there is nothing to choose: an alias that
   is alone in its language is its primary. With several, the editor has a
   switch, "Primary for German", instead of the "Make primary" button, and
-  each alias's language shows on its card, with a star on a primary
-  ("★ German"). Updating keeps what you had: an on-device primary stays
+  each alias's language shows on its card, and a primary's card has a star
+  on its "all unrouted apps" line. Updating keeps what you had: an on-device primary stays
   primary for its own language, and the other languages start with the first
   alias in the list.
 - **Every alias speaks one language, cloud aliases too** (#319). A cloud
