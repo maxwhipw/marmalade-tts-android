@@ -253,6 +253,19 @@ object FirstVoiceNotification {
     fun cancel(context: Context) = NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
 
     /**
+     * The upgrade's setup reached "Update completed" (#290): the intro is no
+     * longer due ([AppUpgrade.clearIntro]), and the upgrade notice goes too
+     * (R4 Fa L8). Opened from the launcher instead, with no Pocket download
+     * in setup to take it down ([cancelForInstalled]), it stayed, and a tap on
+     * it later ran the whole upgrade flow again. While the intro was due
+     * nothing else posts this notification ([engineMissingFor]).
+     */
+    fun upgradeCompleted(context: Context) {
+        AppUpgrade.clearIntro(context.filesDir)
+        cancel(context)
+    }
+
+    /**
      * At start-up, once the grace period's start-up has run: post the
      * notification when this start follows an upgrade whose notice is still
      * pending ([AppUpgrade.takeNotice]), never on a fresh install. An upgrade

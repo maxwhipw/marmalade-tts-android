@@ -519,8 +519,9 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     ("Kokoro · Siwis"). Without it the UI and TalkBack showed raw ids.
   - **Storage**: `files/screen-reader-grace.txt`, one kept voice id per line
     (absent = undecided: a kept-looking voice still speaks then, unwarned;
-    empty = no grace / over). `isKept` reads it per request, like
-    `canSpeakOnDisk`.
+    empty = no grace / over; present but unreadable = undecided for a
+    request, and `updateAtStart` throws, so that start decides and deletes
+    nothing). `isKept` reads it per request, like `canSpeakOnDisk`.
   - **Effect**: kept ids leave the retirement map (`allRetirements - kept`
     at start; `liveVoiceId` and `isRetiredOnDisk` per request, so system TTS
     advertises and speaks them), their engines' files and espeak-ng's data
@@ -1578,7 +1579,10 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   disk through `FirstVoice.usableEngines`: `EngineInstaller.state()`'s first
   value only says the directory exists, which hid the notification on the
   6a), and the
-  update replaces the whole directory, encoder included. The Pocket developer
+  update replaces the whole directory. Its encoder goes sooner: each start
+  deletes any `*encoder*.onnx` in a Pocket engine's directory
+  (`RetiredEngineFiles.deletePocketEncoders`), leaving the rest (bundle.json
+  still names the encoder, so the download stays Outdated, unusable). The Pocket developer
   twin ("Pocket TTS Clean", `pocket-tts-en-v2026_04-dev`, F-Droid developer
   mode) encoded its v10 archive's WAVs on the phone and is gone
   (`data/RetiredPocketDev.kt`: start-up moves its aliases to English
@@ -2513,7 +2517,10 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   involvement). Caches under `filesDir/cloud/`; a failed cache write or
   row replace (a full disk) fails the refresh or discovery instead of
   throwing (`storeAndSync`, #312 L9); `sync` itself throws, and
-  `CloudApiViewModel.setKey` shows it on the card (#318). The remote copy may add
+  `CloudApiViewModel.setKey` shows it on the card (#318). A document with a
+  non-https `baseUrl` or a provider id outside `[a-z0-9_-]+` (it names
+  `voices-<id>.json` and is a part of every voice id) is refused whole, and
+  the bundled list stays. The remote copy may add
   providers and change models, but may only move a **built-in**
   provider's `baseUrl` (where saved API keys go) within its own site —
   `CloudProviders.pinBuiltInSites`; an off-site move keeps the bundled
@@ -3106,7 +3113,8 @@ and `MarmaladeSynthService` is its foreground host. System TTS
 - `data/db/MarmaladeDb.kt` — RoomDatabase, schema v13 (history in its
   kdoc). Every step has a migration except 1→2 (v1 held no user data) and 9→10
   (alias re-key): the armed `fallbackToDestructiveMigration()` resets
-  those on purpose.
+  those on purpose. Every migration is in `MIGRATIONS`; `MigrationChainTest`
+  fails when a version from v10 to the newest exported schema has none.
   The fallback would also hide a broken new migration by wiping aliases,
   so test each one without it: `Migration12To13Test` builds a real v12
   file from `app/schemas/.../12.json` and opens it with the migration
@@ -3340,7 +3348,8 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     the keys then only off the main thread (the Keystore may be waited on),
     while on it any key stored counts (`anyCloudApiKeyStored`, review L3). A
     failed read is none. `CheckVoiceDataActivity` (CHECK_TTS_DATA, which
-    Android's TTS settings read) reports the same languages available.
+    Android's TTS settings read) reports the same languages available; it
+    answers on the main thread, so any key stored counts there.
   - **Country matches** (`TtsLocales.availability`): a language/region is
     `LANG_COUNTRY_AVAILABLE` when an installed voice carries that region;
     English with any voice installed is at least `LANG_AVAILABLE`, and en-US
@@ -3446,7 +3455,9 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   copies are found by voice, language and createdAt just after the original
   (not by name, which changes with the phone's language). While it fails
   (a Room or DataStore error) every read of `stored` fails, so system TTS
-  errors until a later start succeeds. The
+  errors until a later start succeeds. Once per install: a done run leaves
+  `files/one-language-per-alias`, so a settings-file reset (which clears
+  `oneLanguage` with the pointers) doesn't run it again over the copies. The
   defaults here (who keeps the original, the copy names) are Max's accepted
   defaults, easy to change. `settle()` reads Room inside the DataStore
   edit, so a choice made at the same moment isn't lost; inside an edit, never
@@ -4062,7 +4073,8 @@ library fingerprint; prunes withdrawn Pocket voices) →
 `migrateRetiredVoices` over `resolveRetirements(allRetirements - kept, canSpeak)`
 (Kokoro's and Kitten's voices included) → `promoteRetiredVoiceFallbacks` →
 `deleteRetiredPacks()` → `RetiredEngineFiles.delete` + `deleteEspeakData`
-(removed engines' downloads, 1.3.x's espeak-ng data) → debug engine rows
+(removed engines' downloads, 1.3.x's espeak-ng data) →
+`RetiredEngineFiles.deletePocketEncoders` (a 1.3.x Pocket download's encoder) → debug engine rows
 upserted.
 
 **In-app Speak (SpeakScreen)** → `SpeakViewModel.speak(text)` →

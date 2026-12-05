@@ -344,6 +344,23 @@ object RetiredEngineFiles {
      */
     const val ESPEAK_DATA_DIR = "espeak-ng-data"
 
+    /**
+     * Delete the voice encoder a Pocket download from 1.3.x or earlier still
+     * holds, in each of [engines]' directories: every `.onnx` file whose name
+     * says `encoder`, what [PocketVoiceFiles.hasEncoder] refuses (R4 Fa L7;
+     * #241, Max 2026-11-19: no cloning capability, and no encoder on the
+     * phone). 2.0.0 never loads such a download (no speaker projection
+     * either), so nothing else is touched: its bundle.json still names the
+     * encoder, the install check still calls it unusable, and the Engines tab
+     * offers its update. Returns the bytes freed, 0 once they're gone.
+     */
+    fun deletePocketEncoders(filesDir: File, engines: List<String>): Long =
+        engines.sumOf { engine ->
+            File(filesDir, "engines/$engine").listFiles { file -> file.isFile && file.name.endsWith(".onnx") && "encoder" in file.name }
+                .orEmpty()
+                .sumOf { encoder -> encoder.length().takeIf { encoder.delete() } ?: 0L }
+        }
+
     /** Delete [ESPEAK_DATA_DIR] under [filesDir]; the bytes freed, 0 when it was gone already. */
     fun deleteEspeakData(filesDir: File): Long {
         val dir = File(filesDir, ESPEAK_DATA_DIR)

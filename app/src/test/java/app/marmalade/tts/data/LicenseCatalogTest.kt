@@ -45,6 +45,15 @@ class LicenseCatalogTest {
         }
     }
 
+    /** R4 Fa L30: every APK asset NOTICE.md lists has an entry; the language-detection table had none. */
+    @Test
+    fun theLanguageDetectionTableHasAnEntry() {
+        val table = LicenseCatalog.components.singleOrNull { it.key == "langdetect" }
+        assertNotNull(table)
+        assertEquals("MIT", table!!.licenseId)
+        assertTrue(File("src/main/assets/langdetect.tab").isFile)
+    }
+
     @Test
     fun licenseAndComponentIdsAreUnique() {
         val licenseIds = LicenseCatalog.licenses.map { it.id }

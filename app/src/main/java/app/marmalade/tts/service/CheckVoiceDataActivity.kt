@@ -102,16 +102,15 @@ class CheckVoiceDataActivity : ComponentActivity() {
 
     /**
      * The languages keyed cloud primaries add to [advertised]
-     * ([CloudLanguageVoices.of]); a failed read is none. The keys come from
-     * the Keystore here (this activity answers once, blocking anyway); while
-     * it can't be read, any key stored counts, as the service does on the
-     * main thread.
+     * ([CloudLanguageVoices.of]); a failed read is none. Any key stored
+     * counts, as in the service on the main thread: this exported activity
+     * answers on the main thread, where reading the keys could wait on the
+     * Keystore (R4 Fa L16).
      */
     private fun cloudLanguages(advertised: List<VoiceMeta>): List<String> = runCatching {
         val primaries = runBlocking { primaryAliases.now() }
-        val keys = runCatching { runBlocking { settings.cloudApiKeysNow() }.filterValues(String::isNotBlank).keys }.getOrNull()
-        val any = keys == null && settings.anyCloudApiKeyStored()
-        CloudLanguageVoices.of(primaries, { keys?.contains(it) ?: any }, advertised).map { it.languageCode }
+        val any = settings.anyCloudApiKeyStored()
+        CloudLanguageVoices.of(primaries, { any }, advertised).map { it.languageCode }
     }.getOrElse {
         Log.w(TAG, "couldn't read the cloud primaries' languages", it)
         emptyList()

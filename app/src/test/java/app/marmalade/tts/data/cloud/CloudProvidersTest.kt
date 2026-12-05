@@ -85,6 +85,19 @@ class CloudProvidersTest {
         }
     }
 
+    /** R4 Fa L17: the id names a cache file and is a part of every voice id. */
+    @Test
+    fun `a provider id other than lower-case letters, digits, dash and underscore is refused`() {
+        for (bad in listOf("../voices", "a/b", "a:b", "Venice", "", "a b")) {
+            assertThrows(bad, JSONException::class.java) {
+                CloudProviders.parse(
+                    """{"providers": [{"id": "$bad", "displayName": "V", "baseUrl": "https://x/"}]}""",
+                )
+            }
+        }
+        assertEquals("new_co-2", CloudProviders.parse("""{"providers": [{"id": "new_co-2", "displayName": "V", "baseUrl": "https://x/"}]}""").single().id)
+    }
+
     @Test
     fun `one cleartext provider rejects the whole document`() {
         // Failing the document (rather than dropping the bad entry) is what
