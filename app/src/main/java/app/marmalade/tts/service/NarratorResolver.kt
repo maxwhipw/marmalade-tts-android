@@ -13,6 +13,7 @@ import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.data.canSpeakOnDisk
 import app.marmalade.tts.data.liveVoiceId
 import app.marmalade.tts.engine.EngineRegistry
+import app.marmalade.tts.engine.GraceWarning
 import app.marmalade.tts.lang.LanguageRoute
 import app.marmalade.tts.lang.LanguageVoiceSelector
 import app.marmalade.tts.lang.UtteranceLanguage
@@ -212,7 +213,11 @@ class NarratorPreparer @Inject constructor(
             text = text,
             base = voice.textLanguage,
         )
-        val rules = EngineProfiles.forUtterance(voice.engine, voice.voiceId, voice.rules, language)
+        // A cloud voice's rules follow the text's language (review B M9); Siwis's the one she reads (review C M2).
+        val rulesLanguage =
+            if (voice.engine == CloudApiVoiceCatalog.ENGINE) voice.textLanguage
+            else GraceWarning.rulesLanguage(languageRoute, voice.voiceId, text, language)
+        val rules = EngineProfiles.forUtterance(voice.engine, voice.voiceId, voice.rules, rulesLanguage)
         // A segment the voice can't read at all is blank: silence, and the next one plays (#295).
         return PreparedSegment(preprocessor.prepare(text, rules, voice.engine, voice.voiceId).text, language, emotion)
     }

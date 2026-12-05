@@ -480,7 +480,10 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     language, before cloud), and `GraceWarning`'s wrapper phonemizes her
     text in its detected language with the phone's as prior
     (`siwisReading` → `siwisPhonemization`): the request's language can't
-    tell, Android stamps it with her fr-FR after setLanguage. The decision's
+    tell, Android stamps it with her fr-FR after setLanguage. The text rules
+    follow the same choice (`GraceWarning.rulesLanguage`, called before
+    `EngineProfiles.forUtterance` by the service and `NarratorPreparer`;
+    review C M2), so English read by her keeps its English rules. The decision's
     system voices judge 1.3.x's voices as they were (`keptAsBefore`: a
     Kokoro voice 1.3.x still offered, which is all but `af_sky`: #171's
     retirements of Kokoro's English, Spanish, Hindi, Japanese and Mandarin
@@ -2978,8 +2981,10 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   language keeps only `EngineProfiles.STRUCTURAL` (the Pocket language set)
   among the enabled rules (`EngineProfiles.forUtterance(engine, voiceId,
   enabled, espeakLanguage)`, called by `MarmaladeTtsService` and
-  `NarratorPreparer`; it reads the pack's `languageCode` from the voice id,
-  and its `espeakLanguage` param is vestigial since #235), so "9:30" or
+  `NarratorPreparer`; it reads the pack's `languageCode` from the voice id;
+  `espeakLanguage` decides for the grace engines and for a cloud voice,
+  where it is the text's language: a cloud voice reading another language
+  than English keeps only the structural rules too, review B M9), so "9:30" or
   "#5" aren't written as English words. Kitten reading non-English narrowed
   the same way (#136, #138) until #235. Chinese digits
   become Chinese numerals for the Chaowen pack (`ChineseNumbers.expand`:

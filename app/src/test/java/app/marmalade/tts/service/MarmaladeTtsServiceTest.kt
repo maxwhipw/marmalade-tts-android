@@ -3470,6 +3470,22 @@ class MarmaladeTtsServiceTest {
         assertEquals(1, cloud.calls)
     }
 
+    /** Review B M9: a German cloud primary's text keeps "50%" for the provider's model, never English "percent". */
+    @Test
+    fun aGermanCloudPrimarysTextGetsOnlyTheStructuralRules() {
+        uninstallEverything()
+        val cloud = installCloudVoices("bf_alice")
+        fakeSettings.rulesByEngine[CloudApiVoiceCatalog.ENGINE] = EngineProfiles.defaultsFor(CloudApiVoiceCatalog.ENGINE)
+        val alloy = "${CloudApiVoiceCatalog.ENGINE}:openai:gpt-4o-mini-tts:alloy"
+        installPrimary(engine = CloudApiVoiceCatalog.ENGINE, voiceId = alloy, phonemizationLanguage = "de")
+        fakeSettings.setPrimaries(mapOf("de" to "id-test"))
+        cloud.nextPcm = ShortArray(1024) { 1 }
+        speak(SynthesisRequest("das Wetter ist heute sehr schön, 50% Regen, und wir gehen trotzdem in den Park", Bundle()))
+        val sent = cloud.texts.single()
+        assertTrue(sent, "50%" in sent)
+        assertFalse(sent, "percent" in sent)
+    }
+
     /**
      * Review H1 (#325, Max 2026-12-03 21:53): a cloud alias that is no
      * language's primary, and no on-device voice. The default-voice answer

@@ -47,6 +47,7 @@ import app.marmalade.tts.audio.StreamingEffectChain
 import app.marmalade.tts.audio.watermark.Watermark
 import app.marmalade.tts.audio.watermark.markedInOrder
 import app.marmalade.tts.engine.EngineRegistry
+import app.marmalade.tts.engine.GraceWarning
 import app.marmalade.tts.engine.PocketEngine
 import app.marmalade.tts.engine.pocket.PocketVoiceFiles
 import app.marmalade.tts.engine.SpeechRequest
@@ -1017,7 +1018,7 @@ class MarmaladeTtsService : TextToSpeechService() {
             rulesCache[engineName]
                 ?: runBlocking { settings.enabledRules(engineName).first() }
                     .also { rulesCache[engineName] = it },
-            phonemizationLanguage,
+            GraceWarning.rulesLanguage(languageRoute, voiceId, rawText, phonemizationLanguage),
         )
         val prepared = preprocessor.prepare(rawText, rules, engineName, voiceId)
         if (prepared.text.isNotBlank() || emptyVoiceOf(voiceId, filesDir) == null) return prepared
@@ -1459,7 +1460,12 @@ class MarmaladeTtsService : TextToSpeechService() {
                 speed = alias?.speed ?: 1.0f,
                 effectBlocks = alias?.let { effectResolver.blocksFor(it.effectId) }.orEmpty(),
                 // Only the grace period's Kitten reads other languages (#306 L10); null everywhere else.
-                phonemizationLanguage = if (UtteranceLanguage.isAuto(reading)) UtteranceLanguage.espeakFor(engine, voiceId, language) else reading,
+                // A cloud voice phonemizes nothing: its text's language, for its text rules (review B M9).
+                phonemizationLanguage = when {
+                    engine == CloudApiVoiceCatalog.ENGINE -> language
+                    UtteranceLanguage.isAuto(reading) -> UtteranceLanguage.espeakFor(engine, voiceId, language)
+                    else -> reading
+                },
                 sentencePauseMs = alias?.sentencePauseMs ?: 0,
             ),
         )

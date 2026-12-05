@@ -1,5 +1,6 @@
 package app.marmalade.tts.preprocessing
 
+import app.marmalade.tts.data.CloudApiVoiceCatalog
 import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.KokoroDirectVoiceCatalog
 import app.marmalade.tts.data.KokoroGermanVoiceCatalog
@@ -178,8 +179,10 @@ object EngineProfiles {
      * Spanish, Italian or Portuguese speech would say as English; the
      * pack's own front end reads the digits and symbols left alone. A VITS
      * voice has no phonemization language: its pack's language is the one it
-     * speaks. [espeakLanguage] decides only for the grace period's Kitten
-     * and Kokoro (#266).
+     * speaks. [espeakLanguage] decides for the grace period's Kitten
+     * and Kokoro (#266), and for a cloud voice, where it is the text's
+     * language (ISO-639-1): one in another language than English keeps only
+     * the [STRUCTURAL] rules too.
      */
     fun forUtterance(engineName: String, voiceId: String, enabled: Set<String>, espeakLanguage: String?): Set<String> {
         val narrow = when (engineName) {
@@ -195,6 +198,9 @@ object EngineProfiles {
                 key.startsWith("z") || !(espeakLanguage ?: KokoroDirectVoiceCatalog.espeakVoiceFor(key)).startsWith("en")
             }
             KokoroGermanVoiceCatalog.ENGINE -> return enabled intersect KOKORO_GERMAN_DEFAULTS
+            // A cloud voice reading text in another language (review B M9): the
+            // provider's model reads the digits and symbols itself.
+            CloudApiVoiceCatalog.ENGINE -> espeakLanguage != null && !espeakLanguage.startsWith("en")
             else -> false
         }
         return if (narrow) enabled intersect STRUCTURAL else enabled
