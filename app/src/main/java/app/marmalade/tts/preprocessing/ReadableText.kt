@@ -58,16 +58,29 @@ object ReadableText {
     fun scriptsOf(engineName: String, voiceId: String): Set<UnicodeScript>? = when (engineName) {
         CloudApiVoiceCatalog.ENGINE -> null
         in ScreenReaderGrace.ENGINES -> null
-        VitsVoiceCatalog.ENGINE -> when (VitsVoiceCatalog.packVoiceOf(voiceId)?.languageCode?.substringBefore('-')) {
-            "zh" -> setOf(UnicodeScript.HAN, UnicodeScript.LATIN)
-            "uk" -> setOf(UnicodeScript.CYRILLIC)
-            else -> LATIN
-        }
-        else -> when (PocketLanguages.byEngine(engineName)?.code) {
-            "ja" -> setOf(UnicodeScript.HIRAGANA, UnicodeScript.KATAKANA, UnicodeScript.HAN, UnicodeScript.LATIN)
-            "hi" -> setOf(UnicodeScript.DEVANAGARI, UnicodeScript.LATIN)
-            else -> LATIN
-        }
+        VitsVoiceCatalog.ENGINE -> scriptsOfLanguage(VitsVoiceCatalog.packVoiceOf(voiceId)?.languageCode?.substringBefore('-'))
+        else -> scriptsOfLanguage(PocketLanguages.byEngine(engineName)?.code)
+    }
+
+    /**
+     * The scripts an on-device voice of [language] (ISO-639-1) reads, as
+     * [scriptsOf] lists them per engine: who speaks rules a language out by
+     * them too (#335's script veto, Max 2026-12-05), so text it hands on is
+     * text that language's voice would have skipped all of.
+     */
+    fun scriptsOfLanguage(language: String?): Set<UnicodeScript> = when (language) {
+        "ja" -> setOf(UnicodeScript.HIRAGANA, UnicodeScript.KATAKANA, UnicodeScript.HAN, UnicodeScript.LATIN)
+        "zh" -> setOf(UnicodeScript.HAN, UnicodeScript.LATIN)
+        "hi" -> setOf(UnicodeScript.DEVANAGARI, UnicodeScript.LATIN)
+        "uk" -> setOf(UnicodeScript.CYRILLIC)
+        else -> LATIN
+    }
+
+    /** Every script [text] has letters of, as [mainScripts] counts them; empty with no letters. */
+    fun letterScripts(text: String): Set<UnicodeScript> {
+        val scripts = HashSet<UnicodeScript>()
+        forEachCodePoint(text) { cp -> if (Character.isLetter(cp)) scriptOf(cp).takeUnless(::isNeutral)?.let(scripts::add) }
+        return scripts
     }
 
     /**

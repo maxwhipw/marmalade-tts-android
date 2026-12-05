@@ -3765,6 +3765,32 @@ class MarmaladeTtsServiceTest {
         assertEquals(1, cloud.calls)
     }
 
+    // -- #335 A: a script rules a language out (Max 2026-12-05) ---------------------
+
+    /**
+     * Max 2026-12-05: text entirely in letters English is never written in
+     * "is confidently NOT English, even when short". An app routed to an
+     * English cloud alias sends "Привет": the provider never gets it. Any
+     * other app is quiet with the notice; a screen reader hears #327's line.
+     */
+    @Test
+    fun scriptVeto_aRoutedCloudAliasNeverReadsShortRussian() {
+        val cloud = installCloudVoices("bf_alice")
+        installRoutes(alias("sky", cloudAlice.id), primary = alias("narrator", kathleen))
+        cloud.nextPcm = ShortArray(1024) { 1 }
+        fakeEngine.nextPcm = ShortArray(1024) { 1 }
+        assertSilentSuccess(speak(fromCaller("Привет")))
+        assertEquals(0, cloud.calls)
+        assertEquals(listOf(unreadTitle), shade())
+
+        assertSpokeWithoutError(speak(fromScreenReader("Привет", caller = CALLER)))
+        assertEquals(0, cloud.calls)
+        assertEquals(line, fakeEngine.calls.single().first)
+        // A short name is still the routed alias's.
+        speak(fromCaller("Max"))
+        assertEquals(1, cloud.calls)
+    }
+
     /** #302C's stand-in that could read nothing spoke for nobody: no "is speaking for", and its six hours aren't used up. */
     @Test
     fun unreadText_aStandInThatReadsNothingIsntSpeakingForAnyone() {

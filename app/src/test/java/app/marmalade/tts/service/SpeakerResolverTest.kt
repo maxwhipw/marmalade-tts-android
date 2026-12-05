@@ -7,8 +7,10 @@ import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.PrimaryAliases
 import app.marmalade.tts.data.ScreenReaderGrace
+import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.data.db.VoiceMeta
+import app.marmalade.tts.install.VoicePackCatalog
 import app.marmalade.tts.lang.LangDetector
 import app.marmalade.tts.lang.LanguageRoute
 import java.io.File
@@ -683,6 +685,80 @@ class SpeakerResolverTest {
         val ask = ask(german, app = cloud)
         assertEquals(Speaker.Nobody, rig.choose(ask).speaker)
         assertEquals("en", who(rig.line(ask)!!.choice))
+    }
+
+    // -- #335 A: a script rules a language out (Max 2026-12-05) ---------------------
+
+    private val shortRussian = "Привет"
+    private val korean = "안녕하세요"
+    private val ukrainian = "Привіт, як справи"
+    private val cloudJa = cloud.withLanguage("ja")
+    private val uk = alias("uk", VitsVoiceCatalog.voiceId(VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM.voices.first().voiceKey))
+
+    /**
+     * Max 2026-12-05: "Text entirely in a script English is never written in
+     * (e.g. Japanese, Korean, Russian, with no Latin letters at all) is
+     * confidently NOT English, even when short, so it isn't read unless the
+     * user has a voice for that language." A routed cloud alias, online or
+     * not: nobody (the line for a screen reader, the notice for others).
+     */
+    @Test
+    fun `335 A - a routed cloud alias never reads short text in letters its language is never written in`() {
+        for (text in listOf(shortRussian, korean, russian)) {
+            val choice = rig(en, cloud).choose(ask(text, app = cloud))
+            assertEquals(text, Speaker.Nobody, choice.speaker)
+            assertEquals(text, "en", choice.language)
+            assertEquals(text, "nobody", rig(en, cloud, offline = true).said(ask(text, app = cloud)))
+        }
+        // A Japanese cloud alias: Russian and Korean letters are no Japanese either.
+        for (text in listOf(shortRussian, korean)) assertEquals(text, "nobody", rig(en, cloudJa).said(ask(text, app = cloudJa)))
+    }
+
+    /** "it isn't read unless the user has a voice for that language": a Ukrainian voice gets Cyrillic, from either kind of routed alias. */
+    @Test
+    fun `335 A - letters of a language the user has a voice for go to its primary`() {
+        val pointers = mapOf("en" to en, "uk" to uk)
+        assertEquals("uk", rig(en, uk, cloud, pointers = pointers).said(ask(ukrainian, app = cloud)))
+        assertEquals("uk", rig(en, uk, cloud, pointers = pointers).said(ask(shortRussian, app = cloud)))
+        assertEquals("uk", rig(en, uk, pointers = pointers).said(ask(ukrainian, app = en)))
+    }
+
+    /**
+     * "Latin-letter text too short to identify stays with the phone's
+     * language (and routed apps as now)": Latin letters rule nothing out, and
+     * mixed text with some is handled as before. A Japanese or Chinese alias
+     * given only Latin letters keeps them: Japanese text mixes them in
+     * ("iPhone"), and its voice reads them.
+     */
+    @Test
+    fun `335 A - Latin letters rule nothing out`() {
+        assertEquals("cloud", rig(en, cloud).said(ask("Привет John", app = cloud)))
+        assertEquals("cloud", rig(en, cloudJa).said(ask("iPhone", app = cloudJa)))
+        assertEquals("cloud", rig(en, cloudJa).said(ask(name, app = cloudJa)))
+        assertEquals("ja", rig(en, ja).said(ask("iPhone", app = ja)))
+        assertEquals("cloud", rig(en, cloud).said(ask(name, app = cloud)))
+    }
+
+    /**
+     * An on-device routed alias keeps such text when no voice of the user's
+     * has its letters, as before: its voice reads none of them (the same
+     * table as #295's, [app.marmalade.tts.preprocessing.ReadableText.scriptsOfLanguage]),
+     * so it is quiet with the notice, and a screen reader hears the line.
+     */
+    @Test
+    fun `335 A - an on-device routed alias keeps letters nobody reads, and the line follows`() {
+        val rig = rig(en, ja)
+        val ask = ask(korean, app = en)
+        assertEquals("en", rig.said(ask))
+        assertEquals("en", who(rig.line(ask)!!.choice))
+    }
+
+    /** Guards, true before #335: a primary already gets only text mostly in its language's letters, so the veto holds there too. */
+    @Test
+    fun `335 A - a primary never gets text in letters its language is never written in`() {
+        assertEquals("en", rig(en, cloudJa, pointers = mapOf("en" to en, "ja" to cloudJa)).said(ask(korean, language = "jpn")))
+        assertEquals("en", rig(cloud, en, pointers = mapOf("en" to cloud)).said(ask(shortRussian)))
+        assertEquals("nobody", rig(cloud, pointers = mapOf("en" to cloud)).said(ask(shortRussian)))
     }
 
     // -- Helpers -------------------------------------------------------------------

@@ -49,6 +49,26 @@ class ReadableTextTest {
         assertEquals(ScreenReaderGrace.ENGINES + CloudApiVoiceCatalog.ENGINE, EngineRegistry.ENGINE_NAMES.filter { of(it) == null }.sortedBy { it == CloudApiVoiceCatalog.ENGINE })
     }
 
+    /**
+     * #335's script veto rules a language out by the same table (Max
+     * 2026-12-05): text it hands on from a language is text that language's
+     * on-device voices would have skipped all of.
+     */
+    @Test
+    fun `the script veto's table is every on-device voice's`() {
+        for (l in PocketLanguages.all) assertEquals(l.code, ReadableText.scriptsOf(l.engine, "${l.engine}:x"), ReadableText.scriptsOfLanguage(l.code))
+        assertEquals(ReadableText.scriptsOf(PocketVoiceCatalog.ENGINE, "x"), ReadableText.scriptsOfLanguage("en"))
+        for (p in listOf(VoicePackCatalog.ZH_CHAOWEN_MEDIUM, VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM)) {
+            assertEquals(
+                p.id,
+                ReadableText.scriptsOf(VitsVoiceCatalog.ENGINE, VitsVoiceCatalog.voiceId(p.voices.first().voiceKey)),
+                ReadableText.scriptsOfLanguage(p.voices.first().languageCode.substringBefore('-')),
+            )
+        }
+        assertEquals(setOf(UnicodeScript.CYRILLIC, UnicodeScript.LATIN), ReadableText.letterScripts("Привет John 42 ✓"))
+        assertEquals(emptySet<UnicodeScript>(), ReadableText.letterScripts("42 ✓ …"))
+    }
+
     // -- Latin voices --------------------------------------------------------
 
     @Test

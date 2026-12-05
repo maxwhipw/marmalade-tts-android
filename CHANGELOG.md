@@ -279,6 +279,13 @@ pack is held back too (#307).
   speaks** (#327). Text clearly in such a language stays quiet, with the
   "couldn't read some text" notification (a screen reader hears the line
   above). An app routed to an on-device alias is unchanged.
+- **Short text in another alphabet is never taken for the routed alias's
+  language** (#335). Text written only in letters a language never uses
+  (Russian or Korean letters for English, say), however short, goes to a
+  voice of the language those letters are for, if you have one. Otherwise an
+  app routed to a cloud alias stays quiet with the "couldn't read some text"
+  notification (a screen reader hears the line above). Short text in Latin
+  letters, such as a name, stays with the app's alias as before.
 - **A cloud alias's language counts as supported** (#328). An app that asks
   whether a language is available, or sets it, is told yes for a language a
   cloud alias is primary for, such as a cloud alias set to Hindi, when its

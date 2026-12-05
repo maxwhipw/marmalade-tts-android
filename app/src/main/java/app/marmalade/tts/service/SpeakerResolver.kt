@@ -86,6 +86,11 @@ private val DUTCH_NOT_ENGLISH = setOf("de", "van", "en", "te", "je")
  * **Who is asked** ([choose]; the first that applies):
  *  1. The app's own alias. Unclear or short text (a name) always stays with
  *     it, ahead of the request's language, which Android stamps on by itself.
+ *     Text with no letters of its language's scripts, and no Latin ones, is
+ *     clearly not its language however short ([ruledOut], Max 2026-12-05):
+ *     it is the language those letters are of, if the user has a voice of
+ *     it, else for a cloud alias nobody's, and an on-device one keeps it
+ *     (its voice reads none of it: #295 keeps it quiet).
  *     Text clearly in a language it doesn't speak ([clearLanguage]) goes on to
  *     rows 3 and 4 for that language, and stays with an on-device alias when
  *     nobody speaks it (Max 2026-12-03); a cloud alias never reads it:
@@ -223,7 +228,12 @@ internal class SpeakerResolver(
     /** Row 1: [own], the calling app's alias, or who takes over from it. */
     private fun routed(own: VoiceAlias, ask: SpeechAsk): SpeakerChoice {
         val ownLanguage = languageOf(own)
-        val language = ownLanguage?.let { clearLanguage(ask.text, it) }
+        var language = ownLanguage?.let { clearLanguage(ask.text, it) }
+        if (language != null && language == ownLanguage && ruledOut(language, ask.text)) {
+            // Letters its language is never written in: clearly not its, even short (Max 2026-12-05, #335).
+            language = scriptLanguage(ask)
+                ?: if (isCloud(own)) return SpeakerChoice(Speaker.Nobody, languageOfText(ask).code) else language
+        }
         if (language == null || keeps(own, language)) {
             if (!reads(own, ask.text)) {
                 anyPrimary(ask.text, except = own)?.let { (its, alias) -> return asked(alias, ask, its) }
@@ -438,6 +448,43 @@ internal class SpeakerResolver(
     /** [ReadableText.mainScripts], kept for the request's text: a scan of all of it, and most rows ask. */
     private fun mainScripts(text: String): Set<UnicodeScript> =
         scripts?.takeIf { it.first === text }?.second ?: ReadableText.mainScripts(text).also { scripts = text to it }
+
+    /**
+     * The script veto (Max 2026-12-05, #335): "a script can rule a language
+     * out even when it can't confirm one". Text with letters, none of them
+     * Latin and none in a script [language]'s voices read
+     * ([ReadableText.scriptsOfLanguage]), is clearly not in [language],
+     * however short: Russian or Korean letters are never English. Latin
+     * letters rule nothing out: short Latin text says too little (a name, a
+     * product), and Japanese, Chinese and Hindi text mixes them in. As the
+     * table is #295's, an on-device voice of a language ruled out would have
+     * skipped all of the text's letters.
+     *
+     * Asked of a routed alias only: a primary already gets only text mostly
+     * in its language's letters ([ofLanguage]'s [isWrittenIn]), and rows 5
+     * and 6 never give a cloud voice anything.
+     */
+    private fun ruledOut(language: String, text: String): Boolean {
+        val scripts = letterScripts(text)
+        return scripts.isNotEmpty() && UnicodeScript.LATIN !in scripts && scripts.none { it in ReadableText.scriptsOfLanguage(language) }
+    }
+
+    /**
+     * The language of text [ruledOut] for its routed alias's: the first of
+     * the request's, the phone's and the user's other languages that has a
+     * voice and isn't ruled out too (Cyrillic and a Ukrainian voice); null
+     * when none is (Korean, or Russian with no Cyrillic voice).
+     */
+    private fun scriptLanguage(ask: SpeechAsk): String? =
+        (listOfNotNull(TtsLocales.toIso2Language(ask.language), home) + primaries.byLanguage.keys)
+            .distinct()
+            .firstOrNull { !ruledOut(it, ask.text) && hasVoiceFor(it, ask) }
+
+    private var letters: Pair<String, Set<UnicodeScript>>? = null
+
+    /** [ReadableText.letterScripts], kept for the request's text like [mainScripts]. */
+    private fun letterScripts(text: String): Set<UnicodeScript> =
+        letters?.takeIf { it.first === text }?.second ?: ReadableText.letterScripts(text).also { letters = text to it }
 
     /** Whether [language] is written in the letters most of [text] is in; true with no letters. */
     private fun isWrittenIn(language: String, text: String): Boolean {

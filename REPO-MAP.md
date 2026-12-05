@@ -3437,6 +3437,21 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   with no minimum) is Forgejo #319's. A routed alias, cloud or on-device,
   keeps its own language only (`keeps`): clearly other-language text goes to
   that language's primary.
+  **The script veto** (#335 A, Max 2026-12-05: "a script can rule a language
+  out even when it can't confirm one"; `SpeakerResolver.ruledOut`). Text with
+  letters, none Latin and none in a script its language's on-device voices
+  read (`ReadableText.scriptsOfLanguage`, the very table `scriptsOf` uses for
+  #295's skipping), is clearly not a routed alias's language however short:
+  it is the language of the first of the request's, the phone's and the
+  user's languages that has a voice and isn't ruled out too
+  (`scriptLanguage`: Cyrillic and a Ukrainian voice), else, for a cloud
+  alias, `Speaker.Nobody` (line / notice); an on-device alias keeps it as
+  before, and since the tables agree its voice reads none of it. Latin
+  letters rule nothing out (a short name, Japanese text with "iPhone" in it;
+  a Japanese or Chinese alias keeps Latin-only text). Primaries need no veto:
+  row 3's `isWrittenIn` already wants most letters in the language's own
+  (`lettersOf`, which leaves Latin out for ja/zh/hi on purpose: ABC text goes
+  to the English primary), and rows 5 and 6 never pick a cloud voice.
   Text of an app routed to an on-device alias never reaches a cloud one
   (`mayReachCloud`, Max's ruling 2026-12-03 21:43): a migrated 1.3.x cloud
   primary is nobody's new choice. An app's requested language decides unclear
