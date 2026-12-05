@@ -309,6 +309,9 @@ data class ReaderRequest(
     val fromAnotherApp: Boolean = true,
 ) {
     companion object {
+        /** Far above any real link; browsers and servers commonly stop near 8 000. */
+        const val MAX_URL_LENGTH = 16_384
+
         /**
          * A request from intent extras, or null when there is no usable one.
          *
@@ -316,10 +319,12 @@ data class ReaderRequest(
          * Only an http(s) [url] is accepted — the fetcher can't read anything
          * else, and "Open in browser" on a `file://` link would throw — and
          * [sharedText] is capped like every other way text reaches the speak
-         * service.
+         * service. A [url] over [MAX_URL_LENGTH] is refused: it is saved in
+         * the activity's state and the reader's route, and a huge one would
+         * overflow the saved-state limit and crash the app when it stops.
          */
         fun of(url: String?, sharedText: String?, fromAnotherApp: Boolean = true): ReaderRequest? {
-            if (url == null) return null
+            if (url == null || url.length > MAX_URL_LENGTH) return null
             val scheme = url.substringBefore("://", missingDelimiterValue = "")
             if (!scheme.equals("http", ignoreCase = true) &&
                 !scheme.equals("https", ignoreCase = true)
