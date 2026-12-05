@@ -203,12 +203,19 @@
 
     <!-- Testi del catalogo dei motori (EngineCatalog) -->
 
-    <string name="engine_pocket_tagline">Le voci inglesi più espressive e ricche di carattere.</string>
-    <string name="engine_pocket_desc">Le voci inglesi più espressive — decine di voci integrate, prima quelle di madrelingua inglese. Scorre senza intoppi sulla maggior parte dei telefoni di fascia media; può risultare a scatti su hardware più datato o economico. Solo inglese. Il modello di Kyutai Labs in una build a precisione mista, per un audio pulito.</string>
+    <!-- #301 (Max 2026-12-05): each Pocket engine shows one credit line with its voice count, in place of a tagline and a description.
+         German has its own string, the same text for now. Names stay as they are. -->
+    <string name="engine_pocket_credit">Pocket TTS di Kyutai</string>
+    <string name="engine_pocket_de_credit">Pocket TTS di Kyutai</string>
+    <string name="engine_pocket_ja_credit">Pocket TTS di Kyutai, perfezionato per il giapponese da takuma104 e Marmalade</string>
+    <plurals name="engine_credit_voice_count">
+        <item quantity="one">%1$s · %2$d voce</item>
+        <item quantity="many">%1$s · %2$d di voci</item>
+        <item quantity="other">%1$s · %2$d voci</item>
+    </plurals>
     <string name="engine_pocket_license">Pesi del modello CC-BY-4.0, codice del modello MIT + runtime MIT (onnxruntime-android); voci CC0 / CC-BY-4.0.</string>
     <string name="engine_pocket_language_license">Pesi del modello CC-BY-4.0, codice del modello MIT + runtime MIT (onnxruntime-android); voci CC0.</string>
     <string name="engine_pocket_language_tagline">Voci espressive, addestrate su questa lingua.</string>
-    <string name="engine_pocket_language_desc">Il modello Pocket di Kyutai Labs addestrato su questa lingua, con le stesse voci di tutti i Pocket TTS, prima i madrelingua. Scorre fluido sulla maggior parte dei telefoni di fascia media; può incepparsi su hardware più vecchio o economico. Parla solo questa lingua.</string>
     <string name="engine_pocket_ja_license">Pesi del modello CC-BY-4.0 (takuma104, da Pocket TTS di Kyutai; perfezionati da Marmalade), runtime MIT (onnxruntime-android); voci CC-BY-4.0.</string>
 
     <!-- Languages you speak (#155) -->

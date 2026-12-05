@@ -620,9 +620,13 @@ internal class SpeakerResolver(
         if (primaries.byLanguage.isEmpty()) return true
         if (name == PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID || name == RetiredKitten.voiceId("Bella")) return false
         if (primaries.byLanguage.values.any { live(it.voiceId) == name }) return false
-        return name != MarmaladeTtsService.englishDefaultVoiceId(primaries.byLanguage["en"]?.voiceId, ask.country, advertised) &&
+        // What the service names a default from: never a cloud voice but a
+        // primary's, checked above (review M5: a language's first cloud voice,
+        // never named, was taken for an echo and dropped).
+        val named = advertised.filter { it.engine != CloudApiVoiceCatalog.ENGINE }
+        return name != MarmaladeTtsService.englishDefaultVoiceId(primaries.byLanguage["en"]?.voiceId, ask.country, named) &&
             name != MarmaladeTtsService.localeDefaultVoice(
-                ask.language, ask.country, advertised, TtsLocales.pocketVoiceKeyOf(primaries.main?.voiceId),
+                ask.language, ask.country, named, TtsLocales.pocketVoiceKeyOf(primaries.main?.voiceId),
             )?.id
     }
 

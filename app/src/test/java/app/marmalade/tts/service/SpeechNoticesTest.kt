@@ -43,6 +43,7 @@ class SpeechNoticesTest {
         AppUpgrade.clearIntro(files)
         java.io.File(files, SpeechNotices.TOLD_FILE).delete()
         java.io.File(files, SpeechNotices.FELL_BACK_FILE).delete()
+        java.io.File(files, SpeechNotices.CLOUD_FAILED_FILE).delete()
         java.io.File(files, SpeechNotices.UNREAD_FILE).delete()
         java.io.File(files, SpeechNotices.HINT_FILE).delete()
     }
@@ -340,6 +341,29 @@ class SpeechNoticesTest {
         assertEquals(listOf("Alba is speaking for Priya"), titles())
     }
 
+    /** Review L21: a cloud failure has its own six hours, so an alias's stand-in doesn't keep it unannounced. */
+    @Test
+    fun `a cloud failure keeps its own six hours apart from an alias's stand-in`() {
+        val t0 = 1_000_000_000_000L
+        val cloudAlias = priya.copy(engine = CloudApiVoiceCatalog.ENGINE, voiceId = cloudVoice)
+        assertTrue(SpeechNotices.onSpeechAttempt(context, fellBack = SpeechNotices.FellBack(ravi, alba.name), nowMs = t0))
+        // An hour later a provider fails: announced, though the stand-in's six hours aren't over.
+        assertTrue(SpeechNotices.onSpeechAttempt(context, fellBack = SpeechNotices.FellBack(cloudAlias, alba.name, cloudFailed = true), nowMs = t0 + 60 * 60_000L))
+        // Its own six hours hold: not again within them, and the stand-in's still hold too.
+        assertFalse(SpeechNotices.onSpeechAttempt(context, fellBack = SpeechNotices.FellBack(cloudAlias, alba.name, cloudFailed = true), nowMs = t0 + 2 * 60 * 60_000L))
+        assertFalse(SpeechNotices.onSpeechAttempt(context, fellBack = SpeechNotices.FellBack(priya, alba.name), nowMs = t0 + 2 * 60 * 60_000L))
+    }
+
+    /** Review L22: Select to Speak declares spoken feedback but explores nothing by touch: no screen reader for the notices. */
+    @Test
+    fun `Select to Speak alone is no screen reader for the notices`() {
+        val selectToSpeak = NoVoiceLine.EnabledService("com.google.android.marvin.talkback", "Select to Speak", exploresByTouch = false)
+        val talkBack = NoVoiceLine.EnabledService("com.google.android.marvin.talkback", "TalkBack", exploresByTouch = true)
+        assertFalse(SpeechNotices.screenReaderOn(false) { listOf(selectToSpeak) })
+        assertTrue(SpeechNotices.screenReaderOn(false) { listOf(selectToSpeak, talkBack) })
+        assertTrue(SpeechNotices.screenReaderOn(true) { emptyList() })
+    }
+
     // -- review fixes: told lines, fixes in the app, 3021 on install ---------
 
     private val cloudVoice = CloudApiVoiceCatalog.voiceId("openai", "tts-1", "alloy")
@@ -501,7 +525,7 @@ class SpeechNoticesTest {
 
     @Test
     fun `unread text - not while engine-missing offers the same language, which doesn't use up its six hours`() {
-        FirstVoiceNotification.resetRateLimit()
+        FirstVoiceNotification.resetRateLimit(context)
         java.io.File(files, AppUpgrade.UPGRADED_FILE).writeText("")
         try {
             val t0 = 1_000_000_000L
@@ -512,13 +536,13 @@ class SpeechNoticesTest {
             assertFalse(SpeechNotices.onSpeechAttempt(context, unread = unread(japaneseText), nowMs = t0 + 2 * hour))
             // Showing after a restart, which forgot the limit.
             assertTrue(FirstVoiceNotification.engineMissingFor(context, "jpn", { false }, t0 + 6 * hour))
-            FirstVoiceNotification.resetRateLimit()
+            FirstVoiceNotification.resetRateLimit(context)
             assertFalse(SpeechNotices.onSpeechAttempt(context, unread = unread(japaneseText), nowMs = t0 + 7 * hour))
             // Another language isn't what it offers.
             assertTrue(SpeechNotices.onSpeechAttempt(context, unread = unread(hindiText), nowMs = t0 + 7 * hour))
         } finally {
             java.io.File(files, AppUpgrade.UPGRADED_FILE).delete()
-            FirstVoiceNotification.resetRateLimit()
+            FirstVoiceNotification.resetRateLimit(context)
         }
     }
 
@@ -664,14 +688,14 @@ class SpeechNoticesTest {
 
     @Test
     fun `download hint - not while engine-missing offers the same engine, nor with notifications off`() {
-        FirstVoiceNotification.resetRateLimit()
+        FirstVoiceNotification.resetRateLimit(context)
         java.io.File(files, AppUpgrade.UPGRADED_FILE).writeText("")
         try {
             assertTrue(FirstVoiceNotification.engineMissingFor(context, "ita", { false }, 0))
             assertFalse(SpeechNotices.onSpeechAttempt(context, foreign = foreign("it"), nowMs = hour))
         } finally {
             java.io.File(files, AppUpgrade.UPGRADED_FILE).delete()
-            FirstVoiceNotification.resetRateLimit()
+            FirstVoiceNotification.resetRateLimit(context)
         }
         manager.cancelAll()
         shadowOf(manager).setNotificationsEnabled(false)
@@ -725,7 +749,7 @@ class SpeechNoticesTest {
 
     @Test
     fun `channel off - the upgrade and engine-missing notices don't count as shown`() {
-        FirstVoiceNotification.resetRateLimit()
+        FirstVoiceNotification.resetRateLimit(context)
         channel(on = false)
         introDue()
         assertFalse(SpeechNotices.onSpeechAttempt(context))
@@ -734,6 +758,6 @@ class SpeechNoticesTest {
         channel(on = true)
         // Its six hours weren't used up.
         assertTrue(FirstVoiceNotification.engineMissingFor(context, "deu", { false }, nowMs = 1) { true })
-        FirstVoiceNotification.resetRateLimit()
+        FirstVoiceNotification.resetRateLimit(context)
     }
 }

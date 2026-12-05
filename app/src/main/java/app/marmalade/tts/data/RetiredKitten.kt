@@ -4,11 +4,12 @@ package app.marmalade.tts.data
  * What is left of Kitten (#235, Max 2026-11-18: no built-in voice; Kitten is
  * removed entirely, and Android's own system voice covers accessibility until
  * a Pocket model downloads). Kitten (`kitten-direct-v0_8`, KittenML's Kitten
- * TTS Nano 0.8) phonemized through espeak-ng, which went with it, so the APK
- * is MIT. The app no longer offers, downloads or runs it; only the ids stay,
- * so an install from 1.3.x moves its aliases and default voice off Kitten's
- * eight voices ([retirements], through [allRetirements]) and deletes its
- * download ([RetiredEngineFiles]).
+ * TTS Nano 0.8) phonemizes through espeak-ng. The app no longer offers or
+ * downloads it, and runs it only for a screen-reader grace user who kept it
+ * (#266, [ScreenReaderGrace], which is why the 2.0.0 APK carries espeak-ng
+ * and is GPL); an install from 1.3.x otherwise moves its aliases and default
+ * voice off Kitten's eight voices ([retirements], through [allRetirements])
+ * and deletes its download ([RetiredEngineFiles]).
  */
 object RetiredKitten {
 

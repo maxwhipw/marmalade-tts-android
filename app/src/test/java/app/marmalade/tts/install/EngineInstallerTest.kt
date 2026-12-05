@@ -1108,7 +1108,7 @@ class EngineInstallerTest {
     ): EngineDescriptor = EngineDescriptor(
         name = name,
         displayName = name,
-        descriptionRes = R.string.engine_pocket_desc,
+        intro = EngineIntro.Credit(R.string.engine_pocket_credit),
         downloadSizeBytes = archiveBytes.size.toLong().coerceAtLeast(1L),
         installedSizeBytes = (archiveBytes.size.toLong() * 2L).coerceAtLeast(2L),
         isRecommended = false,
@@ -1120,7 +1120,6 @@ class EngineInstallerTest {
         ),
         licenseNotice = "n/a",
         licenseSummaryRes = R.string.engine_pocket_license,
-        taglineRes = R.string.engine_pocket_tagline,
         languageCodes = listOf("en"),
     )
 

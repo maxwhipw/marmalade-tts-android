@@ -83,6 +83,8 @@ import app.marmalade.tts.ui.components.ShowMoreEnginesButton
 import app.marmalade.tts.ui.components.SplitLine
 import app.marmalade.tts.ui.components.UnspokenLanguagesNote
 import app.marmalade.tts.ui.components.engineCardTitle
+import app.marmalade.tts.ui.components.engineDescription
+import app.marmalade.tts.ui.components.engineIntroSemantics
 import app.marmalade.tts.ui.components.recommendedLabel
 import app.marmalade.tts.ui.formatBytes
 import kotlinx.coroutines.flow.first
@@ -574,7 +576,8 @@ internal fun EngineCard(
 }
 
 /**
- * "Show more" contents — the engine's full description and its license
+ * "Show more" contents — the engine's full description (a Pocket engine's credit
+ * and voice count, #301) and its license
  * summary. A dialog rather than an inline expansion so opening it doesn't
  * reflow the list underneath. Scrollable: the license summary runs long on
  * the GPL bundles.
@@ -589,8 +592,10 @@ private fun EngineDetailsDialog(
         title = { Text(engine.displayName) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                val description = engineDescription(engine)
                 Text(
-                    text = stringResource(engine.descriptionRes),
+                    text = description,
+                    modifier = Modifier.engineIntroSemantics(engine, description),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Spacer(Modifier.height(12.dp))
@@ -748,7 +753,8 @@ private fun InstallConfirmDialog(
         title = { Text(stringResource(R.string.engines_install_confirm_title, engine.displayName)) },
         text = {
             Column {
-                Text(stringResource(engine.descriptionRes))
+                val description = engineDescription(engine)
+                Text(description, Modifier.engineIntroSemantics(engine, description))
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = stringResource(R.string.engines_install_download_size, formatBytes(engine.downloadSizeBytes)),

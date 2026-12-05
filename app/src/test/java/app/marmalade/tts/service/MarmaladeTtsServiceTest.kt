@@ -1228,7 +1228,7 @@ class MarmaladeTtsServiceTest {
         // An upgraded install, intro done: engine-missing could post.
         app.marmalade.tts.install.AppUpgrade.recordStart(ctx.filesDir, 10040010, hadDatabase = true)
         app.marmalade.tts.install.AppUpgrade.clearIntro(ctx.filesDir)
-        FirstVoiceNotification.resetRateLimit()
+        FirstVoiceNotification.resetRateLimit(ctx)
         systemLocale = Locale.GERMANY // the empty alias is the phone language's primary
         // It is on Pocket German, which isn't installed.
         val german = "${PocketLanguages.GERMAN.engine}:${app.marmalade.tts.data.SharedVoices.forEngine(PocketLanguages.GERMAN.engine).first().key}"
@@ -2869,12 +2869,34 @@ class MarmaladeTtsServiceTest {
         assertEquals(FakeSynthesisCallback.Event.Done, callback.events.last())
     }
 
+    /**
+     * Review M1: Android's start-up load of the phone's language (onCreate →
+     * onLoadLanguage) isn't an app asking, so it posts no "voice not
+     * installed"; a client's query still does, and its limit outlives the
+     * process (kept in filesDir).
+     */
+    @Test
+    fun theStartUpLanguageLoadPostsNoEngineMissingNotice_aQueryDoes_andTheLimitIsKept() {
+        val ctx: Context = ApplicationProvider.getApplicationContext()
+        app.marmalade.tts.install.AppUpgrade.recordStart(ctx.filesDir, 10040010, hadDatabase = true)
+        app.marmalade.tts.install.AppUpgrade.clearIntro(ctx.filesDir)
+        FirstVoiceNotification.resetRateLimit(ctx)
+
+        assertEquals(TextToSpeech.LANG_NOT_SUPPORTED, service.onLoadLanguage("deu", "DEU", ""))
+        assertEquals(emptyList<String>(), shade())
+
+        assertEquals(TextToSpeech.LANG_NOT_SUPPORTED, service.onIsLanguageAvailable("deu", "DEU", ""))
+        assertEquals(listOf("German voice not installed"), shade())
+        val kept = java.io.File(ctx.filesDir, FirstVoiceNotification.MISSING_FILE).readText()
+        assertTrue(kept, kept.startsWith(PocketLanguages.GERMAN.engine + "\t"))
+    }
+
     /** #317.3: a new install with setup done and no voice at all gets the "voice not installed" notice; not during setup. */
     @Test
     fun aNewInstallSetUpWithNoVoice_getsTheVoiceNotInstalledNotice() {
         val ctx: Context = ApplicationProvider.getApplicationContext()
         app.marmalade.tts.install.AppUpgrade.recordStart(ctx.filesDir, 10040000, hadDatabase = false)
-        FirstVoiceNotification.resetRateLimit()
+        FirstVoiceNotification.resetRateLimit(ctx)
         uninstallEverything()
         val request = newRequestWithLanguage("hello", "eng", "USA")
         speak(request)
@@ -3444,6 +3466,22 @@ class MarmaladeTtsServiceTest {
         assertEquals(1, cloud.calls)
     }
 
+    /** Review B M9: a German cloud primary's text keeps "50%" for the provider's model, never English "percent". */
+    @Test
+    fun aGermanCloudPrimarysTextGetsOnlyTheStructuralRules() {
+        uninstallEverything()
+        val cloud = installCloudVoices("bf_alice")
+        fakeSettings.rulesByEngine[CloudApiVoiceCatalog.ENGINE] = EngineProfiles.defaultsFor(CloudApiVoiceCatalog.ENGINE)
+        val alloy = "${CloudApiVoiceCatalog.ENGINE}:openai:gpt-4o-mini-tts:alloy"
+        installPrimary(engine = CloudApiVoiceCatalog.ENGINE, voiceId = alloy, phonemizationLanguage = "de")
+        fakeSettings.setPrimaries(mapOf("de" to "id-test"))
+        cloud.nextPcm = ShortArray(1024) { 1 }
+        speak(SynthesisRequest("das Wetter ist heute sehr schön, 50% Regen, und wir gehen trotzdem in den Park", Bundle()))
+        val sent = cloud.texts.single()
+        assertTrue(sent, "50%" in sent)
+        assertFalse(sent, "percent" in sent)
+    }
+
     /**
      * Review H1 (#325, Max 2026-12-03 21:53): a cloud alias that is no
      * language's primary, and no on-device voice. The default-voice answer
@@ -3928,7 +3966,7 @@ class MarmaladeTtsServiceTest {
         assertEquals(listOf(cloudFailedTitle), shade())
         // Again, its six hours over: the line from memory, the same notice.
         ctx.getSystemService(android.app.NotificationManager::class.java).cancelAll()
-        java.io.File(ctx.filesDir, SpeechNotices.FELL_BACK_FILE).delete()
+        java.io.File(ctx.filesDir, SpeechNotices.CLOUD_FAILED_FILE).delete()
         assertSpokeWithoutError(speak(fromScreenReader(japanese)))
         assertEquals(1, fakeEngine.calls.size)
         assertEquals(listOf(cloudFailedTitle), shade())

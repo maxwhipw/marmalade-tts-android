@@ -207,6 +207,11 @@ pack is held back too (#307).
   install with no prompt; it reads nothing else about the network.
 
 ### Changed
+- **Each Pocket TTS engine shows one credit line with its voice count** (#301),
+  such as "Pocket TTS by Kyutai · 4 voices", on its card, in its install and
+  details dialogs and on its page, in place of its tagline and description.
+  Japanese reads "Pocket TTS by Kyutai, fine-tuned for Japanese by takuma104
+  and Marmalade". The count is the number of voices the engine offers.
 - **A voice skips the letters it can't read** (#295). An English voice used
   to make noise out of Hindi, Russian or Japanese letters. Now a voice on the
   phone leaves out letters of a script it doesn't read and speaks the rest;
@@ -511,6 +516,12 @@ pack is held back too (#307).
   with large text, so "Get started" and "Install selected" stay reachable.
 - **A quick double tap on a back arrow no longer leaves an empty screen**
   (#340).
+- **Text with "ſ" or "İ" in it no longer fails to speak** (#340) on voices with the
+  respelling rule (VITS, the grace period's Kitten and Kokoro).
+- **Number and abbreviation reading** (#340): "$0.00" reads "0 dollars", a time with
+  seconds ("1:05:30") or no real time ("25:99") is no longer read as a clock
+  time, "Ms." reads "miz", and "etc.", "ft.", "lb." or "oz." ending a sentence
+  keeps the pause before the next one.
 - **A very long paste with the phone's storage full no longer crashes Speak**
   (#318); it shows an error instead.
 - **An uninstalled app can be unticked in an alias's app list** (#318). The

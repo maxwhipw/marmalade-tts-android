@@ -193,12 +193,17 @@
 
     <!-- 引擎目录文案（EngineCatalog） -->
 
-    <string name="engine_pocket_tagline">最富表现力、最有个性的英语语音。</string>
-    <string name="engine_pocket_desc">英语语音最富表现力 — 内置数十个语音，英语母语者排在前面。在大多数中端手机上播放流畅；在较旧和入门级设备上可能卡顿。仅支持英语。采用 Kyutai Labs 的模型，以混合精度构建，输出干净。</string>
+    <!-- #301 (Max 2026-12-05): each Pocket engine shows one credit line with its voice count, in place of a tagline and a description.
+         German has its own string, the same text for now. Names stay as they are. -->
+    <string name="engine_pocket_credit">Kyutai 的 Pocket TTS</string>
+    <string name="engine_pocket_de_credit">Kyutai 的 Pocket TTS</string>
+    <string name="engine_pocket_ja_credit">Kyutai 的 Pocket TTS，由 takuma104 和 Marmalade 针对日语微调</string>
+    <plurals name="engine_credit_voice_count">
+        <item quantity="other">%1$s · %2$d 个语音</item>
+    </plurals>
     <string name="engine_pocket_license">模型权重为 CC-BY-4.0，模型代码为 MIT，运行时（onnxruntime-android）同为 MIT；语音采用 CC0 / CC-BY-4.0。</string>
     <string name="engine_pocket_language_license">模型权重为 CC-BY-4.0，模型代码为 MIT，运行时（onnxruntime-android）同为 MIT；语音采用 CC0。</string>
     <string name="engine_pocket_language_tagline">基于该语言训练的富有表现力的语音。</string>
-    <string name="engine_pocket_language_desc">Kyutai Labs 的 Pocket 模型，基于该语言训练，提供与所有 Pocket TTS 相同的语音，该语言的母语者排在前面。在大多数中端手机上可流畅播放；在较旧或入门级设备上可能会卡顿。仅支持该语言。</string>
     <string name="engine_pocket_ja_license">模型权重为 CC-BY-4.0（takuma104 的模型，源自 Kyutai 的 Pocket TTS；由 Marmalade 微调），运行时（onnxruntime-android）为 MIT；语音采用 CC-BY-4.0。</string>
 
     <!-- Languages you speak (#155) -->

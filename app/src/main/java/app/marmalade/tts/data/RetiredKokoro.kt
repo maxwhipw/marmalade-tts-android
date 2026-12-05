@@ -7,10 +7,11 @@ import app.marmalade.tts.install.VoicePackCatalog
  * both Kokoro, `kokoro-direct-v1_0`, hexgrad's Kokoro-82M, and Kokoro German,
  * `kokoro-de-v1_0`, Thorsten-Voice's fine-tune of it). Max ruled the model not
  * ethical on 2026-11-10, and its voices are unconsented. The app no longer
- * offers, downloads or runs either engine; only the ids stay, so an install
- * from 1.3.x or older moves its aliases and default voice off them
- * ([retirements], through [allRetirements]) and deletes their downloads
- * ([RetiredEngineFiles]).
+ * offers or downloads either engine, and runs them only for a screen-reader
+ * grace user who kept them (#266, [ScreenReaderGrace]: Kokoro as Siwis,
+ * Kokoro German as Thorsten); an install from 1.3.x or older otherwise moves
+ * its aliases and default voice off them ([retirements], through
+ * [allRetirements]) and deletes their downloads ([RetiredEngineFiles]).
  */
 object RetiredKokoro {
 

@@ -146,6 +146,9 @@ class PreprocessorTest {
     @Test
     fun time_keepsTheSpaceAfterABareTime() {
         assertEquals("at nine thirty tomorrow", only("time", "at 9:30 tomorrow"))
+        // Review L10: a run with seconds, or no clock's time, stays as written.
+        assertEquals("ran 1:05:30 today", only("time", "ran 1:05:30 today"))
+        assertEquals("score 25:99", only("time", "score 25:99"))
         assertEquals("ten o'clock sharp", only("time", "10:00 sharp"))
     }
 
@@ -311,6 +314,8 @@ class PreprocessorTest {
         // fraction's digits were read as the cent count ("5 cents").
         assertEquals("3 dollars and 50 cents", only("currency", "\$3.5"))
         assertEquals("50 cents", only("currency", "\$0.5"))
+        // Review L10: nothing at all is zero dollars, not a bare "0.00".
+        assertEquals("0 dollars", only("currency", "\$0.00"))
         assertEquals("2 pounds and 10 pennies", only("currency", "£2.1"))
     }
 
@@ -573,6 +578,31 @@ class PreprocessorTest {
         // unconditional whitespace collapse we expect a single-spaced
         // form.
         assertEquals("U S A", only("abbreviation", "U.S.A."))
+    }
+
+    /** Review L10: "etc." ending a sentence keeps its full stop; a title or letters before a capital don't gain one. */
+    @Test
+    fun abbreviation_endingASentenceKeepsItsStop() {
+        assertEquals("apples, pears et cetera. Then we left.", only("abbreviation", "apples, pears etc. Then we left."))
+        assertEquals("six feet. The door", only("abbreviation", "six ft. The door"))
+        assertEquals("doctor Smith", only("abbreviation", "Dr. Smith"))
+        assertEquals("the U S Army", only("abbreviation", "the U.S. Army"))
+        assertEquals("Ali versus Frazier", only("abbreviation", "Ali vs. Frazier"))
+        assertEquals("et cetera and more", only("abbreviation", "etc. and more"))
+    }
+
+    /** Review L10: "Ms." is said "miz"; a lowercase "ms." (milliseconds) is no title. */
+    @Test
+    fun abbreviation_ms() {
+        assertEquals("miz Jones", only("abbreviation", "Ms. Jones"))
+        assertEquals("took 50 ms. Then", only("abbreviation", "took 50 ms. Then"))
+    }
+
+    /** Review L9: Unicode case folding matches "ſ" and "İ" to a respelled word; it stays as written instead of failing the utterance. */
+    @Test
+    fun respell_foldedLettersDoNotThrow() {
+        assertEquals("aſync", only("respell", "aſync"))
+        assertEquals("aysync", only("respell", "async"))
     }
 
     // ── email ───────────────────────────────────────────────────────

@@ -122,7 +122,9 @@ internal object SpeakDispatcher {
             "Input text length ${trimmed.length} exceeds MAX_TEXT_LENGTH " +
                 "($MAX_TEXT_LENGTH); truncating.",
         )
-        return Prepared(text = trimmed.substring(0, MAX_TEXT_LENGTH), clamped = true)
+        // Never between the two halves of a surrogate pair (review L10).
+        val end = if (trimmed[MAX_TEXT_LENGTH - 1].isHighSurrogate()) MAX_TEXT_LENGTH - 1 else MAX_TEXT_LENGTH
+        return Prepared(text = trimmed.substring(0, end), clamped = true)
     }
 
     /** Output of [prepare]: trimmed/clamped text plus whether truncation happened. */

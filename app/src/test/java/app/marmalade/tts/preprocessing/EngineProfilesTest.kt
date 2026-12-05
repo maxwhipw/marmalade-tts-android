@@ -55,6 +55,17 @@ class EngineProfilesTest {
         assertEquals(all intersect EngineProfiles.STRUCTURAL, EngineProfiles.forUtterance("kitten-direct-v0_8", "kitten-direct-v0_8:Bella", all, "es"))
     }
 
+    /** Review B M9: a cloud voice reading another language than English keeps only the structural rules. */
+    @Test
+    fun cloud_text_in_another_language_keeps_only_the_structural_rules() {
+        val all = PreprocessingRules.ALL.map { it.name }.toSet()
+        val voice = "cloud-api-v1:openai:gpt-4o-mini-tts:alloy"
+        assertEquals(all intersect EngineProfiles.STRUCTURAL, EngineProfiles.forUtterance("cloud-api-v1", voice, all, "de"))
+        assertEquals(all intersect EngineProfiles.STRUCTURAL, EngineProfiles.forUtterance("cloud-api-v1", voice, all, "ja"))
+        assertEquals(all, EngineProfiles.forUtterance("cloud-api-v1", voice, all, "en"))
+        assertEquals(all, EngineProfiles.forUtterance("cloud-api-v1", voice, all, null))
+    }
+
     @Test
     fun emojivoice_intentionally_omits_emoji_rule() {
         // EmojiVoice consumes the emoji as its speaker-id signal. The

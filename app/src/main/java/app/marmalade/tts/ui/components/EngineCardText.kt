@@ -10,7 +10,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.marmalade.tts.install.EngineDescriptor
@@ -33,7 +32,8 @@ fun engineCardTitle(engine: EngineDescriptor): String =
  * What an engine's card says, on the Engines tab and in setup alike (#315,
  * Max's pick R2): the title with the Recommended pill at the end of its line
  * (below it when the two don't fit), the engine's name, or the languages of
- * an engine titled with its name, then the tagline and [size], all at the
+ * an engine titled with its name, then the tagline (a Pocket engine's credit
+ * and voice count, #301) and [size], all at the
  * card's full width. [badge] joins the pill.
  */
 @Composable
@@ -82,8 +82,10 @@ fun EngineCardText(
             MayBeSlowPill()
         }
         Spacer(Modifier.height(8.dp))
+        val tagline = engineTagline(engine)
         Text(
-            text = stringResource(engine.taglineRes),
+            text = tagline,
+            modifier = Modifier.engineIntroSemantics(engine, tagline),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

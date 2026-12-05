@@ -76,9 +76,12 @@ internal object NoVoiceLine {
      * Its service's label ("TalkBack"), not its app's ("Android
      * Accessibility Suite").
      */
-    fun screenReaderLabel(context: Context, callerPackage: String): String? {
-        val manager = context.getSystemService(AccessibilityManager::class.java) ?: return null
-        val services = manager.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_SPOKEN).mapNotNull { info ->
+    fun screenReaderLabel(context: Context, callerPackage: String): String? = screenReaderOf(enabledServices(context), callerPackage)
+
+    /** The enabled spoken-feedback accessibility services. */
+    fun enabledServices(context: Context): List<EnabledService> {
+        val manager = context.getSystemService(AccessibilityManager::class.java) ?: return emptyList()
+        return manager.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_SPOKEN).mapNotNull { info ->
             val resolved = info.resolveInfo ?: return@mapNotNull null
             EnabledService(
                 packageName = resolved.serviceInfo?.packageName ?: return@mapNotNull null,
@@ -86,7 +89,6 @@ internal object NoVoiceLine {
                 exploresByTouch = info.capabilities and AccessibilityServiceInfo.CAPABILITY_CAN_REQUEST_TOUCH_EXPLORATION != 0,
             )
         }
-        return screenReaderOf(services, callerPackage)
     }
 
     /** An enabled spoken-feedback accessibility service, as [screenReaderOf] needs it. */

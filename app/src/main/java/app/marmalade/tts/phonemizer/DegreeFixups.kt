@@ -10,8 +10,9 @@ package app.marmalade.tts.phonemizer
 // ("un grado", not espeak's "uno grados"), and a minus is said: espeak drops
 // the minus of "-5°" in Spanish.
 //
-// A TEXT fixup like EsTextFixups, at the espeak choke point, so Kokoro (and
-// Kokoro German), Kitten and VITS all get it. Numbers the text rules or
+// A TEXT fixup like EsTextFixups, at the espeak choke point, so every
+// espeak path gets it: the grace period's Kokoro, Kokoro German and Kitten
+// (VITS hasn't gone through espeak since #235). Numbers the text rules or
 // German's normalizer already spelled out ("twenty °C", "zwanzig °C") keep
 // their words and only the sign and letter change ("one °C", "eins °C"
 // take the singular). A bare degree ("20°") is left to espeak: it reads the

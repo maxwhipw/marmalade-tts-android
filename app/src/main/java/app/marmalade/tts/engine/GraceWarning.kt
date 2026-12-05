@@ -72,8 +72,7 @@ class GraceWarning internal constructor(
                 setOf(AudioManager.MODE_RINGTONE, AudioManager.MODE_IN_CALL, AudioManager.MODE_IN_COMMUNICATION)
         },
         screenReaders = { ScreenReaderGrace.screenReaderPackages(context) },
-        // The phone's language, not the app's own (a per-app language): it's what the screen reader speaks.
-        textLanguage = { text -> route.utteranceLanguage(text, route.requestOrLocale(Resources.getSystem().configuration.locales[0]?.language)) },
+        textLanguage = { text -> siwisTextLanguage(route, text) },
     )
 
     /**
@@ -83,7 +82,7 @@ class GraceWarning internal constructor(
      * else her own French; every other voice keeps [requested].
      */
     internal fun siwisReading(voiceId: String, text: String, requested: String?): String? {
-        if (voiceId != ScreenReaderGrace.SIWIS || (requested != null && requested != LangDetector.AUTO)) return requested
+        if (!readsTextLanguage(voiceId, requested)) return requested
         val language = textLanguage(text)
         // So logcat tells which phonemizer each Siwis utterance used.
         return ScreenReaderGrace.siwisPhonemization(language).also { Log.i(TAG, "Siwis reads $language as ${it ?: "fr-fr (her own)"}") }
@@ -151,6 +150,25 @@ class GraceWarning internal constructor(
 
         /** Silence between the warning and the speech it precedes. */
         internal const val GAP_MS = 500
+
+        /** Whether [voiceId] reads the text's own language ([siwisReading]): Siwis, with no language [requested]. */
+        private fun readsTextLanguage(voiceId: String, requested: String?): Boolean =
+            voiceId == ScreenReaderGrace.SIWIS && (requested == null || requested == LangDetector.AUTO)
+
+        /** The language of [text] Siwis reads: the phone's language as the prior, not the app's (a per-app language): it's what the screen reader speaks. */
+        fun siwisTextLanguage(route: LanguageRoute, text: String): String =
+            route.utteranceLanguage(text, route.requestOrLocale(Resources.getSystem().configuration.locales[0]?.language))
+
+        /**
+         * The language whose text rules [voiceId] reading [text] gets, for
+         * callers that pick the rules before the engine runs: [requested],
+         * except Siwis with none set, who reads the text's language
+         * ([siwisReading], the same choice), so her rules are that
+         * language's (review C M2: English read by Siwis lost its English
+         * rules, narrowed for her own French).
+         */
+        fun rulesLanguage(route: LanguageRoute, voiceId: String, text: String, requested: String?): String? =
+            if (readsTextLanguage(voiceId, requested)) ScreenReaderGrace.siwisPhonemization(siwisTextLanguage(route, text)) else requested
 
         /** Due when never heard, [ScreenReaderGrace.WARNING_INTERVAL_MS] after it was, or when the clock went back. */
         internal fun isDue(nowMs: Long, lastHeardMs: Long): Boolean =
@@ -271,12 +289,19 @@ private class WarningEngine(private val inner: TtsEngine, private val warning: G
         var played = 0L
         inner.synthesizeStream(due.text, voiceId, speed, warningReading(due, voiceId, phonemizationLanguage), playbackRate, sentencePauseMs)
             .collect { audio ->
-                if (startedAt < 0 && audio.pcm.isNotEmpty()) startedAt = warning.elapsedMs()
+                if (startedAt < 0 && audio.pcm.isNotEmpty()) {
+                    startedAt = warning.elapsedMs()
+                    // From its first audio (review L6): a render no faster than
+                    // playback can be stopped after the warning has played
+                    // long enough but before it has all rendered.
+                    warning.heardUnlessStopped(requestJob(), startedAt, ScreenReaderGrace.HEARD_AFTER_MS)
+                }
                 played += playMs(audio.pcm.size.toLong(), audio.sampleRate, playbackRate)
                 emit(audio)
             }
-        // All of it rendered (a stop before this cancelled the collection).
-        if (startedAt >= 0) warning.heardUnlessStopped(requestJob(), startedAt, played)
+        // All of it rendered (a stop before this cancelled the collection): a
+        // warning shorter than HEARD_AFTER_MS counts once it has all played.
+        if (startedAt >= 0 && played < ScreenReaderGrace.HEARD_AFTER_MS) warning.heardUnlessStopped(requestJob(), startedAt, played)
         val gap = inner.sampleRate * GraceWarning.GAP_MS / 1000
         emit(SynthAudio(ShortArray(gap), inner.sampleRate, resumePoint = false, addedSilence = gap))
         inner.synthesizeStream(text, voiceId, speed, reading, playbackRate, sentencePauseMs).collect { emit(it) }

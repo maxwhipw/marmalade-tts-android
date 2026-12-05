@@ -11,6 +11,7 @@ import app.marmalade.tts.audio.TailTrim
 import app.marmalade.tts.audio.TextChunker
 import app.marmalade.tts.data.KokoroDirectVoiceCatalog
 import app.marmalade.tts.data.SettingsRepository
+import app.marmalade.tts.data.ScreenReaderGrace
 import app.marmalade.tts.engine.EngineDevKnobs
 import app.marmalade.tts.engine.EngineNotInstalledException
 import app.marmalade.tts.engine.EngineThreads
@@ -379,6 +380,18 @@ open class KokoroDirectEngine @Inject constructor(
     /** Speaker-row index into voices.bin for [voiceKey]. -1 when unknown. */
     protected open fun speakerIdFor(voiceKey: String): Int =
         KokoroDirectVoiceCatalog.speakerIdFor(voiceKey)
+
+    /**
+     * The voice key that speaks for [voiceKey]: in 2.0.0's grace period
+     * Kokoro speaks only as Siwis (#267, Max 2026-11-27), whatever key
+     * reaches it (review L23: an unknown one spoke as speaker 0, af_alloy;
+     * callers narrow through liveVoiceId, this holds if one doesn't).
+     */
+    protected open fun spokenKey(voiceKey: String): String {
+        val siwis = ScreenReaderGrace.SIWIS.substringAfter(':')
+        if (voiceKey != siwis) Log.w(TAG, "voice '$voiceKey' isn't Siwis: Siwis speaks")
+        return siwis
+    }
 
     /** espeak phonemization voice for [voiceKey] — see [espeakPhonemes]. */
     protected open fun espeakVoiceFor(voiceKey: String): String =
@@ -796,7 +809,7 @@ open class KokoroDirectEngine @Inject constructor(
         // engine (#171), so system TTS and the in-app resolver map it first
         // (liveVoiceId). The exception is a screen-reader user's kept voice
         // in 2.0.0's grace period (#266), which isn't retired for them.
-        val voiceName = voiceId.substringAfter(':', voiceId)
+        val voiceName = spokenKey(voiceId.substringAfter(':', voiceId))
         // Resolve effective phonemization language: explicit override > voice's
         // natural language. espeakVoiceFor maps each voice prefix (af_*→en-us,
         // jf_*→ja, zf_*→en-us-since-zh-goes-through-lexicon). The value also
