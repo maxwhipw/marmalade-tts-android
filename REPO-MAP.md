@@ -544,7 +544,11 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     speaks the English text read as `en-us`.
   - Kokoro's per-utterance language auto-detection is NOT restored: a kept
     Kokoro voice reads its own language (`EngineProfiles.forUtterance`
-    narrows the rules by the voice's espeak code).
+    narrows the rules by the voice's espeak code), Siwis excepted (above).
+    `KokoroDirectEngine.spokenKey` speaks every key as Siwis (review L23);
+    `KokoroGermanEngine` overrides it to keep Thorsten. The heard timer
+    starts at the warning's first audio (review L6), so a render no faster
+    than playback, stopped after `HEARD_AFTER_MS`, still counts.
 - `engine/EngineRegistry.kt` — **the one `engineName → TtsEngine` table**
   (2026-09-29). Name narrowing (`knownEngineOrDefault`, `engineNameFor`,
   unknown → `DEFAULT_ENGINE`, English Pocket: a routing answer only, it may

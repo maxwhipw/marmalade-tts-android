@@ -160,7 +160,31 @@ class GraceWarningTest {
         assertFalse(GraceWarning.isDue(now, lastHeard()))
     }
 
-    private fun lastHeard(): Long = File(files, GraceWarning.HEARD_FILE).takeIf { it.isFile }?.readText()?.toLong() ?: Long.MIN_VALUE
+    /**
+     * Review L6: a render no faster than playback (a budget phone) is stopped
+     * after the warning has played long enough but before it has all
+     * rendered: it counts as heard, so it doesn't restart on the next swipe.
+     */
+    @Test
+    fun `a slow render stopped after it has played long enough still counts as heard`() = runTest {
+        ScreenReaderGrace.write(files, setOf(bella))
+        val engine = warning().wrap(WordEngine())
+        val request = Job()
+        withContext(SpeechRequest(null, request)) {
+            // Two of the warning's three chunks, each played as it is rendered.
+            engine.synthesizeStream("hello there", bella, 1f, null, 1f, 0).take(2).collect {
+                testScheduler.advanceTimeBy(ScreenReaderGrace.HEARD_AFTER_MS / 2 + 1)
+                testScheduler.runCurrent()
+                clock += 1_000
+            }
+        }
+        // The screen reader's swipe, after more than HEARD_AFTER_MS of warning.
+        request.cancel()
+        settle()
+        assertFalse(GraceWarning.isDue(now, lastHeard()))
+    }
+
+    private fun lastHeard(): Long =File(files, GraceWarning.HEARD_FILE).takeIf { it.isFile }?.readText()?.toLong() ?: Long.MIN_VALUE
 
     @Test
     fun `heard is remembered across a process restart`() = runTest {

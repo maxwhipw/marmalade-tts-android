@@ -289,12 +289,19 @@ private class WarningEngine(private val inner: TtsEngine, private val warning: G
         var played = 0L
         inner.synthesizeStream(due.text, voiceId, speed, warningReading(due, voiceId, phonemizationLanguage), playbackRate, sentencePauseMs)
             .collect { audio ->
-                if (startedAt < 0 && audio.pcm.isNotEmpty()) startedAt = warning.elapsedMs()
+                if (startedAt < 0 && audio.pcm.isNotEmpty()) {
+                    startedAt = warning.elapsedMs()
+                    // From its first audio (review L6): a render no faster than
+                    // playback can be stopped after the warning has played
+                    // long enough but before it has all rendered.
+                    warning.heardUnlessStopped(requestJob(), startedAt, ScreenReaderGrace.HEARD_AFTER_MS)
+                }
                 played += playMs(audio.pcm.size.toLong(), audio.sampleRate, playbackRate)
                 emit(audio)
             }
-        // All of it rendered (a stop before this cancelled the collection).
-        if (startedAt >= 0) warning.heardUnlessStopped(requestJob(), startedAt, played)
+        // All of it rendered (a stop before this cancelled the collection): a
+        // warning shorter than HEARD_AFTER_MS counts once it has all played.
+        if (startedAt >= 0 && played < ScreenReaderGrace.HEARD_AFTER_MS) warning.heardUnlessStopped(requestJob(), startedAt, played)
         val gap = inner.sampleRate * GraceWarning.GAP_MS / 1000
         emit(SynthAudio(ShortArray(gap), inner.sampleRate, resumePoint = false, addedSilence = gap))
         inner.synthesizeStream(text, voiceId, speed, reading, playbackRate, sentencePauseMs).collect { emit(it) }

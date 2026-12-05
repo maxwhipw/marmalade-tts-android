@@ -55,7 +55,10 @@ class KokoroGermanEngine @Inject constructor(
     /** Single speaker: voices.bin holds exactly one style table (row 0). */
     override fun speakerIdFor(voiceKey: String): Int = 0
 
-    /** Always German — this engine has no other language, and no override. */
+    /** Thorsten, the one voice: not the multilingual engine's Siwis-only rule. */
+    override fun spokenKey(voiceKey: String): String = voiceKey
+
+    /** German, the voice's own language; a phonemization language a caller passes (the grace warning's en-us) still wins. */
     override fun espeakVoiceFor(voiceKey: String): String = "de"
 
     override val warmupVoiceKey: String = KokoroGermanVoiceCatalog.THORSTEN_VOICE_KEY
