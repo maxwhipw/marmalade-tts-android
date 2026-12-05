@@ -64,22 +64,27 @@ object VoiceSampleSet {
     }
 }
 
-/** One manifest entry: [file] under [VoiceSampleSet.ASSET_DIR] says [text] in [voiceId]. */
+/**
+ * One manifest entry: [file] under [VoiceSampleSet.ASSET_DIR] says [text] in [voiceId], played at [gainDb]
+ * ([app.marmalade.tts.audio.VoiceSampleLevel], #330).
+ */
 data class VoiceSample(
     val voiceId: String,
     val file: String,
     val text: String,
     val sha256: String,
     val durationMs: Int,
+    val gainDb: Float = 0f,
 )
 
 object VoiceSampleManifest {
-    /** `{"samples": {"<voice id>": {"file", "text", "sha256", "durationMs"}}}`; other keys describe the render. */
+    /** `{"samples": {"<voice id>": {"file", "text", "sha256", "durationMs", "gainDb"}}}`; other keys describe the render. */
     fun parse(json: String): Map<String, VoiceSample> {
         val samples = JSONObject(json).getJSONObject("samples")
         return samples.keys().asSequence().associateWith { id ->
             val o = samples.getJSONObject(id)
-            VoiceSample(id, o.getString("file"), o.getString("text"), o.getString("sha256"), o.getInt("durationMs"))
+            VoiceSample(id, o.getString("file"), o.getString("text"), o.getString("sha256"), o.getInt("durationMs"),
+                o.optDouble("gainDb", 0.0).toFloat())
         }
     }
 }
@@ -106,6 +111,10 @@ class VoiceSamples internal constructor(private val readManifest: () -> String?)
     suspend fun find(voiceId: String, text: String): String? = withContext(Dispatchers.IO) {
         entries[voiceId]?.takeIf { it.text == text }?.let { "${VoiceSampleSet.ASSET_DIR}/${it.file}" }
     }
+
+    /** The playback gain of the sample at [asset] (a path [find] returned), 0 for none (#330). Blocking: off the main thread. */
+    fun gainDbOf(asset: String): Float =
+        entries.values.firstOrNull { "${VoiceSampleSet.ASSET_DIR}/${it.file}" == asset }?.gainDb ?: 0f
 
     private companion object {
         const val TAG = "VoiceSamples"

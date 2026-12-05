@@ -1768,7 +1768,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     most +24 dB. **The target is `TARGET_LUFS` in `gains.py`** (or
     `run.sh --target`; the Kotlin header names the level it was solved at);
     a new level needs only `run.sh --steps gains` (`gains.py solve` on the
-    heavy-work box, then `gains.py table` on the hub; README there). Today
+    heavy-work box, then `gains.py table` on the hub; README there), then
+    the previews' `render.py level` (#330). Today
     −15, a placeholder: Max picks the level by ear on his 8a against YouTube
     (#285: test APKs at −14/−15/−16/−17). The earlier rule (#233, −14 aimed
     at the render *before* the limiter, Max's by-ear pick over −16) left the
@@ -4511,7 +4512,18 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   rendered), no marker warm-up, and `TrackWriter` now makes a track's
   watermark stage only at its first marked session, so a sample (or a cloud
   read) never loads the 30 MB generator. Logcat: `Narrator: sample
-  session=… <asset> <n>ms decoded in <m>ms`. The set is
+  session=… <asset> <n>ms decoded in <m>ms`. **A clip plays at its voice's
+  live level** (#330, `audio/VoiceSampleLevel.kt`): the decoder applies the
+  manifest's `gainDb` for the clip, then `PocketLimiter`, the live output
+  stage (logcat `VoiceSampleDecoder: sample <asset> gain=…dB`). The #204 set
+  was rendered before #228's gains, at the cloned recording's own level
+  (−18 to −29.5 LUFS against live speech's −15), and later clips at older
+  gain tables, so each clip carries its own gain rather than the voice's
+  live one. `render.py level` solves it (clips untouched: a re-encode would
+  be a second lossy generation each time the target moves) through
+  `pocketpcm.py` to `PocketVoiceGainData.TARGET_LUFS`; `encode` runs it at
+  the end. `VoiceSamplesTest` fails when the target moves or a clip has no
+  gain, and `VoiceSampleLevelTest` pins the Kotlin chain to the port. The set is
   `VoiceSampleSet.voices` (every engine neither developer-only nor
   F-Droid-only, released packs only, no Pocket voice without an APK latent,
   i.e. none `scripts/voice-library/config.json` withholds, minus `EXCLUDED`
