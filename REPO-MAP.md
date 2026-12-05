@@ -1235,8 +1235,12 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   #319). With
   none the request fails as not installed and posts "<alias> has no voice"
   (#302B); a stand-in posts the silent notice
-  ("Speech notices" under Install / download). The engine-not-downloaded note offers "Pick a voice", not
-  "Download" (conflict C).
+  ("Speech notices" under Install / download). Conflict C is settled (Max
+  2026-12-02: "Download"): when the voice's engine isn't downloaded and
+  Engines lists it, the note offers "Download" in place of "Pick a voice",
+  opening Engines on that engine (`downloadEngineFor`, AppRoot's
+  `enginesFocus`, as a notification tap does); a grace engine keeps "Pick a
+  voice". The note's look is still open for a lab.
 - **Shared Pocket voices** (#175, `data/SharedVoices.kt`): one set of
   consented voices for all the Pocket engines, each offered by its own
   language's engine (above): data-curator's `ready` voices, plus Alba
@@ -2567,7 +2571,13 @@ and `MarmaladeSynthService` is its foreground host. System TTS
     hold the remaining download + unpacked size + margin; HTTP 404/410
     maps to `InstallFailure.NOT_AVAILABLE`. `InstallState.Failed.failure`
     carries the kind; `ui/screen/EnginesScreen.installFailureText(state)`
-    is the one localized rendering (engine cards, pack rows, onboarding).
+    is the one localized rendering (engine cards, pack rows, onboarding):
+    an unknown kind reads "Install failed", never `Failed.reason` (English,
+    technical; logged). The same rule holds for every error the UI shows
+    (Speak, effect previews, cloud cards): a string resource on screen, the
+    exception's message in logcat. A progress line's TalkBack semantics
+    are `progressAnnouncement` ("Downloading" / "Installing" once, not the
+    byte counts).
   - An install is current when its `.install_meta.json` records the
     catalog's sha (or one of `sameContentAs`), or has no meta (only a failed
     meta write leaves none). Status checks only read it (#313): the old
@@ -3598,6 +3608,10 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
 
 ### Navigation
 - `ui/AppRoot.kt` — Scaffold + NavigationBar (5 tabs) + NavHost.
+  Detail screens pop through `dropUnlessResumed`, so a double tap on a back
+  arrow can't pop the tab under it and leave an empty NavHost.
+  `ReaderRequest.of` (the exported activity's reader extras) refuses a url
+  over `MAX_URL_LENGTH`: it is saved in the activity state and the route.
   The selected tab's label is bold, one line, ellipsized: the look of the
   shared library's `MarmaladeNavigationBarLabel` (marmalade-ui 99ca502, used
   by STT), copied locally because TTS doesn't depend on marmalade-ui (#95).
@@ -3985,7 +3999,7 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
 - `ui/theme/Theme.kt` — `MarmaladeTtsTheme(darkTheme, themePreset, content)`
   + `resolveThemeIsDark(mode, isSystemDark)` helper; provides the depth
   tokens below
-- `ui/theme/Color.kt` — palette + `ThemePreset` enum
+- `ui/theme/Color.kt` — palette + `ThemePreset` enum (each preset's chip label is a string resource, `labelRes`)
   (`SYSTEM / MARMALADE / MIDNIGHT / FOREST / BERRY`); MARMALADE is
   the default since v0.1.10. `MarmaladeToast` / `MarmaladeToastInk` are the
   v0 toast pair (the dark-mode stand-in for orange). Every surfaceContainer
@@ -4525,7 +4539,8 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   (`dismissEditor`), not by `hide()`.
 - **Built-in effect names are seeded in English**: the `effect` rows of
   the built-ins (`BuiltinEffects`) keep English names, the CLI's. Show any
-  effect's name through `effectDisplayName` (`ui/components/EffectNames.kt`),
+  effect's name through `effectDisplayName` (`ui/components/EffectNames.kt`)
+  (the Effects tab, the effect editor, and the Aliases cards and picker),
   which reads a built-in's name from `effects_preset_*` strings by id and
   keeps a custom effect's own name; and list them in `effectDisplayOrder`, as
   the DAO sorts built-ins by the English name (#118 UI-1).
@@ -4655,6 +4670,9 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
 - `STUBS.md` — known deferred items (some closed in v0.1.16's "Keep
   engine loaded" toggle removal)
 - `PRIVACY.md`, `SECURITY.md` — what the app does and doesn't access
+  (PRIVACY.md is also the in-app policy, `ui/screen/PrivacyPolicyScreen.kt`,
+  whose small renderer knows only the Markdown PRIVACY.md uses; a relative
+  link there leads to the file on GitHub)
 - `LICENSES/pocket-tts.md`, `LICENSES/pocket-voices.md`,
   `LICENSES/vits-marmalade.md`, `LICENSES/runtime-libraries.md`,
   `LICENSES/audioseal.md`, `LICENSES/langdetect.md` (the

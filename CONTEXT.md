@@ -220,7 +220,8 @@ its entry here in the same change.
   `emptyVoiceOf` (`data/EmptyVoice.kt`), judges the voice that would speak
   (`liveVoiceId`), so a screen-reader grace user's Kokoro aliases, which
   speak as Siwis, are not empty. An empty alias is marked (a note on its
-  card and in its editor, a dot on the Aliases tab), is never made primary,
+  card and in its editor, with "Pick a voice", or "Download" when its
+  engine isn't downloaded; a dot on the Aliases tab), is never made primary,
   and system TTS won't load its voice for another app. #288's "voice
   missing" after an import is the same state. A system-TTS request routed
   to one is spoken by a *stand-in* (#302C, #302E, a *fall-back*, with a silent
