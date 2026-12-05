@@ -10,6 +10,9 @@
     <string name="settings_mode_light">ライト</string>
     <string name="settings_mode_dark">ダーク</string>
     <string name="settings_color">配色</string>
+    <string name="settings_color_midnight">ミッドナイト</string>
+    <string name="settings_color_forest">フォレスト</string>
+    <string name="settings_color_berry">ベリー</string>
 
     <string name="settings_system_integration">システム連携</string>
     <string name="settings_set_system_engine">システムの TTS エンジンに設定</string>

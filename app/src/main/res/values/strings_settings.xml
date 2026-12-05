@@ -10,6 +10,11 @@
     <string name="settings_mode_light">Light</string>
     <string name="settings_mode_dark">Dark</string>
     <string name="settings_color">Color</string>
+    <!-- The color presets' chips; Marmalade is the app's name. -->
+    <string name="settings_color_marmalade" translatable="false">Marmalade</string>
+    <string name="settings_color_midnight">Midnight</string>
+    <string name="settings_color_forest">Forest</string>
+    <string name="settings_color_berry">Berry</string>
 
     <string name="settings_system_integration">System integration</string>
     <string name="settings_set_system_engine">Set as system TTS engine</string>

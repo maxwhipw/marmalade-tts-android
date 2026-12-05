@@ -1,11 +1,13 @@
 package app.marmalade.tts.ui.theme
 
+import androidx.annotation.StringRes
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
+import app.marmalade.tts.R
 
 // =============================================================================
 // Marmalade Orange Palette
@@ -145,17 +147,18 @@ val MarmaladeStarOnDark = Color(0xFFFDBA74)          // Orange 300
  * is a TTS app and doesn't need user-bubble / avatar colors.
  */
 enum class ThemePreset(
-    val displayName: String,
+    /** The chip's label in Settings. */
+    @StringRes val labelRes: Int,
     val lightPrimary: Color,
     val darkPrimary: Color,
     val lightPrimaryContainer: Color,
     val darkPrimaryContainer: Color,
 ) {
-    SYSTEM("System", Color.Unspecified, Color.Unspecified, Color.Unspecified, Color.Unspecified),
-    MARMALADE("Marmalade", Color(0xFFF97316), Color(0xFFFB923C), Color(0xFFFED7AA), Color(0xFF9A3412)),
-    MIDNIGHT("Midnight", Color(0xFF2563EB), Color(0xFF60A5FA), Color(0xFFDBEAFE), Color(0xFF1E3A5F)),
-    FOREST("Forest", Color(0xFF16A34A), Color(0xFF4ADE80), Color(0xFFDCFCE7), Color(0xFF14532D)),
-    BERRY("Berry", Color(0xFFDC2626), Color(0xFFF87171), Color(0xFFFEE2E2), Color(0xFF7F1D1D)),
+    SYSTEM(R.string.settings_mode_system, Color.Unspecified, Color.Unspecified, Color.Unspecified, Color.Unspecified),
+    MARMALADE(R.string.settings_color_marmalade, Color(0xFFF97316), Color(0xFFFB923C), Color(0xFFFED7AA), Color(0xFF9A3412)),
+    MIDNIGHT(R.string.settings_color_midnight, Color(0xFF2563EB), Color(0xFF60A5FA), Color(0xFFDBEAFE), Color(0xFF1E3A5F)),
+    FOREST(R.string.settings_color_forest, Color(0xFF16A34A), Color(0xFF4ADE80), Color(0xFFDCFCE7), Color(0xFF14532D)),
+    BERRY(R.string.settings_color_berry, Color(0xFFDC2626), Color(0xFFF87171), Color(0xFFFEE2E2), Color(0xFF7F1D1D)),
     ;
 
     companion object {
