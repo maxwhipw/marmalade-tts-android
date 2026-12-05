@@ -740,6 +740,8 @@ pack is held back too (#307).
   before switching to the new version, instead of cutting off the screen
   reader or the reader mid-sentence. One cut off by a dropped connection is
   tried again within 15 minutes while the phone stays on Wi-Fi.
+- **Stop works while Speak is still preparing a very long text** (#340). A
+  tap in that moment was missed, and the text then played anyway.
 
 ## [1.3.4] - 2026-11-07
 

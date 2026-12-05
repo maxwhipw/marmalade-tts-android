@@ -304,7 +304,11 @@ When investigating **{concern}**, start at **{files}**:
 ### Synthesis pipeline (input → audio out)
 - `audio/SynthesisPipeline.kt` — *canonical* pipeline since v0.1.17;
   shared by all three call sites
-- `audio/Synthesizer.kt` — in-app Speak path
+- `audio/Synthesizer.kt` — in-app Speak path. Text over 50,000 chars goes
+  to the service as `cacheDir/speak-<id>.txt`; the request id is set before
+  that write, so a Stop during it sends nothing (B L2), every way out before
+  the service has it deletes the file, and `MarmaladeSynthService` sweeps
+  `speak-*`/`cloud-audio*` files over an hour old at its start (Fa L11)
 - `service/MarmaladeTtsService.kt` — system TTS service (external
   apps call here); has `runBlocking` hot-path caches (v0.1.16) for
   voice→engine and rule lookup
