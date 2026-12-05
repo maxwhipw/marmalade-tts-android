@@ -152,9 +152,21 @@ class EngineInstallerTest {
 
         assertTrue("expected failure", result.isFailure)
         assertTrue(result.exceptionOrNull()?.message.orEmpty().contains("SHA-256 mismatch"))
-        assertTrue("read $served of ${archive.size}", served <= archive.size + 1024L * 1024L)
+        assertTrue("read $served of ${archive.size}", served <= archive.size * 11 / 10 + 64 * 1024)
         assertFalse(File(filesDir, "engines/ferret.archive.tmp").exists())
         assertFalse(File(filesDir, "engines/ferret").exists())
+    }
+
+    /** R3 review M2: the size cap has a margin, so a catalog size a little low doesn't break the download. */
+    @Test
+    fun aCatalogSizeALittleLowStillInstalls() = runTest {
+        val descriptor = stageBundle(BUNDLE_LAYOUT)
+        val understated = descriptor.copy(
+            archive = descriptor.archive.copy(sizeBytes = descriptor.archive.sizeBytes - 100),
+            downloadSizeBytes = descriptor.archive.sizeBytes - 100,
+        )
+
+        assertTrue(installer.install(understated) {}.isSuccess)
     }
 
     // -- network failure mid-stream ---------------------------------------

@@ -1804,10 +1804,12 @@ open class EngineInstaller @Inject constructor(
                         output.write(buf, 0, read)
                         digest.update(buf, 0, read)
                         bytesSoFar += read
-                        // Past the catalog's exact size it can't be the archive (Fa L13):
-                        // stop, and the SHA-256 check rejects and deletes it.
-                        if (totalBytes > 0L && bytesSoFar > totalBytes) {
-                            Log.w(TAG, "More than the expected $totalBytes bytes from $url; stopping")
+                        // Well past the catalog's size it can't be the archive (Fa L13): stop,
+                        // and the SHA-256 check rejects and deletes it. A margin, not the
+                        // exact size: the hash is what proves the bytes, and a size a little
+                        // off in the catalog mustn't break every download of it.
+                        if (totalBytes > 0L && bytesSoFar > totalBytes + totalBytes / SIZE_MARGIN_DIVISOR) {
+                            Log.w(TAG, "Over 10% more than the expected $totalBytes bytes from $url; stopping")
                             break
                         }
                         bytesSinceEmit += read
@@ -2110,6 +2112,9 @@ open class EngineInstaller @Inject constructor(
         // large enough that the SHA-256 digest call dominates over loop
         // overhead.
         private const val BUFFER_SIZE = 32 * 1024
+
+        /** A download may run 1/10 past its catalog size before it's cut off (Fa L13). */
+        private const val SIZE_MARGIN_DIVISOR = 10L
 
         // Minimum emit interval for download progress (256 KB). Throttles
         // the StateFlow at the high end when 1% of total is < 256 KB.
