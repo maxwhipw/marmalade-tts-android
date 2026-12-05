@@ -2419,7 +2419,10 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   `EngineResidency`
   (the `ResidencyPort`), `KeepaliveCoordinator` (session start; a process
   start only brings back Persistent, with an engine installed: since #235
-  every app update starts the process, #240) and
+  every app update starts the process, #240; `MarmaladeKeepaliveService.stop`
+  never stops a start still on its way to `startForeground`, which Android
+  punishes with a crash: `PendingStarts` lets the service stop itself once
+  foreground, C L2) and
   `service/AudioTrackOutput.kt` — the writer (step C2): ONE thread,
   `narrator-writer`, is the only caller of the in-app AudioTracks (at most two:
   `Track.Main`, `Track.Interrupt`). It runs `playback/TrackWriter.kt` — pure

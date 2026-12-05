@@ -52,6 +52,39 @@ import app.marmalade.tts.R
  *     always initiated from an in-progress synth (UI or
  *     [MarmaladeSynthService]), both of which are foreground contexts.
  */
+/**
+ * Keepalive starts sent but not yet in the foreground, and whether a stop is
+ * waiting for them (C L2). The last request wins: a start after a stop
+ * cancels the stop.
+ */
+internal class PendingStarts {
+    private var pending = 0
+    private var stopWanted = false
+
+    @Synchronized
+    fun started() {
+        pending++
+        stopWanted = false
+    }
+
+    /** True to stop the service now; false when a start is on its way and will stop itself. */
+    @Synchronized
+    fun stopNow(): Boolean {
+        if (pending == 0) return true
+        stopWanted = true
+        return false
+    }
+
+    /** One start reached startForeground: true when a stop waited for it and the service should stop. */
+    @Synchronized
+    fun foregrounded(): Boolean {
+        if (pending > 0) pending--
+        if (pending > 0 || !stopWanted) return false
+        stopWanted = false
+        return true
+    }
+}
+
 class MarmaladeKeepaliveService : Service() {
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -78,14 +111,25 @@ class MarmaladeKeepaliveService : Service() {
         val newPersistent = intent?.getBooleanExtra(EXTRA_PERSISTENT, false) ?: false
         val now = System.currentTimeMillis()
         val notification = buildNotification(persistent = newPersistent, lastUsedAt = now)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(
-                NOTIFICATION_ID, notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
-            )
-        } else {
-            @Suppress("DEPRECATION")
-            startForeground(NOTIFICATION_ID, notification)
+        var stopWaited = false
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startForeground(
+                    NOTIFICATION_ID, notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                startForeground(NOTIFICATION_ID, notification)
+            }
+        } finally {
+            stopWaited = pendingStarts.foregrounded()
+        }
+        if (stopWaited) {
+            // A stop came while this start was on its way (see [stop]).
+            Log.d(TAG, "Stop requested during start — stopping now")
+            stopSelf()
+            return START_NOT_STICKY
         }
         persistent = newPersistent
         rescheduleStopLocked()
@@ -200,19 +244,34 @@ class MarmaladeKeepaliveService : Service() {
             val intent = Intent(context, MarmaladeKeepaliveService::class.java)
                 .putExtra(EXTRA_PERSISTENT, mode == KeepaliveMode.Persistent)
             try {
-                context.startForegroundService(intent)
+                synchronized(pendingStarts) {
+                    context.startForegroundService(intent)
+                    pendingStarts.started()
+                }
             } catch (t: Throwable) {
                 Log.w(TAG, "Keepalive start refused — likely background-restricted: ${t.message}")
             }
         }
 
-        /** Stop the keepalive service if it's running. Always safe. */
+        /**
+         * Stop the keepalive service if it's running. Always safe: a service
+         * started with startForegroundService that is stopped before it
+         * reaches startForeground crashes the app ("did not then call
+         * startForeground()", C L2), so while a start is on its way the stop
+         * is left to the service, which stops itself once foreground.
+         */
         fun stop(context: Context) {
-            try {
-                context.stopService(Intent(context, MarmaladeKeepaliveService::class.java))
-            } catch (t: Throwable) {
-                Log.w(TAG, "Keepalive stop failed: ${t.message}")
+            // One lock with refresh's start, so a start can't slip in between the check and the stop.
+            synchronized(pendingStarts) {
+                if (!pendingStarts.stopNow()) return
+                try {
+                    context.stopService(Intent(context, MarmaladeKeepaliveService::class.java))
+                } catch (t: Throwable) {
+                    Log.w(TAG, "Keepalive stop failed: ${t.message}")
+                }
             }
         }
+
+        private val pendingStarts = PendingStarts()
     }
 }
