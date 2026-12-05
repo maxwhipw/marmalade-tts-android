@@ -218,9 +218,19 @@ internal class SpeakerResolver(
      * ([lineSayer]), never by [cloud] itself.
      */
     fun unavailableLine(cloud: VoiceAlias, ask: SpeechAsk, language: String, lineIn: (language: String) -> String?): LineChoice? {
-        if (inItsLanguage(cloud, ask, language) != null) return null
+        if (hasFallback(cloud, ask, language)) return null
         return lineSayer(lineIn, except = cloud)
     }
+
+    /**
+     * Whether someone reads [ask]'s text for [cloud] when it can't be
+     * reached, so no line is due: a voice of [language] (rows a to c), or
+     * the fallback the user picked, whatever its language, if it reads the
+     * letters (review F2; Max 2026-12-05: "with an offline fallback, the
+     * fallback just reads it as usual").
+     */
+    private fun hasFallback(cloud: VoiceAlias, ask: SpeechAsk, language: String): Boolean =
+        inItsLanguage(cloud, ask, language) != null || pickedFallback(cloud)?.let { reads(it, ask.text) } == true
 
     /**
      * Who says a line, in which language ([noVoiceLine]'s order: the phone
@@ -328,7 +338,7 @@ internal class SpeakerResolver(
             if (!offline()) return SpeakerChoice(Speaker.OfAlias(alias), language)
             // No network: straight to the fallback, with no notice (Max 2026-12-02).
             val instead = standIn(alias, ask, language)
-            val unreachable = alias.takeIf { inItsLanguage(it, ask, language) == null }
+            val unreachable = alias.takeUnless { hasFallback(it, ask, language) }
             return SpeakerChoice(instead ?: Speaker.OfAlias(alias), language, unreachable = unreachable)
         }
         if (speaks(alias)) return SpeakerChoice(Speaker.OfAlias(alias), language)

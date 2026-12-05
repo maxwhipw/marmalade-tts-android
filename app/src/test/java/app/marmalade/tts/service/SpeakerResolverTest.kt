@@ -832,8 +832,27 @@ class SpeakerResolverTest {
         val withPicked = rig(en, ja, picked, pointers = mapOf("en" to en, "ja" to picked), offline = true)
         assertNull(withPicked.choose(japaneseAsk).unreachable)
         assertNull(withPicked.unavailable(picked, japaneseAsk, "ja"))
-        // A picked fallback of another language isn't one of its language.
+    }
+
+    /**
+     * Review F2, Max 2026-12-05: "with an offline fallback, the fallback just
+     * reads it as usual". A fallback the user picked counts whatever its
+     * language (old data can hold one of another language): it reads the
+     * text, with no line. When it can read none of the letters, nothing is
+     * overridden, and the line tells the screen reader why.
+     */
+    @Test
+    fun `335 B2 F2 - a picked fallback of another language reads the text as usual`() {
+        val cloudFr = cloud.withLanguage("fr").copy(fallbackAliasId = en.id)
+        val frenchAsk = ask(french, language = "fra")
+        val offline = rig(en, cloudFr, pointers = mapOf("en" to en, "fr" to cloudFr), offline = true)
+        assertEquals("en", offline.said(frenchAsk))
+        assertNull(offline.choose(frenchAsk).unreachable)
+        assertNull(offline.unavailable(cloudFr, frenchAsk, "fr"))
+        assertNull(rig(en, cloudFr, pointers = mapOf("en" to en, "fr" to cloudFr)).unavailable(cloudFr, frenchAsk, "fr"))
+        // It can read none of Japanese: the line.
         val pickedEn = cloudJa.copy(fallbackAliasId = en.id)
+        val japaneseAsk = ask(japanese, language = "jpn")
         val other = rig(en, pickedEn, pointers = mapOf("en" to en, "ja" to pickedEn), offline = true)
         assertEquals(pickedEn, other.choose(japaneseAsk).unreachable)
         assertEquals("en", who(other.unavailable(pickedEn, japaneseAsk, "ja")!!.choice))
