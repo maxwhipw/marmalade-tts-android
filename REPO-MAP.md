@@ -3344,7 +3344,8 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     the keys then only off the main thread (the Keystore may be waited on),
     while on it any key stored counts (`anyCloudApiKeyStored`, review L3). A
     failed read is none. `CheckVoiceDataActivity` (CHECK_TTS_DATA, which
-    Android's TTS settings read) reports the same languages available.
+    Android's TTS settings read) reports the same languages available; it
+    answers on the main thread, so any key stored counts there.
   - **Country matches** (`TtsLocales.availability`): a language/region is
     `LANG_COUNTRY_AVAILABLE` when an installed voice carries that region;
     English with any voice installed is at least `LANG_AVAILABLE`, and en-US
