@@ -347,7 +347,7 @@ class MarmaladeTtsService : TextToSpeechService() {
         lang: String?,
         country: String?,
         variant: String?,
-    ): Int = TtsLocales.availability(lang, country, installedVoices().flatMap(ScreenReaderGrace::languagesOf) + cloudPrimaryLanguages()).also {
+    ): Int = availability(lang, country).also {
         // A client asking for a language no installed voice speaks (#267, #269):
         // setLanguage only asks this for one, it never loads it.
         if (it == TextToSpeech.LANG_NOT_SUPPORTED || it == TextToSpeech.LANG_MISSING_DATA) engineMissing(lang)
@@ -396,6 +396,20 @@ class MarmaladeTtsService : TextToSpeechService() {
     }
 
     /**
+     * [TtsLocales.availability] of the installed voices' languages; for a
+     * language they don't speak, the languages cloud aliases are primary for
+     * too (#328). Read only then: Android calls this from `onCreate` on the
+     * main thread, before the primaries are followed.
+     */
+    private fun availability(lang: String?, country: String?): Int {
+        val installed = installedVoices().flatMap(ScreenReaderGrace::languagesOf)
+        val result = TtsLocales.availability(lang, country, installed)
+        if (result != TextToSpeech.LANG_NOT_SUPPORTED && result != TextToSpeech.LANG_MISSING_DATA) return result
+        val cloud = cloudPrimaryLanguages().takeIf { it.isNotEmpty() } ?: return result
+        return TtsLocales.availability(lang, country, installed + cloud)
+    }
+
+    /**
      * The languages a cloud alias is primary for: it reads their text, so they
      * are available (#328, Max 2026-12-04: a cloud provider the user set up
      * "should be factored into the mix"). A cloud voice is listed in its
@@ -403,8 +417,13 @@ class MarmaladeTtsService : TextToSpeechService() {
      * Not every language a provider could speak: with no alias of it, nothing
      * reads that text (#325), and whether it counts is asked of Max.
      */
-    private fun cloudPrimaryLanguages(): Set<String> =
+    private fun cloudPrimaryLanguages(): Set<String> = runCatching {
         runBlocking { primaryAliases.of(storedPrimaries()) }.byLanguage.filterValues(PrimaryAliases::isCloud).keys
+    }.getOrElse {
+        // While the primaries can't be read (a failing update, REPO-MAP), no cloud language counts.
+        Log.w(TAG, "couldn't read the cloud primaries' languages", it)
+        emptySet()
+    }
 
     /**
      * Speech, or a language load, failed for want of [language]'s Pocket
@@ -699,9 +718,15 @@ class MarmaladeTtsService : TextToSpeechService() {
      * then nothing was sent to [clientCallback].
      */
     private fun sayNoVoiceLine(request: SynthesisRequest, params: SynthParams, clientCallback: SynthesisCallback): Boolean {
-        val caller = resolveCallerPackage(request) ?: return false
-        val label = screenReaderLabelOf(caller) ?: return false
-        val line = params.noVoiceLine(caller, label)
+        // Its set-up (accessibility, the line's voice and settings) never turns the quiet into an error.
+        val (label, line) = runCatching {
+            val caller = resolveCallerPackage(request) ?: return false
+            val label = screenReaderLabelOf(caller) ?: return false
+            label to params.noVoiceLine(caller, label)
+        }.getOrElse {
+            Log.w(TAG, "speaker: no-voice line failed to set up, quiet as before", it)
+            return false
+        }
         if (line == null) {
             Log.i(TAG, "speaker: no-voice line for $label → nobody can say it")
             return false
@@ -1183,7 +1208,7 @@ class MarmaladeTtsService : TextToSpeechService() {
         val noVoiceLine = { caller: String, label: String ->
             resolver.noVoiceLine(ask, choice.language) { language -> NoVoiceLine.text(this@MarmaladeTtsService, language, caller, label) }
                 ?.let { said ->
-                    val params = runBlocking { paramsOf(said.choice, said.ask, resolver, request) }
+                    val params = runBlocking { paramsOf(said.choice, said.ask, resolver, request) { said.ifCloudFails() } }
                     // The line is ours, never the user's text; its language and voice only.
                     Log.i(TAG, "speaker: no-voice line for $label (text=${choice.language}) → ${said.choice.language} alias=${(said.choice.speaker as? Speaker.OfAlias)?.alias?.id} voice=${params.voiceId} speed=${params.speed}")
                     params.copy(text = said.ask.text)
@@ -1198,8 +1223,14 @@ class MarmaladeTtsService : TextToSpeechService() {
         params.copy(noVoiceLine = noVoiceLine)
     }
 
-    /** [choice]'s synthesis parameters for [ask], with its stand-in for a failing cloud voice. */
-    private suspend fun paramsOf(choice: SpeakerChoice, ask: SpeechAsk, resolver: SpeakerResolver, request: SynthesisRequest): SynthParams {
+    /** [choice]'s synthesis parameters for [ask], with its stand-in for a failing cloud voice ([standIn]). */
+    private suspend fun paramsOf(
+        choice: SpeakerChoice,
+        ask: SpeechAsk,
+        resolver: SpeakerResolver,
+        request: SynthesisRequest,
+        standIn: (VoiceAlias) -> Speaker? = { resolver.standIn(it, ask, choice.language) },
+    ): SynthParams {
         val params = paramsFor(choice.speaker, choice.language, request)
         val alias = (choice.speaker as? Speaker.OfAlias)?.alias
         return params.copy(
@@ -1207,7 +1238,7 @@ class MarmaladeTtsService : TextToSpeechService() {
             fellBack = choice.standsFor?.let { SpeechNotices.FellBack(it, nameOf(choice.speaker)) },
             cloudAlias = alias?.takeIf(PrimaryAliases::isCloud),
             ifCloudFails = {
-                alias?.takeIf(PrimaryAliases::isCloud)?.let { resolver.standIn(it, ask, choice.language) }?.let { speaker ->
+                alias?.takeIf(PrimaryAliases::isCloud)?.let(standIn)?.let { speaker ->
                     runBlocking { paramsFor(speaker, choice.language, request) }
                         .copy(fellBack = SpeechNotices.FellBack(alias, nameOf(speaker), cloudFailed = true))
                 }

@@ -3276,10 +3276,13 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     language no on-device voice speaks. Whether other apps may pick or be
     offered cloud voices at all is #122.
   - **A cloud primary's language is available** (#328, Max 2026-12-04):
-    `onIsLanguageAvailable` counts the installed voices' languages plus
-    `cloudPrimaryLanguages()` (the languages a cloud alias is primary for; a
-    cloud voice is listed in its catalog language, OpenAI's as en-US), and
-    `onLoadLanguage` then reports that language. Not every language a provider
+    `onIsLanguageAvailable` counts the installed voices' languages, and for a
+    language they don't speak also `cloudPrimaryLanguages()` (the languages a
+    cloud alias is primary for; a cloud voice is listed in its catalog
+    language, OpenAI's as en-US), and `onLoadLanguage` then reports that
+    language. Read only then: the framework calls it from `onCreate` on the
+    main thread, before the primaries are followed; a failed read counts as
+    none. Not every language a provider
     could speak with no alias of it: asked of Max.
   - **Country matches** (`TtsLocales.availability`): a language/region is
     `LANG_COUNTRY_AVAILABLE` when an installed voice carries that region;
@@ -3457,10 +3460,16 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   Hindi voice would spell Latin out). Who: the phone language's primary,
   on-device or cloud, in its language; else the first primary, on-device
   before cloud, in its own (Max, decided on #327); each only in a language of
-  `NoVoiceLine.APP_LOCALES` (the 8 app locales) and only if it can speak now
-  (a cloud one offline needs an on-device stand-in, else the next). None when
-  the text's language has a voice set up that reads it (`hasVoiceSetUp`: an
-  offline cloud primary, or one with no voice, that couldn't speak this time).
+  `NoVoiceLine.APP_LOCALES` (the 8 app locales) and only if it can speak now.
+  A cloud one's stand-in (offline at once, or after an online failure,
+  `LineChoice.ifCloudFails`) must speak that language and read the line
+  (rows a to c only, never row e's any-language pick); offline with none,
+  the next candidate. None when the text's language, as the resolver chose it
+  or as the text itself says (a voice picked by name leaves the choice in the
+  phone's language), has a voice set up that reads it (`hasVoiceSetUp`: an
+  offline cloud primary, or one with no voice, that couldn't speak this
+  time). Its set-up failing (a binder or Room read) leaves the request quiet
+  as before, never an error.
   `SynthParams.noVoiceLine` builds its parameters (speed, effect, pause and the
   cloud stand-in, as `paramsOf` does for any request) with `text` = the line;
   `MarmaladeTtsService.speak(isLine = true)` speaks it with no notices of its

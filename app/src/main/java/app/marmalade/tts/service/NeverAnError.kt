@@ -33,7 +33,8 @@ internal class NeverAnError(private val inner: SynthesisCallback) : SynthesisCal
     override fun error() = error(TextToSpeech.ERROR_SYNTHESIS)
 
     override fun error(errorCode: Int) {
-        Log.w(TAG, "the no-voice line failed ($errorCode): ending it quietly")
+        // A client's stop takes this path too (its audio is rejected), not only a failure.
+        Log.w(TAG, "the no-voice line ended early ($errorCode, a stop or a failure): closing it quietly")
         if (!started) start(QUIET_RATE, AudioFormat.ENCODING_PCM_16BIT, 1)
         done()
     }

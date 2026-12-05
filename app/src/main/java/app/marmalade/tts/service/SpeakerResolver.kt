@@ -62,8 +62,10 @@ internal data class SpeakerChoice(
 /**
  * Who says #327's line ([SpeakerResolver.noVoiceLine]), and the request it
  * speaks: [ask]'s text is the line, in [choice]'s language.
+ * [ifCloudFails]: who says it instead when a cloud voice fails, in the same
+ * language; null: nobody, and it ends quietly.
  */
-internal class LineChoice(val choice: SpeakerChoice, val ask: SpeechAsk)
+internal class LineChoice(val choice: SpeakerChoice, val ask: SpeechAsk, val ifCloudFails: () -> Speaker? = { null })
 
 /**
  * Everyday Dutch words that are no words of English, German, French, Spanish,
@@ -183,16 +185,18 @@ internal class SpeakerResolver(
      * the first primary in the list, on-device before cloud, in its own (Max,
      * decided on #327). Each only in a language [lineIn] has the line in, and
      * only if it can speak now: an on-device voice that works and reads the
-     * line, a cloud one online or with an on-device stand-in (asked as for any
-     * request: offline it goes straight to its fallback). A cloud voice gets
-     * only the line, never the user's text.
+     * line, a cloud one online or, offline, with an on-device stand-in that
+     * speaks its language and reads the line (rows a to c; the same stands
+     * in if it fails online). A cloud voice gets only the line, never the
+     * user's text.
      *
-     * Nobody when the text's language has a voice set up that reads it (rows 3
-     * and 4 would find one): it couldn't speak this time (offline, or its
-     * voice is gone), which the line wouldn't tell right; its own notices do.
+     * Nobody when the text's language ([textLanguage], or the one the text
+     * itself says) has a voice set up that reads it (rows 3 and 4 would find
+     * one): it couldn't speak this time (offline, or its voice is gone), which
+     * the line wouldn't tell right; its own notices do.
      */
     fun noVoiceLine(ask: SpeechAsk, textLanguage: String, lineIn: (language: String) -> String?): LineChoice? {
-        if (hasVoiceSetUp(textLanguage, ask)) return null
+        if (hasVoiceSetUp(textLanguage, ask) || hasVoiceSetUp(languageOfText(ask).code, ask)) return null
         val main = primaries.ordered.filter { it.id in primaries.ids }.sortedBy(::isCloud)
         val candidates = listOfNotNull(primaries.byLanguage[home]?.let { home to it }) +
             main.flatMap { alias -> primaries.languagesOf(alias.id).map { it to alias } }
@@ -200,10 +204,11 @@ internal class SpeakerResolver(
             val line = lineIn(language) ?: continue
             if (!isCloud(alias) && !(speaks(alias) && reads(alias, line))) continue
             val lineAsk = SpeechAsk(line, language = language)
-            val choice = asked(alias, lineAsk, language)
-            // Offline with nobody to stand in: the next one.
-            if (isCloud(alias) && offline() && choice.speaker == Speaker.OfAlias(alias)) continue
-            return LineChoice(choice, lineAsk)
+            if (!isCloud(alias)) return LineChoice(SpeakerChoice(Speaker.OfAlias(alias), language), lineAsk)
+            // A cloud one's stand-in says the line only in its language: the next candidate otherwise.
+            val instead = { inItsLanguage(alias, lineAsk, language) }
+            if (offline()) return instead()?.let { LineChoice(SpeakerChoice(it, language), lineAsk) } ?: continue
+            return LineChoice(SpeakerChoice(Speaker.OfAlias(alias), language), lineAsk, instead)
         }
         return null
     }

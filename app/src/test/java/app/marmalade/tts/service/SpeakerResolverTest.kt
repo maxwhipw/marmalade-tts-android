@@ -637,6 +637,36 @@ class SpeakerResolverTest {
         assertNull(rig(en, silent = setOf(en)).line(ask(hindi)))
     }
 
+    /**
+     * A cloud primary's stand-in says the line only in that primary's
+     * language: a French cloud primary offline, with no French voice on the
+     * phone, leaves it to the next primary, English, in English. Online, its
+     * stand-in for a failure is the same: none here.
+     */
+    @Test
+    fun `327 - a cloud primary's stand-in says the line only in its language, else the next primary`() {
+        val cloudFr = cloud.withLanguage("fr")
+        val pointers = mapOf("fr" to cloudFr)
+        val offline = rig(cloudFr, en, pointers = pointers, home = "fr", offline = true).line(ask(hindi))!!
+        assertEquals(listOf("en", "line in English"), listOf(who(offline.choice), offline.ask.text))
+        val online = rig(cloudFr, en, pointers = pointers, home = "fr").line(ask(hindi))!!
+        assertEquals(listOf("cloud", "ligne en français"), listOf(who(online.choice), online.ask.text))
+        assertNull(online.ifCloudFails())
+        // With a French on-device voice, that one stands in.
+        val withFr = rig(cloudFr, fr, en, pointers = pointers, home = "fr").line(ask(hindi))!!
+        assertEquals(fr, (withFr.ifCloudFails() as Speaker.OfAlias).alias)
+    }
+
+    /** A voice picked by name leaves the choice in the phone's language; the text's own language has a voice set up: no line. */
+    @Test
+    fun `327 - no line when a voice picked by name can't read text whose language has a voice`() {
+        val hindiAlias = alias("hi", PocketLanguages.HINDI.defaultVoiceId)
+        val picked = ask(hindi).copy(voiceName = PocketVoiceCatalog.voiceId("ramone"))
+        val rig = rig(en, hindiAlias)
+        assertEquals(PocketVoiceCatalog.voiceId("ramone"), who(rig.choose(picked)))
+        assertNull(rig.line(picked))
+    }
+
     /** The text's language has a voice set up that couldn't speak now (offline, no voice): no line, which wouldn't tell it right. */
     @Test
     fun `327 - no line when the text's language has a voice set up`() {
