@@ -225,6 +225,19 @@ class SpeakerResolverTest {
     }
 
     /**
+     * Review M5: the first cloud voice of a language, which the service never
+     * names as a default (no cloud voice but a primary's), is the app's pick,
+     * not an echo.
+     */
+    @Test
+    fun `row 2 - the first cloud voice of a language is a real pick`() {
+        val alpha = CloudApiVoiceCatalog.voiceId("venice", "tts-kokoro", "jf_alpha")
+        val listed = VoiceMeta(alpha, CloudApiVoiceCatalog.ENGINE, "Alpha", "ja-JP", 24_000, null)
+        val choice = rig(en, cloud, installed = listOf(listed)).choose(ask(japanese, language = "jpn").copy(voiceName = alpha))
+        assertEquals(alpha, (choice.speaker as Speaker.OfVoice).voiceId)
+    }
+
+    /**
      * Review H1 (#325): cloud aliases only, none a primary. A stamped cloud
      * default is no pick, and the text is nobody's (row 6), never the
      * provider's.

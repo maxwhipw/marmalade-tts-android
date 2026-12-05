@@ -9,14 +9,13 @@ import app.marmalade.tts.preprocessing.ProsodyApplier
 // Shared synthesis pipeline
 // -----------------------------------------------------------------------------
 //
-//   Three call sites (in-app Speak, the system TTS service, the foreground
-//   synthesis service) used to inline their own preprocess/synth/shape
-//   chains, which drifted: emoji prosody fired on the two services but not
-//   on Synthesizer.speak(), so the same input could produce different
-//   audio depending on whether the user pressed the in-app Speak button
-//   or sent the text through their system TTS engine.
+//   The system TTS service's batched path (MarmaladeTtsService
+//   .batchedSynthesis, an utterance with an emotion emoji) is its one
+//   caller now; in-app speech plays through MarmaladeSynthService's own
+//   pipeline. It began as the shared chain of three call sites whose
+//   inlined copies had drifted (emoji prosody fired on some, not others).
 //
-//   This module centralises the canonical chain. Callers resolve their
+//   This module holds the canonical chain. Callers resolve their
 //   inputs (preprocessing rules, effect preset, engine routing) and pass
 //   the engine synthesis call as a function reference. The pipeline does
 //   nothing async on its own — callers stay in charge of dispatchers, so

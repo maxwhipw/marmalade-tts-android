@@ -252,7 +252,8 @@ object PreprocessingRules {
                 if (minorN > 0L && names.minorSingular.isNotEmpty()) {
                     pieces += "$minorN ${if (minorN == 1L) names.minorSingular else names.minorPlural}"
                 }
-                if (pieces.isEmpty()) amount else pieces.joinToString(" and ")
+                // "$0.00": zero of the major unit, not a bare "0.00" (review L10).
+                if (pieces.isEmpty()) "0 ${names.majorPlural}" else pieces.joinToString(" and ")
             } else {
                 val n = amount.replace(",", "").toLongOrNull() ?: return@replace m.value
                 "$n ${if (n == 1L) names.majorSingular else names.majorPlural}"
@@ -289,8 +290,10 @@ object PreprocessingRules {
     // space. Only spaces or tabs may come before the suffix, so "Am I late?"
     // on the next line stays a question. CLI: ts/src/preprocessing.ts.
     private const val MERIDIEM = "(?i:am|pm|a\\.m\\.|p\\.m\\.)"
+    // Not a part of a longer colon run: "1:05:30" (a duration or timestamp)
+    // was "one oh five:thirty" (review L10).
     private val timeRegex = Regex(
-        "\\b(\\d{1,2}):(\\d{2})(?:[ \\t]*($MERIDIEM))?(?!\\w)",
+        "(?<![\\d:])\\b(\\d{1,2}):(\\d{2})(?:[ \\t]*($MERIDIEM))?(?![\\w]|:\\d)",
     )
 
     // An hour with no minutes is a time only with its suffix: "7 pm", "7am".
@@ -308,6 +311,8 @@ object PreprocessingRules {
         timeRegex.replace(text) { m ->
             val hour = m.groupValues[1].toLongOrNull() ?: return@replace m.value
             val minute = m.groupValues[2].toLongOrNull() ?: return@replace m.value
+            // No clock reads "25:99" (review L10).
+            if (hour > 24L || minute > 59L) return@replace m.value
             val suffix = meridiem(m.groupValues[3])
             val h = spellCardinal(hour)
             when {
@@ -442,12 +447,12 @@ object PreprocessingRules {
     // same way).
     private val abbreviationRegex = Regex(
         "\\b(?:[A-Z]\\.){2,}|\\b(?:e\\.g\\.|i\\.e\\.|etc\\.|vs\\.|" +
-            "[Mm]r\\.|[Mm]rs\\.|[Mm]s\\.|[Dd]r\\.|[Ss]r\\.|[Jj]r\\.|" +
+            "[Mm]r\\.|[Mm]rs\\.|Ms\\.|[Dd]r\\.|[Ss]r\\.|[Jj]r\\.|" +
             "[Ss]t\\.|ft\\.|lb\\.|oz\\.|[Ee]x\\.)",
     )
     private val COMMON_ABBREVIATIONS: Map<String, String> = mapOf(
         "e.g." to "for example", "i.e." to "that is", "etc." to "et cetera",
-        "vs." to "versus", "mr." to "mister", "mrs." to "missus", "ms." to "miss",
+        "vs." to "versus", "mr." to "mister", "mrs." to "missus", "ms." to "miz",
         "dr." to "doctor", "sr." to "senior", "jr." to "junior",
         "st." to "saint", "ft." to "feet", "lb." to "pounds", "oz." to "ounces",
         "ex." to "for example",
@@ -456,7 +461,10 @@ object PreprocessingRules {
         abbreviationRegex.replace(text) { m ->
             val matched = m.value
             val lower = matched.lowercase()
-            COMMON_ABBREVIATIONS[lower]?.let { return@replace it }
+            // One that ends a sentence keeps the sentence's full stop (review
+            // L10: "etc. The" ran on).
+            val stop = if (lower in MAY_END_SENTENCE && SENTENCE_START.containsMatchIn(text.substring(m.range.last + 1))) "." else ""
+            COMMON_ABBREVIATIONS[lower]?.let { return@replace it + stop }
             // Spell out dot-separated abbreviations: U.S.A. → U S A.
             val letters = matched.replace(".", "")
             if (letters.all { it.isUpperCase() } && letters.length <= 6) {
@@ -465,6 +473,16 @@ object PreprocessingRules {
                 matched
             }
         }
+
+    /**
+     * Abbreviations a capital after which starts a sentence. Not a title
+     * ("Dr. Smith"), "vs." ("Ali vs. Frazier") or letters ("U.S. Army"),
+     * which a capitalised word follows mid-sentence.
+     */
+    private val MAY_END_SENTENCE = setOf("etc.", "ft.", "lb.", "oz.")
+
+    /** A space and a capital: the next sentence's start. */
+    private val SENTENCE_START = Regex("^\\s+\\p{Lu}")
 
     // -- Number rule ----------------------------------------------------------
     //
@@ -1352,7 +1370,10 @@ object PreprocessingRules {
     private fun respell(text: String): String =
         RESPELL_RE.replace(text) { m ->
             val word = m.value
-            val rep = RESPELL[word.lowercase()]!!
+            // IGNORE_CASE is Unicode-aware: "ſ" matches "s" and "İ" matches
+            // "i", but lowercase() keeps "ſ" and makes "İ" two characters, so
+            // such a match has no entry (review L9).
+            val rep = RESPELL[word.lowercase()] ?: return@replace word
             if (word[0].isUpperCase() || word[0].isTitleCase()) {
                 rep[0].uppercaseChar() + rep.substring(1)
             } else {

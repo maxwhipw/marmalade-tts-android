@@ -301,8 +301,9 @@ app/src/main/
 When investigating **{concern}**, start at **{files}**:
 
 ### Synthesis pipeline (input → audio out)
-- `audio/SynthesisPipeline.kt` — *canonical* pipeline since v0.1.17;
-  shared by all three call sites
+- `audio/SynthesisPipeline.kt` — the emoji-prosody/effects chain; its one
+  caller is `MarmaladeTtsService.batchedSynthesis` (an utterance with an
+  emotion emoji)
 - `audio/Synthesizer.kt` — in-app Speak path
 - `service/MarmaladeTtsService.kt` — system TTS service (external
   apps call here); has `runBlocking` hot-path caches (v0.1.16) for
@@ -480,7 +481,10 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     language, before cloud), and `GraceWarning`'s wrapper phonemizes her
     text in its detected language with the phone's as prior
     (`siwisReading` → `siwisPhonemization`): the request's language can't
-    tell, Android stamps it with her fr-FR after setLanguage. The decision's
+    tell, Android stamps it with her fr-FR after setLanguage. The text rules
+    follow the same choice (`GraceWarning.rulesLanguage`, called before
+    `EngineProfiles.forUtterance` by the service and `NarratorPreparer`;
+    review C M2), so English read by her keeps its English rules. The decision's
     system voices judge 1.3.x's voices as they were (`keptAsBefore`: a
     Kokoro voice 1.3.x still offered, which is all but `af_sky`: #171's
     retirements of Kokoro's English, Spanish, Hindi, Japanese and Mandarin
@@ -542,7 +546,11 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     speaks the English text read as `en-us`.
   - Kokoro's per-utterance language auto-detection is NOT restored: a kept
     Kokoro voice reads its own language (`EngineProfiles.forUtterance`
-    narrows the rules by the voice's espeak code).
+    narrows the rules by the voice's espeak code), Siwis excepted (above).
+    `KokoroDirectEngine.spokenKey` speaks every key as Siwis (review L23);
+    `KokoroGermanEngine` overrides it to keep Thorsten. The heard timer
+    starts at the warning's first audio (review L6), so a render no faster
+    than playback, stopped after `HEARD_AFTER_MS`, still counts.
 - `engine/EngineRegistry.kt` — **the one `engineName → TtsEngine` table**
   (2026-09-29). Name narrowing (`knownEngineOrDefault`, `engineNameFor`,
   unknown → `DEFAULT_ENGINE`, English Pocket: a routing answer only, it may
@@ -768,11 +776,14 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   language's own Pocket (`FirstVoice.pocketEngineFor`: never English in its
   place, nothing for hidden hi/zh or a language Pocket doesn't speak), the
   same notification id, updated, rate-limited (same engine 6 h, another
-  1 min; in memory; the upgrade notice counts), and nothing at all while
+  1 min; kept in `files/engine-missing-notice-at.txt`, review M1; the
+  upgrade notice counts), and nothing at all while
   the 2.0.0 upgrade intro is due (`AppUpgrade.introPending`, #287: the
   upgrade notice stays until the user has been through the intro). Its text
   is approved, all 8 locales (`strings_pocket_missing.xml`, #287). System TTS calls it from
-  `onIsLanguageAvailable` (unsupported: setLanguage only queries such a language),
+  `onIsLanguageAvailable` (unsupported: setLanguage only queries such a language,
+  through `onGetDefaultVoiceNameFor`), never from `onLoadLanguage`, which
+  Android calls from `onCreate` with the phone's language (review M1),
   "no voice installed", and a Pocket voice whose engine isn't installed.
   The notification names `FirstVoice.engineFor(system language)` (Pocket
   for it, else English Pocket) and has no button: its tap
@@ -859,8 +870,9 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     channel never heads-up), "<stand-in> is speaking for <alias>" (a voice
     by its display name), at most
     once per `FELL_BACK_INTERVAL_MS` (6 h) across all aliases, last time in
-    `files/alias-fell-back-notice-at.txt` so a restart keeps it; one at a
-    time; tap opens the alias like #302B's. Screen-reader users get the
+    `files/alias-fell-back-notice-at.txt` so a restart keeps it (a cloud
+    failure's on its own clock, `files/cloud-failed-notice-at.txt`, review
+    L21); one at a time; tap opens the alias like #302B's. Screen-reader users get the
     same and no spoken warning (Max: no doubled speech). Not while the
     intro is due. Strings DRAFT, all 8 locales
     (`strings_alias_fell_back_notice.xml`).
@@ -920,9 +932,10 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     binder call; `resolveSpeaker` guards `downloadHint` so it never costs
     speech. Strings signed off, all 8 locales
     (`strings_download_hint.xml`).
-  - **"Screen reader on"** = `ScreenReaderGrace.screenReaderOn` (touch
-    exploration, or an enabled `FEEDBACK_SPOKEN` accessibility service),
-    the grace period's own test.
+  - **"Screen reader on"** = `SpeechNotices.screenReaderOn`: touch
+    exploration, or an enabled `FEEDBACK_SPOKEN` service that can explore by
+    touch. Not Select to Speak (review L22, as `NoVoiceLine.screenReaderOf`);
+    the grace decision keeps its own test (`ScreenReaderGrace.screenReaderOn`).
   - **Channel**: all use `first_voice` ("Voice setup"),
     `IMPORTANCE_DEFAULT`: sound and a status-bar icon, no heads-up.
     `FirstVoiceNotification.canShow` is the one check before any of them:
@@ -3012,8 +3025,10 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   language keeps only `EngineProfiles.STRUCTURAL` (the Pocket language set)
   among the enabled rules (`EngineProfiles.forUtterance(engine, voiceId,
   enabled, espeakLanguage)`, called by `MarmaladeTtsService` and
-  `NarratorPreparer`; it reads the pack's `languageCode` from the voice id,
-  and its `espeakLanguage` param is vestigial since #235), so "9:30" or
+  `NarratorPreparer`; it reads the pack's `languageCode` from the voice id;
+  `espeakLanguage` decides for the grace engines and for a cloud voice,
+  where it is the text's language: a cloud voice reading another language
+  than English keeps only the structural rules too, review B M9), so "9:30" or
   "#5" aren't written as English words. Kitten reading non-English narrowed
   the same way (#136, #138) until #235. Chinese digits
   become Chinese numerals for the Chaowen pack (`ChineseNumbers.expand`:
@@ -3561,7 +3576,8 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   `cloud_default_voices`, review N1: a client keeps the name across our
   process's death): a request carrying one is an echo even once that alias
   is no longer a primary (review M1). A different voice picked by name stays deliberate, a cloud
-  one too if we never named it.
+  one too if we never named it (the echo check compares only the on-device
+  defaults the service names, review B M5).
 - **The no-voice line** (#327, Max 2026-12-04; `service/NoVoiceLine.kt`,
   `SpeakerResolver.noVoiceLine`). A screen reader that is on (an enabled
   spoken-feedback accessibility service of the caller's package that can

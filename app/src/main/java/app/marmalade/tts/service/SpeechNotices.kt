@@ -7,11 +7,11 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.util.Log
+import android.view.accessibility.AccessibilityManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import app.marmalade.tts.BuildConfig
 import app.marmalade.tts.R
-import app.marmalade.tts.data.ScreenReaderGrace
 import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.data.emptyVoiceOf
 import app.marmalade.tts.install.AppUpgrade
@@ -68,7 +68,10 @@ import java.util.Locale
  * the editor. Screen-reader users get the same silent notice and no spoken
  * warning (Max: "we don't want to double up screen reader speech"). A cloud
  * alias whose provider failed gets it too, title only, but not when the phone
- * was offline (Max 2026-12-02, [NetworkState.looksOffline]).
+ * was offline (Max 2026-12-02, [NetworkState.looksOffline]), at most once
+ * every [FELL_BACK_INTERVAL_MS] on its own clock ([CLOUD_FAILED_FILE], review
+ * L21): a stand-in for an alias with no voice doesn't keep a provider's
+ * failure unannounced.
  *
  * **"Couldn't read some text" (#295, Max 2026-12-02).** A request whose text
  * had letters, none of which the voice that spoke (a stand-in, an offline
@@ -95,10 +98,10 @@ import java.util.Locale
  * last: any other notice that is due takes its place. Screen-reader users
  * get it too. Never the text; each post or suppression logs one line.
  *
- * "Screen reader on" is [ScreenReaderGrace.screenReaderOn], the grace
- * period's own definition, so the users the ruling sends to the spoken
- * warning are the ones the grace period judged: explore-by-touch on, or an
- * enabled accessibility service that gives spoken feedback.
+ * "Screen reader on" is [screenReaderOn]: explore-by-touch on, or an
+ * enabled spoken-feedback service that can explore by touch (TalkBack).
+ * Not Select to Speak, which declares spoken feedback too but reads only
+ * what a sighted user selects (review L22, as [NoVoiceLine.screenReaderOf]).
  */
 object SpeechNotices {
 
@@ -274,6 +277,10 @@ object SpeechNotices {
         }
     }
 
+    /** Whether a screen reader is on (see the class doc): [touchExploration], else a [services] one that explores by touch. */
+    internal fun screenReaderOn(touchExploration: Boolean, services: () -> List<NoVoiceLine.EnabledService>): Boolean =
+        touchExploration || services().any { it.exploresByTouch }
+
     /**
      * Whether a failure of a request may post the engine-missing notice
      * ([FirstVoiceNotification.engineMissingFor], which also stays quiet
@@ -308,7 +315,7 @@ object SpeechNotices {
         // states that repeat on every utterance: a fall-back or unreadable
         // text whose notice isn't due, and a screen-reader user while the
         // intro is due.
-        val fellBackDue = fellBack != null && silentDue(context.filesDir, FELL_BACK_FILE, nowMs)
+        val fellBackDue = fellBack != null && silentDue(context.filesDir, fellBackFile(fellBack), nowMs)
         // The download hint only counts when nothing else could be due: it comes last ([decide]).
         val hintAlone = foreign != null && unread == null && emptyAlias == null && (fellBack == null || !fellBackDue)
         val hintDue = hintAlone && silentDue(context.filesDir, HINT_FILE, nowMs)
@@ -324,7 +331,9 @@ object SpeechNotices {
             if (hint != null) hintSuppressed(foreign, "notifications are off")
             return false
         }
-        val screenReaderOn = ScreenReaderGrace.screenReaderOn(context)
+        val screenReaderOn = screenReaderOn(context.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true) {
+            NoVoiceLine.enabledServices(context)
+        }
         if (introPending && screenReaderOn) return false
         val shade = context.getSystemService(NotificationManager::class.java).activeNotifications
         val about = unread?.let {
@@ -367,7 +376,7 @@ object SpeechNotices {
                 Log.i(TAG, "speech attempt: alias ${notice.alias.id} has no voice, posted=$posted newlyShown=${notice.newlyShown}")
             }
             is Notice.SpokeInstead -> postSpokeInstead(context, notice.fellBack).also { posted ->
-                if (posted) runCatching { File(context.filesDir, FELL_BACK_FILE).writeText(nowMs.toString()) }
+                if (posted) runCatching { File(context.filesDir, fellBackFile(notice.fellBack)).writeText(nowMs.toString()) }
                 Log.i(TAG, "speech attempt: ${notice.fellBack.to} spoke for ${notice.fellBack.from.id}, silent notice posted=$posted")
             }
             is Notice.Unread -> postUnread(context, notice.about, nowMs).also { posted ->
@@ -501,6 +510,11 @@ object SpeechNotices {
 
     /** When the last silent notice was posted (epoch ms), in filesDir, so a restart keeps the interval. */
     const val FELL_BACK_FILE = "alias-fell-back-notice-at.txt"
+
+    /** When a cloud failure's notice was last posted (epoch ms): its own six hours, apart from [FELL_BACK_FILE]'s. */
+    const val CLOUD_FAILED_FILE = "cloud-failed-notice-at.txt"
+
+    private fun fellBackFile(fellBack: FellBack) = if (fellBack.cloudFailed) CLOUD_FAILED_FILE else FELL_BACK_FILE
 
     /** Whether [FELL_BACK_INTERVAL_MS] has passed since the time in [file] ([FELL_BACK_FILE], [UNREAD_FILE]). */
     private fun silentDue(filesDir: File, file: String, nowMs: Long): Boolean {

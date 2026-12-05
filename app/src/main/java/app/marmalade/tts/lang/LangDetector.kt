@@ -308,9 +308,10 @@ class LangDetector(
         }
 
         /**
-         * Detected language → the espeak voice code to phonemize with. No
-         * engine phonemizes with it since #235; [LanguageRoute] still reads
-         * it as the list of languages a route knows.
+         * Detected language → the espeak voice code to phonemize with: the
+         * grace period's Kitten (UtteranceLanguage.espeakFor) and Siwis
+         * (ScreenReaderGrace.siwisPhonemization) do; [LanguageRoute] also
+         * reads it as the list of languages a route knows.
          *
          * [voiceDefault] is the voice's own catalog espeak code (e.g.
          * `en-us`). It answers
