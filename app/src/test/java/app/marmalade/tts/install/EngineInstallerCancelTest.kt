@@ -438,7 +438,7 @@ class EngineInstallerCancelTest {
         val descriptor = EngineDescriptor(
             name = EngineInstallerTest.ENGINE_NAME,
             displayName = "Pocket TTS",
-            descriptionRes = R.string.engine_pocket_desc,
+            intro = EngineIntro.Credit(R.string.engine_pocket_credit),
             downloadSizeBytes = archive.size.toLong(),
             installedSizeBytes = archive.size * 2L,
             isRecommended = false,
@@ -450,7 +450,6 @@ class EngineInstallerCancelTest {
             ),
             licenseNotice = "n/a",
             licenseSummaryRes = R.string.engine_pocket_license,
-            taglineRes = R.string.engine_pocket_tagline,
             languageCodes = listOf("en"),
         )
         return descriptor to archive

@@ -88,19 +88,25 @@
 
     <!-- Engine catalog prose (EngineCatalog): tagline on the engine cards,
          description + license line on the install-consent card and engine
-         detail screen. Product names and license identifiers stay as-is. -->
+         detail screen (a Pocket engine's credit line stands in for both).
+         Product names and license identifiers stay as-is. -->
 
-    <string name="engine_pocket_tagline">The most expressive, characterful English voices.</string>
-    <!-- #175 DRAFT, wording with Max: the Pocket descriptions no longer count voices (every engine has the shared set). -->
-    <string name="engine_pocket_desc">The most expressive English voices, with dozens of built-in voices, English speakers first. Keeps up on most mid-range phones; can stutter on older and budget hardware. English only. Kyutai Labs\' model in a mixed-precision build for clean output.</string>
+    <!-- #301 (Max 2026-12-05): each Pocket engine shows one credit line with its voice count, in place of a tagline and a description.
+         German has its own string, the same text for now. Names stay as they are. -->
+    <string name="engine_pocket_credit">Pocket TTS by Kyutai</string>
+    <string name="engine_pocket_de_credit">Pocket TTS by Kyutai</string>
+    <string name="engine_pocket_ja_credit">Pocket TTS by Kyutai, fine-tuned for Japanese by takuma104 and Marmalade</string>
+    <plurals name="engine_credit_voice_count">
+        <item quantity="one">%1$s · %2$d voice</item>
+        <item quantity="other">%1$s · %2$d voices</item>
+    </plurals>
     <string name="engine_pocket_license">CC-BY-4.0 model weights, MIT model code + MIT runtime (onnxruntime-android); voices CC0 / CC-BY-4.0.</string>
     <!-- A factual licence line (#301): the Kyutai languages' voices are all CC0 (LICENSES/pocket-voices.md). -->
     <string name="engine_pocket_language_license">CC-BY-4.0 model weights, MIT model code + MIT runtime (onnxruntime-android); voices CC0.</string>
+    <!-- Only hidden Hindi (#264) still shows a tagline and a description, until it returns. -->
     <string name="engine_pocket_language_tagline">Expressive voices, trained on this language.</string>
-    <string name="engine_pocket_language_desc">Kyutai Labs\' Pocket model trained on this language, with the same voices as every Pocket TTS, native speakers first. Keeps up on most mid-range phones; can stutter on older and budget hardware. Speaks this language only.</string>
-    <!-- #172 drafts: English only until Max signs off the wording, then all 8 locales. -->
+    <!-- #172 draft: English only until Max signs off the wording, then all 8 locales. -->
     <string name="engine_pocket_hi_desc">Saryps Labs\' Hindi model, built on Kyutai Labs\' Pocket, with two voices from AI4Bharat\'s Rasa voice artists, plus the voices every Pocket TTS shares. Keeps up on most mid-range phones. Reads Hindi in Devanagari only: English words are spelled out letter by letter.</string>
-    <string name="engine_pocket_ja_desc">takuma104\'s Japanese model, built on Kyutai Labs\' Pocket, with 6 voices whose owners released them for speech synthesis, plus the voices every Pocket TTS shares. Keeps up on most mid-range phones. Reads Japanese only: English words are spelled out letter by letter.</string>
     <string name="engine_pocket_hi_license">CC-BY-4.0 model weights (Saryps Labs; Kyutai\'s Mimi codec), MIT runtime (onnxruntime-android); voices CC-BY-4.0 (AI4Bharat Rasa).</string>
     <!-- A factual licence line (#275: the fine-tune), in all 8 locales. -->
     <string name="engine_pocket_ja_license">CC-BY-4.0 model weights (takuma104, from Kyutai\'s Pocket TTS; fine-tuned by Marmalade), MIT runtime (onnxruntime-android); voices CC-BY-4.0.</string>

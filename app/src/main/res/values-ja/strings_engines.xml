@@ -191,12 +191,17 @@
 
     <!-- エンジンカタログの説明文（EngineCatalog） -->
 
-    <string name="engine_pocket_tagline">最も表現力があり、個性的な英語ボイス。</string>
-    <string name="engine_pocket_desc">英語のボイスは最も表現力があります。内蔵ボイスは数十種類で、英語話者のボイスが先頭です。ほとんどのミドルレンジ端末でなめらかに再生されますが、古い端末や低価格の端末では途切れることがあります。英語のみ。Kyutai Labs のモデルを、クリアな音質のために混合精度でビルドしたものです。</string>
+    <!-- #301 (Max 2026-12-05): each Pocket engine shows one credit line with its voice count, in place of a tagline and a description.
+         German has its own string, the same text for now. Names stay as they are. -->
+    <string name="engine_pocket_credit">Kyutai の Pocket TTS</string>
+    <string name="engine_pocket_de_credit">Kyutai の Pocket TTS</string>
+    <string name="engine_pocket_ja_credit">Kyutai の Pocket TTS（takuma104 と Marmalade が日本語向けにファインチューニング）</string>
+    <plurals name="engine_credit_voice_count">
+        <item quantity="other">%1$s · %2$d ボイス</item>
+    </plurals>
     <string name="engine_pocket_license">モデルの重みは CC-BY-4.0、モデルのコードは MIT、ランタイム（onnxruntime-android）も MIT。ボイスは CC0 / CC-BY-4.0。</string>
     <string name="engine_pocket_language_license">モデルの重みは CC-BY-4.0、モデルのコードは MIT、ランタイム（onnxruntime-android）も MIT。ボイスは CC0。</string>
     <string name="engine_pocket_language_tagline">この言語で学習した、表現力豊かなボイス。</string>
-    <string name="engine_pocket_language_desc">この言語で学習した Kyutai Labs の Pocket モデル。ボイスはすべての Pocket TTS と共通で、この言語のネイティブ話者が先頭です。ほとんどのミドルレンジ端末でなめらかに再生されますが、古い端末や低価格の端末では途切れることがあります。この言語のみ。</string>
     <string name="engine_pocket_ja_license">モデルの重みは CC-BY-4.0（takuma104 のモデル、Kyutai の Pocket TTS 由来。Marmalade がファインチューニング）、ランタイム（onnxruntime-android）は MIT。ボイスは CC-BY-4.0。</string>
 
     <!-- Languages you speak (#155) -->

@@ -71,6 +71,7 @@ import app.marmalade.tts.install.VoicePackSummary
 import app.marmalade.tts.install.isUsableOnDisk
 import app.marmalade.tts.preprocessing.PreprocessingRules
 import app.marmalade.tts.ui.components.QualityMeter
+import app.marmalade.tts.ui.components.engineDescription
 import app.marmalade.tts.ui.components.languageDisplayName
 import app.marmalade.tts.ui.components.qualityGradeLabelRes
 import app.marmalade.tts.ui.formatBytes
@@ -659,7 +660,7 @@ private fun AboutEngineSection(descriptor: EngineDescriptor) {
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
     ) {
         Text(
-            text = stringResource(descriptor.descriptionRes),
+            text = engineDescription(descriptor),
             style = MaterialTheme.typography.bodyMedium,
         )
         // The version or date the short name leaves out (#85), quietly.

@@ -19,7 +19,7 @@ import app.marmalade.tts.data.SmallPocket
 //     │                                       │     (url, sha256, sizeBytes,
 //     │                                       │      archiveRoot)
 //     │                                       │
-//     │                                       └── displayName, descriptionRes,
+//     │                                       └── displayName, intro,
 //     │                                           downloadSizeBytes,
 //     │                                           installedSizeBytes,
 //     │                                           licenseSummaryRes
@@ -88,9 +88,9 @@ data class EngineArchive(
  *                             "Pocket TTS (English, 2026-09)"), shown only
  *                             quietly under About on the engine's detail
  *                             screen. Null when the short name says it all.
- * @property descriptionRes    String resource for the one-paragraph pitch
- *                             shown on the install consent card and the
- *                             engine detail screen. Keep it short.
+ * @property intro             What the engine card, the install and details
+ *                             dialogs and the engine page say about the
+ *                             engine ([EngineIntro]).
  * @property downloadSizeBytes Compressed archive size on the wire — informs
  *                             the "this will download ~26 MB" copy. Equals
  *                             [archive.sizeBytes] by convention.
@@ -120,8 +120,6 @@ data class EngineArchive(
  * @property licenseSummaryRes String resource for the one-liner shown on the
  *                             install card, e.g. "… voices CC0 /
  *                             CC-BY-4.0."
- * @property taglineRes        String resource for the short one-line pitch
- *                             shown on the engine card.
  * @property languageCodes     BCP-47 codes this engine can speak. One: the
  *                             engine card is titled with the language
  *                             ([app.marmalade.tts.ui.components.titleLanguage]);
@@ -134,14 +132,13 @@ data class EngineDescriptor(
     val name: String,
     val displayName: String,
     val releaseName: String? = null,
-    @StringRes val descriptionRes: Int,
+    val intro: EngineIntro,
     val downloadSizeBytes: Long,
     val installedSizeBytes: Long,
     val isRecommended: Boolean,
     val archive: EngineArchive,
     val licenseNotice: String,
     @StringRes val licenseSummaryRes: Int,
-    @StringRes val taglineRes: Int,
     val languageCodes: List<String>,
     val familyName: String = displayName,
     val developerOnly: Boolean = false,
@@ -275,14 +272,13 @@ object EngineCatalog {
         name = "pocket-tts-en-v2026_04",
         displayName = POCKET_FAMILY,
         releaseName = "Pocket TTS (English, 2026-09)",
-        descriptionRes = R.string.engine_pocket_desc,
+        intro = EngineIntro.Credit(R.string.engine_pocket_credit),
         downloadSizeBytes = PocketBundleReleases.byRoot.getValue("pocket-tts-en").sizeBytes,
         installedSizeBytes = PocketBundleReleases.byRoot.getValue("pocket-tts-en").installedSizeBytes,
         isRecommended = true,
         archive = pocketArchive("pocket-tts-en"),
         licenseNotice = "LICENSES/pocket-tts.md",
         licenseSummaryRes = R.string.engine_pocket_license,
-        taglineRes = R.string.engine_pocket_tagline,
         languageCodes = listOf("en"),
     )
 
@@ -327,14 +323,17 @@ object EngineCatalog {
         name = language.engine,
         displayName = language.displayName,
         releaseName = "${language.displayName} (${if (language == PocketLanguages.GERMAN) "2026-11" else "2026-10"})",
-        descriptionRes = R.string.engine_pocket_language_desc,
+        // German has its own credit string, the same text for now, so whether
+        // it credits Marmalade's Thorsten fine-tune is a one-string change (#301).
+        intro = EngineIntro.Credit(
+            if (language == PocketLanguages.GERMAN) R.string.engine_pocket_de_credit else R.string.engine_pocket_credit,
+        ),
         downloadSizeBytes = PocketBundleReleases.byRoot.getValue(language.engine).sizeBytes,
         installedSizeBytes = PocketBundleReleases.byRoot.getValue(language.engine).installedSizeBytes,
         isRecommended = false,
         archive = pocketArchive(language.engine),
         licenseNotice = "LICENSES/pocket-tts.md",
         licenseSummaryRes = R.string.engine_pocket_language_license,
-        taglineRes = R.string.engine_pocket_language_tagline,
         languageCodes = listOf(language.languageTag),
         familyName = POCKET_FAMILY,
     )
@@ -365,20 +364,19 @@ object EngineCatalog {
         language: PocketLanguage,
         maker: String,
         date: String,
-        @StringRes descriptionRes: Int,
+        intro: EngineIntro,
         @StringRes licenseSummaryRes: Int,
     ): EngineDescriptor = EngineDescriptor(
         name = language.engine,
         displayName = language.displayName,
         releaseName = "${language.displayName} ($maker, $date)",
-        descriptionRes = descriptionRes,
+        intro = intro,
         downloadSizeBytes = PocketBundleReleases.byRoot.getValue(language.engine).sizeBytes,
         installedSizeBytes = PocketBundleReleases.byRoot.getValue(language.engine).installedSizeBytes,
         isRecommended = false,
         archive = pocketArchive(language.engine),
         licenseNotice = "LICENSES/pocket-tts.md",
         licenseSummaryRes = licenseSummaryRes,
-        taglineRes = R.string.engine_pocket_language_tagline,
         languageCodes = listOf(language.languageTag),
         familyName = POCKET_FAMILY,
     )
@@ -390,8 +388,17 @@ object EngineCatalog {
         pocketLanguage(PocketLanguages.PORTUGUESE),
         pocketLanguage(PocketLanguages.ITALIAN),
         pocketLanguage(PocketLanguages.DUTCH),
-        pocketCommunity(PocketLanguages.HINDI, "Saryps Labs", "2026-09", R.string.engine_pocket_hi_desc, R.string.engine_pocket_hi_license),
-        pocketCommunity(PocketLanguages.JAPANESE, "takuma104", "2026-11", R.string.engine_pocket_ja_desc, R.string.engine_pocket_ja_license),
+        // Hindi is hidden (#264) and keeps its #172 draft tagline and description until it returns.
+        pocketCommunity(
+            PocketLanguages.HINDI, "Saryps Labs", "2026-09",
+            EngineIntro.Pitch(R.string.engine_pocket_language_tagline, R.string.engine_pocket_hi_desc),
+            R.string.engine_pocket_hi_license,
+        ),
+        pocketCommunity(
+            PocketLanguages.JAPANESE, "takuma104", "2026-11",
+            EngineIntro.Credit(R.string.engine_pocket_ja_credit),
+            R.string.engine_pocket_ja_license,
+        ),
     )
 
     /**
@@ -399,7 +406,7 @@ object EngineCatalog {
      * models, run by the production PocketEngine, the size [SmallPocket.SIZE]
      * picks. Developer-only and F-Droid-only while Max decides the size and
      * the name (Kitten's voices map by gender since #269), so the Play build
-     * and the user-facing lists don't change. It borrows English Pocket's copy and
+     * and the user-facing lists don't change. It borrows English Pocket's credit and
      * licence lines (no new strings yet); the name is a working label.
      */
     private val POCKET_TTS_EN_SMALL: EngineDescriptor = SmallPocket.size.let { size ->
@@ -407,7 +414,7 @@ object EngineCatalog {
             name = SmallPocket.ENGINE,
             displayName = "Pocket TTS ${size.label}",
             releaseName = "Pocket TTS ${size.label} (English, 2026-10)",
-            descriptionRes = R.string.engine_pocket_desc,
+            intro = EngineIntro.Credit(R.string.engine_pocket_credit),
             downloadSizeBytes = size.sizeBytes,
             installedSizeBytes = size.installedSizeBytes,
             isRecommended = false,
@@ -420,7 +427,6 @@ object EngineCatalog {
             ),
             licenseNotice = "LICENSES/pocket-tts.md",
             licenseSummaryRes = R.string.engine_pocket_license,
-            taglineRes = R.string.engine_pocket_tagline,
             languageCodes = listOf("en"),
             fdroidOnly = true,
         )
@@ -458,7 +464,7 @@ object EngineCatalog {
         EngineDescriptor(
             name = VoicePackCatalog.VITS_MARMALADE_ENGINE,
             displayName = "VITS Marmalade",
-            descriptionRes = R.string.engine_vits_desc,
+            intro = EngineIntro.Pitch(R.string.engine_vits_tagline, R.string.engine_vits_desc),
             downloadSizeBytes = defaultPack.archive.sizeBytes,
             installedSizeBytes = defaultPack.installedSizeBytes,
             isRecommended = false,
@@ -466,7 +472,6 @@ object EngineCatalog {
             archive = defaultPack.archive,
             licenseNotice = defaultPack.licenseNotice,
             licenseSummaryRes = R.string.engine_vits_license,
-            taglineRes = R.string.engine_vits_tagline,
             // The distinct locales the card advertises: the RELEASED packs only,
             // so the card matches what an ordinary user can actually
             // install (Chinese since #235). Developer mode reaches the staged
