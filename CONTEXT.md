@@ -238,11 +238,12 @@ its entry here in the same change.
   finally speaks, never by the request's language. Cloud voices and the grace
   period's voices read everything. Code: `preprocessing/ReadableText.kt`.
 - **No-voice line** (#327, Max 2026-12-04). What a screen reader that is on
-  hears instead of silence when its text is *unread text* everywhere here (or
+  (a spoken-feedback accessibility service that explores by touch, so not
+  Select to Speak on its own) hears instead of silence when its text is *unread text* everywhere here (or
   *Nobody* may read it): "TalkBack requested a language with no voice set up",
   the screen reader's name in it, said by the phone language's primary (else
-  the first primary, on-device before cloud) in its own language, where the
-  app has the line in that language. Never an error; the "couldn't read some
+  the first primary, on-device before cloud) in its own language, where we
+  have the line in that language (the 8 app languages, German and Dutch). Never an error; the "couldn't read some
   text" notice still posts. Not when the text's language has a voice set up
   that couldn't speak this time. Code: `service/NoVoiceLine.kt`,
   `SpeakerResolver.noVoiceLine`.

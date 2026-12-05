@@ -35,6 +35,8 @@ class NoVoiceLineTest {
         "ja" to PocketLanguages.JAPANESE.defaultVoiceId,
         "pt" to PocketLanguages.PORTUGUESE.defaultVoiceId,
         "zh" to VitsVoiceCatalog.voiceId(VoicePackCatalog.ZH_CHAOWEN_MEDIUM.id),
+        "de" to PocketLanguages.GERMAN.defaultVoiceId,
+        "nl" to PocketLanguages.DUTCH.defaultVoiceId,
     )
 
     @Test
@@ -51,7 +53,7 @@ class NoVoiceLineTest {
     fun everyLocaleHasIt_andItsVoicesReadAllOfIt() {
         val preprocessor = Preprocessor(rulesByName = PreprocessingRules.ALL.associateBy { it.name })
         val english = NoVoiceLine.text(context, "en", NoVoiceLine.TALKBACK, "TalkBack")
-        assertEquals(NoVoiceLine.APP_LOCALES.keys, voices.keys)
+        assertEquals(NoVoiceLine.APP_LOCALES.keys + NoVoiceLine.VOICE_ONLY_LINES.keys, voices.keys)
         for ((language, voice) in voices) {
             val line = NoVoiceLine.text(context, language, NoVoiceLine.TALKBACK, "TalkBack")!!
             if (language != "en") assertFalse("$language is translated", line == english)
@@ -70,10 +72,34 @@ class NoVoiceLineTest {
         }
     }
 
-    /** A voice of a language the app has no translation in doesn't say it (Max 2026-12-04). */
+    /** German and Dutch voices have the line too, with the screen reader's name as written (review M2). */
     @Test
-    fun noLineWithoutATranslation() {
-        assertNull(NoVoiceLine.text(context, "de", NoVoiceLine.TALKBACK, "TalkBack"))
-        assertNull(NoVoiceLine.text(context, "nl", NoVoiceLine.TALKBACK, "TalkBack"))
+    fun germanAndDutchHaveTheLine() {
+        assertEquals(
+            "TalkBack hat eine Sprache angefordert, für die keine Stimme eingerichtet ist",
+            NoVoiceLine.text(context, "de", NoVoiceLine.TALKBACK, "TalkBack"),
+        )
+        assertEquals("Jieshuo vroeg om een taal waarvoor geen stem is ingesteld", NoVoiceLine.text(context, "nl", "com.jieshuo", "Jieshuo"))
+    }
+
+    /** Ukrainian (the developer-only pack) is the voice language left without the line: its voice doesn't say it. */
+    @Test
+    fun noLineInUkrainian() {
+        assertNull(NoVoiceLine.text(context, "uk", NoVoiceLine.TALKBACK, "TalkBack"))
+    }
+
+    /**
+     * Review M3, seen on the 6a: Select to Speak declares spoken feedback and
+     * ships in TalkBack's package, but can't explore by touch. On alone, the
+     * package has no screen reader; with TalkBack on, it's TalkBack's.
+     */
+    @Test
+    fun aScreenReaderExploresByTouch_selectToSpeakAloneIsNone() {
+        val talkBack = NoVoiceLine.EnabledService(NoVoiceLine.TALKBACK, "TalkBack", exploresByTouch = true)
+        val selectToSpeak = NoVoiceLine.EnabledService(NoVoiceLine.TALKBACK, "Select to Speak", exploresByTouch = false)
+        assertNull(NoVoiceLine.screenReaderOf(listOf(selectToSpeak), NoVoiceLine.TALKBACK))
+        assertEquals("TalkBack", NoVoiceLine.screenReaderOf(listOf(selectToSpeak, talkBack), NoVoiceLine.TALKBACK))
+        assertNull(NoVoiceLine.screenReaderOf(listOf(talkBack), "com.example.other"))
+        assertEquals("Jieshuo", NoVoiceLine.screenReaderOf(listOf(NoVoiceLine.EnabledService("com.jieshuo", "Jieshuo", true)), "com.jieshuo"))
     }
 }

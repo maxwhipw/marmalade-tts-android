@@ -268,12 +268,13 @@ pack is held back too (#307).
   (#327). When nothing in a screen reader's text can be read here (a language
   no voice speaks, or letters no voice reads), the voice of the phone's
   language says "TalkBack requested a language with no voice set up" (the
-  screen reader's own name, in that voice's language) instead of staying
+  screen reader's own name, in that voice's language, German and Dutch voices
+  included) instead of staying
   silent. With no voice for the phone's language, your first primary says it
   in its own language, on-device before cloud. A cloud voice is sent only that
   line, never your text. The screen reader still gets no error, and the
-  "couldn't read some text" notification shows as before. Other apps are
-  unchanged.
+  "couldn't read some text" notification shows as before. Other apps, and
+  Select to Speak on its own, are unchanged.
 - **An app routed to a cloud alias no longer has it read a language no voice
   speaks** (#327). Text clearly in such a language stays quiet, with the
   "couldn't read some text" notification (a screen reader hears the line

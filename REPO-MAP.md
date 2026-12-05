@@ -3460,9 +3460,10 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   is no longer a primary (review M1). A different voice picked by name stays deliberate, a cloud
   one too if we never named it.
 - **The no-voice line** (#327, Max 2026-12-04; `service/NoVoiceLine.kt`,
-  `SpeakerResolver.noVoiceLine`). A screen reader that is on (its package among
-  the enabled spoken-feedback accessibility services; `screenReaderLabelOf`,
-  which tests replace) whose request ends in `Speaker.Nobody` with letters, or
+  `SpeakerResolver.noVoiceLine`). A screen reader that is on (an enabled
+  spoken-feedback accessibility service of the caller's package that can
+  explore by touch, `NoVoiceLine.screenReaderOf`; `screenReaderLabelOf`, which
+  tests replace) whose request ends in `Speaker.Nobody` with letters, or
   whose voice's `PreparedText` is blank with `unread` set, hears
   `screen_reader_no_voice_line` ("%1$s requested a language with no voice set
   up", %1$s its accessibility service's label, "TalkBack", not the app's
@@ -3471,7 +3472,10 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   Hindi voice would spell Latin out). Who: the phone language's primary,
   on-device or cloud, in its language; else the first primary, on-device
   before cloud, in its own (Max, decided on #327); each only in a language of
-  `NoVoiceLine.APP_LOCALES` (the 8 app locales) and only if it can speak now.
+  `NoVoiceLine.APP_LOCALES` (the 8 app locales) or `VOICE_ONLY_LINES`
+  (German and Dutch, kept in code: `values-de`/`-nl` would turn the app's own
+  text German or Dutch; Ukrainian's developer pack has none), and only if it
+  can speak now.
   A cloud one's stand-in (offline at once, or after an online failure,
   `LineChoice.ifCloudFails`) must speak that language and read the line
   (rows a to c only, never row e's any-language pick); offline with none,
