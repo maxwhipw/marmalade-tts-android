@@ -17,6 +17,12 @@ its entry here in the same change.
   names each by its short name (`displayName`: "Pocket TTS", "Pocket TTS German");
   the version or date (`releaseName`) shows only under About on the
   engine's detail screen (#85). Nothing keys on either: code uses the id.
+- **Credit line** (#301, Max 2026-12-05). What a Pocket engine says about
+  itself on its card, in its install and details dialogs and on its page, in
+  place of a tagline and a description: who made the model and how many
+  voices this build offers on it, "Pocket TTS by Kyutai · 4 voices". It
+  claims nothing about which languages the engine speaks or how well. Code:
+  `EngineIntro.Credit`, the count `EngineVoiceCount`.
 - **Pocket language.** One of Kyutai's per-language Pocket models (German,
   French, Spanish, Portuguese, Italian, Dutch), shipped as its own engine,
   "Pocket TTS German" (`pocket-tts-de`) (#68). Also two **community Pocket

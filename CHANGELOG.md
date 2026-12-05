@@ -205,6 +205,11 @@ pack is held back too (#307).
   install with no prompt; it reads nothing else about the network.
 
 ### Changed
+- **Each Pocket TTS engine shows one credit line with its voice count** (#301),
+  such as "Pocket TTS by Kyutai · 4 voices", on its card, in its install and
+  details dialogs and on its page, in place of its tagline and description.
+  Japanese reads "Pocket TTS by Kyutai, fine-tuned for Japanese by takuma104
+  and Marmalade". The count is the number of voices the engine offers.
 - **A voice skips the letters it can't read** (#295). An English voice used
   to make noise out of Hindi, Russian or Japanese letters. Now a voice on the
   phone leaves out letters of a script it doesn't read and speaks the rest;
