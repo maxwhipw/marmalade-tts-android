@@ -510,7 +510,7 @@ private fun statusText(state: PlaybackState, installCta: String): String = when 
     is PlaybackState.Loading -> stringResource(R.string.speak_status_loading, state.engineDisplayName)
     is PlaybackState.Speaking -> stringResource(R.string.speak_status_speaking)
     is PlaybackState.ModelMissing -> installCta
-    is PlaybackState.Error -> state.message ?: stringResource(state.fallbackRes)
+    is PlaybackState.Error -> stringResource(state.messageRes)
 }
 
 /**

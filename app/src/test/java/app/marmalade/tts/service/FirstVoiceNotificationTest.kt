@@ -125,6 +125,25 @@ class FirstVoiceNotificationTest {
         AppUpgrade.clearIntro(files)
     }
 
+    /**
+     * R4 Fa L8: setup reached "Update completed" without a Pocket download
+     * taking the notice down (opened from the launcher, an engine already
+     * there): the notice goes with the intro flag, so a later tap can't run
+     * the whole flow again.
+     */
+    @Test
+    fun `Update completed takes the upgrade notice down with the intro flag`() = kotlinx.coroutines.test.runTest {
+        val files = context.filesDir
+        java.io.File(files, AppUpgrade.VERSION_FILE).writeText("10030044")
+        AppUpgrade.recordStart(files, 10040000, hadDatabase = true)
+        assertTrue(FirstVoiceNotification.postAfterUpgrade(context) { emptySet() })
+        assertEquals(1, shadowOf(manager).allNotifications.size)
+
+        FirstVoiceNotification.upgradeCompleted(context)
+        assertFalse(AppUpgrade.introPending(files))
+        assertTrue(shadowOf(manager).allNotifications.isEmpty())
+    }
+
     @Test
     fun `engine missing for a language goes to upgraders and new installs set up with no voice, offers that language's Pocket, one notification (#267, #269)`() {
         FirstVoiceNotification.resetRateLimit(context)

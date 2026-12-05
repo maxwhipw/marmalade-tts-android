@@ -708,6 +708,33 @@ class RetiredEnginesTest {
         }
     }
 
+    /** R4 Fa L7: a 1.3.x Pocket download keeps its other files, never its voice encoder. */
+    @Test
+    fun `a Pocket download's voice encoder is deleted, nothing else`() {
+        val files = kotlin.io.path.createTempDirectory("pocket-encoders").toFile()
+        try {
+            fun put(path: String, bytes: Int) = java.io.File(files, path).apply { parentFile!!.mkdirs(); writeBytes(ByteArray(bytes)) }
+            val english = PocketVoiceCatalog.ENGINE
+            val german = PocketLanguages.GERMAN.engine
+            put("engines/$english/mimi_encoder_int8.onnx", 40)
+            put("engines/$german/mimi_encoder.onnx", 2)
+            val kept = listOf(
+                put("engines/$english/mimi_decoder_int8.onnx", 9),
+                put("engines/$english/bundle.json", 3),
+                // Only the engines named, and only their own directory.
+                put("engines/${RetiredKokoro.ENGINE}/encoder.onnx", 5),
+                put("engines/$english/voices/encoder.onnx", 1),
+            )
+
+            assertEquals(42L, RetiredEngineFiles.deletePocketEncoders(files, listOf(english, german)))
+            assertTrue(kept.all { it.isFile })
+            assertFalse(java.io.File(files, "engines/$english/mimi_encoder_int8.onnx").exists())
+            assertEquals(0L, RetiredEngineFiles.deletePocketEncoders(files, listOf(english, german)))
+        } finally {
+            files.deleteRecursively()
+        }
+    }
+
     @Test
     fun `an install without an engines directory has nothing to delete`() {
         val files = kotlin.io.path.createTempDirectory("no-engines").toFile()

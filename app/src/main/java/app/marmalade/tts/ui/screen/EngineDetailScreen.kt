@@ -409,9 +409,11 @@ private fun VoicePackRowView(
                 text = packProgressLabel(row),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.semantics(mergeDescendants = true) {
-                    liveRegion = LiveRegionMode.Polite
-                },
+                modifier = Modifier.progressAnnouncement(
+                    stringResource(
+                        if (row.state is InstallState.Extracting) R.string.engines_installing_spoken else R.string.engines_downloading_spoken,
+                    ),
+                ),
             )
         }
 

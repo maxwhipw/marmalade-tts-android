@@ -45,7 +45,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.marmalade.tts.R
 import app.marmalade.tts.data.ScreenReaderGrace
-import app.marmalade.tts.install.AppUpgrade
+import app.marmalade.tts.service.FirstVoiceNotification
 import app.marmalade.tts.ui.components.MarmaladeCard
 import app.marmalade.tts.ui.isDefaultSystemTts
 import app.marmalade.tts.ui.isIgnoringBatteryOptimizations
@@ -115,14 +115,15 @@ fun UpgradeFlow(onFinished: () -> Unit) {
     // Its own key: never the fresh-install wizard's ViewModel.
     val setup: OnboardingViewModel = viewModel(key = "upgrade-setup")
     // A screen-reader grace user still speaks with Kitten or Kokoro: the intro
-    // tells them it keeps their voice for now.
+    // tells them it keeps their voice for now. Start-up may not have decided
+    // yet when the app's first start after the update opens here (R4 C L1).
     val grace by produceState(initialValue = false) {
-        value = withContext(Dispatchers.IO) { ScreenReaderGrace.read(context.filesDir)?.isNotEmpty() == true }
+        value = withContext(Dispatchers.IO) { ScreenReaderGrace.awaitDecision(context.filesDir).isNotEmpty() }
     }
     fun startSetup() {
-        val filesDir = context.filesDir
+        val appContext = context.applicationContext
         // "Update completed" means done (#290): the intro stops opening by itself.
-        setup.startUpgrade(missingPermissionSteps(context), onComplete = { AppUpgrade.clearIntro(filesDir) })
+        setup.startUpgrade(missingPermissionSteps(context), onComplete = { FirstVoiceNotification.upgradeCompleted(appContext) })
     }
     // Rebuilt after process death mid-setup: back into upgrader mode.
     LaunchedEffect(stage) {

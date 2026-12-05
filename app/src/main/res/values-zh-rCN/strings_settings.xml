@@ -10,6 +10,9 @@
     <string name="settings_mode_light">浅色</string>
     <string name="settings_mode_dark">深色</string>
     <string name="settings_color">配色</string>
+    <string name="settings_color_midnight">午夜</string>
+    <string name="settings_color_forest">森林</string>
+    <string name="settings_color_berry">莓果</string>
 
     <string name="settings_system_integration">系统集成</string>
     <string name="settings_set_system_engine">设为系统语音引擎</string>

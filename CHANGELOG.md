@@ -75,7 +75,9 @@ pack is held back too (#307).
   can't speak on the phone (its language, such as Hindi or Chinese, isn't
   available in this release, its voice is no longer offered, or its engine
   isn't downloaded) shows a note on its card and in its editor saying why,
-  with "Pick a voice" and "Remove", and a dot on the Aliases tab. Such an
+  with "Pick a voice" (or "Download", which opens that engine on the Engines
+  tab, when its engine isn't downloaded) and "Remove", and a dot on the
+  Aliases tab. Such an
   alias can't be made primary, and setup or deleting the primary never makes
   it primary. Other apps that saved its voice are told the voice isn't
   available, so they fall back instead of believing it works.
@@ -432,7 +434,8 @@ pack is held back too (#307).
   turns audio into a voice, and it no longer downloads one. Pocket downloads
   from before this version carried an encoder and voice recordings, so the
   app no longer uses them: each one shows as an update to take before that
-  language speaks again. The developer-mode "Pocket TTS Clean" engine
+  language speaks again, and its voice encoder is deleted on the first start
+  after the update. The developer-mode "Pocket TTS Clean" engine
   (F-Droid only), which made its voices from recordings on the phone, is
   gone; aliases on it move to English Pocket TTS's same voices, and its
   download is deleted on the first start after the update.
@@ -492,9 +495,25 @@ pack is held back too (#307).
   test build speaks with its engine's default voice.
 
 ### Fixed
-- **Text with "ſ" or "İ" in it no longer fails to speak** on voices with the
+- **Error messages are in the app's language** (#340). Speak, the effect
+  previews, the cloud provider cards and the engine cards showed an English
+  technical message whenever there was one.
+- **Built-in effect names are in the app's language on the Aliases screen**
+  (#340), on the alias cards and in the editor's effect list, which is now
+  sorted by those names.
+- **The color choices in Settings (System, Midnight, Forest, Berry) are in
+  the app's language** (#340).
+- **The in-app privacy policy shows italics without asterisks**, and its
+  SECURITY.md link opens (#340).
+- **TalkBack says "Downloading" once instead of reading the byte count over
+  and over** while an engine or voice pack downloads (#340).
+- **Setup's first steps scroll when they don't fit** (#340), in landscape or
+  with large text, so "Get started" and "Install selected" stay reachable.
+- **A quick double tap on a back arrow no longer leaves an empty screen**
+  (#340).
+- **Text with "ſ" or "İ" in it no longer fails to speak** (#340) on voices with the
   respelling rule (VITS, the grace period's Kitten and Kokoro).
-- **Number and abbreviation reading**: "$0.00" reads "0 dollars", a time with
+- **Number and abbreviation reading** (#340): "$0.00" reads "0 dollars", a time with
   seconds ("1:05:30") or no real time ("25:99") is no longer read as a clock
   time, "Ms." reads "miz", and "etc.", "ft.", "lb." or "oz." ending a sentence
   keeps the pause before the next one.

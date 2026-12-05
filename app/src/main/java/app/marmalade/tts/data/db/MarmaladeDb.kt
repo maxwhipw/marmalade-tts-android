@@ -62,6 +62,17 @@ abstract class MarmaladeDb : RoomDatabase() {
 }
 
 /**
+ * Every migration, for the database builder (`AppModule`). There is no 9 → 10
+ * (see `AppModule`): a database from before 1.0.0-beta.1 is reset. From v10
+ * on every version has its step; `MigrationChainTest` fails when the newest
+ * exported schema has none.
+ */
+val MIGRATIONS: Array<Migration> get() = arrayOf(
+    MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9,
+    MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13,
+)
+
+/**
  * v2 → v3 non-destructive migration. Adds the `voice_alias` table without
  * touching `voice_meta`, so user-toggled `isInstalled` flags survive the
  * upgrade. Wired in via `.addMigrations(MIGRATION_2_3)` in [AppModule];

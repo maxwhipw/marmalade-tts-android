@@ -375,11 +375,8 @@ class EnginesViewModel @Inject constructor(
             _installStates.update {
                 it + (engineName to result.fold(
                     onSuccess = { InstallState.NotInstalled },
-                    onFailure = { err ->
-                        InstallState.Failed(
-                            err.message ?: appContext.getString(R.string.engines_uninstall_failed),
-                        )
-                    },
+                    // The installer logged the cause; the card says it in the app language.
+                    onFailure = { InstallState.Failed(appContext.getString(R.string.engines_uninstall_failed)) },
                 ))
             }
         }

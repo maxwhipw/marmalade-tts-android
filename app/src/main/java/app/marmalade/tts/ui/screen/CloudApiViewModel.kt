@@ -1,5 +1,6 @@
 package app.marmalade.tts.ui.screen
 
+import android.util.Log
 import android.content.Context
 import android.database.sqlite.SQLiteException
 import androidx.compose.runtime.getValue
@@ -184,8 +185,8 @@ class CloudApiViewModel @Inject constructor(
 
     /** [provider]'s voices couldn't be fetched or stored (a full disk, #312 L9, #318): say so on its card. */
     private fun showSyncError(provider: CloudProvider, err: Throwable) {
-        _errors.update {
-            it + (provider.id to (err.message ?: appContext.getString(R.string.engines_cloud_discovery_failed)))
-        }
+        // The detail is English and technical: logcat, not the card.
+        Log.w("CloudApiViewModel", "${provider.id}: ${err.message}", err)
+        _errors.update { it + (provider.id to appContext.getString(R.string.engines_cloud_discovery_failed)) }
     }
 }

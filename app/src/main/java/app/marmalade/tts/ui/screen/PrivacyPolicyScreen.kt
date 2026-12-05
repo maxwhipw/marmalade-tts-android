@@ -55,8 +55,9 @@ import app.marmalade.tts.ui.theme.depth
 //
 //   The renderer here handles just the Markdown PRIVACY.md actually uses:
 //   # / ## headings, paragraphs, - bullets, > blockquote, a | pipe | table
-//   (rendered as "**cell** — cell" rows), and inline **bold**, _italic_,
-//   `code`, [text](url) links and <autolinks>. It is deliberately NOT a
+//   (rendered as "**cell** — cell" rows), and inline **bold**, _italic_ or
+//   *italic*, `code`, [text](url) links and <autolinks>. A relative link
+//   (SECURITY.md) points at the file in the public repo, as it does there. It is deliberately NOT a
 //   general Markdown engine — if the policy grows a construct this doesn't
 //   cover, extend this file rather than pulling in a dependency.
 //
@@ -261,12 +262,12 @@ private fun parseMarkdown(md: String): List<MdBlock> {
 }
 
 /**
- * Inline Markdown → [AnnotatedString]: **bold**, _italic_, `code`,
+ * Inline Markdown → [AnnotatedString]: **bold**, _italic_ or *italic*, `code`,
  * [text](url) links and <autolinks>. Recursive so bold can wrap a code span
  * (the permissions table's "**`INTERNET`**"). Links use the platform's default
  * URL handler and are styled with [linkColor] + an underline.
  */
-private fun renderInline(text: String, linkColor: Color): AnnotatedString = buildAnnotatedString {
+internal fun renderInline(text: String, linkColor: Color): AnnotatedString = buildAnnotatedString {
     appendInline(text, linkColor)
 }
 
@@ -285,6 +286,15 @@ private fun AnnotatedString.Builder.appendInline(s: String, linkColor: Color) {
                     }
                     i = end + 2
                 }
+            }
+
+            // *italic*: a lone star before a word, with a closing star.
+            rest.startsWith("*") && rest.length > 1 && !rest[1].isWhitespace() && s.indexOf("*", i + 1) > i + 1 -> {
+                val end = s.indexOf("*", i + 1)
+                withStyle(SpanStyle(fontStyle = FontStyle.Italic)) {
+                    appendInline(s.substring(i + 1, end), linkColor)
+                }
+                i = end + 1
             }
 
             rest.startsWith("`") -> {
@@ -347,8 +357,11 @@ private fun AnnotatedString.Builder.appendInline(s: String, linkColor: Color) {
     }
 }
 
+/** Where PRIVACY.md's relative links ("SECURITY.md") lead: the file in the public repo. */
+private const val REPO_FILES = "https://github.com/maxwhipw/marmalade-tts-android/blob/main/"
+
 private fun urlLink(url: String, linkColor: Color) = LinkAnnotation.Url(
-    url = url,
+    url = if (url.contains(':')) url else REPO_FILES + url,
     styles = TextLinkStyles(
         style = SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline),
     ),

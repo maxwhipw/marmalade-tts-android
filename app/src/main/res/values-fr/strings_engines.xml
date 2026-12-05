@@ -20,6 +20,8 @@
     <string name="engines_size_summary">%1$s à télécharger · %2$s une fois installé</string>
     <string name="engines_downloading_progress">Téléchargement · %1$s / %2$s</string>
     <string name="engines_installing_progress">Installation · %1$s / %2$s</string>
+    <string name="engines_downloading_spoken">Téléchargement en cours</string>
+    <string name="engines_installing_spoken">Installation en cours</string>
 
     <!-- Engines tab: on-device / cloud source switch -->
     <string name="engines_tab_local">Sur l\'appareil</string>
