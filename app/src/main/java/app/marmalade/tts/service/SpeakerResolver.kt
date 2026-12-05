@@ -51,17 +51,20 @@ internal data class SpeechAsk(
  * @property language  the text's language.
  * @property standsFor the alias [speaker] speaks for because it has no voice: the silent notice names both (#302).
  * @property empty     the alias asked for has no voice and nobody stands in: it speaks, fails, and gets "has no voice".
+ * @property unreachable the cloud alias asked for is offline and no voice of [language] stands in for it
+ *   (#335 B2): [speaker] is row e's stand-in, or the cloud alias itself when there is none.
  */
 internal data class SpeakerChoice(
     val speaker: Speaker,
     val language: String,
     val standsFor: VoiceAlias? = null,
     val empty: VoiceAlias? = null,
+    val unreachable: VoiceAlias? = null,
 )
 
 /**
- * Who says #327's line ([SpeakerResolver.noVoiceLine]), and the request it
- * speaks: [ask]'s text is the line, in [choice]'s language.
+ * Who says a spoken line ([SpeakerResolver.noVoiceLine], [SpeakerResolver.unavailableLine]),
+ * and the request it speaks: [ask]'s text is the line, in [choice]'s language.
  * [ifCloudFails]: who says it instead when a cloud voice fails, in the same
  * language; null: nobody, and it ends quietly.
  */
@@ -202,9 +205,34 @@ internal class SpeakerResolver(
      */
     fun noVoiceLine(ask: SpeechAsk, textLanguage: String, lineIn: (language: String) -> String?): LineChoice? {
         if (hasVoiceSetUp(textLanguage, ask) || hasVoiceSetUp(languageOfText(ask).code, ask)) return null
+        return lineSayer(lineIn)
+    }
+
+    /**
+     * Who tells a screen reader that [cloud], the alias asked for text in
+     * [language], can't be reached (offline, or its call failed) and no voice
+     * of [language] stands in for it (#335 B2, Max 2026-12-05): "TalkBack
+     * requested a language whose online voice isn't available". Null when one
+     * does (its picked fallback or Automatic's, rows a to c: it reads the text
+     * as ever), or nobody can say the line. Said as #327's line is
+     * ([lineSayer]), never by [cloud] itself.
+     */
+    fun unavailableLine(cloud: VoiceAlias, ask: SpeechAsk, language: String, lineIn: (language: String) -> String?): LineChoice? {
+        if (inItsLanguage(cloud, ask, language) != null) return null
+        return lineSayer(lineIn, except = cloud)
+    }
+
+    /**
+     * Who says a line, in which language ([noVoiceLine]'s order: the phone
+     * language's primary, then the primaries on-device first), [except] that
+     * alias; null: nobody can.
+     */
+    private fun lineSayer(lineIn: (language: String) -> String?, except: VoiceAlias? = null): LineChoice? {
         val main = primaries.ordered.filter { it.id in primaries.ids }.sortedBy(::isCloud)
-        val candidates = listOfNotNull(primaries.byLanguage[home]?.let { home to it }) +
-            main.flatMap { alias -> primaries.languagesOf(alias.id).map { it to alias } }
+        val candidates = (
+            listOfNotNull(primaries.byLanguage[home]?.let { home to it }) +
+                main.flatMap { alias -> primaries.languagesOf(alias.id).map { it to alias } }
+            ).filter { it.second.id != except?.id }
         for ((language, alias) in candidates) {
             val line = lineIn(language) ?: continue
             if (!isCloud(alias) && !(speaks(alias) && reads(alias, line))) continue
@@ -297,9 +325,11 @@ internal class SpeakerResolver(
     /** [alias] speaks, or its stand-in does. */
     private fun asked(alias: VoiceAlias, ask: SpeechAsk, language: String): SpeakerChoice {
         if (isCloud(alias)) {
+            if (!offline()) return SpeakerChoice(Speaker.OfAlias(alias), language)
             // No network: straight to the fallback, with no notice (Max 2026-12-02).
-            val instead = if (offline()) standIn(alias, ask, language) else null
-            return SpeakerChoice(instead ?: Speaker.OfAlias(alias), language)
+            val instead = standIn(alias, ask, language)
+            val unreachable = alias.takeIf { inItsLanguage(it, ask, language) == null }
+            return SpeakerChoice(instead ?: Speaker.OfAlias(alias), language, unreachable = unreachable)
         }
         if (speaks(alias)) return SpeakerChoice(Speaker.OfAlias(alias), language)
         val instead = standIn(alias, ask, language)

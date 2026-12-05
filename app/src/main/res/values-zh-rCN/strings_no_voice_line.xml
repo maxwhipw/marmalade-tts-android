@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="screen_reader_no_voice_line">%1$s 请求了一种未设置语音的语言</string>
+    <string name="screen_reader_online_voice_unavailable_line">%1$s 请求了一种在线语音不可用的语言</string>
     <string name="screen_reader_talkback_spoken_name">TalkBack</string>
 </resources>

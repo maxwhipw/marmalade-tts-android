@@ -761,6 +761,63 @@ class SpeakerResolverTest {
         assertEquals("nobody", rig(cloud, pointers = mapOf("en" to cloud)).said(ask(shortRussian)))
     }
 
+    // -- #335 B2: "…whose online voice isn't available" (Max 2026-12-05) -----------
+
+    private val lines2 = mapOf("en" to "online line in English", "fr" to "ligne en ligne en français")
+
+    private fun Rig.unavailable(cloud: VoiceAlias, ask: SpeechAsk, language: String) =
+        resolver.unavailableLine(cloud, ask, language) { lines2[it] }
+
+    /**
+     * Max 2026-12-05: "when the language's alias is a cloud voice that can't
+     * be reached AND it has no offline fallback". Offline, the choice says
+     * so at once; online, a failed call asks the same.
+     */
+    @Test
+    fun `335 B2 - a cloud primary that can't be reached, with no voice of its language - the line`() {
+        val pointers = mapOf("en" to en, "ja" to cloudJa)
+        val japaneseAsk = ask(japanese, language = "jpn")
+        val offline = rig(en, cloudJa, pointers = pointers, offline = true)
+        val choice = offline.choose(japaneseAsk)
+        assertEquals(cloudJa, choice.unreachable)
+        assertEquals("ja", choice.language)
+        val line = offline.unavailable(cloudJa, japaneseAsk, "ja")!!
+        assertEquals(listOf("en", "en", "online line in English"), listOf(who(line.choice), line.choice.language, line.ask.text))
+        val online = rig(en, cloudJa, pointers = pointers)
+        assertEquals("cloud", who(online.choose(japaneseAsk)))
+        assertNull(online.choose(japaneseAsk).unreachable)
+        assertEquals("en", who(online.unavailable(cloudJa, japaneseAsk, "ja")!!.choice))
+        // A routed cloud alias offline, in its own language, with no other voice of it: the same.
+        assertEquals(cloud, rig(fr, cloud, offline = true).choose(ask(english, app = cloud)).unreachable)
+    }
+
+    /** "with an offline fallback, the fallback just reads it as usual": its picked one or Automatic's, of its language. */
+    @Test
+    fun `335 B2 - a voice of its language stands in - no line`() {
+        val japaneseAsk = ask(japanese, language = "jpn")
+        val automatic = rig(en, ja, cloudJa, pointers = mapOf("en" to en, "ja" to cloudJa), offline = true)
+        assertEquals("ja", automatic.said(japaneseAsk))
+        assertNull(automatic.choose(japaneseAsk).unreachable)
+        assertNull(automatic.unavailable(cloudJa, japaneseAsk, "ja"))
+        val picked = cloudJa.copy(fallbackAliasId = ja.id)
+        val withPicked = rig(en, ja, picked, pointers = mapOf("en" to en, "ja" to picked), offline = true)
+        assertNull(withPicked.choose(japaneseAsk).unreachable)
+        assertNull(withPicked.unavailable(picked, japaneseAsk, "ja"))
+        // A picked fallback of another language isn't one of its language.
+        val pickedEn = cloudJa.copy(fallbackAliasId = en.id)
+        val other = rig(en, pickedEn, pointers = mapOf("en" to en, "ja" to pickedEn), offline = true)
+        assertEquals(pickedEn, other.choose(japaneseAsk).unreachable)
+        assertEquals("en", who(other.unavailable(pickedEn, japaneseAsk, "ja")!!.choice))
+    }
+
+    /** The cloud voice that can't be reached never says it: the next primary does, else nobody. */
+    @Test
+    fun `335 B2 - the unreachable cloud voice never says the line itself`() {
+        val line = rig(cloud, fr, pointers = mapOf("en" to cloud, "fr" to fr)).unavailable(cloud, ask(english), "en")!!
+        assertEquals(listOf("fr", "ligne en ligne en français"), listOf(who(line.choice), line.ask.text))
+        assertNull(rig(cloud, pointers = mapOf("en" to cloud)).unavailable(cloud, ask(english), "en"))
+    }
+
     // -- Helpers -------------------------------------------------------------------
 
     private class Rig(val resolver: SpeakerResolver) {

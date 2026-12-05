@@ -3527,8 +3527,23 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   TalkBack's package (6a, `dumpsys accessibility`) but can't explore by
   touch: on alone it gets no line (quiet with the notice); with TalkBack on,
   their requests share a package and get TalkBack's line. Partly readable text, letterless text and every other
-  caller are unchanged. Logs: `speaker: no-voice line for TalkBack (text=hi) →
-  en alias=… voice=… speed=…`, or `→ nobody can say it`.
+  caller are unchanged. Logs: `speaker: NO_VOICE line for TalkBack (text=hi) →
+  en alias=… voice=… speed=…`, or `speaker: no line for TalkBack (…)`.
+- **The online-voice line** (#335 B2, Max 2026-12-05; `NoVoiceLine.Line.ONLINE_VOICE_UNAVAILABLE`,
+  `screen_reader_online_voice_unavailable_line`, "%1$s requested a language
+  whose online voice isn't available", German and Dutch in `Line.voiceOnly`).
+  When the text's alias is a cloud voice that can't be reached and no voice
+  of its language stands in (rows a to c: its picked fallback of that
+  language, or Automatic's), a screen reader hears it instead of row e's
+  any-language stand-in reading (or skipping) the text. Offline the resolver
+  marks the choice (`SpeakerChoice.unreachable` → `SynthParams.cloudUnreachable`,
+  `speak()` checks it before the #327 line); online, `speakInstead` asks after
+  the call failed with no audio. `SpeakerResolver.unavailableLine` picks who
+  says it exactly as the no-voice line (`lineSayer`, cloud speakers and their
+  stand-ins included, Max 2026-12-05 "privacy of the spoken line"), never the
+  cloud alias that failed. Other apps, and the notices, are as before: row
+  e's stand-in still reads for them, and the notices are the ones that
+  stand-in's text would have posted (`spoke` also needs its text non-blank).
 - A cloud alias's failure: `SynthParams.ifCloudFails` (asked only then) speaks
   the whole utterance, only while no audio was delivered. `service/StartAtFirstAudio`
   holds `callback.start()` back until the first audio, so the fallback can

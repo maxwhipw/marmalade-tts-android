@@ -286,6 +286,14 @@ pack is held back too (#307).
   app routed to a cloud alias stays quiet with the "couldn't read some text"
   notification (a screen reader hears the line above). Short text in Latin
   letters, such as a name, stays with the app's alias as before.
+- **A screen reader hears when a language's online voice can't be reached**
+  (#335). When the text's language has a cloud voice that is offline or
+  fails, and no voice on the phone of that language can stand in for it, a
+  screen reader hears "TalkBack requested a language whose online voice isn't
+  available" (in the speaking voice's language) instead of another
+  language's voice reading the text. With a voice of that language on the
+  phone, it reads the text as before. Other apps and the notifications are
+  unchanged.
 - **A cloud alias's language counts as supported** (#328). An app that asks
   whether a language is available, or sets it, is told yes for a language a
   cloud alias is primary for, such as a cloud alias set to Hindi, when its

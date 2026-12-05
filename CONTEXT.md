@@ -247,6 +247,12 @@ its entry here in the same change.
   text" notice still posts. Not when the text's language has a voice set up
   that couldn't speak this time. Code: `service/NoVoiceLine.kt`,
   `SpeakerResolver.noVoiceLine`.
+- **Online-voice line** (#335 B2, Max 2026-12-05). The second spoken line:
+  "TalkBack requested a language whose online voice isn't available", when
+  the text's alias is a cloud voice that can't be reached (offline, or its
+  call failed) and no voice of its language stands in for it. Said by the
+  same voices as the *no-voice line*, never the cloud voice that failed.
+  Code: `NoVoiceLine.Line`, `SpeakerResolver.unavailableLine`.
 - **Script veto** (#335 A, Max 2026-12-05). A script can rule a language out
   even when it can't confirm one: text with no letters of the scripts a
   language is written in, and no Latin letters, is clearly not in it, however
