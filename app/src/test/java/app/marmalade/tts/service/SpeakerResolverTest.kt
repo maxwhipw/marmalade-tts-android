@@ -653,10 +653,12 @@ class SpeakerResolverTest {
         assertEquals(listOf("en", "line in English"), listOf(who(offline.choice), offline.ask.text))
         val online = rig(cloudFr, en, pointers = pointers, home = "fr").line(ask(hindi))!!
         assertEquals(listOf("cloud", "ligne en français"), listOf(who(online.choice), online.ask.text))
-        assertNull(online.ifCloudFails())
+        // Failing online with no French voice here, the next on-device voice says it in its own (#335 review F4; until then, nobody).
+        val instead = online.ifCloudFails()!!
+        assertEquals(listOf("en", "line in English"), listOf(who(instead.choice), instead.ask.text))
         // With a French on-device voice, that one stands in.
         val withFr = rig(cloudFr, fr, en, pointers = pointers, home = "fr").line(ask(hindi))!!
-        assertEquals(fr, (withFr.ifCloudFails() as Speaker.OfAlias).alias)
+        assertEquals(fr, (withFr.ifCloudFails()!!.choice.speaker as Speaker.OfAlias).alias)
     }
 
     /** A voice picked by name leaves the choice in the phone's language; the text's own language has a voice set up: no line. */
@@ -856,6 +858,22 @@ class SpeakerResolverTest {
         val other = rig(en, pickedEn, pointers = mapOf("en" to en, "ja" to pickedEn), offline = true)
         assertEquals(pickedEn, other.choose(japaneseAsk).unreachable)
         assertEquals("en", who(other.unavailable(pickedEn, japaneseAsk, "ja")!!.choice))
+    }
+
+    /**
+     * Review F4: the line's sayer is a cloud voice whose call fails too (a
+     * bad key for both). With no voice of its language here, the first
+     * on-device voice that has the line says it, in its own language, never
+     * silence ("fall back as usual").
+     */
+    @Test
+    fun `335 B2 F4 - a cloud sayer that fails too leaves the line to an on-device voice`() {
+        val cloudEs = alias("es-cloud", "cloud-api-v1:openai:gpt-4o-mini-tts:nova").withLanguage("es")
+        val rig = rig(cloud, cloudEs, fr, pointers = mapOf("en" to cloud, "es" to cloudEs, "fr" to fr))
+        val line = rig.unavailable(cloudEs, ask("hola, buenos días a todos", language = "spa"), "es")!!
+        assertEquals(listOf("cloud", "online line in English"), listOf(who(line.choice), line.ask.text))
+        val instead = line.ifCloudFails()!!
+        assertEquals(listOf("fr", "fr", "ligne en ligne en français"), listOf(who(instead.choice), instead.choice.language, instead.ask.text))
     }
 
     /** The cloud voice that can't be reached never says it: the next primary does, else nobody. */

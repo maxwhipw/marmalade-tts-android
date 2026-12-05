@@ -3533,18 +3533,26 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
 - **The online-voice line** (#335 B2, Max 2026-12-05; `NoVoiceLine.Line.ONLINE_VOICE_UNAVAILABLE`,
   `screen_reader_online_voice_unavailable_line`, "%1$s requested a language
   whose online voice isn't available", German and Dutch in `Line.voiceOnly`).
-  When the text's alias is a cloud voice that can't be reached and no voice
-  of its language stands in (rows a to c: its picked fallback of that
-  language, or Automatic's), a screen reader hears it instead of row e's
-  any-language stand-in reading (or skipping) the text. Offline the resolver
+  When the text's alias is a cloud voice that can't be reached and nobody
+  reads for it (`hasFallback`: a voice of its language, rows a to c, or the
+  fallback the user picked, whatever its language, if it reads the letters,
+  review F2), a screen reader hears it instead of row e's other stand-ins
+  reading (or skipping) the text. Offline the resolver
   marks the choice (`SpeakerChoice.unreachable` → `SynthParams.cloudUnreachable`,
   `speak()` checks it before the #327 line); online, `speakInstead` asks after
-  the call failed with no audio. `SpeakerResolver.unavailableLine` picks who
+  the call failed with no audio, before looking for a stand-in, so with none
+  at all too (review F6). `SpeakerResolver.unavailableLine` picks who
   says it exactly as the no-voice line (`lineSayer`, cloud speakers and their
   stand-ins included, Max 2026-12-05 "privacy of the spoken line"), never the
-  cloud alias that failed. Other apps, and the notices, are as before: row
-  e's stand-in still reads for them, and the notices are the ones that
-  stand-in's text would have posted (`spoke` also needs its text non-blank).
+  cloud alias that failed. Either line's cloud sayer failing online goes to
+  its stand-in in its language, else to the first on-device voice that has
+  the line, in its own (`LineChoice.ifCloudFails` returns a whole
+  `LineChoice`; the service's line params carry their `text`, and
+  `speakInstead` speaks a stand-in's own `text`, review F4). After a failed
+  call (not offline) the line's notice is "<alias> couldn't speak"
+  (`FellBack.to` null, `cloud_failed_notice_title`), never "is speaking
+  for", the same whether the line was rendered or replayed (review F5).
+  Other apps are as before: row e's stand-in still reads for them.
 - A cloud alias's failure: `SynthParams.ifCloudFails` (asked only then) speaks
   the whole utterance, only while no audio was delivered. `service/StartAtFirstAudio`
   holds `callback.start()` back until the first audio, so the fallback can

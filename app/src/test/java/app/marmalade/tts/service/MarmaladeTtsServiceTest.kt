@@ -3843,20 +3843,74 @@ class MarmaladeTtsServiceTest {
         assertEquals(0, cloud.calls)
     }
 
+    /** The silent notice of a cloud alias whose provider failed with nobody speaking for it (review F5). */
+    private val cloudFailedTitle = "primary couldn't speak"
+
     /**
      * Online, its call fails (a made-up key): the line instead of Alba
-     * reading the Spanish, never sent to the provider. The notice is as
-     * before: the provider failed, Alba stood in.
+     * reading the Spanish, never sent to the provider. Review F5 (Max
+     * 2026-12-02: other cloud failures get a notice): the cloud-failure
+     * notice posts, never "offline is speaking for primary" (nobody spoke
+     * for it), and the same when the line replays from memory.
      */
     @Test
-    fun onlineVoiceUnavailable_itsCallFails_aScreenReaderHearsTheLine_theNoticeAsBefore() {
+    fun onlineVoiceUnavailable_itsCallFails_aScreenReaderHearsTheLine_andTheCloudFailureNotice() {
+        val ctx: Context = ApplicationProvider.getApplicationContext()
         val cloud = installCloudPrimaryWithoutAVoiceOfItsLanguage("es")
         cloud.synthesizeException = app.marmalade.tts.engine.api.CloudHttpException(401)
         assertSpokeWithoutError(speak(fromScreenReader(spanishText)))
         assertEquals(onlineLine, fakeEngine.calls.single().first)
         assertEquals(1, cloud.calls)
         assertTrue(cloud.texts.toString(), cloud.texts.none { "TalkBack" in it })
-        assertEquals(listOf("offline is speaking for primary"), shade())
+        assertEquals(listOf(cloudFailedTitle), shade())
+        // Again, its six hours over: the line from memory, the same notice.
+        ctx.getSystemService(android.app.NotificationManager::class.java).cancelAll()
+        java.io.File(ctx.filesDir, SpeechNotices.FELL_BACK_FILE).delete()
+        assertSpokeWithoutError(speak(fromScreenReader(spanishText)))
+        assertEquals(1, fakeEngine.calls.size)
+        assertEquals(listOf(cloudFailedTitle), shade())
+    }
+
+    /**
+     * Review F6: only cloud aliases, and the Spanish one's call fails. With
+     * no stand-in at all, the line is still tried before any error: the
+     * phone language's cloud primary says it, and the screen reader gets no
+     * error.
+     */
+    @Test
+    fun onlineVoiceUnavailable_noStandInAtAll_anotherCloudVoiceSaysTheLine() {
+        uninstallEverything()
+        val cloud = installCloudVoices("bf_alice")
+        val spanish = alias("es-cloud", cloudAlice.id).copy(phonemizationLanguage = "es", createdAt = 1L)
+        installPrimary(engine = CloudApiVoiceCatalog.ENGINE, voiceId = cloudAlice.id, phonemizationLanguage = "en", others = listOf(spanish))
+        fakeSettings.setPrimaries(mapOf("en" to "id-test", "es" to spanish.id))
+        fakeSettings.keys.value = mapOf("venice" to "made-up-key")
+        cloud.nextPcm = ShortArray(1024) { 1 }
+        // The provider refuses everything but the line.
+        cloud.whenAsked = { if ("TalkBack" !in cloud.texts.last()) throw app.marmalade.tts.engine.api.CloudHttpException(401) }
+        assertSpokeWithoutError(speak(fromScreenReader(spanishText)))
+        assertEquals(2, cloud.calls)
+        assertTrue(cloud.texts.toString(), cloud.texts.last().startsWith("TalkBack requested a language whose online voice"))
+        assertEquals(listOf("es-cloud couldn't speak"), shade())
+    }
+
+    /**
+     * Review F4: the line's sayer is a cloud voice that fails too (a German
+     * phone, German and Spanish cloud primaries on one bad key, Alba the
+     * only voice here). The line goes to Alba, in English, never silence.
+     */
+    @Test
+    fun onlineVoiceUnavailable_aCloudSayerThatFailsToo_leavesTheLineToAnOnDeviceVoice() {
+        systemLocale = Locale.GERMANY
+        val cloud = installCloudVoices("bf_alice")
+        val spanish = alias("es-cloud", cloudAlice.id).copy(phonemizationLanguage = "es", createdAt = 1L)
+        installPrimary(engine = CloudApiVoiceCatalog.ENGINE, voiceId = cloudAlice.id, phonemizationLanguage = "de", others = listOf(spanish, pocketFallback))
+        fakeSettings.setPrimaries(mapOf("de" to "id-test", "es" to spanish.id, "en" to pocketFallback.id))
+        cloud.synthesizeException = app.marmalade.tts.engine.api.CloudHttpException(401)
+        fakeEngine.nextPcm = ShortArray(1024) { 1 }
+        assertSpokeWithoutError(speak(fromScreenReader(spanishText)))
+        assertEquals(onlineLine, fakeEngine.calls.single().first)
+        assertTrue(cloud.texts.toString(), cloud.texts.last().startsWith("TalkBack hat eine Sprache angefordert"))
     }
 
     /** "with an offline fallback, the fallback just reads it as usual": Alba is English's, so an English cloud primary's text is hers. */

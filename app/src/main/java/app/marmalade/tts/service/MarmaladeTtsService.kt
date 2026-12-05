@@ -951,11 +951,7 @@ class MarmaladeTtsService : TextToSpeechService() {
             // 2026-12-02: the user figures that out).
             val instead = speakInstead(request, callback, rawText, params, e, isLine)
             if (instead != null) {
-                val (prepared, speaker) = instead
-                // Not one that was stopped, or read nothing, before a sound
-                // (nor #335 B2's line said instead of a stand-in that reads nothing).
-                val spoke = audioDelivered && prepared.text.isNotBlank() && !NetworkState.looksOffline(this, e)
-                if (!isLine) speechNotices(null, voiceInstalled, speaker.fellBack.takeIf { spoke }, prepared.unread)
+                if (!isLine) speechNotices(null, voiceInstalled, instead.fellBack, instead.unread)
                 return false
             }
             Log.e(TAG, "Synthesis failed", e)
@@ -1007,17 +1003,22 @@ class MarmaladeTtsService : TextToSpeechService() {
         return preprocessor.unfiltered(rawText, rules)
     }
 
+    /** What [speakInstead] closed the request with, for its notices: the text nobody read, and who spoke for whom. */
+    private class Instead(val unread: String?, val fellBack: SpeechNotices.FellBack?)
+
     /**
      * The failed cloud voice's utterance spoken by its stand-in
-     * ([SynthParams.ifCloudFails]). Returns the text it was given and its
-     * parameters when the callback is closed, else null: it spoke (or could
-     * read none of the text: blank), or the client stopped it, by a
-     * cancellation or by the sink rejecting audio (#308 L6, #312: a stop is
-     * not a failure).
+     * ([SynthParams.ifCloudFails]). Returns what the notices need when the
+     * callback is closed, else null: it spoke (or could read none of the
+     * text: blank), or the client stopped it, by a cancellation or by the
+     * sink rejecting audio (#308 L6, #312: a stop is not a failure).
      *
-     * A screen reader hears #335 B2's line instead when no voice of the
-     * text's language stands in ([SynthParams.unavailableLine]); the
-     * stand-in's text is still returned, for the notices it would have had.
+     * A screen reader hears #335 B2's line first when neither a voice of the
+     * text's language nor a picked fallback reads it
+     * ([SynthParams.unavailableLine]), with no stand-in at all too (review
+     * F6). Its notice is the cloud failure's, never "is speaking for"
+     * (nobody did), rendered or replayed alike (review F5); offline none
+     * (Max 2026-12-02). A line's own stand-in says its own line ([SynthParams.text], review F4).
      *
      * **Only when the cloud voice delivered no audio.** The stand-in can only
      * re-speak the whole utterance: the framework has no notion of "resume
@@ -1035,25 +1036,26 @@ class MarmaladeTtsService : TextToSpeechService() {
         failed: SynthParams,
         cause: Exception,
         isLine: Boolean,
-    ): Pair<PreparedText, SynthParams>? {
-        if (failed.cloudAlias == null) return null
+    ): Instead? {
+        val cloud = failed.cloudAlias ?: return null
         if (audioDelivered) {
             Log.w(TAG, "cloud voice failed mid-utterance — not re-speaking it")
             return null
         }
+        val offline = NetworkState.looksOffline(this, cause)
+        if (!isLine && sayLine(request, failed.unavailableLine, callback)) {
+            Log.w(TAG, "synthesis failed (${cause.message}); a line instead of the text")
+            return Instead(unread = null, fellBack = SpeechNotices.FellBack(cloud, to = null, cloudFailed = true).takeUnless { offline })
+        }
         val params = failed.ifCloudFails() ?: return null
         val engine = engineNameFor(params.voiceId)
         val rate = sampleRateFor(params.voiceId, engine)
+        Log.w(TAG, "synthesis failed (${cause.message}); ${params.voiceId} speaks instead at $rate Hz")
         // Its own engine's rules, not the failed voice's (#306 L7): a cloud
         // voice's English time rule made "9:30 Uhr" "nine thirty Uhr" for a
         // German Pocket stand-in.
-        val prepared = textFor(rawText, engine, params.voiceId, params.phonemizationLanguage)
-        if (!isLine && sayLine(request, failed.unavailableLine, callback)) {
-            Log.w(TAG, "synthesis failed (${cause.message}); a line instead of the text")
-            return prepared to params
-        }
-        Log.w(TAG, "synthesis failed (${cause.message}); ${params.voiceId} speaks instead at $rate Hz")
-        return try {
+        val prepared = textFor(params.text ?: rawText, engine, params.voiceId, params.phonemizationLanguage)
+        val closed = try {
             callback.start(rate, AudioFormat.ENCODING_PCM_16BIT, 1)
             runBlocking {
                 synthJob = coroutineContext[Job]
@@ -1070,24 +1072,28 @@ class MarmaladeTtsService : TextToSpeechService() {
                     synthJob = null
                 }
             }
-            prepared to params
+            true
         } catch (e: CancellationException) {
             // onStop() fired while the stand-in spoke, as on the main path.
             Log.d(TAG, "Stand-in synthesis stopped by client")
             callback.done()
-            prepared to params
+            true
         } catch (e: ChunkRejectedException) {
             // The client stopped or disconnected while the stand-in spoke (or
             // a file sink failed): routine, as on the main path (#312).
             Log.w(TAG, "${e.message} — aborting the stand-in (client stop or sink failure)")
             callback.error()
-            prepared to params
+            true
         } catch (fallbackError: Exception) {
             // Both voices failed — report the original cause, which is the
             // one the user can act on.
             Log.e(TAG, "stand-in voice also failed", fallbackError)
-            null
+            false
         }
+        if (!closed) return null
+        // Not one that was stopped, or read nothing, before a sound.
+        val spoke = audioDelivered && prepared.text.isNotBlank() && !offline
+        return Instead(prepared.unread, params.fellBack.takeIf { spoke })
     }
 
     /**
@@ -1301,10 +1307,11 @@ class MarmaladeTtsService : TextToSpeechService() {
         )
         val choice = resolver.choose(ask)
         fun lineParams(said: LineChoice?, which: NoVoiceLine.Line, label: String): SynthParams? = said?.let {
-            val params = runBlocking { paramsOf(said.choice, said.ask, resolver, request) { said.ifCloudFails() } }
+            val params = runBlocking { paramsOf(said.choice, said.ask, resolver, request) }
             // The line is ours, never the user's text; its language and voice only.
             Log.i(TAG, "speaker: $which line for $label (text=${choice.language}) → ${said.choice.language} alias=${(said.choice.speaker as? Speaker.OfAlias)?.alias?.id} voice=${params.voiceId} speed=${params.speed}")
-            params.copy(text = said.ask.text)
+            // A cloud sayer failing: who says it instead, its own line in its language (review F4).
+            params.copy(text = said.ask.text, ifCloudFails = { lineParams(said.ifCloudFails(), which, label) })
         }
         // #327's line, asked only when nothing here reads the text, by a screen reader.
         val noVoiceLine = { caller: String, label: String ->
@@ -1334,7 +1341,6 @@ class MarmaladeTtsService : TextToSpeechService() {
         ask: SpeechAsk,
         resolver: SpeakerResolver,
         request: SynthesisRequest,
-        standIn: (VoiceAlias) -> Speaker? = { resolver.standIn(it, ask, choice.language) },
     ): SynthParams {
         val params = paramsFor(choice.speaker, choice.language, request)
         val alias = (choice.speaker as? Speaker.OfAlias)?.alias
@@ -1343,7 +1349,7 @@ class MarmaladeTtsService : TextToSpeechService() {
             fellBack = choice.standsFor?.let { SpeechNotices.FellBack(it, nameOf(choice.speaker)) },
             cloudAlias = alias?.takeIf(PrimaryAliases::isCloud),
             ifCloudFails = {
-                alias?.takeIf(PrimaryAliases::isCloud)?.let(standIn)?.let { speaker ->
+                alias?.takeIf(PrimaryAliases::isCloud)?.let { resolver.standIn(it, ask, choice.language) }?.let { speaker ->
                     runBlocking { paramsFor(speaker, choice.language, request) }
                         .copy(fellBack = SpeechNotices.FellBack(alias, nameOf(speaker), cloudFailed = true))
                 }
