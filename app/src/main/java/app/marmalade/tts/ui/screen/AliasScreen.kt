@@ -531,7 +531,7 @@ private fun EmptyState() {
 @Composable
 private fun AliasCard(
     alias: VoiceAlias,
-    /** The language it speaks (one per alias, #319); its chip carries ★ on a primary. */
+    /** The language it speaks (one per alias, #319): its plain chip (a primary's star is on the routing strip, #337). */
     language: String?,
     primaryFor: PrimaryLabel?,
     effectName: String,
@@ -581,8 +581,8 @@ private fun AliasCardBody(
         // whole row read lopsided. Inline with the name it reads as what
         // it is — a property of the alias, not a separate control column.
         Column(modifier = Modifier.padding(horizontal = 14.dp)) {
-            // A primary shows as ★ in its language chip below (Max,
-            // 2026-12-03 22:05); the PRIMARY pill that sat here is gone.
+            // A primary shows as the star tile on its routing strip below
+            // (#337); the PRIMARY pill that sat here is gone.
             Text(
                 text = alias.name,
                 style = MaterialTheme.typography.titleLarge,
