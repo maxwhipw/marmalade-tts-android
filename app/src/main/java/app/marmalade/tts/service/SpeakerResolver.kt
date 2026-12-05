@@ -51,21 +51,24 @@ internal data class SpeechAsk(
  * @property language  the text's language.
  * @property standsFor the alias [speaker] speaks for because it has no voice: the silent notice names both (#302).
  * @property empty     the alias asked for has no voice and nobody stands in: it speaks, fails, and gets "has no voice".
+ * @property unreachable the cloud alias asked for is offline and no voice of [language] stands in for it
+ *   (#335 B2): [speaker] is row e's stand-in, or the cloud alias itself when there is none.
  */
 internal data class SpeakerChoice(
     val speaker: Speaker,
     val language: String,
     val standsFor: VoiceAlias? = null,
     val empty: VoiceAlias? = null,
+    val unreachable: VoiceAlias? = null,
 )
 
 /**
- * Who says #327's line ([SpeakerResolver.noVoiceLine]), and the request it
- * speaks: [ask]'s text is the line, in [choice]'s language.
- * [ifCloudFails]: who says it instead when a cloud voice fails, in the same
- * language; null: nobody, and it ends quietly.
+ * Who says a spoken line ([SpeakerResolver.noVoiceLine], [SpeakerResolver.unavailableLine]),
+ * and the request it speaks: [ask]'s text is the line, in [choice]'s language.
+ * [ifCloudFails]: who says it instead when a cloud voice fails (its own
+ * line, in its language); null: nobody, and it ends quietly.
  */
-internal class LineChoice(val choice: SpeakerChoice, val ask: SpeechAsk, val ifCloudFails: () -> Speaker? = { null })
+internal class LineChoice(val choice: SpeakerChoice, val ask: SpeechAsk, val ifCloudFails: () -> LineChoice? = { null })
 
 /**
  * Everyday Dutch words that are no words of English, German, French, Spanish,
@@ -86,6 +89,11 @@ private val DUTCH_NOT_ENGLISH = setOf("de", "van", "en", "te", "je")
  * **Who is asked** ([choose]; the first that applies):
  *  1. The app's own alias. Unclear or short text (a name) always stays with
  *     it, ahead of the request's language, which Android stamps on by itself.
+ *     Text with no letters of its language's scripts, and no Latin ones, is
+ *     clearly not its language however short ([ruledOut], Max 2026-12-05):
+ *     it is the language those letters are of, if the user has a voice of
+ *     it, else for a cloud alias nobody's, and an on-device one keeps it
+ *     (its voice reads none of it: #295 keeps it quiet).
  *     Text clearly in a language it doesn't speak ([clearLanguage]) goes on to
  *     rows 3 and 4 for that language, and stays with an on-device alias when
  *     nobody speaks it (Max 2026-12-03); a cloud alias never reads it:
@@ -187,8 +195,9 @@ internal class SpeakerResolver(
      * only if it can speak now: an on-device voice that works and reads the
      * line, a cloud one online or, offline, with an on-device stand-in that
      * speaks its language and reads the line (rows a to c; the same stands
-     * in if it fails online). A cloud voice gets only the line, never the
-     * user's text.
+     * in if it fails online, else the first on-device voice that has the
+     * line, in its own, review F4). A cloud voice gets only the line, never
+     * the user's text.
      *
      * Nobody when the text's language ([textLanguage], or the one the text
      * itself says) has a voice set up that reads it (rows 3 and 4 would find
@@ -197,18 +206,65 @@ internal class SpeakerResolver(
      */
     fun noVoiceLine(ask: SpeechAsk, textLanguage: String, lineIn: (language: String) -> String?): LineChoice? {
         if (hasVoiceSetUp(textLanguage, ask) || hasVoiceSetUp(languageOfText(ask).code, ask)) return null
+        return lineSayer(lineIn)
+    }
+
+    /**
+     * Who tells a screen reader that [cloud], the alias asked for text in
+     * [language], can't be reached (offline, or its call failed) and no voice
+     * on the phone reads the text's letters (#335 B2, Max 2026-12-05):
+     * "TalkBack requested a language whose online voice isn't available".
+     * Null when one does ([hasFallback]: it reads the text as ever), or
+     * nobody can say the line. Said as #327's line is ([lineSayer]), never by
+     * [cloud] itself.
+     */
+    fun unavailableLine(cloud: VoiceAlias, ask: SpeechAsk, language: String, lineIn: (language: String) -> String?): LineChoice? {
+        if (hasFallback(cloud, ask, language)) return null
+        return lineSayer(lineIn, except = cloud)
+    }
+
+    /**
+     * Whether someone reads [ask]'s text for [cloud] when it can't be
+     * reached, so no line is due: its stand-in ([standIn], rows a to e), if
+     * it reads the letters. A voice of [language], the fallback the user
+     * picked whatever its language (review F2), or any voice here, accent
+     * and all (review F1, decided by Max 2026-12-05: "if they have the
+     * German offline voice it should just read"; never leave a
+     * screen-reader user stuck when some voice could read it).
+     */
+    private fun hasFallback(cloud: VoiceAlias, ask: SpeechAsk, language: String, instead: Speaker? = standIn(cloud, ask, language)): Boolean =
+        instead != null && readsAny(instead, ask.text)
+
+    /** Whether [speaker]'s voice reads the letters most of [text] is in. */
+    private fun readsAny(speaker: Speaker, text: String): Boolean = when (speaker) {
+        is Speaker.OfAlias -> reads(speaker.alias, text)
+        is Speaker.OfVoice -> live(speaker.voiceId).let { ReadableText.readsLetters(mainScripts(text), it.substringBefore(':'), it) }
+        Speaker.Nobody -> false
+    }
+
+    /**
+     * Who says a line, in which language ([noVoiceLine]'s order: the phone
+     * language's primary, then the primaries on-device first), [except] that
+     * alias, and only on-device ones with [onDevice]; null: nobody can.
+     */
+    private fun lineSayer(lineIn: (language: String) -> String?, except: VoiceAlias? = null, onDevice: Boolean = false): LineChoice? {
         val main = primaries.ordered.filter { it.id in primaries.ids }.sortedBy(::isCloud)
-        val candidates = listOfNotNull(primaries.byLanguage[home]?.let { home to it }) +
-            main.flatMap { alias -> primaries.languagesOf(alias.id).map { it to alias } }
+        val candidates = (
+            listOfNotNull(primaries.byLanguage[home]?.let { home to it }) +
+                main.flatMap { alias -> primaries.languagesOf(alias.id).map { it to alias } }
+            ).filter { it.second.id != except?.id && !(onDevice && isCloud(it.second)) }
         for ((language, alias) in candidates) {
             val line = lineIn(language) ?: continue
             if (!isCloud(alias) && !(speaks(alias) && reads(alias, line))) continue
             val lineAsk = SpeechAsk(line, language = language)
             if (!isCloud(alias)) return LineChoice(SpeakerChoice(Speaker.OfAlias(alias), language), lineAsk)
-            // A cloud one's stand-in says the line only in its language: the next candidate otherwise.
-            val instead = { inItsLanguage(alias, lineAsk, language) }
-            if (offline()) return instead()?.let { LineChoice(SpeakerChoice(it, language), lineAsk) } ?: continue
-            return LineChoice(SpeakerChoice(Speaker.OfAlias(alias), language), lineAsk, instead)
+            // A cloud one's stand-in says the line in its language; offline with none, the next candidate does.
+            val inItsOwn = { inItsLanguage(alias, lineAsk, language)?.let { LineChoice(SpeakerChoice(it, language), lineAsk) } }
+            if (offline()) return inItsOwn() ?: continue
+            // Failing online with none, the first on-device voice that has the line, never silence (review F4).
+            return LineChoice(SpeakerChoice(Speaker.OfAlias(alias), language), lineAsk) {
+                inItsOwn() ?: lineSayer(lineIn, except, onDevice = true)
+            }
         }
         return null
     }
@@ -246,7 +302,12 @@ internal class SpeakerResolver(
     /** Row 1: [own], the calling app's alias, or who takes over from it. */
     private fun routed(own: VoiceAlias, ask: SpeechAsk): SpeakerChoice {
         val ownLanguage = languageOf(own)
-        val language = ownLanguage?.let { clearLanguage(ask.text, it) }
+        var language = ownLanguage?.let { clearLanguage(ask.text, it) }
+        if (language != null && language == ownLanguage && ruledOut(language, ask.text)) {
+            // Letters its language is never written in: clearly not its, even short (Max 2026-12-05, #335).
+            language = scriptLanguage(ask)
+                ?: if (isCloud(own)) return SpeakerChoice(Speaker.Nobody, languageOfText(ask).code) else language
+        }
         if (language == null || keeps(own, language)) {
             if (!reads(own, ask.text)) {
                 anyPrimary(ask.text, except = own)?.let { (its, alias) -> return asked(alias, ask, its) }
@@ -310,9 +371,11 @@ internal class SpeakerResolver(
     /** [alias] speaks, or its stand-in does. */
     private fun asked(alias: VoiceAlias, ask: SpeechAsk, language: String): SpeakerChoice {
         if (isCloud(alias)) {
+            if (!offline()) return SpeakerChoice(Speaker.OfAlias(alias), language)
             // No network: straight to the fallback, with no notice (Max 2026-12-02).
-            val instead = if (offline()) standIn(alias, ask, language) else null
-            return SpeakerChoice(instead ?: Speaker.OfAlias(alias), language)
+            val instead = standIn(alias, ask, language)
+            val unreachable = alias.takeUnless { hasFallback(it, ask, language, instead) }
+            return SpeakerChoice(instead ?: Speaker.OfAlias(alias), language, unreachable = unreachable)
         }
         if (speaks(alias)) return SpeakerChoice(Speaker.OfAlias(alias), language)
         val instead = standIn(alias, ask, language)
@@ -471,10 +534,47 @@ internal class SpeakerResolver(
     private fun mainScripts(text: String): Set<UnicodeScript> =
         scripts?.takeIf { it.first === text }?.second ?: ReadableText.mainScripts(text).also { scripts = text to it }
 
+    /**
+     * The script veto (Max 2026-12-05, #335): "a script can rule a language
+     * out even when it can't confirm one". Text with letters, none of them
+     * Latin and none in a script [language] is written in
+     * ([ReadableText.lettersOfLanguage], row 3's table too), is clearly not
+     * in [language], however short: Russian or Korean letters are never
+     * English. Latin letters rule nothing out: short Latin text says too
+     * little (a name, a product), and Japanese, Chinese and Hindi text mixes
+     * them in. An on-device voice of a language ruled out would have
+     * skipped all of the text's letters (#295's table is a superset).
+     *
+     * Asked of a routed alias only: a primary already gets only text mostly
+     * in its language's letters ([ofLanguage]'s [isWrittenIn]), and rows 5
+     * and 6 never give a cloud voice anything.
+     */
+    private fun ruledOut(language: String, text: String): Boolean {
+        val scripts = letterScripts(text)
+        return scripts.isNotEmpty() && UnicodeScript.LATIN !in scripts && scripts.none { it in ReadableText.lettersOfLanguage(language) }
+    }
+
+    /**
+     * The language of text [ruledOut] for its routed alias's: the first of
+     * the request's, the phone's and the user's other languages that has a
+     * voice and isn't ruled out too (Cyrillic and a Ukrainian voice); null
+     * when none is (Korean, or Russian with no Cyrillic voice).
+     */
+    private fun scriptLanguage(ask: SpeechAsk): String? =
+        (listOfNotNull(TtsLocales.toIso2Language(ask.language), home) + primaries.byLanguage.keys)
+            .distinct()
+            .firstOrNull { !ruledOut(it, ask.text) && hasVoiceFor(it, ask) }
+
+    private var letters: Pair<String, Set<UnicodeScript>>? = null
+
+    /** [ReadableText.letterScripts], kept for the request's text like [mainScripts]. */
+    private fun letterScripts(text: String): Set<UnicodeScript> =
+        letters?.takeIf { it.first === text }?.second ?: ReadableText.letterScripts(text).also { letters = text to it }
+
     /** Whether [language] is written in the letters most of [text] is in; true with no letters. */
     private fun isWrittenIn(language: String, text: String): Boolean {
         val main = mainScripts(text)
-        return main.isEmpty() || main.any { it in lettersOf(language) }
+        return main.isEmpty() || main.any { it in ReadableText.lettersOfLanguage(language) }
     }
 
     private fun hasVoiceFor(language: String, ask: SpeechAsk): Boolean =
@@ -535,15 +635,6 @@ internal class SpeakerResolver(
      * ([ofLanguage] checked those).
      */
     private fun mayRead(alias: VoiceAlias, text: String): Boolean = isCloud(alias) || reads(alias, text)
-
-    /** The letters [language] is written in. */
-    private fun lettersOf(language: String): Set<UnicodeScript> = when (language) {
-        "ja" -> setOf(UnicodeScript.HIRAGANA, UnicodeScript.KATAKANA, UnicodeScript.HAN)
-        "zh" -> setOf(UnicodeScript.HAN)
-        "hi" -> setOf(UnicodeScript.DEVANAGARI)
-        "uk", "bg" -> setOf(UnicodeScript.CYRILLIC)
-        else -> LATIN
-    }
 
     companion object {
         /**

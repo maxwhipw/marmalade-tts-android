@@ -49,6 +49,42 @@ class ReadableTextTest {
         assertEquals(ScreenReaderGrace.ENGINES + CloudApiVoiceCatalog.ENGINE, EngineRegistry.ENGINE_NAMES.filter { of(it) == null }.sortedBy { it == CloudApiVoiceCatalog.ENGINE })
     }
 
+    /**
+     * #335's script veto rules a language out by the same table (Max
+     * 2026-12-05): text it hands on from a language is text that language's
+     * on-device voices would have skipped all of.
+     */
+    @Test
+    fun `the script veto's table is every on-device voice's`() {
+        for (l in PocketLanguages.all) assertEquals(l.code, ReadableText.scriptsOf(l.engine, "${l.engine}:x"), ReadableText.scriptsOfLanguage(l.code))
+        assertEquals(ReadableText.scriptsOf(PocketVoiceCatalog.ENGINE, "x"), ReadableText.scriptsOfLanguage("en"))
+        for (p in listOf(VoicePackCatalog.ZH_CHAOWEN_MEDIUM, VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM)) {
+            assertEquals(
+                p.id,
+                ReadableText.scriptsOf(VitsVoiceCatalog.ENGINE, VitsVoiceCatalog.voiceId(p.voices.first().voiceKey)),
+                ReadableText.scriptsOfLanguage(p.voices.first().languageCode.substringBefore('-')),
+            )
+        }
+        // What a language is written in (row 3, the veto) is part of what its voices read.
+        for (l in listOf("en", "de", "es", "fr", "it", "pt", "nl", "ja", "zh", "hi", "uk", "bg")) {
+            assertTrue(l, ReadableText.scriptsOfLanguage(l).containsAll(ReadableText.lettersOfLanguage(l)))
+        }
+        assertEquals(setOf(UnicodeScript.CYRILLIC, UnicodeScript.LATIN), ReadableText.letterScripts("Привет John 42 ✓"))
+        assertEquals(emptySet<UnicodeScript>(), ReadableText.letterScripts("42 ✓ …"))
+    }
+
+    /** Review F3: one table says what each language is written in; Bulgarian and Ukrainian in Cyrillic. */
+    @Test
+    fun `what each language is written in`() {
+        val cyrillic = setOf(UnicodeScript.CYRILLIC)
+        assertEquals(cyrillic, ReadableText.lettersOfLanguage("bg"))
+        assertEquals(cyrillic, ReadableText.lettersOfLanguage("uk"))
+        assertEquals(setOf(UnicodeScript.HIRAGANA, UnicodeScript.KATAKANA, UnicodeScript.HAN), ReadableText.lettersOfLanguage("ja"))
+        assertEquals(setOf(UnicodeScript.HAN), ReadableText.lettersOfLanguage("zh"))
+        assertEquals(setOf(UnicodeScript.DEVANAGARI), ReadableText.lettersOfLanguage("hi"))
+        for (l in listOf("en", "de", "es", "fr", "it", "pt", "nl")) assertEquals(l, setOf(UnicodeScript.LATIN), ReadableText.lettersOfLanguage(l))
+    }
+
     // -- Latin voices --------------------------------------------------------
 
     @Test

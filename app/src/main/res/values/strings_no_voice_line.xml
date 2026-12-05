@@ -1,14 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    The spoken line of #327 (service/NoVoiceLine.kt): spoken, never shown,
-    to a screen reader whose text no voice on the phone reads, in the
-    language of the voice that says it. %1$s is the screen reader's name.
-    APPROVED: Max signed off the English (2026-12-04); every locale
-    translates it.
+    The spoken lines of #327 and #335 (service/NoVoiceLine.kt): spoken, never
+    shown, to a screen reader whose text no voice on the phone reads, or
+    whose language's cloud voice can't be reached, in the language of the
+    voice that says it. %1$s is the screen reader's name. APPROVED: Max
+    signed off the English (2026-12-04, 2026-12-05); every locale translates it.
 -->
 <resources>
     <!-- APPROVED (Max, 2026-12-04). %1$s: the screen reader's name, e.g. TalkBack. -->
     <string name="screen_reader_no_voice_line">%1$s requested a language with no voice set up</string>
+    <!-- APPROVED (Max, 2026-12-05). The text's language has a cloud voice that can't be reached (offline, or its call failed) and no offline fallback of that language. %1$s: the screen reader's name. -->
+    <string name="screen_reader_online_voice_unavailable_line">%1$s requested a language whose online voice isn\'t available</string>
     <!-- TalkBack's name as the voices of this language read it: a Hindi or Japanese voice spells Latin letters out one by one. -->
     <string name="screen_reader_talkback_spoken_name">TalkBack</string>
 </resources>

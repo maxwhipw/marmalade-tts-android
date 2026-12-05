@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="screen_reader_no_voice_line">%1$s ने ऐसी भाषा माँगी जिसके लिए कोई आवाज़ सेट नहीं है</string>
+    <string name="screen_reader_online_voice_unavailable_line">%1$s ने ऐसी भाषा माँगी जिसकी ऑनलाइन आवाज़ उपलब्ध नहीं है</string>
     <string name="screen_reader_talkback_spoken_name">टॉकबैक</string>
 </resources>

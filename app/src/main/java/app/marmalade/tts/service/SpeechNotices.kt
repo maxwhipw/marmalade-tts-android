@@ -202,10 +202,12 @@ object SpeechNotices {
      * #302E): [to] is its name, an alias's (the primary, the user's alias of
      * the text's language, or [from]'s offline fallback alias) or a
      * voice's display name (an engine's default voice, a grace voice).
+     * Null [to]: a cloud [from] failed and nobody spoke for it (a screen
+     * reader heard #335's line instead, review F5): "[from] couldn't speak".
      */
     data class FellBack(
         val from: VoiceAlias,
-        val to: String,
+        val to: String?,
         /**
          * [from] is a cloud alias whose provider failed (#317): the notice is
          * its title only, because its text says "has no voice".
@@ -422,14 +424,15 @@ object SpeechNotices {
             silent = false,
         )
 
-    /** Post the silent "[FellBack.to] is speaking for [FellBack.from]" (#302C). */
+    /** Post the silent "[FellBack.to] is speaking for [FellBack.from]" (#302C), or "[FellBack.from] couldn't speak" when nobody did. */
     private fun postSpokeInstead(context: Context, fellBack: FellBack): Boolean =
         post(
             context,
             FELL_BACK_ID,
             fellBack.from,
-            context.getString(R.string.alias_fell_back_notice_title, fellBack.from.name, fellBack.to),
-            if (fellBack.cloudFailed) null else context.getString(R.string.alias_fell_back_notice_text, fellBack.from.name, fellBack.to),
+            fellBack.to?.let { context.getString(R.string.alias_fell_back_notice_title, fellBack.from.name, it) }
+                ?: context.getString(R.string.cloud_failed_notice_title, fellBack.from.name),
+            if (fellBack.cloudFailed || fellBack.to == null) null else context.getString(R.string.alias_fell_back_notice_text, fellBack.from.name, fellBack.to),
             silent = true,
         )
 

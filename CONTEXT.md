@@ -254,6 +254,20 @@ its entry here in the same change.
   text" notice still posts. Not when the text's language has a voice set up
   that couldn't speak this time. Code: `service/NoVoiceLine.kt`,
   `SpeakerResolver.noVoiceLine`.
+- **Online-voice line** (#335 B2, Max 2026-12-05). The second spoken line:
+  "TalkBack requested a language whose online voice isn't available", when
+  the text's alias is a cloud voice that can't be reached (offline, or its
+  call failed) and no voice on the phone can read the text's letters (one
+  that can reads it, with its accent if it's another language's). Said by the
+  same voices as the *no-voice line*, never the cloud voice that failed.
+  Code: `NoVoiceLine.Line`, `SpeakerResolver.unavailableLine`.
+- **Script veto** (#335 A, Max 2026-12-05). A script can rule a language out
+  even when it can't confirm one: text with no letters of the scripts a
+  language is written in, and no Latin letters, is clearly not in it, however
+  short (Russian or Korean letters are never English). An app routed to an
+  alias hands such text on like clearly other-language text. Latin letters
+  rule nothing out. Code: `SpeakerResolver.ruledOut`,
+  `ReadableText.scriptsOfLanguage`.
 - **Per-app mapping.** An alias assigned to one calling app, so that app
   always speaks in it, except text clearly in a language the alias doesn't
   speak (#319). Code: `AppAliasMapping`. The whole order is in one place,

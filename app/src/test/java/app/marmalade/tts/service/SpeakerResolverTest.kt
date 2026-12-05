@@ -7,8 +7,10 @@ import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.PrimaryAliases
 import app.marmalade.tts.data.ScreenReaderGrace
+import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.data.db.VoiceMeta
+import app.marmalade.tts.install.VoicePackCatalog
 import app.marmalade.tts.lang.LangDetector
 import app.marmalade.tts.lang.LanguageRoute
 import java.io.File
@@ -651,10 +653,12 @@ class SpeakerResolverTest {
         assertEquals(listOf("en", "line in English"), listOf(who(offline.choice), offline.ask.text))
         val online = rig(cloudFr, en, pointers = pointers, home = "fr").line(ask(hindi))!!
         assertEquals(listOf("cloud", "ligne en français"), listOf(who(online.choice), online.ask.text))
-        assertNull(online.ifCloudFails())
+        // Failing online with no French voice here, the next on-device voice says it in its own (#335 review F4; until then, nobody).
+        val instead = online.ifCloudFails()!!
+        assertEquals(listOf("en", "line in English"), listOf(who(instead.choice), instead.ask.text))
         // With a French on-device voice, that one stands in.
         val withFr = rig(cloudFr, fr, en, pointers = pointers, home = "fr").line(ask(hindi))!!
-        assertEquals(fr, (withFr.ifCloudFails() as Speaker.OfAlias).alias)
+        assertEquals(fr, (withFr.ifCloudFails()!!.choice.speaker as Speaker.OfAlias).alias)
     }
 
     /** A voice picked by name leaves the choice in the phone's language; the text's own language has a voice set up: no line. */
@@ -683,6 +687,223 @@ class SpeakerResolverTest {
         val ask = ask(german, app = cloud)
         assertEquals(Speaker.Nobody, rig.choose(ask).speaker)
         assertEquals("en", who(rig.line(ask)!!.choice))
+    }
+
+    // -- #335 A: a script rules a language out (Max 2026-12-05) ---------------------
+
+    private val shortRussian = "Привет"
+    private val korean = "안녕하세요"
+    private val ukrainian = "Привіт, як справи"
+    private val cloudJa = cloud.withLanguage("ja")
+    /**
+     * Every Cyrillic-script language the app can name: one a request can
+     * carry ([TtsLocales]: Bulgarian) or a voice pack speaks (Ukrainian).
+     * A new one fails the F3 test until it has a case there.
+     */
+    private val cyrillicLanguagesTheAppCanName: Set<String> = run {
+        val cyrillic = mapOf("ru" to "rus", "uk" to "ukr", "bg" to "bul", "sr" to "srp", "mk" to "mkd", "be" to "bel", "kk" to "kaz")
+        val packs = VoicePackCatalog.all.flatMap { p -> p.voices.map { it.languageCode.substringBefore('-') } }.toSet()
+        cyrillic.filter { (two, three) -> TtsLocales.toIso2Language(three) != null || two in packs }.keys
+    }
+
+    private val uk = alias("uk", VitsVoiceCatalog.voiceId(VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM.voices.first().voiceKey))
+
+    /**
+     * Max 2026-12-05: "Text entirely in a script English is never written in
+     * (e.g. Japanese, Korean, Russian, with no Latin letters at all) is
+     * confidently NOT English, even when short, so it isn't read unless the
+     * user has a voice for that language." A routed cloud alias, online or
+     * not: nobody (the line for a screen reader, the notice for others).
+     */
+    @Test
+    fun `335 A - a routed cloud alias never reads short text in letters its language is never written in`() {
+        for (text in listOf(shortRussian, korean, russian)) {
+            val choice = rig(en, cloud).choose(ask(text, app = cloud))
+            assertEquals(text, Speaker.Nobody, choice.speaker)
+            assertEquals(text, "en", choice.language)
+            assertEquals(text, "nobody", rig(en, cloud, offline = true).said(ask(text, app = cloud)))
+        }
+        // A Japanese cloud alias: Russian and Korean letters are no Japanese either.
+        for (text in listOf(shortRussian, korean)) assertEquals(text, "nobody", rig(en, cloudJa).said(ask(text, app = cloudJa)))
+    }
+
+    /** "it isn't read unless the user has a voice for that language": a Ukrainian voice gets Cyrillic, from either kind of routed alias. */
+    @Test
+    fun `335 A - letters of a language the user has a voice for go to its primary`() {
+        val pointers = mapOf("en" to en, "uk" to uk)
+        assertEquals("uk", rig(en, uk, cloud, pointers = pointers).said(ask(ukrainian, app = cloud)))
+        assertEquals("uk", rig(en, uk, cloud, pointers = pointers).said(ask(shortRussian, app = cloud)))
+        assertEquals("uk", rig(en, uk, pointers = pointers).said(ask(ukrainian, app = en)))
+    }
+
+    /**
+     * "Latin-letter text too short to identify stays with the phone's
+     * language (and routed apps as now)": Latin letters rule nothing out, and
+     * mixed text with some is handled as before. A Japanese or Chinese alias
+     * given only Latin letters keeps them: Japanese text mixes them in
+     * ("iPhone"), and its voice reads them.
+     */
+    @Test
+    fun `335 A - Latin letters rule nothing out`() {
+        assertEquals("cloud", rig(en, cloud).said(ask("Привет John", app = cloud)))
+        assertEquals("cloud", rig(en, cloudJa).said(ask("iPhone", app = cloudJa)))
+        assertEquals("cloud", rig(en, cloudJa).said(ask(name, app = cloudJa)))
+        assertEquals("ja", rig(en, ja).said(ask("iPhone", app = ja)))
+        assertEquals("cloud", rig(en, cloud).said(ask(name, app = cloud)))
+    }
+
+    /**
+     * Review F3: the veto and row 3 read one table of what each language is
+     * written in ([app.marmalade.tts.preprocessing.ReadableText.lettersOfLanguage]).
+     * A cloud alias of each Cyrillic language the app can name, routed to an
+     * app, reads that language's text, short or long.
+     */
+    @Test
+    fun `335 A F3 - a routed cloud alias of a Cyrillic language reads its own text`() {
+        val texts = mapOf("uk" to listOf("Привіт", "Сьогодні дуже гарна погода, і ми йдемо до парку"), "bg" to listOf("Здравей", "Днес времето е много хубаво и отиваме в парка"))
+        assertEquals(cyrillicLanguagesTheAppCanName, texts.keys)
+        for ((language, says) in texts) {
+            val routed = cloud.withLanguage(language)
+            for (text in says) assertEquals("$language: $text", "cloud", rig(en, routed).said(ask(text, app = routed)))
+            // Latin-letter text too short to tell stays with it as well.
+            assertEquals(language, "cloud", rig(en, routed).said(ask(name, app = routed)))
+        }
+    }
+
+    /**
+     * An on-device routed alias keeps such text when no voice of the user's
+     * has its letters, as before: its voice reads none of them (the same
+     * table as #295's, [app.marmalade.tts.preprocessing.ReadableText.scriptsOfLanguage]),
+     * so it is quiet with the notice, and a screen reader hears the line.
+     */
+    @Test
+    fun `335 A - an on-device routed alias keeps letters nobody reads, and the line follows`() {
+        val rig = rig(en, ja)
+        val ask = ask(korean, app = en)
+        assertEquals("en", rig.said(ask))
+        assertEquals("en", who(rig.line(ask)!!.choice))
+    }
+
+    /** Guards, true before #335: a primary already gets only text mostly in its language's letters, so the veto holds there too. */
+    @Test
+    fun `335 A - a primary never gets text in letters its language is never written in`() {
+        assertEquals("en", rig(en, cloudJa, pointers = mapOf("en" to en, "ja" to cloudJa)).said(ask(korean, language = "jpn")))
+        assertEquals("en", rig(cloud, en, pointers = mapOf("en" to cloud)).said(ask(shortRussian)))
+        assertEquals("nobody", rig(cloud, pointers = mapOf("en" to cloud)).said(ask(shortRussian)))
+    }
+
+    // -- #335 B2: "…whose online voice isn't available" (Max 2026-12-05) -----------
+
+    private val lines2 = mapOf("en" to "online line in English", "fr" to "ligne en ligne en français")
+
+    private fun Rig.unavailable(cloud: VoiceAlias, ask: SpeechAsk, language: String) =
+        resolver.unavailableLine(cloud, ask, language) { lines2[it] }
+
+    /**
+     * Max 2026-12-05: "when the language's alias is a cloud voice that can't
+     * be reached AND it has no offline fallback". Offline, the choice says
+     * so at once; online, a failed call asks the same.
+     */
+    @Test
+    fun `335 B2 - a cloud primary that can't be reached, with no voice of its language - the line`() {
+        val pointers = mapOf("en" to en, "ja" to cloudJa)
+        val japaneseAsk = ask(japanese, language = "jpn")
+        val offline = rig(en, cloudJa, pointers = pointers, offline = true)
+        val choice = offline.choose(japaneseAsk)
+        assertEquals(cloudJa, choice.unreachable)
+        assertEquals("ja", choice.language)
+        val line = offline.unavailable(cloudJa, japaneseAsk, "ja")!!
+        assertEquals(listOf("en", "en", "online line in English"), listOf(who(line.choice), line.choice.language, line.ask.text))
+        val online = rig(en, cloudJa, pointers = pointers)
+        assertEquals("cloud", who(online.choose(japaneseAsk)))
+        assertNull(online.choose(japaneseAsk).unreachable)
+        assertEquals("en", who(online.unavailable(cloudJa, japaneseAsk, "ja")!!.choice))
+        // A routed cloud alias offline, in its own language, and only voices that can't read the letters: the same.
+        assertEquals(cloudJa, rig(fr, cloudJa, offline = true).choose(ask(japanese, app = cloudJa)).unreachable)
+    }
+
+    /** "with an offline fallback, the fallback just reads it as usual": its picked one or Automatic's, of its language. */
+    @Test
+    fun `335 B2 - a voice of its language stands in - no line`() {
+        val japaneseAsk = ask(japanese, language = "jpn")
+        val automatic = rig(en, ja, cloudJa, pointers = mapOf("en" to en, "ja" to cloudJa), offline = true)
+        assertEquals("ja", automatic.said(japaneseAsk))
+        assertNull(automatic.choose(japaneseAsk).unreachable)
+        assertNull(automatic.unavailable(cloudJa, japaneseAsk, "ja"))
+        val picked = cloudJa.copy(fallbackAliasId = ja.id)
+        val withPicked = rig(en, ja, picked, pointers = mapOf("en" to en, "ja" to picked), offline = true)
+        assertNull(withPicked.choose(japaneseAsk).unreachable)
+        assertNull(withPicked.unavailable(picked, japaneseAsk, "ja"))
+    }
+
+    /**
+     * Review F2, Max 2026-12-05: "with an offline fallback, the fallback just
+     * reads it as usual". A fallback the user picked counts whatever its
+     * language (old data can hold one of another language): it reads the
+     * text, with no line. When it can read none of the letters, nothing is
+     * overridden, and the line tells the screen reader why.
+     */
+    @Test
+    fun `335 B2 F2 - a picked fallback of another language reads the text as usual`() {
+        val cloudFr = cloud.withLanguage("fr").copy(fallbackAliasId = en.id)
+        val frenchAsk = ask(french, language = "fra")
+        val offline = rig(en, cloudFr, pointers = mapOf("en" to en, "fr" to cloudFr), offline = true)
+        assertEquals("en", offline.said(frenchAsk))
+        assertNull(offline.choose(frenchAsk).unreachable)
+        assertNull(offline.unavailable(cloudFr, frenchAsk, "fr"))
+        assertNull(rig(en, cloudFr, pointers = mapOf("en" to en, "fr" to cloudFr)).unavailable(cloudFr, frenchAsk, "fr"))
+        // It can read none of Japanese: the line.
+        val pickedEn = cloudJa.copy(fallbackAliasId = en.id)
+        val japaneseAsk = ask(japanese, language = "jpn")
+        val other = rig(en, pickedEn, pointers = mapOf("en" to en, "ja" to pickedEn), offline = true)
+        assertEquals(pickedEn, other.choose(japaneseAsk).unreachable)
+        assertEquals("en", who(other.unavailable(pickedEn, japaneseAsk, "ja")!!.choice))
+    }
+
+    /**
+     * Review F4: the line's sayer is a cloud voice whose call fails too (a
+     * bad key for both). With no voice of its language here, the first
+     * on-device voice that has the line says it, in its own language, never
+     * silence ("fall back as usual").
+     */
+    @Test
+    fun `335 B2 F4 - a cloud sayer that fails too leaves the line to an on-device voice`() {
+        val japaneseCloud = alias("ja-cloud", "cloud-api-v1:openai:gpt-4o-mini-tts:nova").withLanguage("ja")
+        val rig = rig(cloud, japaneseCloud, fr, pointers = mapOf("en" to cloud, "ja" to japaneseCloud, "fr" to fr))
+        val line = rig.unavailable(japaneseCloud, ask(japanese, language = "jpn"), "ja")!!
+        assertEquals(listOf("cloud", "online line in English"), listOf(who(line.choice), line.ask.text))
+        val instead = line.ifCloudFails()!!
+        assertEquals(listOf("fr", "fr", "ligne en ligne en français"), listOf(who(instead.choice), instead.choice.language, instead.ask.text))
+    }
+
+    /** The cloud voice that can't be reached never says it: the next primary does, else nobody. */
+    @Test
+    fun `335 B2 - the unreachable cloud voice never says the line itself`() {
+        val line = rig(cloud, fr, pointers = mapOf("en" to cloud, "fr" to fr)).unavailable(cloud, ask(russian), "en")!!
+        assertEquals(listOf("fr", "ligne en ligne en français"), listOf(who(line.choice), line.ask.text))
+        assertNull(rig(cloud, pointers = mapOf("en" to cloud)).unavailable(cloud, ask(russian), "en"))
+    }
+
+    /**
+     * Review F1, decided by Max 2026-12-05: the language's cloud voice can't
+     * be reached and it has no offline fallback, but a voice on the phone
+     * reads the text's letters: that voice reads it, accent and all ("if
+     * they have the German offline voice it should just read"). The line
+     * plays only when no voice here reads the letters.
+     */
+    @Test
+    fun `335 B2 F1 - a voice on the phone that reads the letters reads the text, no line`() {
+        val cloudEs = alias("es-cloud", "cloud-api-v1:openai:gpt-4o-mini-tts:nova").withLanguage("es")
+        val spanish = ask("hola a todos, hoy hace muy buen tiempo y vamos al parque con los niños", language = "spa")
+        val offline = rig(en, cloudEs, pointers = mapOf("en" to en, "es" to cloudEs), offline = true)
+        assertEquals("en", offline.said(spanish))
+        assertNull(offline.choose(spanish).unreachable)
+        assertNull(offline.unavailable(cloudEs, spanish, "es"))
+        assertNull(rig(en, cloudEs, pointers = mapOf("en" to en, "es" to cloudEs)).unavailable(cloudEs, spanish, "es"))
+        // A routed English cloud alias offline, with only a French voice here: French reads the English.
+        assertNull(rig(fr, cloud, offline = true).choose(ask(english, app = cloud)).unreachable)
+        // Letters no voice here reads: the line.
+        assertEquals(cloudJa, rig(en, cloudJa, pointers = mapOf("en" to en, "ja" to cloudJa), offline = true).choose(ask(japanese, language = "jpn")).unreachable)
     }
 
     // -- #334: a clear paragraph in a language with no voice ----------------------

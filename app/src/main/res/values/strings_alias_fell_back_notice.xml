@@ -11,4 +11,6 @@
 <resources>
     <string name="alias_fell_back_notice_title">%2$s is speaking for %1$s</string>
     <string name="alias_fell_back_notice_text">%1$s has no voice, so %2$s spoke instead. Tap to pick a voice for %1$s.</string>
+    <!-- A cloud alias whose provider failed while nobody spoke for it (a screen reader heard a spoken line instead, #335). %1$s: the alias. Short functional text. -->
+    <string name="cloud_failed_notice_title">%1$s couldn\'t speak</string>
 </resources>
