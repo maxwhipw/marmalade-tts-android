@@ -19,6 +19,9 @@
     <string name="engines_size_summary">%1$s download · %2$s installed</string>
     <string name="engines_downloading_progress">Downloading · %1$s / %2$s</string>
     <string name="engines_installing_progress">Installing · %1$s / %2$s</string>
+    <!-- What TalkBack says, once, as a download or its unpacking starts (the byte counts would be read on every update). -->
+    <string name="engines_downloading_spoken">Downloading</string>
+    <string name="engines_installing_spoken">Installing</string>
 
     <!-- Engines tab: on-device / cloud source switch -->
     <string name="engines_tab_local">On-device</string>

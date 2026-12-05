@@ -44,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavHostController
@@ -124,7 +125,9 @@ import app.marmalade.tts.ui.whatsnew.WhatsNewDialog
 //   Bottom-nav tabs use popUpTo(startDestinationId) + saveState/restoreState
 //   so tab switching never grows the back stack — matches marmalade-android.
 //   Detail screens are reached via navigate() and dismissed with
-//   popBackStack(); the nav bar hides on them (showBottomBar).
+//   popBackStack(); the nav bar hides on them (showBottomBar). Each pop is
+//   wrapped in dropUnlessResumed, so a double tap on a back arrow pops once
+//   instead of popping the tab under it too and leaving an empty screen.
 //
 //   Per-app voice routing used to be a Routes.AppMappings detail screen off
 //   Settings. It now lives on the Aliases tab, on the alias each route points
@@ -309,6 +312,9 @@ data class ReaderRequest(
     val fromAnotherApp: Boolean = true,
 ) {
     companion object {
+        /** Far above any real link; browsers and servers commonly stop near 8 000. */
+        const val MAX_URL_LENGTH = 16_384
+
         /**
          * A request from intent extras, or null when there is no usable one.
          *
@@ -316,10 +322,12 @@ data class ReaderRequest(
          * Only an http(s) [url] is accepted — the fetcher can't read anything
          * else, and "Open in browser" on a `file://` link would throw — and
          * [sharedText] is capped like every other way text reaches the speak
-         * service.
+         * service. A [url] over [MAX_URL_LENGTH] is refused: it is saved in
+         * the activity's state and the reader's route, and a huge one would
+         * overflow the saved-state limit and crash the app when it stops.
          */
         fun of(url: String?, sharedText: String?, fromAnotherApp: Boolean = true): ReaderRequest? {
-            if (url == null) return null
+            if (url == null || url.length > MAX_URL_LENGTH) return null
             val scheme = url.substringBefore("://", missingDelimiterValue = "")
             if (!scheme.equals("http", ignoreCase = true) &&
                 !scheme.equals("https", ignoreCase = true)
@@ -643,8 +651,8 @@ fun AppRoot(
                 ),
             ) {
                 VoicePickerScreen(
-                    onBack = { navController.popBackStack() },
-                    onVoiceSelected = { navController.popBackStack() },
+                    onBack = dropUnlessResumed { navController.popBackStack() },
+                    onVoiceSelected = dropUnlessResumed { navController.popBackStack() },
                 )
             }
             composable(Routes.Engines) {
@@ -658,7 +666,7 @@ fun AppRoot(
                 )
             }
             composable(Routes.Languages) {
-                LanguagesScreen(onDone = { navController.popBackStack() })
+                LanguagesScreen(onDone = dropUnlessResumed { navController.popBackStack() })
             }
             composable(Routes.Settings) {
                 SettingsScreen(
@@ -675,7 +683,7 @@ fun AppRoot(
             }
             composable(Routes.AdvancedSettings) {
                 AdvancedSettingsScreen(
-                    onBack = { navController.popBackStack() },
+                    onBack = dropUnlessResumed { navController.popBackStack() },
                     onNavigateToBenchmark = if (BuildConfig.DEBUG) {
                         { navController.navigate(Routes.Benchmark) }
                     } else {
@@ -701,6 +709,10 @@ fun AppRoot(
                     onChooseVoiceForHandled = { entry.savedStateHandle[CHOOSE_VOICE_FOR] = null },
                     openAlias = openAlias,
                     onOpenAliasHandled = { entry.savedStateHandle[OPEN_ALIAS] = null },
+                    onOpenEngine = { engine ->
+                        enginesFocus = engine
+                        navController.navigateToTab(Routes.Engines)
+                    },
                 )
             }
             composable(Routes.Effects) {
@@ -726,7 +738,7 @@ fun AppRoot(
                     },
                 ),
             ) {
-                EffectEditorScreen(onBack = { navController.popBackStack() })
+                EffectEditorScreen(onBack = dropUnlessResumed { navController.popBackStack() })
             }
             composable(
                 route = Routes.ReaderPattern,
@@ -742,26 +754,26 @@ fun AppRoot(
                     },
                 ),
             ) {
-                ReaderScreen(onBack = { navController.popBackStack() })
+                ReaderScreen(onBack = dropUnlessResumed { navController.popBackStack() })
             }
             composable(Routes.Benchmark) {
-                BenchmarkScreen(onBack = { navController.popBackStack() })
+                BenchmarkScreen(onBack = dropUnlessResumed { navController.popBackStack() })
             }
             composable(Routes.Licenses) {
                 LicensesScreen(
-                    onBack = { navController.popBackStack() },
+                    onBack = dropUnlessResumed { navController.popBackStack() },
                     onViewComponentText = { key -> navController.navigate(Routes.licenseText(key)) },
                 )
             }
             composable(Routes.Privacy) {
-                PrivacyPolicyScreen(onBack = { navController.popBackStack() })
+                PrivacyPolicyScreen(onBack = dropUnlessResumed { navController.popBackStack() })
             }
             composable(
                 route = "${Routes.LicenseText}/{key}",
                 arguments = listOf(navArgument("key") { type = NavType.StringType }),
             ) { entry ->
                 val key = entry.arguments?.getString("key") ?: return@composable
-                LicenseTextScreen(componentKey = key, onBack = { navController.popBackStack() })
+                LicenseTextScreen(componentKey = key, onBack = dropUnlessResumed { navController.popBackStack() })
             }
             composable(
                 route = "${Routes.EngineDetail}/{name}",
@@ -770,7 +782,7 @@ fun AppRoot(
                 val name = entry.arguments?.getString("name") ?: return@composable
                 EngineDetailScreen(
                     engineName = name,
-                    onBack = { navController.popBackStack() },
+                    onBack = dropUnlessResumed { navController.popBackStack() },
                     onShowVoices = { navController.navigate(Routes.voicesFor(name)) },
                 )
             }

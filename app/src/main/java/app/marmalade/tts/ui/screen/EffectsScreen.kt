@@ -197,14 +197,12 @@ fun EffectsScreen(
 
 /**
  * The failure text for [cardId], or null when the last failure belongs to a
- * different card. The engine's own message wins when it has one — it names the
- * actual fault, where the resource is only the generic headline.
+ * different card.
  */
 @Composable
 private fun previewErrorFor(preview: EffectsPreviewState, cardId: String): String? {
     if (preview.errorId != cardId) return null
-    val fallback = preview.errorRes?.let { stringResource(it) }
-    return preview.errorDetail ?: fallback
+    return preview.errorRes?.let { stringResource(it) }
 }
 
 @OptIn(ExperimentalLayoutApi::class)

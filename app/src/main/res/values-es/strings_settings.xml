@@ -10,6 +10,9 @@
     <string name="settings_mode_light">Claro</string>
     <string name="settings_mode_dark">Oscuro</string>
     <string name="settings_color">Color</string>
+    <string name="settings_color_midnight">Medianoche</string>
+    <string name="settings_color_forest">Bosque</string>
+    <string name="settings_color_berry">Frutos rojos</string>
 
     <string name="settings_system_integration">Integración con el sistema</string>
     <string name="settings_set_system_engine">Definir como motor de TTS del sistema</string>

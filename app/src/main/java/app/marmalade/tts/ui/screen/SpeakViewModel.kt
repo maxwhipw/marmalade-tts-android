@@ -96,14 +96,10 @@ sealed class PlaybackState {
     object ModelMissing : PlaybackState()
 
     /**
-     * Anything else — synth/JNI/audiotrack error. [message] is the engine's
-     * own user-facing detail; when it has none, the UI renders
-     * [fallbackRes] instead.
+     * Anything else — synth/JNI/audiotrack error. The UI shows [messageRes];
+     * the engine's own (English, technical) detail goes to logcat only.
      */
-    data class Error(
-        val message: String?,
-        @StringRes val fallbackRes: Int,
-    ) : PlaybackState()
+    data class Error(@StringRes val messageRes: Int) : PlaybackState()
 }
 
 /**
@@ -550,13 +546,12 @@ class SpeakViewModel @Inject constructor(
                 _playbackState.value = result.fold(
                     onSuccess = { PlaybackState.Idle },
                     onFailure = { err ->
+                        if (err !is SynthesizerException.ModelMissing) Log.w(TAG, "speak failed: ${err.message}", err)
                         when (err) {
                             is SynthesizerException.ModelMissing -> PlaybackState.ModelMissing
-                            is SynthesizerException.SynthesisFailed -> PlaybackState.Error(
-                                err.message,
-                                R.string.speak_error_synthesis_failed,
-                            )
-                            else -> PlaybackState.Error(err.message, R.string.speak_error_unknown)
+                            is SynthesizerException.SynthesisFailed ->
+                                PlaybackState.Error(R.string.speak_error_synthesis_failed)
+                            else -> PlaybackState.Error(R.string.speak_error_unknown)
                         }
                     },
                 )

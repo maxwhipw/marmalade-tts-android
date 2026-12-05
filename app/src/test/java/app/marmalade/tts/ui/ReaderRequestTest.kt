@@ -36,6 +36,14 @@ class ReaderRequestTest {
         assertNull(ReaderRequest.of("example.com/no-scheme", ""))
     }
 
+    /** Fa L15: a huge url from another app would overflow the saved state when the app stops. */
+    @Test
+    fun `an oversized url is refused`() {
+        val atLimit = "https://example.com/" + "a".repeat(ReaderRequest.MAX_URL_LENGTH - 20)
+        assertEquals(atLimit, ReaderRequest.of(atLimit, null)?.url)
+        assertNull(ReaderRequest.of(atLimit + "a", null))
+    }
+
     @Test
     fun `shared text is capped like every other speak entry point`() {
         val long = "a".repeat(SpeakDispatcher.MAX_TEXT_LENGTH + 500)

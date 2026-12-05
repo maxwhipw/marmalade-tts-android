@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The empty-voice note's "Download" (#294, Max 2026-12-02 C): in place of
+    "Pick a voice" when the voice's engine isn't downloaded; it opens Engines
+    on that engine. alias_empty_download_for is what TalkBack reads for it on
+    an alias card; %1$s is the alias's name ("Priya"). Functional labels, so
+    translated now, unlike strings_empty_voice.xml's draft prose.
+-->
+<resources>
+    <string name="alias_empty_download">Download</string>
+    <string name="alias_empty_download_for">Download the voice for %1$s</string>
+</resources>

@@ -16,6 +16,7 @@ import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -316,42 +318,47 @@ internal fun WelcomeStep(
     onGetStarted: () -> Unit,
 ) {
     val title = stringResource(R.string.onboarding_welcome_title)
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(padding)
-            .padding(horizontal = 24.dp)
-            .semantics { paneTitle = title },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Image(
-            painter = painterResource(id = R.drawable.mascot_happy),
-            // Decorative everywhere — the mascot is never a TalkBack stop
-            // (Max, 2026-08-09). The welcome copy below carries the meaning.
-            contentDescription = null,
-            modifier = Modifier.size(160.dp),
-        )
-        Spacer(Modifier.height(24.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.headlineSmall,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.semantics { heading() },
-        )
-        Spacer(Modifier.height(12.dp))
-        Text(
-            text = stringResource(R.string.onboarding_welcome_body),
-            style = MaterialTheme.typography.bodyMedium,
-            textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(32.dp))
-        Button(
-            onClick = onGetStarted,
-            modifier = Modifier.fillMaxWidth(),
+    // Centred, and scrollable when it doesn't fit (landscape, large text),
+    // so "Get started" is never pushed off screen.
+    BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .heightIn(min = maxHeight)
+                .padding(horizontal = 24.dp)
+                .semantics { paneTitle = title },
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
         ) {
-            Text(stringResource(R.string.onboarding_get_started))
+            Image(
+                painter = painterResource(id = R.drawable.mascot_happy),
+                // Decorative everywhere — the mascot is never a TalkBack stop
+                // (Max, 2026-08-09). The welcome copy below carries the meaning.
+                contentDescription = null,
+                modifier = Modifier.size(160.dp),
+            )
+            Spacer(Modifier.height(24.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineSmall,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.semantics { heading() },
+            )
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = stringResource(R.string.onboarding_welcome_body),
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(32.dp))
+            Button(
+                onClick = onGetStarted,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.onboarding_get_started))
+            }
         }
     }
 }
@@ -402,6 +409,29 @@ internal fun EnginePickStep(
     onSkip: (() -> Unit)?,
 ) {
     val title = stringResource(R.string.onboarding_engines_title)
+    // The heading and intro scroll with the list rather than sitting above
+    // it, so in landscape or with large text the actions below stay on
+    // screen.
+    val header: @Composable () -> Unit = {
+        Column {
+            Spacer(Modifier.height(16.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.fillMaxWidth().semantics { heading() },
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.onboarding_engines_body),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(16.dp))
+        }
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -409,23 +439,6 @@ internal fun EnginePickStep(
             .padding(horizontal = 16.dp)
             .semantics { paneTitle = title },
     ) {
-        Spacer(Modifier.height(16.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.headlineSmall,
-            modifier = Modifier.fillMaxWidth().semantics { heading() },
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = stringResource(R.string.onboarding_engines_body),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(16.dp))
-
         // While the phone check runs, no cards: they would re-sort and
         // re-tick under the user's finger when it answers (issue #76, Max
         // 2026-10-13). The VM bounds the wait, so this can't spin forever.
@@ -433,10 +446,12 @@ internal fun EnginePickStep(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f),
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
             ) {
+                header()
+                Spacer(Modifier.height(32.dp))
                 // Working dots, not a spinning ring (#83). They keep the
                 // indicator's "in progress" semantics; the text says what.
                 WorkingDots()
@@ -449,19 +464,6 @@ internal fun EnginePickStep(
                 )
             }
         } else {
-            LanguagesLine(
-                userLanguages,
-                onChangeLanguages,
-                Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 12.dp),
-            )
-            UnspokenLanguagesNote(
-                recommendation,
-                Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 12.dp),
-            )
             val listState = rememberLazyListState()
             // The list opens at the top, Recommended card first. If a late
             // verdict re-sorts it while visible, LazyColumn would keep the
@@ -480,6 +482,24 @@ internal fun EnginePickStep(
                     .fillMaxWidth()
                     .weight(1f),
             ) {
+                item(key = "header") {
+                    Column {
+                        header()
+                        LanguagesLine(
+                            userLanguages,
+                            onChangeLanguages,
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 12.dp),
+                        )
+                        UnspokenLanguagesNote(
+                            recommendation,
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 12.dp),
+                        )
+                    }
+                }
                 items(items = if (showAll || more.isEmpty()) cards else first, key = { it.descriptor.name }) { card ->
                     // A late verdict moves the Recommended card to the top
                     // (#63); animateItem slides it there instead of the
@@ -780,9 +800,7 @@ private fun InstallRow(
             }
             is InstallState.Failed -> {
                 Text(
-                    text = installFailureText(state).ifBlank {
-                        stringResource(R.string.onboarding_install_failed)
-                    },
+                    text = installFailureText(state),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )

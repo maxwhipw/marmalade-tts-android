@@ -10,6 +10,9 @@
     <string name="settings_mode_light">लाइट</string>
     <string name="settings_mode_dark">डार्क</string>
     <string name="settings_color">रंग</string>
+    <string name="settings_color_midnight">आधी रात</string>
+    <string name="settings_color_forest">जंगल</string>
+    <string name="settings_color_berry">बेरी</string>
 
     <string name="settings_system_integration">सिस्टम इंटीग्रेशन</string>
     <string name="settings_set_system_engine">सिस्टम TTS इंजन के तौर पर सेट करें</string>
