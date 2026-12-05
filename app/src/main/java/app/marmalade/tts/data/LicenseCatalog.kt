@@ -202,6 +202,20 @@ object LicenseCatalog {
             copyright = listOf("Copyright (c) 2026 marmalade-tts contributors"),
             textAsset = "MIT.txt",
         ),
+        // NOTICE.md's row and LICENSES/langdetect.md (R4 Fa L30).
+        Component(
+            key = "langdetect",
+            name = "Language-detection table (assets/langdetect.tab)",
+            role = "Picks the language of each piece of text",
+            shipsIn = "APK",
+            licenseId = "MIT",
+            copyright = listOf("Copyright (c) 2026 marmalade-tts contributors"),
+            // Its own copy of Marmalade's MIT text: no two entries share a text (LicenseCatalogTest).
+            textAsset = "langdetect.txt",
+            note = "Marmalade's own character-trigram statistics, trained on " +
+                "public-domain Project Gutenberg books; it holds no text from them. " +
+                "The books are listed in LICENSES/langdetect.md in the source.",
+        ),
         Component(
             key = "espeak-ng",
             name = "espeak-ng", role = "Phonemizer (English / multi-language)",

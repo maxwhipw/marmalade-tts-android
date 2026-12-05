@@ -437,7 +437,8 @@ pack is held back too (#307).
   turns audio into a voice, and it no longer downloads one. Pocket downloads
   from before this version carried an encoder and voice recordings, so the
   app no longer uses them: each one shows as an update to take before that
-  language speaks again. The developer-mode "Pocket TTS Clean" engine
+  language speaks again, and its voice encoder is deleted on the first start
+  after the update. The developer-mode "Pocket TTS Clean" engine
   (F-Droid only), which made its voices from recordings on the phone, is
   gone; aliases on it move to English Pocket TTS's same voices, and its
   download is deleted on the first start after the update.

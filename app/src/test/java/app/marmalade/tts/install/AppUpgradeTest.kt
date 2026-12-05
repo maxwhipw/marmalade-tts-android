@@ -57,6 +57,29 @@ class AppUpgradeTest {
         assertFalse(AppUpgrade.takeNotice(files))
     }
 
+    /**
+     * R4 Fa L1: the markers come before the version. A marker that can't be
+     * created (here a dangling link where the file goes; in the field, a
+     * process killed between the two writes) leaves the old version on file,
+     * so the next start sees the upgrade again instead of losing it.
+     */
+    @Test
+    fun `an upgrade whose markers aren't all there yet is seen again at the next start`() {
+        val files = tempFolder.newFolder()
+        val blocked = File(files, AppUpgrade.UPGRADED_FILE)
+        java.nio.file.Files.createSymbolicLink(blocked.toPath(), File(files, "missing/target").toPath())
+        assertTrue(AppUpgrade.recordStart(files, v200, hadDatabase = true))
+        assertFalse(File(files, AppUpgrade.VERSION_FILE).exists())
+
+        blocked.delete()
+        assertTrue("seen again", AppUpgrade.recordStart(files, v200, hadDatabase = true))
+        assertTrue(AppUpgrade.wasUpgraded(files))
+        assertTrue(AppUpgrade.introPending(files))
+        assertTrue(AppUpgrade.takeNotice(files))
+        assertEquals(v200.toString(), File(files, AppUpgrade.VERSION_FILE).readText())
+        assertFalse(AppUpgrade.recordStart(files, v200, hadDatabase = true))
+    }
+
     @Test
     fun `an upgrade from 1_3_x leaves the intro due until setup reaches Update completed (#268, #290)`() {
         // 1.3.x wrote no version file: its database tells.

@@ -12,6 +12,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import org.junit.Test
 
 /**
@@ -199,6 +202,45 @@ class ScreenReaderGraceTest {
         assertEquals(setOf(bella), ScreenReaderGrace.updateAtStart(old, setOf(bella), { talkBack }).kept)
         val updated = dir().withEngines(KittenDirectVoiceCatalog.ENGINE).also { speakingPocket(it, PocketVoiceCatalog.ENGINE) }
         assertEquals(emptySet<String>(), ScreenReaderGrace.updateAtStart(updated, setOf(bella), { talkBack }).kept)
+    }
+
+    /**
+     * R4 Fa L3: a grace file that is there but can't be read used to read as
+     * "decided, nothing kept", and start-up then deleted the engines. Now it
+     * is undecided for a request, and the start-up step stops instead of
+     * deciding again (here TalkBack is off at this start, which would end it).
+     */
+    @Test
+    fun `an unreadable grace file keeps the voices speaking and stops the start-up step`() {
+        val files = dir().withEngines(KittenDirectVoiceCatalog.ENGINE)
+        ScreenReaderGrace.write(files, setOf(bella))
+        val state = File(files, ScreenReaderGrace.STATE_FILE)
+        org.junit.Assume.assumeTrue("needs a file this user can't read", state.setReadable(false) && !state.canRead())
+        try {
+            assertNull(ScreenReaderGrace.read(files))
+            assertTrue(ScreenReaderGrace.isKept(files, bella))
+            val noScreenReader = ScreenReaderGrace.Phone(screenReaderOn = false, marmaladeIsDefaultEngine = true)
+            org.junit.Assert.assertThrows(IllegalStateException::class.java) {
+                ScreenReaderGrace.updateAtStart(files, setOf(bella), { noScreenReader })
+            }
+        } finally {
+            state.setReadable(true)
+        }
+        assertEquals(setOf(bella), ScreenReaderGrace.read(files))
+    }
+
+    /** R4 C L1: the upgrade intro can open before start-up has decided; its note waits for the decision. */
+    @Test
+    fun `waiting for the decision returns once start-up has stored it`() = kotlinx.coroutines.test.runTest {
+        val files = dir()
+        val decision = async { ScreenReaderGrace.awaitDecision(files) }
+        advanceTimeBy(1_000)
+        runCurrent()
+        assertFalse(decision.isCompleted)
+        ScreenReaderGrace.write(files, setOf(bella))
+        advanceTimeBy(300)
+        runCurrent()
+        assertEquals(setOf(bella), decision.await())
     }
 
     @Test

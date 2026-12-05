@@ -152,7 +152,7 @@ object CloudProviders {
             providers = (0 until providers.length()).map { i ->
                 val p = providers.getJSONObject(i)
                 CloudProvider(
-                    id = p.getString("id"),
+                    id = requireId(p.getString("id")),
                     displayName = p.getString("displayName"),
                     baseUrl = requireHttps(p.getString("baseUrl").trimEnd('/')),
                     keyHint = p.optString("keyHint"),
@@ -162,6 +162,20 @@ object CloudProviders {
             },
         )
     }
+
+    /**
+     * Reject a provider id other than lower-case letters, digits, `-` and
+     * `_` (R4 Fa L17). The id comes from the remote list too, and goes into
+     * a cache file's name (`voices-<id>.json`) and into every voice id, whose
+     * parts `:` separates ([CloudApiVoiceCatalog.voiceId]). Like
+     * [requireHttps], one bad id rejects the whole document.
+     */
+    private fun requireId(id: String): String {
+        if (!PROVIDER_ID.matches(id)) throw JSONException("Provider id must match ${PROVIDER_ID.pattern}, got: $id")
+        return id
+    }
+
+    private val PROVIDER_ID = Regex("[a-z0-9_-]+")
 
     /**
      * Reject any provider endpoint that isn't HTTPS.
