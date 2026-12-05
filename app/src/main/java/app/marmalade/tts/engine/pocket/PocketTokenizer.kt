@@ -108,16 +108,19 @@ class PocketTokenizer private constructor(
                 }
             }
 
-            // Byte fallback: consume the next UTF-16 code unit's UTF-8 bytes
-            // as raw byte tokens. We consume one char per byte-fallback step,
-            // which emits one OR MORE byte tokens depending on how that char
-            // encodes to UTF-8. Each byte token is recovered at backtrack
-            // time by re-encoding input[parent..i].
+            // Byte fallback: consume the next code point's UTF-8 bytes as raw
+            // byte tokens. One code point per byte-fallback step, which emits
+            // one OR MORE byte tokens depending on how it encodes to UTF-8; a
+            // character outside the BMP is two UTF-16 chars and must stay
+            // whole, or each lone surrogate encodes as "?" (C L5). Each byte
+            // token is recovered at backtrack time by re-encoding
+            // input[parent..i].
+            val step = Character.charCount(input.codePointAt(i))
             val newScore = score[i] + bytePenalty
-            if (newScore > score[i + 1]) {
-                score[i + 1] = newScore
-                parent[i + 1] = i
-                chosen[i + 1] = -1 // sentinel: byte fallback for input[i..i+1]
+            if (newScore > score[i + step]) {
+                score[i + step] = newScore
+                parent[i + step] = i
+                chosen[i + step] = -1 // sentinel: byte fallback for input[i..i+step]
             }
         }
 
