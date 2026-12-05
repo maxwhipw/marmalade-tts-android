@@ -642,13 +642,15 @@ private fun AliasCardBody(
         }
         // An alias that can't speak doesn't invite routing (#294): no new app
         // may be routed to a silent alias. Apps already routed there still show,
-        // and their sheet only lets them go.
-        if (empty == null || routedApps.isNotEmpty()) {
+        // and their sheet only lets them go. A primary always shows its strip:
+        // it holds the card's one star and "Primary for …" (#337).
+        if (showsRoutingStrip(canSpeak = empty == null, hasRoutes = routedApps.isNotEmpty(), primary = primaryFor != null)) {
             Spacer(Modifier.height(10.dp))
             RoutingStrip(
                 aliasName = alias.name,
                 routedApps = routedApps,
                 primaryFor = primaryFor,
+                canSpeak = empty == null,
                 onClick = onOpenRouting,
                 modifier = Modifier.padding(horizontal = 12.dp),
             )
@@ -669,6 +671,8 @@ private fun RoutingStrip(
     aliasName: String,
     routedApps: List<AppAliasMapping>,
     primaryFor: PrimaryLabel?,
+    /** False for an alias with no voice (#294): its strip opens only to let routed apps go. */
+    canSpeak: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -734,7 +738,7 @@ private fun RoutingStrip(
     // unclear text too, so it opens the picker like any other alias; and so
     // does one that has routes (it kept them when it became primary), or the
     // apps could never be released.
-    val tappable = !isPrimary || primaryFor?.languages != null || routedApps.isNotEmpty()
+    val tappable = routingStripTappable(isPrimary, primaryFor?.languages != null, routedApps.isNotEmpty(), canSpeak)
     //
     // Dark: the agent-cards lab's "pointer" row, a faint ink wash with a
     // hairline, so it reads as a panel set into the card rather than a second
@@ -755,7 +759,7 @@ private fun RoutingStrip(
         ) {
             // Cap the icon stack — past four the count carries the meaning and
             // more icons just crowd the label out of the row.
-            for (mapping in routedApps.take(MAX_STRIP_ICONS)) {
+            for (mapping in routedApps.take(stripIconCount(routedApps.size, isPrimary))) {
                 AppIcon(packageName = mapping.packageName, size = 30.dp)
                 Spacer(Modifier.size(5.dp))
             }
@@ -809,6 +813,31 @@ private fun RoutingStrip(
 }
 
 private const val MAX_STRIP_ICONS = 4
+
+/**
+ * Whether an alias card shows its routing strip: a primary always, since the
+ * strip holds its one star and "Primary for …" (#337), even one whose voice
+ * is gone; otherwise an alias that can speak, or one with apps to let go (#294).
+ */
+internal fun showsRoutingStrip(canSpeak: Boolean, hasRoutes: Boolean, primary: Boolean): Boolean =
+    canSpeak || hasRoutes || primary
+
+/**
+ * Whether the strip opens the app picker. Routed apps can always be let go.
+ * A silent alias invites no new route (#294). With one language the
+ * primary's strip is a statement: it already reads every unrouted app.
+ */
+internal fun routingStripTappable(primary: Boolean, severalLanguages: Boolean, hasRoutes: Boolean, canSpeak: Boolean): Boolean =
+    hasRoutes || (canSpeak && (!primary || severalLanguages))
+
+/**
+ * App icons on the strip: at most [MAX_STRIP_ICONS], one fewer on a primary,
+ * whose star tile takes the last slot (#337 review: at the largest font, four
+ * icons plus the tile wrapped "+ English in all unrouted apps" to four lines;
+ * the count says how many).
+ */
+internal fun stripIconCount(routed: Int, primary: Boolean): Int =
+    minOf(routed, if (primary) MAX_STRIP_ICONS - 1 else MAX_STRIP_ICONS)
 
 /**
  * What TalkBack reads for the routing strip: the routed apps by name (the
