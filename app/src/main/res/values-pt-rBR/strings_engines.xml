@@ -203,11 +203,11 @@
 
     <string name="engine_pocket_tagline">As vozes em inglês mais expressivas e cheias de personalidade.</string>
     <string name="engine_pocket_desc">As vozes em inglês mais expressivas — dezenas de vozes integradas, primeiro as de falantes de inglês. Reproduz sem falhas na maioria dos celulares intermediários; pode engasgar em aparelhos mais antigos e de entrada. Só em inglês. O modelo da Kyutai Labs em uma build de precisão mista, para um som limpo.</string>
-    <string name="engine_pocket_license">Pesos do modelo CC-BY-4.0, código do modelo MIT + runtime MIT (onnxruntime-android); vozes CC0 / CC-BY-4.0. Sem componentes GPL.</string>
-    <string name="engine_pocket_language_license">Pesos do modelo CC-BY-4.0, código do modelo MIT + runtime MIT (onnxruntime-android); vozes CC0. Sem componentes GPL.</string>
+    <string name="engine_pocket_license">Pesos do modelo CC-BY-4.0, código do modelo MIT + runtime MIT (onnxruntime-android); vozes CC0 / CC-BY-4.0.</string>
+    <string name="engine_pocket_language_license">Pesos do modelo CC-BY-4.0, código do modelo MIT + runtime MIT (onnxruntime-android); vozes CC0.</string>
     <string name="engine_pocket_language_tagline">Vozes expressivas, treinadas neste idioma.</string>
     <string name="engine_pocket_language_desc">O modelo Pocket da Kyutai Labs treinado neste idioma, com as mesmas vozes de todos os Pocket TTS, primeiro as de falantes nativos. Roda bem na maioria dos celulares intermediários; pode engasgar em aparelhos mais antigos ou de entrada. Fala só este idioma.</string>
-    <string name="engine_pocket_ja_license">Pesos do modelo CC-BY-4.0 (takuma104, a partir do Pocket TTS da Kyutai; ajustados pela Marmalade), runtime MIT (onnxruntime-android); vozes CC-BY-4.0. Sem componentes GPL.</string>
+    <string name="engine_pocket_ja_license">Pesos do modelo CC-BY-4.0 (takuma104, a partir do Pocket TTS da Kyutai; ajustados pela Marmalade), runtime MIT (onnxruntime-android); vozes CC-BY-4.0.</string>
 
     <!-- Languages you speak (#155) -->
     <string name="languages_title">Idiomas que você fala</string>
