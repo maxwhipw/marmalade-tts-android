@@ -579,7 +579,7 @@ class AliasViewModelTest {
         assertEquals(mapOf("de" to "id-thorsten", "en" to "id-narrator"), settings.pointers.value.byLanguage)
     }
 
-    /** A new cloud alias speaks its voice's language, else the phone's; Save makes it primary when the language has none (Max 2026-12-03). */
+    /** A new cloud alias speaks its voice's language, else the phone's; Save makes it primary when the language has none (Max 2026-12-03; default kept, Max 2026-12-04 on #325 L6). */
     @Test
     fun aNewCloudAlias_getsALanguage_andSaveMakesItPrimaryWhereThereIsNone() = runTest {
         val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, initialOnboarded = true)
@@ -606,7 +606,7 @@ class AliasViewModelTest {
         assertEquals("id-narrator", saved.byLanguage!!["en"])
     }
 
-    /** The offline fallback lists only on-device aliases of the alias's language (Max 2026-12-03); another language's goes back to Automatic. */
+    /** The offline fallback lists only on-device aliases of the alias's language (Max 2026-12-03; default kept, Max 2026-12-04 on #325 L6); another language's goes back to Automatic. */
     @Test
     fun theFallbackPicker_listsOnlyTheAliasesLanguage() = runTest {
         val narrator = alias("narrator")

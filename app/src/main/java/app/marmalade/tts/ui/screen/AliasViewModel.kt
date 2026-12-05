@@ -145,7 +145,8 @@ data class EditorState(
     /**
      * Save makes the alias its language's primary: a new cloud alias, or one
      * moved to another language, whose language has no primary starts with
-     * it on (Max 2026-12-03). A saved alias's switch applies at once instead.
+     * it on (Max 2026-12-03; kept as the default, Max 2026-12-04 on #325 L6).
+     * A saved alias's switch applies at once instead.
      */
     val primaryOnSave: Boolean = false,
     val error: SaveError? = null,
@@ -643,8 +644,8 @@ class AliasViewModel @Inject constructor(
     /**
      * Aliases eligible as a fallback: on-device only (a cloud alias can't
      * rescue another cloud alias from a dead network, and a cloud voice is
-     * never a fallback, Max 2026-12-03), in the alias's language, and never
-     * the alias being edited. Plus [keep], the fallback the alias has now,
+     * never a fallback, Max 2026-12-03), in the alias's language (kept as the
+     * default, Max 2026-12-04 on #325 L6), and never the alias being edited. Plus [keep], the fallback the alias has now,
      * even of another language (an update's original keeps its own): the
      * picker never says "Automatic" while another alias is used (#325
      * review L3).
