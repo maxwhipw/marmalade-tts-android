@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="alias_empty_download">下载</string>
+    <string name="alias_empty_download_for">下载 %1$s 的语音</string>
+</resources>
