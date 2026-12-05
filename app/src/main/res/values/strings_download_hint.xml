@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The silent download hint (#334, Max 2026-12-05): a clear paragraph in a
+    language with no voice here was read by another voice, accent and all, and
+    this build's catalog has that language's engine. service/SpeechNotices.kt.
+    %1$s is the language's name in the app's language ("Italian"), %2$s the
+    download's size ("95 MB"). It never holds the app's text. The tap opens the
+    Engines tab, which downloads nothing by itself; the button stops the hint for
+    that language. English signed off by Max (2026-12-05); translations are
+    faithful renderings, placed so each language reads the name naturally.
+-->
+<resources>
+    <string name="download_hint_title">Looks like you\'re reading %1$s</string>
+    <string name="download_hint_text">There are %1$s voices you can download (%2$s). Tap to see them.</string>
+    <string name="download_hint_mute">Don\'t remind me for %1$s</string>
+</resources>
