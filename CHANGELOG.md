@@ -131,7 +131,7 @@ pack is held back too (#307).
   Japanese is now takuma104's model fine-tuned by Marmalade on Japanese voice
   recordings (Kikoto, 松風, FM44, 波音リツ and ルナイトネイル's ITA corpus
   readings), with the base model reading public-domain Aozora Bunko text to
-  keep it general. Not every voice it learned from is offered: 1.4.0's
+  keep it general. Not every voice it learned from is offered: 2.0.0's
   Japanese voices are Mahiro, Kurage, Ei and Matsukaze. The download is about
   95 MB.
 - **Each voice in its own language** (#175, #259): English Pocket and the
