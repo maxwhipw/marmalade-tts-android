@@ -728,6 +728,9 @@ pack is held back too (#307).
 - **The speed estimate resets after an engine update even if you leave the
   screen**: an update that finished after you left the Engines screen kept
   the old version's measured speed, which drives the speed-up warning.
+- **An article no longer starts reading by itself half an hour after you
+  paused a shared text read over it** (#340). Both now stop, and Play picks
+  the article up at its place.
 
 ## [1.3.4] - 2026-11-07
 

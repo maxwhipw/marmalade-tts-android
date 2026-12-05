@@ -500,7 +500,17 @@ class Narrator(
         if (s.pausedToken != msg.token || st !is Status.Paused) return
         if (st.by == PausedBy.Focus || st.by == PausedBy.Interrupt) return
         log("paused timeout session=${s.id}")
-        if (s.isArticle) stopArticle(s) else endOneShot(s, Outcome.Stopped)
+        if (s.isArticle) {
+            stopArticle(s)
+            return
+        }
+        // The article this one-shot interrupted stops with it: resuming it
+        // would start speaking by itself half an hour after the user paused.
+        article?.let { a ->
+            val ast = a.status
+            if (ast is Status.Paused && ast.by == PausedBy.Interrupt) stopArticle(a)
+        }
+        endOneShot(s, Outcome.Stopped)
     }
 
     private fun jump(s: Session, index: Int, play: Boolean) {
