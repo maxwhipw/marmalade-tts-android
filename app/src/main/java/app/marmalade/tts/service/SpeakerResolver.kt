@@ -272,12 +272,17 @@ internal class SpeakerResolver(
     /**
      * The language [choice]'s voice reads [ask]'s text in without speaking it
      * (#334, Max 2026-12-05), for the download hint; null when there's none.
-     * The text is clearly ([clearLanguage], the same evidence rule) in one of
-     * [DOWNLOAD_HINT_LANGUAGES] against the language of the voice that reads
-     * it, and no alias (a cloud one, or one whose voice is gone, included) or
-     * installed voice speaks that language. Who speaks doesn't change: this
-     * only asks. A screen-reader grace user's any-language voice reads the
-     * text's own language, so it gets none, and nobody reading gets none.
+     * The text is clearly ([clearLanguage], the same evidence rule) in a
+     * language other than that of the voice that reads it, in letters that
+     * voice reads (a Japanese voice reads Latin, an English one no kana: text
+     * it can't read isn't read, and #295's notice covers it), and no alias (a
+     * cloud one, or one whose voice is gone, included) or installed voice
+     * speaks that language. Any language the detector names counts, English
+     * included (#339, Max 2026-12-05: "a lot of our users are non-native
+     * English speakers"); whether this build has an engine for it is the
+     * notice's question ([SpeechNotices.offerFor]). Who speaks doesn't change:
+     * this only asks. A screen-reader grace user's any-language voice reads
+     * the text's own language, so it gets none, and nobody reading gets none.
      */
     fun downloadHint(ask: SpeechAsk, choice: SpeakerChoice): String? {
         val reader = when (val speaker = choice.speaker) {
@@ -287,7 +292,7 @@ internal class SpeakerResolver(
         } ?: home
         if (choice.empty != null) return null
         val language = clearLanguage(ask.text, reader)
-        if (language == reader || language !in DOWNLOAD_HINT_LANGUAGES) return null
+        if (language == reader || !readsAny(choice.speaker, ask.text)) return null
         if (primaries.ordered.any { languageOf(it) == language } || hasVoiceFor(language, ask)) return null
         return language
     }
@@ -644,13 +649,6 @@ internal class SpeakerResolver(
          * length").
          */
         const val MIN_EVIDENCE_LETTERS = 30
-
-        /**
-         * The languages whose clear paragraphs get the download hint when
-         * nothing here speaks them (#334): the six Max named, which the
-         * detector recognises (Dutch by its words).
-         */
-        val DOWNLOAD_HINT_LANGUAGES = setOf("es", "fr", "de", "it", "pt", "nl")
 
         /**
          * A longer text's language is judged on this many characters of its

@@ -3291,6 +3291,20 @@ class MarmaladeTtsServiceTest {
         assertEquals(listOf("Looks like you're reading Italian"), shade())
     }
 
+    /** #339: a German-only phone reading a clear English article; the hint names English. */
+    @Test
+    fun downloadHint_aClearEnglishParagraphOnAGermanOnlyPhone_isReadByGerman_andAsksForEnglish() {
+        systemLocale = Locale.GERMANY
+        // No English: setUp's English Pocket download is gone.
+        val ctx: Context = ApplicationProvider.getApplicationContext()
+        java.io.File(ctx.filesDir, "engines/${PocketVoiceCatalog.ENGINE}").deleteRecursively()
+        installPocket(PocketLanguages.GERMAN.engine)
+        installPrimary(engine = PocketLanguages.GERMAN.engine, voiceId = germanDefault, phonemizationLanguage = null)
+        val params = service.resolveSpeaker(SynthesisRequest("the weather is nice today and we are going to the park with the children", Bundle()))
+        assertEquals(germanDefault, params.voiceId)
+        assertEquals("en", params.foreignLanguage)
+    }
+
     /** "Bonjour" inside English text is just read, as before. */
     @Test
     fun downloadHint_aFrenchWordInEnglishText_postsNothing() {

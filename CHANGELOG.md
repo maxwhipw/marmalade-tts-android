@@ -220,9 +220,10 @@ pack is held back too (#307).
   settles it, and offers the download if Marmalade has a voice for it. It
   doesn't contain the text.
 - **A silent hint when you're reading a language you have no voice for**
-  (#334). A clear paragraph in Spanish, French, German, Italian, Portuguese
-  or Dutch is read by the voice you have, accent and all, and a silent
-  notification offers that language's voices, at most once every six hours.
+  (#334, #339). A clear paragraph in a language Marmalade recognises (English,
+  Spanish, French, German, Italian, Portuguese, Dutch or Japanese) is read by
+  the voice you have, accent and all, and if Marmalade has voices for that
+  language, a silent notification offers them, at most once every six hours.
   Its "Don't remind me" button turns it off for that language. A foreign
   word inside a sentence doesn't trigger it, and it doesn't contain the text.
 - **Simpler engine cards** (#315), on the Engines tab and in setup: the title is

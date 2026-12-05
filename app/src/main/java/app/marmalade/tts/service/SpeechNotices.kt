@@ -82,8 +82,8 @@ import java.util.Locale
  * too, the download offer included ([OFFER_DOWNLOAD_ON_FRESH_INSTALLS]).
  *
  * **"Looks like you're reading Italian" (#334, Max 2026-12-05).** A request
- * whose text is clearly in Spanish, French, German, Italian, Portuguese or
- * Dutch, with no alias or installed voice for it, is read by a voice of
+ * whose text is clearly in a language the app recognises (English included,
+ * #339), with no alias or installed voice for it, is read by a voice of
  * another language, accent and all ([SpeakerResolver.downloadHint]); when
  * this build's catalog has that language's engine ([offerFor]), a silent
  * notice on its own id ([HINT_ID]) offers it. At most once every

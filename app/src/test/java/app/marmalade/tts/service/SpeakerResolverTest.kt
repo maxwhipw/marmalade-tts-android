@@ -949,12 +949,55 @@ class SpeakerResolverTest {
         assertNull(rig(en, fr, silent = setOf(fr)).hint(ask(french)))
     }
 
+    /** Text the reading voice can't read isn't read at all (#295's notice says so), so it gets no hint. */
     @Test
-    fun `334 - no hint when nobody reads the text, or for languages outside the six`() {
+    fun `334 - no hint when nobody reads the text, or the voice can't read its letters`() {
         // A routed cloud alias never reads clearly other-language text nobody speaks (#327).
         assertNull(rig(en, cloud).hint(ask(german, app = cloud)))
         assertNull(rig(en).hint(ask(russian)))
         assertNull(rig(en).hint(ask(japanese)))
+        assertNull(rig(en).hint(ask(hindi)))
+        assertNull(rig(de, home = "de").hint(ask(japanese, language = "deu")))
+    }
+
+    /**
+     * #339 (Max 2026-12-05): English and every other language the app
+     * recognises join the hint, "a lot of our users are non-native English
+     * speakers". A German-only phone reading a clear English article.
+     */
+    @Test
+    fun `339 - clear English on a German-only phone - read by German, the hint names English`() {
+        val rig = rig(de, home = "de")
+        for (app in listOf(null, de)) {
+            val ask = ask(english, app = app, language = "deu")
+            assertEquals("routed=${app != null}", "de", who(rig.choose(ask)))
+            assertEquals("routed=${app != null}", "en", rig.hint(ask))
+        }
+        // An English voice installed, or an English alias: no hint.
+        assertNull(rig(de, home = "de", installed = PocketVoiceCatalog.voices).hint(ask(english, language = "deu")))
+        assertNull(rig(de, en, home = "de").hint(ask(english, language = "deu")))
+    }
+
+    /** A Japanese voice reads Latin letters, so it reads the English, accent and all, and the hint comes. */
+    @Test
+    fun `339 - clear English on a Japanese-only phone - read by Japanese, the hint names English`() {
+        val rig = rig(ja, home = "ja")
+        val ask = ask(english, language = "jpn")
+        assertEquals("ja", who(rig.choose(ask)))
+        assertEquals("en", rig.hint(ask))
+        // And French on it: any language the app recognises, not only English.
+        assertEquals("fr", rig.hint(ask(french, language = "jpn")))
+    }
+
+    /**
+     * A language the detector names but this build has no engine for
+     * (Chinese, read by a Japanese voice): the resolver names it, and the
+     * notice's catalog check ([SpeechNotices.offerFor]) posts nothing.
+     */
+    @Test
+    fun `339 - a recognised language with no engine in the catalog is named here, and the catalog says no`() {
+        assertEquals("zh", rig(ja, home = "ja").hint(ask(chinese, language = "jpn")))
+        for (flavor in listOf("fdroid", "play")) assertNull(flavor, SpeechNotices.offerFor("zh", flavor))
     }
 
     /** An Italian phone with only an English voice: Italian text is in the phone's language, and still clearly Italian. */

@@ -20,6 +20,7 @@ import app.marmalade.tts.service.SpeechNotices.UnreadAbout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -557,11 +558,19 @@ class SpeechNoticesTest {
         assertEquals(Notice.None, SpeechNotices.decide(attempt().copy(fellBack = fellBack, fellBackDue = false, emptyAlias = priya, hint = null)))
     }
 
-    /** Only what this flavour's catalog (the store listing, for Play) offers, for each of the six languages. */
+    /**
+     * Only what this flavour's catalog (the store listing, for Play) offers,
+     * for every language the detector names (#339): English and Japanese
+     * have an engine, Hindi and Chinese are hidden in 2.0.0.
+     */
     @Test
     fun `download hint - offers exactly what this build's catalog lists`() {
         for (flavor in listOf("fdroid", "play")) {
-            for (language in listOf("es", "fr", "de", "it", "pt", "nl")) {
+            for (language in listOf("en", "es", "fr", "de", "it", "pt", "nl", "ja")) {
+                assertNotNull("$flavor $language", SpeechNotices.offerFor(language, flavor))
+            }
+            for (language in listOf("hi", "zh")) assertNull("$flavor $language", SpeechNotices.offerFor(language, flavor))
+            for (language in listOf("en", "es", "fr", "de", "it", "pt", "nl", "ja", "hi", "zh")) {
                 val listed = EngineCatalog.visibleTo(false, flavor).firstOrNull { e -> e.languageCodes.any { it.substringBefore('-') == language } }
                 assertEquals("$flavor $language", listed?.name, SpeechNotices.offerFor(language, flavor)?.engine)
             }
@@ -594,6 +603,28 @@ class SpeechNoticesTest {
         val mute = shadowOf(button.actionIntent).savedIntent
         assertEquals(ComponentName(context, DownloadHintReceiver::class.java), mute.component)
         assertEquals("it", mute.getStringExtra(SpeechNotices.EXTRA_HINT_LANGUAGE))
+    }
+
+    /** #339: a German-only phone reading a clear English article gets the hint for English. */
+    @Test
+    fun `download hint - English too`() {
+        val offer = checkNotNull(SpeechNotices.offerFor("en")) { "this build's catalog offers English" }
+        assertTrue(SpeechNotices.onSpeechAttempt(context, foreign = foreign("en")))
+        val notice = hintNotice()
+        assertEquals("Looks like you're reading English", shadowOf(notice).contentTitle)
+        assertEquals(
+            "There are English voices you can download (${app.marmalade.tts.ui.formatBytes(context, offer.sizeBytes)}). Tap to see them.",
+            shadowOf(notice).contentText,
+        )
+        assertEquals("Don't remind me for English", notice.actions.single().title.toString())
+        assertEquals(offer.engine, FirstVoiceNotification.engineToShow(context, shadowOf(notice.contentIntent).savedIntent))
+    }
+
+    /** A language the detector names with no engine in this build (Chinese, hidden in 2.0.0): nothing posts, and the six hours aren't used. */
+    @Test
+    fun `download hint - not for a recognised language this build has no engine for`() {
+        assertFalse(SpeechNotices.onSpeechAttempt(context, foreign = foreign("zh")))
+        assertFalse(java.io.File(files, SpeechNotices.HINT_FILE).exists())
     }
 
     @Test
