@@ -58,16 +58,43 @@ object ReadableText {
     fun scriptsOf(engineName: String, voiceId: String): Set<UnicodeScript>? = when (engineName) {
         CloudApiVoiceCatalog.ENGINE -> null
         in ScreenReaderGrace.ENGINES -> null
-        VitsVoiceCatalog.ENGINE -> when (VitsVoiceCatalog.packVoiceOf(voiceId)?.languageCode?.substringBefore('-')) {
-            "zh" -> setOf(UnicodeScript.HAN, UnicodeScript.LATIN)
-            "uk" -> setOf(UnicodeScript.CYRILLIC)
-            else -> LATIN
-        }
-        else -> when (PocketLanguages.byEngine(engineName)?.code) {
-            "ja" -> setOf(UnicodeScript.HIRAGANA, UnicodeScript.KATAKANA, UnicodeScript.HAN, UnicodeScript.LATIN)
-            "hi" -> setOf(UnicodeScript.DEVANAGARI, UnicodeScript.LATIN)
-            else -> LATIN
-        }
+        VitsVoiceCatalog.ENGINE -> scriptsOfLanguage(VitsVoiceCatalog.packVoiceOf(voiceId)?.languageCode?.substringBefore('-'))
+        else -> scriptsOfLanguage(PocketLanguages.byEngine(engineName)?.code)
+    }
+
+    /**
+     * The scripts [language] (ISO-639-1) is written in: the one table who
+     * speaks asks (row 3's letters check, #335's script veto, Max
+     * 2026-12-05), whether the language's voice is on the phone or in the
+     * cloud. Latin is left out for Japanese, Chinese and Hindi, whose text
+     * only mixes it in.
+     */
+    fun lettersOfLanguage(language: String?): Set<UnicodeScript> = when (language) {
+        "ja" -> setOf(UnicodeScript.HIRAGANA, UnicodeScript.KATAKANA, UnicodeScript.HAN)
+        "zh" -> setOf(UnicodeScript.HAN)
+        "hi" -> setOf(UnicodeScript.DEVANAGARI)
+        "uk", "bg" -> setOf(UnicodeScript.CYRILLIC)
+        else -> LATIN
+    }
+
+    /**
+     * The scripts an on-device voice of [language] reads, as [scriptsOf]
+     * lists them per engine: [lettersOfLanguage], and Latin where its voices
+     * read that too. Text the script veto hands on (no Latin, none of
+     * [lettersOfLanguage]) is so text that language's voice would have
+     * skipped all of.
+     */
+    fun scriptsOfLanguage(language: String?): Set<UnicodeScript> =
+        lettersOfLanguage(language) + if (language in READS_LATIN_TOO) LATIN else emptySet()
+
+    /** Languages whose voices read Latin letters besides their own: Japanese's A-Z, Hindi's and Chinese's letter names. */
+    private val READS_LATIN_TOO = setOf("ja", "zh", "hi")
+
+    /** Every script [text] has letters of, as [mainScripts] counts them; empty with no letters. */
+    fun letterScripts(text: String): Set<UnicodeScript> {
+        val scripts = HashSet<UnicodeScript>()
+        forEachCodePoint(text) { cp -> if (Character.isLetter(cp)) scriptOf(cp).takeUnless(::isNeutral)?.let(scripts::add) }
+        return scripts
     }
 
     /**

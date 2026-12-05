@@ -18,7 +18,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** #327's line in each app locale, as the voices of that language read it. */
+/** #327's and #335's lines in each app locale, as the voices of that language read them. */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class)
 class NoVoiceLineTest {
@@ -48,27 +48,50 @@ class NoVoiceLineTest {
         assertEquals("Jieshuo requested a language with no voice set up", NoVoiceLine.text(context, "en", "com.jieshuo", "Jieshuo"))
     }
 
-    /** Every app locale translates it, and its voices read all of it: nothing is skipped by their text rules. */
+    /** Max 2026-12-05 (#335 B2), his English. */
+    @Test
+    fun theOnlineVoiceLineIsMaxsApprovedText() {
+        assertEquals(
+            "TalkBack requested a language whose online voice isn't available",
+            NoVoiceLine.text(context, "en", NoVoiceLine.TALKBACK, "TalkBack", NoVoiceLine.Line.ONLINE_VOICE_UNAVAILABLE),
+        )
+    }
+
+    /** Every app locale translates each line, and its voices read all of it: nothing is skipped by their text rules. */
     @Test
     fun everyLocaleHasIt_andItsVoicesReadAllOfIt() {
         val preprocessor = Preprocessor(rulesByName = PreprocessingRules.ALL.associateBy { it.name })
-        val english = NoVoiceLine.text(context, "en", NoVoiceLine.TALKBACK, "TalkBack")
-        assertEquals(NoVoiceLine.APP_LOCALES.keys + NoVoiceLine.VOICE_ONLY_LINES.keys, voices.keys)
-        for ((language, voice) in voices) {
-            val line = NoVoiceLine.text(context, language, NoVoiceLine.TALKBACK, "TalkBack")!!
-            if (language != "en") assertFalse("$language is translated", line == english)
-            val prepared = preprocessor.prepare(line, emptySet(), voice.substringBefore(':'), voice)
-            assertTrue("$language: ${prepared.skipped}", prepared.skipped.isEmpty())
-            assertTrue(language, prepared.text.isNotBlank())
+        for (which in NoVoiceLine.Line.entries) {
+            val english = NoVoiceLine.text(context, "en", NoVoiceLine.TALKBACK, "TalkBack", which)
+            assertEquals(NoVoiceLine.APP_LOCALES.keys + which.voiceOnly.keys, voices.keys)
+            for ((language, voice) in voices) {
+                val line = NoVoiceLine.text(context, language, NoVoiceLine.TALKBACK, "TalkBack", which)!!
+                if (language != "en") assertFalse("$which $language is translated", line == english)
+                val prepared = preprocessor.prepare(line, emptySet(), voice.substringBefore(':'), voice)
+                assertTrue("$which $language: ${prepared.skipped}", prepared.skipped.isEmpty())
+                assertTrue("$which $language", prepared.text.isNotBlank())
+            }
+        }
+    }
+
+    /** The two lines differ in every language. */
+    @Test
+    fun theTwoLinesDiffer() {
+        for (language in voices.keys) {
+            assertFalse(
+                language,
+                NoVoiceLine.text(context, language, NoVoiceLine.TALKBACK, "TalkBack") ==
+                    NoVoiceLine.text(context, language, NoVoiceLine.TALKBACK, "TalkBack", NoVoiceLine.Line.ONLINE_VOICE_UNAVAILABLE),
+            )
         }
     }
 
     /** A Hindi or Japanese voice spells Latin letters out one by one: TalkBack's name is written in their own letters. */
     @Test
     fun hindiAndJapaneseSayTalkBackInTheirOwnLetters() {
-        for (language in listOf("hi", "ja")) {
-            val line = NoVoiceLine.text(context, language, NoVoiceLine.TALKBACK, "TalkBack")!!
-            assertTrue("$language: $line", line.none { it in 'A'..'Z' || it in 'a'..'z' })
+        for (which in NoVoiceLine.Line.entries) for (language in listOf("hi", "ja")) {
+            val line = NoVoiceLine.text(context, language, NoVoiceLine.TALKBACK, "TalkBack", which)!!
+            assertTrue("$which $language: $line", line.none { it in 'A'..'Z' || it in 'a'..'z' })
         }
     }
 
@@ -80,12 +103,18 @@ class NoVoiceLineTest {
             NoVoiceLine.text(context, "de", NoVoiceLine.TALKBACK, "TalkBack"),
         )
         assertEquals("Jieshuo vroeg om een taal waarvoor geen stem is ingesteld", NoVoiceLine.text(context, "nl", "com.jieshuo", "Jieshuo"))
+        val online = NoVoiceLine.Line.ONLINE_VOICE_UNAVAILABLE
+        assertEquals(
+            "TalkBack hat eine Sprache angefordert, deren Online-Stimme nicht verfügbar ist",
+            NoVoiceLine.text(context, "de", NoVoiceLine.TALKBACK, "TalkBack", online),
+        )
+        assertEquals("Jieshuo vroeg om een taal waarvan de online stem niet beschikbaar is", NoVoiceLine.text(context, "nl", "com.jieshuo", "Jieshuo", online))
     }
 
     /** Ukrainian (the developer-only pack) is the voice language left without the line: its voice doesn't say it. */
     @Test
     fun noLineInUkrainian() {
-        assertNull(NoVoiceLine.text(context, "uk", NoVoiceLine.TALKBACK, "TalkBack"))
+        for (which in NoVoiceLine.Line.entries) assertNull(NoVoiceLine.text(context, "uk", NoVoiceLine.TALKBACK, "TalkBack", which))
     }
 
     /**

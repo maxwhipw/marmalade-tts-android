@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="screen_reader_no_voice_line">%1$sが、音声が設定されていない言語を要求しました</string>
+    <string name="screen_reader_online_voice_unavailable_line">%1$sが、オンライン音声が利用できない言語を要求しました</string>
     <string name="screen_reader_talkback_spoken_name">トークバック</string>
 </resources>

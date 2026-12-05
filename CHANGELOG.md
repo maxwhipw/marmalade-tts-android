@@ -285,6 +285,22 @@ pack is held back too (#307).
   speaks** (#327). Text clearly in such a language stays quiet, with the
   "couldn't read some text" notification (a screen reader hears the line
   above). An app routed to an on-device alias is unchanged.
+- **Short text in another alphabet is never taken for the routed alias's
+  language** (#335). Text written only in letters a language never uses
+  (Russian or Korean letters for English, say), however short, goes to a
+  voice of the language those letters are for, if you have one. Otherwise an
+  app routed to a cloud alias stays quiet with the "couldn't read some text"
+  notification (a screen reader hears the line above). Short text in Latin
+  letters, such as a name, stays with the app's alias as before.
+- **A screen reader hears when a language's online voice can't be reached**
+  (#335). When the text's language has a cloud voice that is offline or
+  fails, and no voice on the phone can read the text's letters (Japanese text
+  with only an English voice, say), a screen reader hears "TalkBack requested
+  a language whose online voice isn't available" (in the speaking voice's
+  language) instead of silence. A voice that can read the letters reads the
+  text as before, with its accent if it's another language's. When the cloud
+  voice failed while online, the silent notification says "<alias> couldn't
+  speak". Other apps are unchanged.
 - **A cloud alias's language counts as supported** (#328). An app that asks
   whether a language is available, or sets it, is told yes for a language a
   cloud alias is primary for, such as a cloud alias set to Hindi, when its

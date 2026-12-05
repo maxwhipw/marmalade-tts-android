@@ -11,4 +11,5 @@
 <resources>
     <string name="alias_fell_back_notice_title">%2$s parla al posto di %1$s</string>
     <string name="alias_fell_back_notice_text">%1$s non ha una voce, quindi ha parlato %2$s. Tocca per scegliere una voce per %1$s.</string>
+    <string name="cloud_failed_notice_title">%1$s non ha potuto parlare</string>
 </resources>

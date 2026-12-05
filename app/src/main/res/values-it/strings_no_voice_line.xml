@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="screen_reader_no_voice_line">%1$s ha richiesto una lingua senza una voce configurata</string>
+    <string name="screen_reader_online_voice_unavailable_line">%1$s ha richiesto una lingua la cui voce online non è disponibile</string>
     <string name="screen_reader_talkback_spoken_name">TalkBack</string>
 </resources>

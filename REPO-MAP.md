@@ -3467,6 +3467,22 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   with no minimum) is Forgejo #319's. A routed alias, cloud or on-device,
   keeps its own language only (`keeps`): clearly other-language text goes to
   that language's primary.
+  **The script veto** (#335 A, Max 2026-12-05: "a script can rule a language
+  out even when it can't confirm one"; `SpeakerResolver.ruledOut`). Text with
+  letters, none Latin and none in a script its language is written in
+  (`ReadableText.lettersOfLanguage`, the one table, row 3's `isWrittenIn`
+  too; `scriptsOfLanguage`, which `scriptsOf` uses for #295's skipping, is it
+  plus Latin for ja/zh/hi, review F3), is clearly not a routed alias's language however short:
+  it is the language of the first of the request's, the phone's and the
+  user's languages that has a voice and isn't ruled out too
+  (`scriptLanguage`: Cyrillic and a Ukrainian voice), else, for a cloud
+  alias, `Speaker.Nobody` (line / notice); an on-device alias keeps it as
+  before, and since the tables agree its voice reads none of it. Latin
+  letters rule nothing out (a short name, Japanese text with "iPhone" in it;
+  a Japanese or Chinese alias keeps Latin-only text). Primaries need no veto:
+  row 3's `isWrittenIn` already wants most letters in the language's own
+  (`lettersOfLanguage` leaves Latin out for ja/zh/hi on purpose: ABC text goes
+  to the English primary), and rows 5 and 6 never pick a cloud voice.
   Text of an app routed to an on-device alias never reaches a cloud one
   (`mayReachCloud`, Max's ruling 2026-12-03 21:43): a migrated 1.3.x cloud
   primary is nobody's new choice. An app's requested language decides unclear
@@ -3542,8 +3558,32 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   TalkBack's package (6a, `dumpsys accessibility`) but can't explore by
   touch: on alone it gets no line (quiet with the notice); with TalkBack on,
   their requests share a package and get TalkBack's line. Partly readable text, letterless text and every other
-  caller are unchanged. Logs: `speaker: no-voice line for TalkBack (text=hi) →
-  en alias=… voice=… speed=…`, or `→ nobody can say it`.
+  caller are unchanged. Logs: `speaker: NO_VOICE line for TalkBack (text=hi) →
+  en alias=… voice=… speed=…`, or `speaker: no line for TalkBack (…)`.
+- **The online-voice line** (#335 B2, Max 2026-12-05; `NoVoiceLine.Line.ONLINE_VOICE_UNAVAILABLE`,
+  `screen_reader_online_voice_unavailable_line`, "%1$s requested a language
+  whose online voice isn't available", German and Dutch in `Line.voiceOnly`).
+  When the text's alias is a cloud voice that can't be reached and no voice
+  on the phone reads the text's letters (`hasFallback`: its stand-in, rows a
+  to e, reads them; a voice of its language, the picked fallback whatever its
+  language, review F2, or any voice, accent and all, review F1 decided by Max
+  2026-12-05: "if they have the German offline voice it should just read"),
+  a screen reader hears it instead of the stand-in skipping the text. Offline the resolver
+  marks the choice (`SpeakerChoice.unreachable` → `SynthParams.cloudUnreachable`,
+  `speak()` checks it before the #327 line); online, `speakInstead` asks after
+  the call failed with no audio, before looking for a stand-in, so with none
+  at all too (review F6). `SpeakerResolver.unavailableLine` picks who
+  says it exactly as the no-voice line (`lineSayer`, cloud speakers and their
+  stand-ins included, Max 2026-12-05 "privacy of the spoken line"), never the
+  cloud alias that failed. Either line's cloud sayer failing online goes to
+  its stand-in in its language, else to the first on-device voice that has
+  the line, in its own (`LineChoice.ifCloudFails` returns a whole
+  `LineChoice`; the service's line params carry their `text`, and
+  `speakInstead` speaks a stand-in's own `text`, review F4). After a failed
+  call (not offline) the line's notice is "<alias> couldn't speak"
+  (`FellBack.to` null, `cloud_failed_notice_title`), never "is speaking
+  for", the same whether the line was rendered or replayed (review F5).
+  Other apps are as before: row e's stand-in still reads for them.
 - A cloud alias's failure: `SynthParams.ifCloudFails` (asked only then) speaks
   the whole utterance, only while no audio was delivered. `service/StartAtFirstAudio`
   holds `callback.start()` back until the first audio, so the fallback can

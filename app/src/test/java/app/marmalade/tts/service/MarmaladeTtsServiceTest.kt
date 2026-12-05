@@ -3808,6 +3808,175 @@ class MarmaladeTtsServiceTest {
         assertEquals(1, cloud.calls)
     }
 
+    // -- #335 A: a script rules a language out (Max 2026-12-05) ---------------------
+
+    /**
+     * Max 2026-12-05: text entirely in letters English is never written in
+     * "is confidently NOT English, even when short". An app routed to an
+     * English cloud alias sends "Привет": the provider never gets it. Any
+     * other app is quiet with the notice; a screen reader hears #327's line.
+     */
+    @Test
+    fun scriptVeto_aRoutedCloudAliasNeverReadsShortRussian() {
+        val cloud = installCloudVoices("bf_alice")
+        installRoutes(alias("sky", cloudAlice.id), primary = alias("narrator", kathleen))
+        cloud.nextPcm = ShortArray(1024) { 1 }
+        fakeEngine.nextPcm = ShortArray(1024) { 1 }
+        assertSilentSuccess(speak(fromCaller("Привет")))
+        assertEquals(0, cloud.calls)
+        assertEquals(listOf(unreadTitle), shade())
+
+        assertSpokeWithoutError(speak(fromScreenReader("Привет", caller = CALLER)))
+        assertEquals(0, cloud.calls)
+        assertEquals(line, fakeEngine.calls.single().first)
+        // A short name is still the routed alias's.
+        speak(fromCaller("Max"))
+        assertEquals(1, cloud.calls)
+    }
+
+    // -- #335 B2: "…whose online voice isn't available" (Max 2026-12-05) -----------
+
+    /** The line as the engine gets it, with the English rules' period. */
+    private val onlineLine = "TalkBack requested a language whose online voice isn't available."
+
+    /** A cloud alias that is [language]'s primary, Alba ([pocketFallback]) English's; no voice of [language] on the phone. */
+    private fun installCloudPrimaryWithoutAVoiceOfItsLanguage(language: String): FakeCloudEngine {
+        val cloud = installCloudVoices("bf_alice")
+        installPrimary(engine = CloudApiVoiceCatalog.ENGINE, voiceId = cloudAlice.id, phonemizationLanguage = language, others = listOf(pocketFallback))
+        fakeSettings.setPrimaries(mapOf(language to "id-test", "en" to pocketFallback.id))
+        cloud.nextPcm = ShortArray(1024) { 1 }
+        fakeEngine.nextPcm = ShortArray(1024) { 1 }
+        return cloud
+    }
+
+    /**
+     * Review F1, decided by Max 2026-12-05 ("if they have the German offline
+     * voice it should just read"): a Spanish cloud primary offline, no
+     * Spanish voice here, but Alba reads the letters: she reads the text,
+     * accent and all, for a screen reader as for any app (no notice
+     * offline). Changed from the first #335 build, which said the line.
+     */
+    @Test
+    fun onlineVoiceUnavailable_offline_aVoiceThatReadsTheLettersReadsIt_noLine() {
+        val cloud = installCloudPrimaryWithoutAVoiceOfItsLanguage("es")
+        org.robolectric.Shadows.shadowOf(connectivity).setDefaultNetworkActive(false)
+        for (screenReader in listOf(true, false)) speak(fromScreenReader(spanishText, screenReader = screenReader))
+        assertEquals(2, fakeEngine.calls.size)
+        assertTrue(fakeEngine.calls.toString(), fakeEngine.calls.all { it.first.startsWith("La descarga") })
+        assertEquals(0, cloud.calls)
+        assertEquals(emptyList<String>(), shade())
+    }
+
+    /** Review F1 online: its call fails, Alba reads the Spanish with the usual silent notice. */
+    @Test
+    fun onlineVoiceUnavailable_itsCallFails_aVoiceThatReadsTheLettersReadsIt_withTheUsualNotice() {
+        val cloud = installCloudPrimaryWithoutAVoiceOfItsLanguage("es")
+        cloud.synthesizeException = app.marmalade.tts.engine.api.CloudHttpException(401)
+        assertSpokeWithoutError(speak(fromScreenReader(spanishText)))
+        assertTrue(fakeEngine.calls.single().first, fakeEngine.calls.single().first.startsWith("La descarga"))
+        assertEquals(listOf("offline is speaking for primary"), shade())
+    }
+
+    /** Japanese text Alba can't read: the same line; any other app is quiet with the notice, as before. */
+    @Test
+    fun onlineVoiceUnavailable_offline_lettersNobodyHereReads() {
+        val cloud = installCloudPrimaryWithoutAVoiceOfItsLanguage("ja")
+        org.robolectric.Shadows.shadowOf(connectivity).setDefaultNetworkActive(false)
+        val japanese = "今日はとても天気がいいです"
+        assertSilentSuccess(speak(fromScreenReader(japanese, screenReader = false)))
+        assertTrue(fakeEngine.calls.isEmpty())
+        assertEquals(listOf(unreadTitle), shade())
+        assertSpokeWithoutError(speak(fromScreenReader(japanese)))
+        assertEquals(onlineLine, fakeEngine.calls.single().first)
+        assertEquals(0, cloud.calls)
+    }
+
+    /** The silent notice of a cloud alias whose provider failed with nobody speaking for it (review F5). */
+    private val cloudFailedTitle = "primary couldn't speak"
+
+    /**
+     * Online, its call fails (a made-up key), and Alba can't read Japanese:
+     * the line, never sent to the provider. Review F5 (Max 2026-12-02: other
+     * cloud failures get a notice): the cloud-failure notice posts, never
+     * "offline is speaking for primary" (nobody spoke for it), and the same
+     * when the line replays from memory.
+     */
+    @Test
+    fun onlineVoiceUnavailable_itsCallFails_aScreenReaderHearsTheLine_andTheCloudFailureNotice() {
+        val ctx: Context = ApplicationProvider.getApplicationContext()
+        val cloud = installCloudPrimaryWithoutAVoiceOfItsLanguage("ja")
+        cloud.synthesizeException = app.marmalade.tts.engine.api.CloudHttpException(401)
+        val japanese = "今日はとても天気がいいです"
+        assertSpokeWithoutError(speak(fromScreenReader(japanese)))
+        assertEquals(onlineLine, fakeEngine.calls.single().first)
+        assertEquals(1, cloud.calls)
+        assertTrue(cloud.texts.toString(), cloud.texts.none { "TalkBack" in it })
+        assertEquals(listOf(cloudFailedTitle), shade())
+        // Again, its six hours over: the line from memory, the same notice.
+        ctx.getSystemService(android.app.NotificationManager::class.java).cancelAll()
+        java.io.File(ctx.filesDir, SpeechNotices.FELL_BACK_FILE).delete()
+        assertSpokeWithoutError(speak(fromScreenReader(japanese)))
+        assertEquals(1, fakeEngine.calls.size)
+        assertEquals(listOf(cloudFailedTitle), shade())
+    }
+
+    /**
+     * Review F6: only cloud aliases, and the Spanish one's call fails. With
+     * no stand-in at all, the line is still tried before any error: the
+     * phone language's cloud primary says it, and the screen reader gets no
+     * error.
+     */
+    @Test
+    fun onlineVoiceUnavailable_noStandInAtAll_anotherCloudVoiceSaysTheLine() {
+        uninstallEverything()
+        val cloud = installCloudVoices("bf_alice")
+        val spanish = alias("es-cloud", cloudAlice.id).copy(phonemizationLanguage = "es", createdAt = 1L)
+        installPrimary(engine = CloudApiVoiceCatalog.ENGINE, voiceId = cloudAlice.id, phonemizationLanguage = "en", others = listOf(spanish))
+        fakeSettings.setPrimaries(mapOf("en" to "id-test", "es" to spanish.id))
+        fakeSettings.keys.value = mapOf("venice" to "made-up-key")
+        cloud.nextPcm = ShortArray(1024) { 1 }
+        // The provider refuses everything but the line.
+        cloud.whenAsked = { if ("TalkBack" !in cloud.texts.last()) throw app.marmalade.tts.engine.api.CloudHttpException(401) }
+        assertSpokeWithoutError(speak(fromScreenReader(spanishText)))
+        assertEquals(2, cloud.calls)
+        assertTrue(cloud.texts.toString(), cloud.texts.last().startsWith("TalkBack requested a language whose online voice"))
+        assertEquals(listOf("es-cloud couldn't speak"), shade())
+    }
+
+    /**
+     * Review F4: the line's sayer is a cloud voice that fails too (a German
+     * phone, German and Japanese cloud primaries on one bad key, Alba the
+     * only voice here, who can't read Japanese). The line goes to Alba, in
+     * English, never silence.
+     */
+    @Test
+    fun onlineVoiceUnavailable_aCloudSayerThatFailsToo_leavesTheLineToAnOnDeviceVoice() {
+        systemLocale = Locale.GERMANY
+        val cloud = installCloudVoices("bf_alice")
+        val japaneseCloud = alias("ja-cloud", cloudAlice.id).copy(phonemizationLanguage = "ja", createdAt = 1L)
+        installPrimary(engine = CloudApiVoiceCatalog.ENGINE, voiceId = cloudAlice.id, phonemizationLanguage = "de", others = listOf(japaneseCloud, pocketFallback))
+        fakeSettings.setPrimaries(mapOf("de" to "id-test", "ja" to japaneseCloud.id, "en" to pocketFallback.id))
+        cloud.synthesizeException = app.marmalade.tts.engine.api.CloudHttpException(401)
+        fakeEngine.nextPcm = ShortArray(1024) { 1 }
+        assertSpokeWithoutError(speak(fromScreenReader("今日はとても天気がいいです")))
+        assertEquals(onlineLine, fakeEngine.calls.single().first)
+        assertTrue(cloud.texts.toString(), cloud.texts.last().startsWith("TalkBack hat eine Sprache angefordert"))
+    }
+
+    /** "with an offline fallback, the fallback just reads it as usual": Alba is English's, so an English cloud primary's text is hers. */
+    @Test
+    fun onlineVoiceUnavailable_aFallbackOfItsLanguageReadsIt_noLine() {
+        val cloud = installCloudPrimaryWithPocketFallback()
+        cloud.synthesizeException = app.marmalade.tts.engine.api.CloudHttpException(401)
+        fakeEngine.nextPcm = ShortArray(1024) { 1 }
+        speak(fromScreenReader("hello world"))
+        assertEquals("hello world", fakeEngine.calls.single().first.trimEnd('.').lowercase())
+        org.robolectric.Shadows.shadowOf(connectivity).setDefaultNetworkActive(false)
+        speak(fromScreenReader("hello world"))
+        assertEquals(2, fakeEngine.calls.size)
+        assertEquals("hello world", fakeEngine.calls[1].first.trimEnd('.').lowercase())
+    }
+
     /** #302C's stand-in that could read nothing spoke for nobody: no "is speaking for", and its six hours aren't used up. */
     @Test
     fun unreadText_aStandInThatReadsNothingIsntSpeakingForAnyone() {
