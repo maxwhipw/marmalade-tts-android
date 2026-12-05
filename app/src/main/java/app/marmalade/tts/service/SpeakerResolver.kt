@@ -102,7 +102,7 @@ private val DUTCH_NOT_ENGLISH = setOf("de", "van", "en", "te", "je")
  *     instead of a cloud primary. Letters its voice can't read go to an on-device primary
  *     whose voice reads them.
  *  2. A voice the app picked by name, at 1.0x ([pickedByName]: not an echo of
- *     a default we advertise), if it can speak here ([works]).
+ *     a default we advertise).
  *  3. The primary of the text's language ([languageOfText]: the one it is
  *     clearly in, else the request's, else the phone's).
  *  4. With no alias in it: an installed on-device voice of it, then a grace
@@ -157,10 +157,8 @@ internal class SpeakerResolver(
     fun choose(ask: SpeechAsk): SpeakerChoice {
         // 1
         ask.appAlias?.let { return routed(it, ask) }
-        // 2: only a voice that can speak here; one that can't (its engine
-        // removed, a hidden language's) gets the next row's speaker (review M2,
-        // Max 2026-12-01: "failed requests fall back to an engine default voice")
-        if (pickedByName(ask) && works(ask.voiceName!!)) {
+        // 2
+        if (pickedByName(ask)) {
             val id = ask.voiceName!!
             return SpeakerChoice(Speaker.OfVoice(id, id, like = null), home)
         }

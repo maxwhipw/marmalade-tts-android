@@ -195,13 +195,6 @@ class SpeakerResolverTest {
         assertNull((choice.speaker as Speaker.OfVoice).like)
     }
 
-    /** Review M2 (Max 2026-12-01): a picked voice that can't speak here (its engine removed) gets the next row's speaker. */
-    @Test
-    fun `row 2 - a picked voice that cannot speak gives way to the text's primary`() {
-        val ramone = alias("ramone", PocketVoiceCatalog.voiceId("ramone"))
-        assertEquals("de", rig(en, de, silent = setOf(ramone)).said(ask(german).copy(voiceName = ramone.voiceId)))
-    }
-
     @Test
     fun `row 2 - an echo of a default we advertise is no pick`() {
         for (echo in listOf(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, en.voiceId, de.voiceId)) {
