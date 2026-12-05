@@ -101,7 +101,7 @@ class MediaCodecAudioDecoder(private val cacheDir: File) : CompressedAudioDecode
             try {
                 codec.configure(format, null, null, 0)
                 codec.start()
-                val pcm = drain(codec, extractor)
+                val pcm = drain(codec, extractor, maxSamples = rate.toLong() * channels * MAX_DECODED_SECONDS)
                 // Providers occasionally return stereo despite mono TTS;
                 // downmix rather than fail, since the engine contract is mono.
                 return DecodedAudio(if (channels > 1) downmix(pcm, channels) else pcm, rate)
@@ -120,9 +120,10 @@ class MediaCodecAudioDecoder(private val cacheDir: File) : CompressedAudioDecode
      * [DRAIN_DEADLINE_MS], and a cancelled caller (an interrupt) stops it
      * between buffers (#309 L17): the loop used to spin on forever.
      */
-    private fun drain(codec: MediaCodec, extractor: MediaExtractor): ShortArray {
+    private fun drain(codec: MediaCodec, extractor: MediaExtractor, maxSamples: Long): ShortArray {
         val info = MediaCodec.BufferInfo()
         val out = ArrayList<ShortArray>()
+        var samples = 0L
         var inputDone = false
         var outputDone = false
         val deadline = System.nanoTime() + DRAIN_DEADLINE_MS * 1_000_000
@@ -160,7 +161,11 @@ class MediaCodecAudioDecoder(private val cacheDir: File) : CompressedAudioDecode
                         if (buf != null) {
                             buf.position(info.offset)
                             buf.limit(info.offset + info.size)
-                            out += buf.order(ByteOrder.LITTLE_ENDIAN).toShorts()
+                            val shorts = buf.order(ByteOrder.LITTLE_ENDIAN).toShorts()
+                            samples += shorts.size
+                            // A small reply can decode to hours of audio (Fa L13).
+                            if (samples > maxSamples) throw IOException("Decoded reply longer than $MAX_DECODED_SECONDS s")
+                            out += shorts
                         }
                     }
                     codec.releaseOutputBuffer(outIndex, false)
@@ -204,5 +209,8 @@ class MediaCodecAudioDecoder(private val cacheDir: File) : CompressedAudioDecode
 
         /** Utterance-sized payloads decode in well under a second. */
         const val DRAIN_DEADLINE_MS = 30_000L
+
+        /** A request is a minute or two of speech; ten minutes leaves room for slow voices. */
+        const val MAX_DECODED_SECONDS = 600L
     }
 }

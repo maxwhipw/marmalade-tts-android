@@ -127,6 +127,36 @@ class EngineInstallerTest {
         assertFalse(File(filesDir, "engines/ferret.archive.tmp").exists())
     }
 
+    /** Fa L13: a server that keeps sending past the catalog's size can't fill the disk. */
+    @Test
+    fun aBodyPastTheCatalogSizeStopsAndFailsTheShaCheck() = runTest {
+        val archive = buildArchive(BUNDLE_LAYOUT, archiveRootName = ARCHIVE_ROOT)
+        val descriptor = engineDescriptor(
+            name = "ferret",
+            url = "https://test/ferret.tar.bz2",
+            archiveBytes = archive,
+        )
+        var served = 0L
+        fetcher.streams[descriptor.archive.url] = {
+            object : InputStream() {
+                override fun read(): Int = 0.also { served++ }
+                override fun read(b: ByteArray, off: Int, len: Int): Int {
+                    java.util.Arrays.fill(b, off, off + len, 0)
+                    served += len
+                    return len
+                }
+            }
+        }
+
+        val result = installer.install(descriptor) {}
+
+        assertTrue("expected failure", result.isFailure)
+        assertTrue(result.exceptionOrNull()?.message.orEmpty().contains("SHA-256 mismatch"))
+        assertTrue("read $served of ${archive.size}", served <= archive.size + 1024L * 1024L)
+        assertFalse(File(filesDir, "engines/ferret.archive.tmp").exists())
+        assertFalse(File(filesDir, "engines/ferret").exists())
+    }
+
     // -- network failure mid-stream ---------------------------------------
 
     @Test

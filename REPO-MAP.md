@@ -212,6 +212,7 @@ app/src/main/
     di/               Hilt DI graph (single AppModule)
     engine/           TtsEngine + EngineRegistry; pocket/, vits/, api/ (cloud)
     install/          EngineCatalog + EngineInstaller (HTTP + tar.gz/tar.bz2)
+    net/              HttpLimits: the app's own requests' fixed User-Agent and body caps
     preprocessing/    Text rules + emoji prosody + ProsodyApplier
     service/          TTS service, foreground synth, helpers
     ui/               Compose screens, ViewModels, navigation, theme
@@ -4122,6 +4123,15 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   Marmalade code.
 
 ## Known quirks / recent gotchas
+
+- **The app's own HTTP requests** (cloud speech, the provider and voice
+  lists, engine downloads) send `HttpLimits.USER_AGENT`, never Android's
+  default, which names the phone model and build (Fa M7). A request that
+  carries an API key doesn't follow redirects (Fa L12); bodies read whole
+  are capped (`HttpLimits.readCapped`; 16 MB for compressed speech, which
+  also may decode to at most 10 minutes, 8 MB for JSON), and a download
+  stops past the catalog's exact `sizeBytes` (Fa L13). The reader's
+  article fetch keeps its own browser headers and redirect handling.
 
 - **A list row at width 0 crashes Material 3 1.3.1's `ListItem`** (#298).
   It takes its padding and leading/trailing widths off the width it gets

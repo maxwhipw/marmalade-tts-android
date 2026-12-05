@@ -7,6 +7,7 @@ import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.SmallPocket
 import app.marmalade.tts.engine.pocket.PocketVoiceFiles
 import app.marmalade.tts.engine.pocket.PocketVoiceLatents
+import app.marmalade.tts.net.HttpLimits
 import java.io.BufferedInputStream
 import java.io.File
 import java.io.IOException
@@ -257,6 +258,7 @@ object UrlHttpFetcher : HttpFetcher {
             instanceFollowRedirects = true
             requestMethod = "GET"
             setRequestProperty("Accept-Encoding", "identity")
+            setRequestProperty("User-Agent", HttpLimits.USER_AGENT)
             if (fromBytes > 0L) {
                 // Open-ended range — GitHub releases (S3-backed) responds
                 // with 206 + Content-Range; servers that don't support
@@ -1781,6 +1783,12 @@ open class EngineInstaller @Inject constructor(
                         output.write(buf, 0, read)
                         digest.update(buf, 0, read)
                         bytesSoFar += read
+                        // Past the catalog's exact size it can't be the archive (Fa L13):
+                        // stop, and the SHA-256 check rejects and deletes it.
+                        if (totalBytes > 0L && bytesSoFar > totalBytes) {
+                            Log.w(TAG, "More than the expected $totalBytes bytes from $url; stopping")
+                            break
+                        }
                         bytesSinceEmit += read
                         if (bytesSinceEmit >= emitThreshold) {
                             onProgress(bytesSoFar)

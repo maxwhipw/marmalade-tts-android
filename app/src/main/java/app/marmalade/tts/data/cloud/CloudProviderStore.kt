@@ -6,6 +6,7 @@ import android.util.Log
 import app.marmalade.tts.data.CloudApiVoiceCatalog
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.db.VoiceMetaDao
+import app.marmalade.tts.net.HttpLimits
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.IOException
@@ -369,13 +370,21 @@ class UrlCloudJsonHttp @Inject constructor() : CloudJsonHttp {
             connectTimeout = 10_000
             readTimeout = 30_000
             if (apiKey != null) setRequestProperty("Authorization", "Bearer $apiKey")
+            // As for speech (Fa L12): a keyed request doesn't follow a redirect with the key.
+            instanceFollowRedirects = apiKey == null
+            setRequestProperty("User-Agent", HttpLimits.USER_AGENT)
         }
         try {
             val code = conn.responseCode
             if (code !in 200..299) throw IOException("GET $url: HTTP $code")
-            return conn.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
+            return conn.inputStream.use { HttpLimits.readCapped(it, MAX_JSON_BYTES).toString(Charsets.UTF_8) }
         } finally {
             conn.disconnect()
         }
+    }
+
+    private companion object {
+        /** The provider list and a provider's voice list are KB; a big `/models` a few MB. */
+        const val MAX_JSON_BYTES = 8 * 1024 * 1024
     }
 }
