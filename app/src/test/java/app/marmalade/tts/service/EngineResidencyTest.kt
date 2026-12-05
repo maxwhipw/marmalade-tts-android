@@ -330,44 +330,40 @@ class EngineResidencyTest {
         scope = CoroutineScope(kotlinx.coroutines.Job().apply { cancel() }),
     )
 
-    /** Fa M10: an automatic update's release waits for the engine's speech to end. */
+    /** R3 review M1: an automatic update swaps only while nothing uses the engine, and never waits. */
     @Test
-    fun `releaseWhenIdle waits for a running synthesis, and one starting during the release waits for it`() {
+    fun `swapIfIdle skips an engine in use, and a synthesis starting during the swap waits for it`() {
         val r = quietResidency()
         r.markSynth(pocket)
-        val released = CountDownLatch(1)
-        val releaseMayFinish = CountDownLatch(1)
+        assertTrue(r.inUse(pocket))
+        var ran = false
+        assertFalse("swapped while Pocket was in use", r.swapIfIdle(pocket) { ran = true })
+        assertFalse(ran)
+        r.endSynth(pocket)
+        assertFalse(r.inUse(pocket))
+
+        val swapping = CountDownLatch(1)
+        val swapMayFinish = CountDownLatch(1)
+        var swapped = false
         val updater = thread {
-            r.releaseWhenIdle(pocket, maxWaitMs = 10_000) {
-                released.countDown()
-                releaseMayFinish.await()
+            swapped = r.swapIfIdle(pocket) {
+                swapping.countDown()
+                swapMayFinish.await()
             }
         }
-        assertFalse("released while Pocket was speaking", released.await(300, TimeUnit.MILLISECONDS))
-        r.endSynth(pocket)
-        assertTrue("never released once quiet", released.await(5, TimeUnit.SECONDS))
-
+        assertTrue("never swapped once idle", swapping.await(5, TimeUnit.SECONDS))
+        assertTrue("in use while swapping", r.inUse(pocket))
         val synthStarted = CountDownLatch(1)
         val synth = thread {
             r.beginSynth(pocket)
             synthStarted.countDown()
         }
-        assertFalse("a synthesis started mid-release", synthStarted.await(300, TimeUnit.MILLISECONDS))
-        releaseMayFinish.countDown()
+        assertFalse("a synthesis started mid-swap", synthStarted.await(300, TimeUnit.MILLISECONDS))
+        swapMayFinish.countDown()
         assertTrue("beginSynth never returned", synthStarted.await(5, TimeUnit.SECONDS))
         updater.join(5_000)
         synth.join(5_000)
-    }
-
-    @Test
-    fun `releaseWhenIdle releases anyway after its wait`() {
-        val r = quietResidency()
-        r.markSynth(pocket)
-        val started = System.nanoTime()
-        var released = false
-        r.releaseWhenIdle(pocket, maxWaitMs = 200) { released = true }
-        assertTrue(released)
-        assertTrue((System.nanoTime() - started) / 1_000_000 >= 190)
+        assertTrue(swapped)
     }
 
     /**

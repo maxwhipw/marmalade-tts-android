@@ -392,9 +392,13 @@ class EngineInstallerTest {
         )
     }
 
-    /** Fa M10: an automatic update's swap releases the engine through its stop's releaseWhenIdle. */
+    /**
+     * R3 review M1: an automatic update whose engine is in use at the swap is
+     * deferred: the old install untouched, the verified archive kept, and the
+     * next try swaps from it without the network.
+     */
     @Test
-    fun anAutomaticUpdatesReleaseWaitsThroughItsStop() = runTest {
+    fun anAutomaticUpdateDefersItsSwapWhileTheEngineIsInUse() = runTest {
         val v1Descriptor = stageBundle(BUNDLE_LAYOUT.toMutableMap().apply { this["tokenizer.model"] = "v1".toByteArray() })
         assertTrue(installer.install(v1Descriptor) {}.isSuccess)
         val v2Archive = buildArchive(
@@ -406,17 +410,26 @@ class EngineInstallerTest {
             archive = v1Descriptor.archive.copy(sha256 = sha256Hex(v2Archive), sizeBytes = v2Archive.size.toLong()),
             downloadSizeBytes = v2Archive.size.toLong(),
         )
-        val waitedFor = mutableListOf<String>()
-        val stop = InstallStop(releaseWhenIdle = { engine, release ->
-            waitedFor += engine
-            assertFalse("released before the gate let it", fakeEngine.released)
-            release()
-        })
+        val asked = mutableListOf<String>()
+        val busy = InstallStop(swapIfIdle = { engine, _ -> asked += engine; false })
 
-        assertTrue(installer.installViaDescriptor(v2Descriptor, onProgress = {}, stop = stop).isSuccess)
+        val deferred = installer.installViaDescriptor(v2Descriptor, onProgress = {}, stop = busy)
 
-        assertEquals(listOf(ENGINE_NAME), waitedFor)
+        assertTrue("got $deferred", deferred.exceptionOrNull() is InstallDeferredException)
+        assertEquals(listOf(ENGINE_NAME), asked)
+        assertFalse("the engine in use wasn't released", fakeEngine.released)
+        assertEquals("v1", File(filesDir, "engines/$ENGINE_NAME/tokenizer.model").readText())
+        assertEquals(v2Archive.size.toLong(), File(filesDir, "engines/$ENGINE_NAME.archive.tmp").length())
+        assertFalse(File(filesDir, "engines/$ENGINE_NAME.tmp").exists())
+        assertTrue(installer.state(ENGINE_NAME).value !is InstallState.Failed)
+
+        val fetches = fetcher.requested.size
+        val idle = InstallStop()
+        assertTrue(installer.installViaDescriptor(v2Descriptor, onProgress = {}, stop = idle).isSuccess)
+        assertEquals("v2", File(filesDir, "engines/$ENGINE_NAME/tokenizer.model").readText())
+        assertEquals("swapped from the kept archive", fetches, fetcher.requested.size)
         assertTrue(fakeEngine.released)
+        assertFalse(File(filesDir, "engines/$ENGINE_NAME.archive.tmp").exists())
     }
 
     /**

@@ -45,12 +45,15 @@ import kotlinx.coroutines.withContext
  * the process rather than a fault: it shows no error card and resumes from
  * its partial download. A download whose connection dropped isn't a try
  * either (a Wi-Fi drop reaches the socket before the network change cancels
- * the update), and a cut-off one goes again every [RETRY_CUT_OFF_MS] while
- * the network stays allowed (Fa L25).
+ * the update), and a cut-off one goes again every [RETRY_MS] while the
+ * network stays allowed, up to [MAX_CUT_OFFS] times per process (Fa L25).
  *
- * The swap releases the old engine only once nothing is speaking with it, or
- * after [EngineResidency.IDLE_RELEASE_MAX_WAIT_MS] (Fa M10): an update the
- * user never started mustn't cut TalkBack or the reader off mid-sentence.
+ * An update never cuts speech off (Fa M10, R3 review M1): a target whose
+ * engine is in use (TalkBack mid-utterance, a reader session, Speak) isn't
+ * started, and the final swap runs only while the engine is idle
+ * ([EngineResidency.swapIfIdle]). If it isn't, the update is deferred: the
+ * old engine stays, the verified archive is kept, and it goes again every
+ * [RETRY_MS], without the network, until the engine is free.
  *
  * Each target is checked again right before its turn ([stillOutdated]): one
  * the user removed, updated or started downloading meanwhile is skipped, so
@@ -68,8 +71,10 @@ class AutoUpdates internal constructor(
     private val unmetered: Flow<Boolean>,
     private val installScope: CoroutineScope,
     private val visibility: AppVisibility = AppVisibility.ALWAYS_VISIBLE,
-    /** Runs the swap's release once the engine is quiet (Fa M10); [EngineResidency.releaseWhenIdle] in the app. */
-    private val releaseWhenIdle: (engine: String, release: () -> Unit) -> Unit = { _, release -> release() },
+    /** Is an engine in use ([EngineResidency.inUse] in the app)? */
+    private val inUse: (engine: String) -> Boolean = { false },
+    /** Runs the final swap only while the engine is idle ([EngineResidency.swapIfIdle] in the app). */
+    private val swapIfIdle: (engine: String, swap: () -> Unit) -> Boolean = { _, swap -> swap(); true },
 ) {
     @Inject
     constructor(
@@ -84,7 +89,8 @@ class AutoUpdates internal constructor(
         network.unmetered,
         CoroutineScope(SupervisorJob() + Dispatchers.IO),
         visibility,
-        releaseWhenIdle = { engine, release -> residency.releaseWhenIdle(engine, release = release) },
+        inUse = residency::inUse,
+        swapIfIdle = residency::swapIfIdle,
     )
 
     /** What an update replaces: an engine's bundle, or a voice pack. */
@@ -93,13 +99,16 @@ class AutoUpdates internal constructor(
     /** Targets tried this process, by their catalog sha: one try per version. */
     private val tried = mutableSetOf<Target>()
 
+    /** Cut-off tries per target this process ([MAX_CUT_OFFS]). */
+    private val cutOffs = mutableMapOf<Target, Int>()
+
     @OptIn(ExperimentalCoroutinesApi::class)
     suspend fun run() {
         combine(enabled, unmetered) { on, free -> on && free }
             .distinctUntilChanged()
             .collectLatest { allowed ->
                 // A download cut off with the network still allowed goes again later (Fa L25).
-                if (allowed) while (updateAll()) delay(RETRY_CUT_OFF_MS)
+                if (allowed) while (updateAll()) delay(RETRY_MS)
             }
     }
 
@@ -115,7 +124,7 @@ class AutoUpdates internal constructor(
         return engines + packs
     }
 
-    /** True when a download was cut off ([cutOff]) and should be tried again. */
+    /** True when an update was cut off or deferred and should be tried again. */
     private suspend fun updateAll(): Boolean {
         val targets = try {
             outdated()
@@ -128,6 +137,11 @@ class AutoUpdates internal constructor(
         var again = false
         for (target in targets) {
             if (target in tried || !stillOutdated(target)) continue
+            if (inUse(engineOf(target))) {
+                // Not now: it would only be deferred at the swap. Try again later.
+                again = true
+                continue
+            }
             try {
                 if (update(target)) again = true
             } catch (e: CancellationException) {
@@ -151,7 +165,11 @@ class AutoUpdates internal constructor(
         return state is InstallState.Outdated && state.expectedSha256 == target.expectedSha256
     }
 
-    /** True when its download was cut off ([cutOff]): not a try, and worth another later. */
+    /** The engine whose files [target] replaces. */
+    private fun engineOf(target: Target): String =
+        if (target.isPack) VoicePackCatalog.byId(target.name)?.engine ?: target.name else target.name
+
+    /** True when it was cut off ([cutOff]) or deferred: not a try, and worth another later. */
     private suspend fun update(target: Target): Boolean {
         Log.i(TAG, "updating ${target.name} on an unmetered network")
         // In a scope of its own: a cancelled await returns at once, while the
@@ -160,7 +178,7 @@ class AutoUpdates internal constructor(
         // comes before the install takes its cancel ticket still counts: the
         // ticket reads the stop itself.
         val mark = visibility.mark()
-        val stop = InstallStop(backgrounded = { visibility.backgroundedSince(mark) }, releaseWhenIdle = releaseWhenIdle)
+        val stop = InstallStop(backgrounded = { visibility.backgroundedSince(mark) }, swapIfIdle = swapIfIdle)
         val install = installScope.async(start = CoroutineStart.UNDISPATCHED) {
             installer.update(target.name, target.isPack, stop)
         }
@@ -178,14 +196,21 @@ class AutoUpdates internal constructor(
             Log.i(TAG, "update of ${target.name} stopped: not allowed any more")
             throw e
         }
-        // A cancel (above, or the user's) isn't a try, nor is a download that
-        // was cut off: the next unmetered spell takes it again, and a cut-off
-        // one is also retried while the network stays allowed.
+        // A cancel (above, or the user's) isn't a try, nor is a deferral or a
+        // download that was cut off: the next unmetered spell takes it again,
+        // and a deferred or cut-off one is also retried while the network stays
+        // allowed, a cut-off one only [MAX_CUT_OFFS] times.
         val error = result.exceptionOrNull()
-        val cutOff = cutOff(error)
-        if (error !is InstallCancelledException && !cutOff) tried += target
         Log.i(TAG, "update of ${target.name}: ${if (result.isSuccess) "done" else error?.message}")
-        return cutOff
+        if (error is InstallDeferredException) return true
+        if (cutOff(error)) {
+            val n = (cutOffs[target] ?: 0) + 1
+            cutOffs[target] = n
+            if (n < MAX_CUT_OFFS) return true
+            Log.i(TAG, "update of ${target.name} cut off $n times: not retried again this process")
+        }
+        if (error !is InstallCancelledException || cutOff(error)) tried += target
+        return false
     }
 
     /**
@@ -200,7 +225,10 @@ class AutoUpdates internal constructor(
     internal companion object {
         const val TAG = "AutoUpdates"
 
-        /** How soon a cut-off download goes again while the network stays allowed. */
-        const val RETRY_CUT_OFF_MS = 15 * 60_000L
+        /** How soon a cut-off or deferred update goes again while the network stays allowed. */
+        const val RETRY_MS = 15 * 60_000L
+
+        /** Cut-off tries per target and process; a download host that never answers stops after these. */
+        const val MAX_CUT_OFFS = 4
     }
 }
