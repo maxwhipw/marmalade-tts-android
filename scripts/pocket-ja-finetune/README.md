@@ -1,6 +1,6 @@
 # Japanese Pocket download from data-curator's fine-tune (#258, #275)
 
-Builds the Japanese Pocket engine download 1.4.0 ships (#275: `pocket-tts-ja-v2026_11c.tar.gz`, root `pocket-tts-ja`,
+Builds the Japanese Pocket engine download 2.0.0 ships (#275: `pocket-tts-ja-v2026_11c.tar.gz`, root `pocket-tts-ja`,
 engines v35) from data-curator #154's fine-tune checkpoint (default: step 1,250, Max's pick on 2026-11-23), exactly the
 way the previous `pocket-tts-ja-v2026_11b` was built, and checks it. #258 built the same weights lab-only as
 `pocket-tts-ja-ft1250.tar.gz` (root `pocket-tts-ja-ft1250`, a "lab build" NOTICE); #275's archive differs from it only

@@ -81,7 +81,7 @@ class AppRootViewModelTest {
 
     @Test
     fun noNotes_upgraderSeesNothingAndNothingIsRecorded() = runTest {
-        // #273: 1.4.0 has no notes. A 1.1.x user (onboarded, no key) and a
+        // #273: 2.0.0 has no notes. A 1.1.x user (onboarded, no key) and a
         // 1.2+ user who dismissed 1.2's notes both get no pop-up, and the
         // stored value stays as it was.
         val fromOld = FakeSettings(initialId = "x", initialOnboarded = true)
@@ -110,10 +110,10 @@ class AppRootViewModelTest {
         val vm = AppRootViewModel(FakeSettings(initialId = "x", initialOnboarded = true))
 
         assertEquals(WhatsNew.CURRENT_NOTES, vm.whatsNewNotes)
-        assertFalse("1.4.0 has no notes", vm.showWhatsNew.value)
+        assertFalse("2.0.0 has no notes", vm.showWhatsNew.value)
     }
 
-    // -- the 1.4.0 upgrade flow (#268) -----------------------------------------
+    // -- the 2.0.0 upgrade flow (#268) -----------------------------------------
 
     @Test
     fun theUpgradeFlowOpensWhileTheIntroIsDue_andUpdateCompletedNextClearsTheVoicesChangedCard() = runTest {

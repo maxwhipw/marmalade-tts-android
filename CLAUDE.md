@@ -58,7 +58,7 @@ this one is the rule. Voice curation rulings (consent, clearance, which voices s
   `app/build.gradle.kts` dependency, version and signing blocks (the
   `ndkVersion` pin included: AGP strips ONNX Runtime's `.so` with it),
   `gradle/`, and the release workflow. F-Droid verifies our signed APK
-  against its own rebuild. For 1.4.0 the espeak submodule, the CMake build
+  against its own rebuild. For 2.0.0 the espeak submodule, the CMake build
   and `generateEspeakData` are back exactly as v1.3.4 had them (#266;
   `git diff v1.3.4` shows only one reworded comment in the
   `generateEspeakData` block): don't change them. A fresh
@@ -177,23 +177,23 @@ the form `vX.Y.Z: ...` mark a version bump.
   record.** A voice not on its list leaves the build through its `withheld`
   switch (`scripts/voice-library/config.json`), not by deletion, so a change
   on its side is a data flip here.
-- **In 1.4.0 each voice is offered only by its own language's pack** (the
+- **In 2.0.0 each voice is offered only by its own language's pack** (the
   language its clip is recorded in), so what we produce is really the
   consented person's voice. Cross-language use is a later feature, per voice
   and engine, with evidence.
 
 ## Licensing
 
-The Marmalade **source repo is MIT**. The **1.4.0 APK is GPL-3.0-or-later**,
+The Marmalade **source repo is MIT**. The **2.0.0 APK is GPL-3.0-or-later**,
 as 1.3.x was (#266): it compiles in espeak-ng (GPL-3.0-or-later, pinned
 submodule, commit 96f0dbfb) and Open JTalk for the screen-reader grace
 period, which keeps Kitten and Kokoro working for screen-reader users who
 already have them (`data/ScreenReaderGrace.kt`). Its store and F-Droid text
-says GPL. **1.4.1 removes the grace period and goes back to MIT or
-Apache-2.0 (Max's choice at 1.4.1; he leans Apache-2.0 for its patent
+says GPL. **2.0.1 removes the grace period and goes back to MIT or
+Apache-2.0 (Max's choice at 2.0.1; he leans Apache-2.0 for its patent
 grant)**: then delete the engines, the native
 build and the submodule again and flip `APK_CARRIES_GPL` in
-`scripts/release-smoke`, which in 1.4.0 fails an APK that LACKS
+`scripts/release-smoke`, which in 2.0.0 fails an APK that LACKS
 espeak/Open JTalk (and afterwards one that has them). Play forbids
 runtime-downloading `.so` files, so any GPL library has to live in the APK.
 Ask Max before anything GPL/LGPL beyond 1.3.4's set could reach the APK or

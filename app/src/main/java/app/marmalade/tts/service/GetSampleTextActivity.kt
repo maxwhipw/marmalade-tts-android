@@ -15,7 +15,7 @@ import java.util.Locale
  *
  * The sentence is in the language Settings asks for (its `language` extra,
  * alpha-2 or alpha-3; the phone's language when absent), read from that
- * language's resources, never the app's UI language: since 1.4.0 each voice
+ * language's resources, never the app's UI language: since 2.0.0 each voice
  * speaks only its own language, so German Pocket must not get the English
  * line (#312 M9). A language with no translated sample ([SAMPLE_LOCALES])
  * answers `LANG_NOT_SUPPORTED`, and Settings uses its own sentence.

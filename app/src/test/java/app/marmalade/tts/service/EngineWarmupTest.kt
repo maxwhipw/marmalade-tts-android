@@ -35,7 +35,7 @@ class EngineWarmupTest {
     )
 
     /**
-     * #306 L1: on 1.4.0's first start the grace engines were warmed with the
+     * #306 L1: on 2.0.0's first start the grace engines were warmed with the
      * rest, before start-up deleted the files of the ones nobody kept, and a
      * loaded model stayed until the process died.
      */

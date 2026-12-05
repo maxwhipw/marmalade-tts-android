@@ -85,7 +85,7 @@ class PruneTest(unittest.TestCase):
                          ["pocket-tts-en-v2026_04:rita", "pocket-tts-de:mary", "pocket-tts-ja:dimitar"])
 
     def test_drops_a_voice_its_language_holds_back(self):
-        # #261: German offers only Thorsten in 1.4.0.
+        # #261: German offers only Thorsten in 2.0.0.
         langs = {"thorsten": "de", "kerstin": "de", "rita": "es"}
         ids = ["pocket-tts-de:thorsten", "pocket-tts-de:kerstin", "pocket-tts-es:rita"]
         self.assertEqual(off_language(ids, langs, {"de": {"thorsten"}}), ["pocket-tts-de:kerstin"])

@@ -14,7 +14,7 @@ import app.marmalade.tts.data.KittenDirectVoiceCatalog
  * The rules, per [Max's 2026-08-07 design][LangDetector] plus his
  * 2026-08-08 call on Kitten: every engine renders its own language and a
  * leftover sentinel clears to null, except the screen-reader grace period's
- * Kitten (#266; 1.4.1 removes it): trained on en-us IPA, it phonemizes
+ * Kitten (#266; 2.0.1 removes it): trained on en-us IPA, it phonemizes
  * through espeak, so an alias that opts into auto-detect reads the detected
  * language's espeak rules on the Kitten voice, accented, as in 1.3.4 (#306
  * L10). System TTS resolves the language itself ([app.marmalade.tts.service.SpeakerResolver]).

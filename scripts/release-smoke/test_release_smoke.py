@@ -14,7 +14,7 @@ _spec.loader.exec_module(smoke)
 
 
 class GplLeftoversTest(unittest.TestCase):
-    """#235: an MIT APK carries no espeak-ng or Open JTalk; #266: 1.4.0's must carry them."""
+    """#235: an MIT APK carries no espeak-ng or Open JTalk; #266: 2.0.0's must carry them."""
 
     GRACE_APK = (
         "lib/arm64-v8a/libespeak-ng.so", "lib/arm64-v8a/libespeak-jni.so", "lib/arm64-v8a/libopenjtalk-jni.so",
@@ -42,7 +42,7 @@ class GplLeftoversTest(unittest.TestCase):
         self.assertEqual(len(found), 4)
 
     def test_1_4_0_expects_them(self):
-        self.assertTrue(smoke.APK_CARRIES_GPL)  # flips back to False with 1.4.1
+        self.assertTrue(smoke.APK_CARRIES_GPL)  # flips back to False with 2.0.1
         self.assertIsNone(smoke.gpl_problem(self.apk(*self.GRACE_APK), carries_gpl=True))
         problem = smoke.gpl_problem(self.apk(*[n for n in self.GRACE_APK if "openjtalk" not in n]), carries_gpl=True)
         self.assertIn("libopenjtalk-jni", problem)

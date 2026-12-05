@@ -45,7 +45,7 @@ internal suspend fun migrateRetiredEngines(
  * Where a retired voice goes: [target], the voice chosen for it, or, when
  * this install can't speak that, the first of [fallbacks] it can (#171).
  * When nothing in the chain can speak, the target stands until its download
- * (the 1.4.0 upgrade flow's setup, #268; after a later update the
+ * (the 2.0.0 upgrade flow's setup, #268; after a later update the
  * voices-changed card, #170, names it, and the Engines tab has it, #270).
  * There is no last resort
  * any more: Kitten was the one engine every install was expected to have,
@@ -306,7 +306,7 @@ private fun engineOf(voiceId: String): String = voiceId.substringBefore(':')
  * voice encoder). Nothing can speak with them: every voice of theirs is
  * retired ([allRetirements], [migrateRetiredEngines]), and with their
  * descriptors gone no screen lists them, so the user couldn't remove them.
- * The exception in 1.4.0 is a screen-reader user's kept Kitten or Kokoro
+ * The exception in 2.0.0 is a screen-reader user's kept Kitten or Kokoro
  * voices, whose engine stays until the grace period ends ([deletable], #266).
  */
 object RetiredEngineFiles {
@@ -338,7 +338,7 @@ object RetiredEngineFiles {
 
     /**
      * The espeak-ng data tree 1.3.x unpacked from the APK for Kitten and the
-     * espeak-mode VITS packs (`filesDir/espeak-ng-data`, ~19 MB). In 1.4.0
+     * espeak-mode VITS packs (`filesDir/espeak-ng-data`, ~19 MB). In 2.0.0
      * only a screen-reader grace user's Kitten or Kokoro reads it (#266),
      * so it goes once nobody is kept.
      */
@@ -396,7 +396,7 @@ data class RetiredVoiceMove(
  * user never heard [to], so the alias's empty note says "was" [from]
  * ([voiceTheAliasHad]), not "was" [to]. Kept apart from
  * [SettingsRepository.retiredVoiceMoves], which the voices-changed card and
- * the 1.4.0 upgrade flow clear, so it outlives them. Recorded by
+ * the 2.0.0 upgrade flow clear, so it outlives them. Recorded by
  * [migrateRetiredVoices], dropped by [pruneRetiredVoiceOrigins].
  */
 data class RetiredVoiceOrigin(val aliasId: String, val from: String, val to: String) {

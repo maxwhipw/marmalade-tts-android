@@ -11,7 +11,7 @@ import androidx.annotation.StringRes
  * [app.marmalade.tts.data.SettingsRepository.whatsNewSeenVersion].
  *
  * A release may have no notes: [CURRENT_NOTES] is `null`, nothing pops up,
- * nothing is recorded, and Settings hides its "What's new" row (#273). 1.4.0
+ * nothing is recorded, and Settings hides its "What's new" row (#273). 2.0.0
  * is such a release: its upgrade flow (#268) tells users what
  * changed, and the 1.2 notes it would otherwise have re-shown named voices
  * that are gone.

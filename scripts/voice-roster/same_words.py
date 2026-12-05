@@ -64,7 +64,7 @@ SWEEP_LANGS = {"es": "spanish", "pt": "portuguese"}
 # Kept here so a rerun's export keeps their clips (lab-only additions were wiped by an export once).
 # A character take asks for the sweep in the lab's characters.json ("sweep": "max-asked"): its keys stay in-house.
 SWEEP_VOICES = {"kurage": "max-asked"}  # ramone left the lab (Max, 2026-11-21)
-# 1.4.0 shortlist (Max, 2026-11-21): every candidate at each temperature, so he can pick the level closest to
+# 2.0.0 shortlist (Max, 2026-11-21): every candidate at each temperature, so he can pick the level closest to
 # its speaker (#232 locks each shipped voice to that level). The shortlist lab's build writes the keys.
 SHORTLIST_SWEEP = "shortlist-lab/sweep.json"
 # Other-reference rows Max asked to hear at each temperature (2026-11-22, Kathleen: "her clones at 0.3, 0.5, 0.7 and

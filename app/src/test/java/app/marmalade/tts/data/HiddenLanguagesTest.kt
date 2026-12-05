@@ -13,7 +13,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * #264 (Max, 2026-11-27): Hindi and Chinese are offered nowhere in 1.4.0, developer mode and both
+ * #264 (Max, 2026-11-27): Hindi and Chinese are offered nowhere in 2.0.0, developer mode and both
  * flavours included, each behind one line of [HiddenLanguages.CODES]; Ukrainian too (#307: its pack
  * is held by data-curator).
  */

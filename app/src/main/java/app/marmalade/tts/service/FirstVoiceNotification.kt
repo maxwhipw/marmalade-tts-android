@@ -22,8 +22,8 @@ import app.marmalade.tts.ui.formatBytes
 import java.util.Locale
 
 /**
- * The one notification an update posts. An upgrade from before 1.4.0 always
- * gets the 1.4.0 upgrade notice (#268, Max's approved text, [postUpgradeNotice]):
+ * The one notification an update posts. An upgrade from 1.3.x or earlier always
+ * gets the 2.0.0 upgrade notice (#268, Max's approved text, [postUpgradeNotice]):
  * its tap opens the upgrade intro and downloads nothing, and it replaces the
  * first-voice and install-Pocket texts below for those upgraders. A later
  * upgrade posts it when the phone has no Pocket engine
@@ -55,7 +55,7 @@ object FirstVoiceNotification {
     /** The engine the notification offers ([EngineDescriptor.name]): the Engines tab shows it (#300). */
     const val EXTRA_ENGINE = "app.marmalade.tts.extra.ENGINE"
 
-    /** A start through [ENTRY] from the 1.4.0 upgrade notice: open the upgrade intro (#268). */
+    /** A start through [ENTRY] from the 2.0.0 upgrade notice: open the upgrade intro (#268). */
     const val EXTRA_OPEN_INTRO = "app.marmalade.tts.extra.OPEN_UPGRADE_INTRO"
 
     /**
@@ -82,9 +82,9 @@ object FirstVoiceNotification {
         intent?.component == ComponentName(context, ENTRY) && intent.getBooleanExtra(EXTRA_OPEN_INTRO, false)
 
     /**
-     * The 1.4.0 upgrade notice (#268): Max's approved title and text, no
+     * The 2.0.0 upgrade notice (#268): Max's approved title and text, no
      * button; its tap opens the upgrade intro, which leads into setup. For
-     * every upgrade from before 1.4.0, whatever is installed, a screen-reader
+     * every upgrade from 1.3.x or earlier, whatever is installed, a screen-reader
      * grace user too. False when it can't show ([canShow]).
      */
     fun postUpgradeNotice(context: Context, systemLanguage: String?): Boolean {
@@ -156,7 +156,7 @@ object FirstVoiceNotification {
      * Pocket voice's engine is missing. [engineInstalled]: whether an
      * engine is installed; an installed one means the failure was something
      * else. Rate-limited ([mayPost]): one notification, not one per request.
-     * Nothing while the 1.4.0 upgrade intro is due ([AppUpgrade.introPending],
+     * Nothing while the 2.0.0 upgrade intro is due ([AppUpgrade.introPending],
      * #287, Max 2026-11-29): the upgrade notice stays until the user has been
      * through the intro. True when it was posted or updated.
      */
@@ -256,7 +256,7 @@ object FirstVoiceNotification {
      * At start-up, once the grace period's start-up has run: post the
      * notification when this start follows an upgrade whose notice is still
      * pending ([AppUpgrade.takeNotice]), never on a fresh install. An upgrade
-     * from before 1.4.0 ([AppUpgrade.introPending]) gets the upgrade notice
+     * from 1.3.x or earlier ([AppUpgrade.introPending]) gets the upgrade notice
      * ([postUpgradeNotice], #268) and nothing else. [usable]: the catalog
      * engines that can speak ([FirstVoice.usableEngines]), asked only for a
      * later upgrade: every other start skips the disk checks.
@@ -266,7 +266,7 @@ object FirstVoiceNotification {
         val systemLanguage = android.os.LocaleList.getDefault()[0]?.language
         if (AppUpgrade.introPending(context.filesDir)) {
             if (!AppUpgrade.takeNotice(context.filesDir)) return false
-            return postUpgradeNotice(context, systemLanguage).also { Log.i(TAG, "after the upgrade to 1.4.0: posted=$it") }
+            return postUpgradeNotice(context, systemLanguage).also { Log.i(TAG, "after the upgrade to 2.0.0: posted=$it") }
         }
         val engines = usable()
         if (!AppUpgrade.takeNotice(context.filesDir)) return false

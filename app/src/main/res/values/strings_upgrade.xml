@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    The 1.4.0 upgrade (#268): the one notification an upgrade from before 1.4.0
+    The 2.0.0 upgrade (#268): the one notification an upgrade from 1.3.x or earlier
     posts, the intro screen it opens, and the "Update completed" screen after
     the upgrade's setup. All APPROVED: Max signed off the English (2026-11-28),
     and every locale translates it.
 -->
 <resources>
-    <!-- APPROVED. The upgrade notification (pre-1.4.0 upgrades only): title, then text (Max, 2026-11-30: "Tap to set up the engines and voices."). Its tap opens the intro. -->
+    <!-- APPROVED. The upgrade notification (upgrades from 1.3.x or earlier only): title, then text (Max, 2026-11-30: "Tap to set up the engines and voices."). Its tap opens the intro. -->
     <string name="upgrade_notice_title">Marmalade TTS major update</string>
     <string name="upgrade_notice_text">Some voices were replaced. Tap to set up the engines and voices.</string>
     <!-- APPROVED. The intro screen: title, then one paragraph (Max, 2026-11-29: his words, version B; the care line is cut). -->

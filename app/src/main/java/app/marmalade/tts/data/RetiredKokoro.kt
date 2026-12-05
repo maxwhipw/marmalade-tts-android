@@ -3,7 +3,7 @@ package app.marmalade.tts.data
 import app.marmalade.tts.install.VoicePackCatalog
 
 /**
- * What is left of Kokoro (#209, Max 2026-11-14: removed completely in 1.4.0,
+ * What is left of Kokoro (#209, Max 2026-11-14: removed completely in 2.0.0,
  * both Kokoro, `kokoro-direct-v1_0`, hexgrad's Kokoro-82M, and Kokoro German,
  * `kokoro-de-v1_0`, Thorsten-Voice's fine-tune of it). Max ruled the model not
  * ethical on 2026-11-10, and its voices are unconsented. The app no longer

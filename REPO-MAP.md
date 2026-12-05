@@ -8,19 +8,19 @@
 > - Entries touched by the v1.1.0 review pass (2026-09-22, commits
 >   `fc46ffa`..) are current: reader routing, synth service, install
 >   failures, chunking, voice filtering, alias fallback.
-> - Swept for Kokoro's removal (#209, 1.4.0, 2026-11-15): no Kokoro code
+> - Swept for Kokoro's removal (#209, 2.0.0, 2026-11-15): no Kokoro code
 >   is left; a remaining "Kokoro" is history, a retired id
 >   (`data/RetiredKokoro.kt`) or Venice's hosted cloud model.
 > - Swept for Kitten's and espeak-ng's removal (#235, 2026-11-18): no
 >   Kitten, espeak-ng, Open JTalk or native code is left and the APK is MIT;
 >   a remaining "Kitten" is history or a retired id (`data/RetiredKitten.kt`).
-> - **#266 (1.4.0, 2026-11-27) brought them back for the screen-reader grace
+> - **#266 (2.0.0, 2026-11-27) brought them back for the screen-reader grace
 >   period only**: Kitten, Kokoro, Kokoro German, espeak-ng, Open JTalk and the
 >   native build, restored verbatim from b530a547^ (native inputs = v1.3.4), so
->   the 1.4.0 APK is GPL-3.0-or-later again; 1.4.1 removes them. They are in
+>   the 2.0.0 APK is GPL-3.0-or-later again; 2.0.1 removes them. They are in
 >   no catalog, picker or download list; see "Screen-reader grace period"
 >   under Engines. Older history notes above and below that call them gone
->   describe 1.4.0 for everyone but grace users.
+>   describe 2.0.0 for everyone but grace users.
 
 ## In one sentence
 
@@ -55,7 +55,7 @@ behind, stay out of the hub's shared `/tmp` tmpfs, and each run sweeps
 the previous run's leftovers. A fresh worktree has no
 `local.properties`: build with `ANDROID_HOME=$HOME/Android/Sdk`. #235 removed
 the native code, CMake build and espeak-ng submodule; #266 restored them for
-1.4.0's screen-reader grace period exactly as v1.3.4 had them, and 1.4.1
+2.0.0's screen-reader grace period exactly as v1.3.4 had them, and 2.0.1
 removes them again. `ndkVersion` stays pinned either way, because AGP strips
 ONNX Runtime's prebuilt `.so` files with it (F-Droid compares those bytes).
 
@@ -129,8 +129,8 @@ its rate with no effect (`routing.py`). A request for the advertised default
 (English Pocket's Alba since #269, Mary from #235, Kitten's Bella before)
 reads as an auto-filled echo and goes to the primary alias, so no row asks for
 it (speed takes Kathleen, English's women's default). The gate also checks the APK's espeak/Open JTalk/MeCab
-entries against `APK_CARRIES_GPL` (`gpl_problem`): in 1.4.0 (GPL, #266) it fails
-an APK that lacks them; from 1.4.1 (the switch flipped) one that has them. **Which cores it measures:** Android's TTS manager
+entries against `APK_CARRIES_GPL` (`gpl_problem`): in 2.0.0 (GPL, #266) it fails
+an APK that lacks them; from 2.0.1 (the switch flipped) one that has them. **Which cores it measures:** Android's TTS manager
 (system_server) binds the engine for every client with
 `BIND_SCHEDULE_LIKE_TOP_APP` (`dumpsys activity services`: client `system`,
 flags `0x80001`, "SLTA"), so system TTS runs on the `top-app` cpuset, X1 cores
@@ -293,7 +293,7 @@ app/src/main/
   engines: Pocket TTS English plus one Pocket engine per language (de fr es
   pt it nl hi ja, "Pocket languages" below) and VITS Marmalade packs; cloud
   voices go through `cloud-api-v1`. Kokoro and Kokoro German were removed in
-  1.4.0 (#209), Kitten in #235; their ids live on only in
+  2.0.0 (#209), Kitten in #235; their ids live on only in
   `data/RetiredKokoro.kt` / `data/RetiredKitten.kt` (see "Retired voices").
 
 ## Key files by concern
@@ -431,7 +431,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   their measurements: tools/watermark/README.md "Checking a file".
 
 ### Engines
-- **Screen-reader grace period (#266, 1.4.0 only; 1.4.1 deletes it)**:
+- **Screen-reader grace period (#266, 2.0.0 only; 2.0.1 deletes it)**:
   `data/ScreenReaderGrace.kt` + `engine/GraceWarning.kt`. Kitten
   (`engine/kitten/`), Kokoro and Kokoro German (`engine/kokoro/`), their
   phonemizers (`phonemizer/`, espeak-ng and Open JTalk over JNI,
@@ -443,9 +443,9 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   (`probeInstalledVoiceAssets` walks the catalog only). They're `warmable`,
   but `EngineWarmup` loads one only while a kept voice is on it
   (`protectedEngines(read(..))`; undecided = none, #306 L1): the warm-up at
-  1.4.0's first start would otherwise load Kokoro for a user the decision
+  2.0.0's first start would otherwise load Kokoro for a user the decision
   then doesn't keep, whose files start-up deletes.
-  - **Decision**: `MarmaladeTtsApplication`, on 1.4.0's first start, after
+  - **Decision**: `MarmaladeTtsApplication`, on 2.0.0's first start, after
     Kitten Mini moves onto Kitten and before any retirement or deletion:
     `ScreenReaderGrace.updateAtStart` keeps the Kitten/Kokoro voices an
     alias, the default voice (unset = 1.3.x's Bella while Kitten is on
@@ -654,7 +654,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   fallbacks this install can speak (`canSpeakOnDisk`: engine dir, a Pocket
   voice's own files, a VITS pack dir), else the target. There is no last
   resort since #235 (it was Kitten Rosie): with nothing speakable the target
-  stands until its download (the 1.4.0 upgrade flow's setup; after a later
+  stands until its download (the 2.0.0 upgrade flow's setup; after a later
   update the voices-changed card names it, and the Engines tab has it, #270).
   `migrateRetiredVoices` applies the resolved map on every start, release
   too, after the reseed: it records the moves FIRST (crash-safe, idempotent),
@@ -683,7 +683,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     `PocketEngine.voiceToRender` also maps a retired key itself
     (`PocketVoiceCatalog.liveVoiceKey`).
   - **No per-voice replacement table** (#269, Max 2026-11-27): most
-    upgraders must download new Pocket engines anyway, so the 1.4.0 upgrade
+    upgraders must download new Pocket engines anyway, so the 2.0.0 upgrade
     flow (#268, "Upgrade flow" under Navigation) is where people re-pick;
     these fallbacks still run at the update (Max 2026-11-28 9:25 PM: aliases
     on a removed voice fall back to a default voice, reviewed afterwards). Every Kokoro and Kitten voice
@@ -702,7 +702,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     the target can't; the target stands until that download.
     `PocketVoiceCatalogTest` pins that the gender order gives Alba
     and Kathleen.
-  - Kokoro and Kokoro German, removed in 1.4.0 (#209):
+  - Kokoro and Kokoro German, removed in 2.0.0 (#209):
     `data/RetiredKokoro.kt` keeps the two engine ids and `KEYS`, every Kokoro
     voice key (the key's first letter is the language, the second the gender),
     retired by the rule above. Exceptions: `SAME_SPEAKER` (French Siwis and
@@ -743,10 +743,10 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   **First voice (#235).** There is no built-in voice: a fresh install
   downloads one in setup. Speak offers no download at all (#270, Max
   2026-11-27: downloads start only in setup (onboarding, or its upgrader mode
-  in the 1.4.0 upgrade flow, #268), on the Engines tab, or as opted-in
+  in the 2.0.0 upgrade flow, #268), on the Engines tab, or as opted-in
   automatic updates; #235's first-voice card on Speak, `FirstVoicePrompt`,
-  and its `FirstVoiceDownloads` are gone). An upgrade from before 1.4.0 gets
-  only the 1.4.0 upgrade notice (#268, "Upgrade flow" under Navigation).
+  and its `FirstVoiceDownloads` are gone). An upgrade from 1.3.x or earlier gets
+  only the 2.0.0 upgrade notice (#268, "Upgrade flow" under Navigation).
   Since #267 a later upgrade posts `FirstVoiceNotification` when it finds no
   Pocket engine
   (`FirstVoice.pocketNeeded`; #235's "needs a voice" text with no voice at
@@ -768,7 +768,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   place, nothing for hidden hi/zh or a language Pocket doesn't speak), the
   same notification id, updated, rate-limited (same engine 6 h, another
   1 min; in memory; the upgrade notice counts), and nothing at all while
-  the 1.4.0 upgrade intro is due (`AppUpgrade.introPending`, #287: the
+  the 2.0.0 upgrade intro is due (`AppUpgrade.introPending`, #287: the
   upgrade notice stays until the user has been through the intro). Its text
   is approved, all 8 locales (`strings_pocket_missing.xml`, #287). System TTS calls it from
   `onIsLanguageAvailable` (unsupported: setLanguage only queries such a language),
@@ -786,7 +786,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   list reorders (the recommendation's back-to-top scroll is skipped
   meanwhile), until the user scrolls the list (any scroll but the screen's
   own, so a screen reader's too), taps "Show less" or leaves it. No
-  highlight: the app has no such pattern. The 1.4.0 upgrade notice is the exception: its tap opens the
+  highlight: the app has no such pattern. The 2.0.0 upgrade notice is the exception: its tap opens the
   upgrade flow ("Upgrade flow" under Navigation). No
   relay to another engine and no unasked download (Max, 2026-11-18):
   TalkBack on Marmalade with no voice is silent until then.
@@ -969,7 +969,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   one-time notice; nothing is written when nothing moved. The notice is the **voices-changed card**
   (#170, `ui/screen/VoiceChangeCard.kt`, text a draft until Max signs it
   off, English only till then; in no release yet, and not shown for the
-  1.4.0 upgrade's moves, "Upgrade flow" under Navigation): at the top of Speak and of the Aliases tab,
+  2.0.0 upgrade's moves, "Upgrade flow" under Navigation): at the top of Speak and of the Aliases tab,
   one `VoiceChangeViewModel` each over the same record, so OK on either
   clears it. `voiceChangeNotice` (`VoiceChangeNotice.kt`) decides the lines:
   a move stays only while its alias (by name) still uses the replacement,
@@ -1021,7 +1021,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   never listed. Tests model a voice the build has no latent for by narrowing
   `PocketVoiceLatents.keys` (only tests write it).
 - **Each voice only on its own language's engine** (#259, Max 2026-11-23,
-  for 1.4.0): **one rule, `SharedVoices.offers(voice, engine)`: a voice's
+  for 2.0.0): **one rule, `SharedVoices.offers(voice, engine)`: a voice's
   engine is the language its reference clip is recorded in** (Max's standing
   heuristic: a voice's cloning reference clip must be in the language of its
   target engine). An accented speaker recorded in English is an English
@@ -1055,7 +1055,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   row was only pruned, and the engine spoke its default with the alias still
   naming the dead voice. The one released case is English Pocket's Rita
   (offered there since v27) → Kathleen (Mary until #269); the Pocket languages were unreleased.
-  **Reopening cross-language use** (wanted after 1.4.0, per voice x engine
+  **Reopening cross-language use** (wanted after 2.0.0, per voice x engine
   with evidence from the voice roster, #225): change `offers` alone. The
   accent-region and related-language ordering tiers, the pickers' accent note
   (`VoiceAccents`) and `pocketVoiceKeyOf`'s voice-keeping are kept, dormant,
@@ -1078,7 +1078,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   voices-changed card's removal wording. `repack_latents.py` drops its
   latent, `render.py prune` its audition sample, the sync its
   `pocket-voices.md` row; `LicenseCatalog` skips it (`shipped`). Held in
-  1.4.0: aiste, aurelie, cll, edresson, edvardas, iago, mic, nic, oleksa,
+  2.0.0: aiste, aurelie, cll, edresson, edvardas, iago, mic, nic, oleksa,
   regina, sabela, sharvard_f/m, siwis, stoma_f/m, vladas (library, `held`)
   and fm44 (kept); Jenny, Ritsu and Rasa were already withheld and are now
   offered nowhere too. Clearing one: drop its `withheld` (and `held`) entry,
@@ -1092,7 +1092,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   richard_cuban, rony, tugao (latents 50 -> 36). Three rated "no" ship, the
   documented exceptions in config.json's `_withheld_note`: Kathleen (rated on
   an older clip; ref8 kept) and Kurage and Ei (rated on the stock Japanese
-  engine; cleared on the #154 fine-tune). Offered in 1.4.0: English Alba,
+  engine; cleared on the #154 fine-tune). Offered in 2.0.0: English Alba,
   Kathleen, Ramone; German Thorsten; French Estelle, 2181, Erick, SSA;
   Spanish Rita, Chujus, Manahen, Yesid, Zerocool; Portuguese Cadu; Italian
   Paola; Dutch Alex, Nathalie, Pim, Ronnie; Japanese Mahiro, Kurage, Ei,
@@ -1122,7 +1122,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   far more voices than the app carries (165 English, Hindi's syspin_hi_m);
   adding any is `add`'s job, with Max.
 - **Hidden languages** (#264, `data/HiddenLanguages.kt`, Max 2026-11-27):
-  Hindi and Chinese are offered nowhere in 1.4.0, developer mode and both
+  Hindi and Chinese are offered nowhere in 2.0.0, developer mode and both
   flavours included, one line each in `HiddenLanguages.CODES`. Ukrainian
   joined them in #307: data-curator holds the whole Ukrainian VITS pack (no
   speaker has cleared the replication bar), Lada included. Choke points:
@@ -1187,7 +1187,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   downloaded) leaves a `RetiredVoiceOrigin` (alias id → the voice it had),
   written by `migrateRetiredVoices(canSpeak = …)` into
   `SettingsRepository.retiredVoiceOrigins`, apart from the card's
-  `retiredVoiceMoves` that the 1.4.0 flow clears; `voiceTheAliasHad` picks
+  `retiredVoiceMoves` that the 2.0.0 flow clears; `voiceTheAliasHad` picks
   it while the alias still has that target, and `pruneRetiredVoiceOrigins`
   drops it at start once the target speaks, the voice changed or the alias
   is gone. A second move keeps the first voice (`RetiredVoiceOrigin.merge`).
@@ -1968,7 +1968,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   WAVs). Since #259 a language offers only the voices recorded in it
   (`PocketLanguage.voices`, same keys and credits as everywhere), and since
   #261 a language may hold some of those back for now
-  (`PocketLanguages.ONLY_VOICE_KEYS`: German offers only Thorsten in 1.4.0;
+  (`PocketLanguages.ONLY_VOICE_KEYS`: German offers only Thorsten in 2.0.0;
   Kerstin keeps her latent, credit and gains, and an alias on her moves to
   Thorsten through `SharedVoices.ownLanguageRetirements`), and its
   default is `PocketLanguages.DEFAULT_VOICE_KEYS` (through
@@ -2058,7 +2058,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
       `~/coding/scratch/pocket-langs-68/onnx/` on the hub). fp32 main: 303 MB
       vs 76 MB (+98 MB download), ~1.6x slower on desktop. Re-run with
       `scripts/precision-check/` (make_specs → run_langs.sh → table.py).
-    - **Fine-tuned Japanese** (#258 lab build, #275 ships it in 1.4.0 as
+    - **Fine-tuned Japanese** (#258 lab build, #275 ships it in 2.0.0 as
       `pocket-tts-ja-v2026_11c.tar.gz`, engines v35; `scripts/pocket-ja-finetune/`,
       README there): data-curator #154's 1,250-step fine-tune (Max's pick,
       2026-11-23). The release archive equals #258's lab build
@@ -2091,7 +2091,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
       golden rows come out), got `latents.bin` byte for byte, and took
       Japanese's entry and those golden rows.
     - **German on the Thorsten fine-tune** (#261, `scripts/pocket-de-finetune/`,
-      README there; ships in 1.4.0 as `pocket-tts-de-v2026_11c.tar.gz`, engines
+      README there; ships in 2.0.0 as `pocket-tts-de-v2026_11c.tar.gz`, engines
       v35): data-curator #192's run 2 (`rnew`: 30 % Thorsten-Voice, 70 % CML-TTS
       German replay), checkpoint 1000, EMA weights (Max's pick, 2026-11-27). The
       German twin of #258's recipe (shared `build_bundle.py`,
@@ -2239,7 +2239,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   checkpoints as downloadable voice packs (`install/VoicePackCatalog.kt`),
   our own ORT path, no Piper code. Two packs (`VoicePackCatalog.all`):
   Ukrainian `uk-ukrainian_tts-medium` (unreleased) and Chinese Chaowen
-  (released), both hidden in 1.4.0 (#264, #307), so the engine's default
+  (released), both hidden in 2.0.0 (#264, #307), so the engine's default
   pack falls back to the first in the catalog and no list shows the engine. The frontend forks on the pack
   config's `phoneme_type` (`VitsPackConfig.VitsPhonemeType`): `text`
   (graphemes) and, since #173, **`pinyin`** (Mandarin chaowen,
@@ -3097,12 +3097,12 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   voiceId + speed + effectId + phonemizationLanguage + expressiveness).
   `phonemizationLanguage` is **vestigial since #235** (only Kitten acted on
   it): the editor saves null and shows a disabled "English (US)" field for
-  English-only engines. In 1.4.0 the screen-reader grace period's Kitten
+  English-only engines. In 2.0.0 the screen-reader grace period's Kitten
   acts on it again (#266): `UtteranceLanguage.espeakFor` and
   `renderLanguage` have their 1.3.4 Kitten branch back (#306 L10), so a kept
   Kitten alias on auto reads the detected language, accented, and
   `UtteranceLanguage.resolve` detects only for Kitten. The column, the
-  `TtsEngine` param and `espeakFor` await removal with the grace period (1.4.1).
+  `TtsEngine` param and `espeakFor` await removal with the grace period (2.0.1).
   **A cloud alias keeps its one language in this column** (#319, Max
   2026-12-03 22:00: one language per alias), ISO-639-1 ("de"); no Room
   change. Read and write it only through `VoiceAlias.cloudLanguage`,
@@ -3394,7 +3394,7 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
 - Storage: DataStore string set `primary_alias_ids` (`<language>=<alias id>`,
   plus `#one-language` once the update below has run). Old `<language>=!`
   marks read as no pointer. The old `primary_alias_id` is read until the new
-  key is written, so a 1.3.x or early 1.4.0 install migrates with the
+  key is written, so a 1.3.x or early 2.0.0 install migrates with the
   first `settle()`. No Room change.
 - **The one-language update** (`ensureOneLanguage`, run once before `stored`
   emits and before `settle()`): a cloud alias primary for several languages
@@ -3759,15 +3759,15 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   `upgradeComplete` (onboarded set, primaries settled, no alias required;
   `onComplete` runs just before it), and the system-voice step's Finish goes
   there too (`finishSetup`). The engine step and installer are onboarding's own.
-- **Upgrade flow (#268, the 1.4.0 upgrade; `ui/upgrade/UpgradeFlow.kt`, lab
+- **Upgrade flow (#268, the 2.0.0 upgrade; `ui/upgrade/UpgradeFlow.kt`, lab
   `docs/design/upgrade-walkthrough-lab.html`)**. This is the one written
   spec of the flow, from Max's rulings on #267–#270 and #278–#281 (the
   latest ruling wins; checked against the code in #286):
-  - **Who.** Every upgrade from before 1.4.0: `AppUpgrade.recordStart` sets
+  - **Who.** Every upgrade from 1.3.x or earlier: `AppUpgrade.recordStart` sets
     `introPending` when the version that ran before is older than
-    `VERSION_1_4_0`, or when there is no version file but a database (1.3.x).
+    `FIRST_AFTER_1_3_X`, or when there is no version file but a database (1.3.x).
     A fresh install never sees it (ordinary onboarding, no notification), nor
-    does an upgrade from 1.4.0 on.
+    does an upgrade from a later version (2.0.0 on, or its test builds named 1.4.0 at versionCode 10040000, #333).
   - **Notification.** That upgrade's first start posts one notification,
     the upgrade notice (`postUpgradeNotice`, approved text, no button),
     whatever is installed, screen-reader grace users included
@@ -3838,7 +3838,7 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   - **Screen-reader grace users** (see "Screen-reader grace period"): the
     same notice and intro, plus the screen-reader note. Their kept voices
     keep speaking all through, with the ten-minute reminder; setup changes no
-    alias, so they stay on kept voices until the user switches them. 1.4.1
+    alias, so they stay on kept voices until the user switches them. 2.0.1
     ends the grace period.
   - **Engine missing.** After the update, an app asking for a language whose
     Pocket isn't installed gets `FirstVoiceNotification.engineMissingFor`
@@ -3846,9 +3846,9 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     While the intro is due it posts nothing (#287), so it never replaces
     the upgrade notice before the user has been through the intro; from
     "Update completed" on it works normally (#290).
-  - **Not in the flow:** no What's new pop-up in 1.4.0 (#273); the
+  - **Not in the flow:** no What's new pop-up in 2.0.0 (#273); the
     per-engine Configure screen stays as it is (its switches move to Settings
-    in 1.4.1, #130).
+    in 2.0.1, #130).
   - The setup ViewModel has its own key (`upgrade-setup`), so it is never
     the fresh-install wizard's.
 - `MainActivity.kt` — decides between `OnboardingScreen` and `AppRoot`
@@ -3869,7 +3869,7 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   (an M3 `AlertDialog`; title is a heading, notes a TalkBack list) shown by
   `AppRoot` over the Speak route only, while `AppRootViewModel.showWhatsNew`.
   The notes are `WhatsNew.CURRENT_NOTES` (a `Notes(version, title string,
-  items array)`), **`null` for a release without notes** (#273; 1.4.0 is one:
+  items array)`), **`null` for a release without notes** (#273; 2.0.0 is one:
   its upgrade intro and "Update completed" screens, #268, are the what's-new
   surface): then nothing pops
   up, nothing is recorded and the Settings row is hidden. The rule is
@@ -4026,9 +4026,9 @@ config quirks (lexicon paths, `lang`, int8/fp32 pairing, hidden
 that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
 
 - **Phonemizer:** none for Pocket and the remaining VITS packs (text,
-  pinyin). espeak-ng (GPL) left with Kitten in #235 and is back in 1.4.0
+  pinyin). espeak-ng (GPL) left with Kitten in #235 and is back in 2.0.0
   only for the screen-reader grace period's Kitten and Kokoro (#266), so
-  1.4.0's APK is GPL-3.0-or-later again; 1.4.1 removes it. The OpenPhonemizer
+  2.0.0's APK is GPL-3.0-or-later again; 2.0.1 removes it. The OpenPhonemizer
   path (Maise, BSD-3 weights) is no way back: its weights were trained on
   espeak-generated CC-BY-SA-4.0 data (found 2026-10-12), so treat anything
   derived from it as share-alike.
@@ -4056,7 +4056,7 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   connects a UiAutomation, which suspends TalkBack for its length: it says
   "TalkBack off" / "TalkBack on", ignores gestures meanwhile, and restarts
   its TTS session afterwards (re-negotiating its voice). A polling helper
-  keeps it off almost the whole time, which is how the 1.4.0 upgrade
+  keeps it off almost the whole time, which is how the 2.0.0 upgrade
   re-recording looked like "TalkBack silent". `adb shell input` swipes are
   read as explore-by-touch, not gestures, and `sendevent` is denied by
   SELinux. What works: a virtual touchscreen through the platform's
@@ -4469,7 +4469,7 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   there empties the pickers after an app update. Keep `is InstallState.Installed` for install actions only
   (onboarding's skip-download guard, the Engines card's buttons).
   Tests that need a pack listed must assume one is (`listedForEngine`, plus
-  `showsUnreleased(...)` for a staged one; none is in 1.4.0: Chaowen hidden by
+  `showsUnreleased(...)` for a staged one; none is in 2.0.0: Chaowen hidden by
   #264, the Ukrainian pack by #307): Play hides staged packs even with
   developer mode on, and a `flow.first { … }` waiting for one hangs into an
   `UncompletedCoroutinesError` after a minute instead of failing fast.
@@ -4567,11 +4567,11 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   `LICENSES/vits-marmalade.md`, `LICENSES/runtime-libraries.md`,
   `LICENSES/audioseal.md`, `LICENSES/langdetect.md` (the
   language-detection table's training books) — per-component licenses.
-  The source is MIT. 1.4.0's APK compiles in espeak-ng and Open JTalk
+  The source is MIT. 2.0.0's APK compiles in espeak-ng and Open JTalk
   again for the screen-reader grace period (#266), so it is
   GPL-3.0-or-later, as 1.3.x was; `kitten-direct.md`, `kokoro-direct.md`,
   `kokoro-de.md` and `open-jtalk.md` describe what grace users keep.
-  1.4.1 drops them and the APK goes back to a permissive licence.
+  2.0.1 drops them and the APK goes back to a permissive licence.
   NOTICE.md is the authority on the licensing posture.
 - `.review/*.md` — historical review artifacts from multi-agent
   audits. Useful for context on past decisions; don't treat as

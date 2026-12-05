@@ -291,7 +291,7 @@ class RetiredEnginesTest {
         // An alias that landed on a voice it speaks, or has no record, names its own voice.
         assertEquals(moved["a2"], voiceTheAliasHad("a2", moved.getValue("a2"), origins))
         assertEquals(estelle, voiceTheAliasHad(null, estelle, origins))
-        // The 1.4.0 flow clears the card's record; this one stays.
+        // The 2.0.0 flow clears the card's record; this one stays.
         settings.clearRetiredVoiceMoves()
         start(aliases, MemoryVoiceDao(emptyList()), settings, canSpeak)
         assertEquals(siwis, voiceTheAliasHad("a1", estelle, settings.retiredVoiceOrigins.first()))
@@ -558,7 +558,7 @@ class RetiredEnginesTest {
         // English Pocket, small Pocket (#219) and the Kyutai languages.
         assertEquals(3 * (2 + PocketLanguages.all.count { it.ownVoices.isEmpty() }), vctkWomen.size)
         // #259: an engine with no woman of its own takes its default, a man, until it has one (Portuguese today,
-        // and German, which offers only Thorsten in 1.4.0, #261).
+        // and German, which offers only Thorsten in 2.0.0, #261).
         val noWoman = SharedVoices.engines.filter { e -> SharedVoices.forEngine(e).none { it.gender == "female" } }
         assertEquals(listOf(PocketLanguages.GERMAN.engine, PocketLanguages.PORTUGUESE.engine), noWoman)
         val ownLanguageWomen = allRetirements.filterKeys { it in SharedVoices.ownLanguageRetirements && genderOf(it) == "female" }
@@ -804,7 +804,7 @@ class RetiredEnginesTest {
     fun `a pending move onto a hidden language's voice isn't promoted, even with its files on disk`() = runTest {
         val hfAlpha = RetiredKokoro.voiceId("hf_alpha")
         val rasa = PocketLanguages.HINDI.voiceId("rasa_female")
-        // What a test build of 1.4.0 from before #264 recorded: Hindi on a fallback, waiting on Rasa.
+        // What a test build of 2.0.0 from before #264 recorded: Hindi on a fallback, waiting on Rasa.
         val aliases = FakeAliasDao(listOf(alias("a1", pocketRamone).copy(name = "Hindi")))
         val settings = FakeSettings(pocketRamone)
         settings.addRetiredVoiceMoves(listOf(RetiredVoiceMove("Hindi", hfAlpha, pocketRamone, intended = rasa)))
@@ -929,7 +929,7 @@ class RetiredEnginesTest {
         val noKathleen = resolveRetirements(allRetirements) { it != kathleen }
         assertEquals(kathleen, noKathleen[azelma])
         assertEquals(emptyList<String>(), allRetirements.getValue(azelma).fallbacks)
-        // German Pocket offers no Kathleen (#259) and, in 1.4.0, no woman at all (#261: Thorsten only): its
+        // German Pocket offers no Kathleen (#259) and, in 2.0.0, no woman at all (#261: Thorsten only): its
         // default, Thorsten, who has no fallback but waits.
         assertEquals(german.voiceId("thorsten"), noKathleen[german.voiceId("azelma")])
         assertEquals(german.voiceId("thorsten"), resolveRetirements(allRetirements) { false }[german.voiceId("azelma")])
@@ -1084,7 +1084,7 @@ class RetiredEnginesTest {
         // A VITS retirement has no fallback: an install without the target waits on it.
         assertEquals(Retirement(pocketKathleen), allRetirements[jenny])
         assertEquals(Retirement(ladaMedium), allRetirements[ladaXLow])
-        // Ukrainian is hidden in 1.4.0 (#307), so start-up leaves a Lada x_low alias where it is.
+        // Ukrainian is hidden in 2.0.0 (#307), so start-up leaves a Lada x_low alias where it is.
         assertFalse(ladaXLow in movableRetirements)
         assertEquals(pocketKathleen, resolveRetirements(allRetirements) { false }[jenny])
         // Every other espeak-mode pack's voices go to the app's default voice, Alba (no other voice speaks their languages).

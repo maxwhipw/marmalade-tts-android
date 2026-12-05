@@ -367,7 +367,7 @@ fun AppRoot(
     onReaderRequestConsumed: () -> Unit = {},
     openEnginesRequest: OpenEnginesRequest? = null,
     onOpenEnginesConsumed: () -> Unit = {},
-    /** The 1.4.0 upgrade notice was tapped (#268); [onUpgradeIntroRequestConsumed] clears it. */
+    /** The 2.0.0 upgrade notice was tapped (#268); [onUpgradeIntroRequestConsumed] clears it. */
     upgradeIntroRequested: Boolean = false,
     onUpgradeIntroRequestConsumed: () -> Unit = {},
     /** An alias notice was tapped (#302B, #302C): open this alias id in the editor; [onOpenAliasConsumed] clears it. */

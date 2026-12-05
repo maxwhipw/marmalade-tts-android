@@ -8,7 +8,7 @@ import app.marmalade.tts.install.VoicePackCatalog
  *
  * @property byLanguage language (ISO-639-1) → alias id, as the user chose or
  *   [PrimaryAliases.settled] wrote it; null until something did.
- * @property legacyId   the one primary of 1.3.x and of 1.4.0 test builds
+ * @property legacyId   the one primary of 1.3.x and of 2.0.0 test builds
  *   before #319 (`primary_alias_id`); gone once [byLanguage] is written.
  * @property oneLanguage every cloud alias has been given one language
  *   ([PrimaryAliasRepository.ensureOneLanguage], Max 2026-12-03 22:00).

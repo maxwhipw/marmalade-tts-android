@@ -16,7 +16,7 @@ import app.marmalade.tts.data.db.VoiceMeta
  * A Pocket engine speaks the voices of the shared set ([SharedVoices], #175)
  * that it offers: each voice's shared latent in the APK times this language's
  * speaker projection (the download's `speaker_proj.npy`, #203; before v35 the
- * download's `voice_cache/` held each embedding). In 1.4.0 that is only the
+ * download's `voice_cache/` held each embedding). In 2.0.0 that is only the
  * voices recorded in its language ([SharedVoices.offers], #259).
  *
  * The community models (#172: Saryps Labs' Hindi, takuma104's Japanese) are
@@ -70,7 +70,7 @@ data class PocketLanguage(
      * where this engine offers it, else its fallback for the replacement's
      * gender (#259: a French alias on Azelma moves to Estelle, not to Kathleen,
      * whom only English Pocket offers; German, which offers no woman in
-     * 1.4.0, #261, to Thorsten); none for an engine with [ownVoices].
+     * 2.0.0, #261, to Thorsten); none for an engine with [ownVoices].
      */
     val retiredVoices: Map<String, String>
         get() = if (ownVoices.isNotEmpty()) emptyMap() else PocketVoiceCatalog.retiredVoices.entries.associate { (from, to) ->
@@ -205,7 +205,7 @@ object PocketLanguages {
 
     /**
      * Languages whose engine offers only some of its own voices in this release, THE table (#261, Max
-     * 2026-11-27): German offers only Thorsten in 1.4.0, on the engine fine-tuned on his recordings
+     * 2026-11-27): German offers only Thorsten in 2.0.0, on the engine fine-tuned on his recordings
      * (data-curator #192); Kerstin, also recorded in German, comes later. A voice left out stays in the app
      * (its latent, credit and gains); only its engine doesn't offer it ([SharedVoices.offers]), so an alias on
      * it moves to the engine's fallback like any voice the engine stopped offering. Bring one back by adding

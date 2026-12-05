@@ -22,7 +22,7 @@ device shows: JNI, missing assets, classes R8 stripped.
    and holds the shared phone lock (`~/.cache/pixel8a-bench.lock`) for the
    whole run.
 2. With `--apk`, first refuses an APK that lacks espeak-ng, Open JTalk or
-   their licences (1.4.0 carries them for the screen-reader grace period,
+   their licences (2.0.0 carries them for the screen-reader grace period,
    #266: `APK_CARRIES_GPL`; the release that drops it flips that back, and
    then an APK holding any of their files is refused, as after #235) or that
    holds a voice encoder, or whose code names
@@ -46,7 +46,7 @@ device shows: JNI, missing assets, classes R8 stripped.
    `--allow-outdated` to measure it as it is. A build from before #51 logs no
    such lines and is refused the same way. Why: the rc keeps whatever its
    Engines screen last installed, and #42's Kokoro rows (Kokoro was removed
-   in 1.4.0) timed the pre-v26 bundle while the table said v26.
+   in 2.0.0) timed the pre-v26 bundle while the table said v26.
 5. Lists the voices the app advertises and picks one per engine × language
    (per voice pack for VITS; `--all-voices` for every voice). It renders that
    language's line from `sentences.tsv` to a WAV on the phone. Nothing is

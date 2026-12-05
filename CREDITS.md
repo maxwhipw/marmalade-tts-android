@@ -13,8 +13,8 @@ every voice in data-curator's consented voice library: recordings their
 speakers or makers released for speech synthesis or speech research. Each
 voice's source, credit and licence is in
 [`LICENSES/pocket-voices.md`](LICENSES/pocket-voices.md); every library
-voice in 1.4.0 is CC0, thanked there. Voices whose consent is still being
-reviewed aren't in 1.4.0 (#274), nor are those whose copy didn't sound
+voice in 2.0.0 is CC0, thanked there. Voices whose consent is still being
+reviewed aren't in 2.0.0 (#274), nor are those whose copy didn't sound
 enough like their speaker in listening tests (#276), and neither is listed. The paragraphs below cover the voices that came before.
 
 The v27–v34 Pocket bundles hold 10 predefined reference voices, of which
@@ -26,7 +26,7 @@ are withheld, `mary` and `stephen` left in #269). Two sources carry
   **CSTR VCTK Corpus** (speakers p303, p262, p244), Centre for Speech
   Technology Research, University of Edinburgh. Licensed **CC-BY-4.0**.
   In the v27–v34 Pocket bundles, never offered since 2026-11-09; the
-  shared voice set's bundles (#175) and 1.4.0 carry none of them.
+  shared voice set's bundles (#175) and 2.0.0 carry none of them.
   https://doi.org/10.7488/ds/2645
 - **Alba MacKenna** — the `alba` voice, released by Kyutai under
   **CC-BY-4.0** (`kyutai/tts-voices`, `alba-mackenna/`).
@@ -40,13 +40,13 @@ are withheld, `mary` and `stephen` left in #269). Two sources carry
 Two more (`rita`, `ramone`) come from the **Unmute Voice
 Donation Project** and are **CC0** — no attribution required, but the
 volunteers who donated their voices have our thanks. (`mary` and `stephen`,
-from the same project, left the app in #269; `javert` isn't in 1.4.0, #276.)
+from the same project, left the app in #269; `javert` isn't in 2.0.0, #276.)
 
 ### Pocket TTS Hindi and Japanese voices
 
 The community Pocket models bring voices of their own, each recorded by a
 voice owner who released it for speech synthesis (Hindi is not offered in
-1.4.0, #264):
+2.0.0, #264):
 
 - **Hindi** — "Rasa Female" and "Rasa Male" are the Hindi voice artists of
   **Rasa** (AI4Bharat, IIT Madras; https://huggingface.co/datasets/ai4bharat/Rasa),
@@ -57,7 +57,7 @@ voice owner who released it for speech synthesis (Hindi is not offered in
   ITAコーパス読み上げ音声** (CV.黄鏡博人, れぷりかどーる), CC-BY-4.0.
   "Matsukaze": **松風**'s MANA corpus readings, CC-BY. "Ritsu": **波音リツ**
   by **カノン** (Canon), whose terms need no credit; thank you all the same
-  (Ritsu isn't in 1.4.0, nor is "FM44", **FM44 CORPUS** by **f-matano44**,
+  (Ritsu isn't in 2.0.0, nor is "FM44", **FM44 CORPUS** by **f-matano44**,
   CC-BY-4.0, whose consent is still being reviewed, #274).
 
 The upstream `cosette` (Expresso) and `jean` (EARS) voices are
@@ -71,11 +71,11 @@ model weights are MIT throughout; the corpora they were trained on carry
 their own licences:
 
 - **egorsmkv/ukrainian-tts-datasets** — the Ukrainian voices
-  (the three-speaker `uk-ukrainian_tts-medium`, hidden in 1.4.0, #307; up to 1.3.x also `uk-lada-x_low`) are
+  (the three-speaker `uk-ukrainian_tts-medium`, hidden in 2.0.0, #307; up to 1.3.x also `uk-lada-x_low`) are
   trained on Yehor Smoliakov's studio-recorded Ukrainian corpora,
   **Apache-2.0** (no attribution required; acknowledged with thanks).
 - **chaowen (OHF-Voice/voice-datasets)** — the Mandarin voice
-  (`zh-chaowen-medium`, "Chaowen"; hidden in 1.4.0, #264) is fine-tuned on the **chaowen** dataset
+  (`zh-chaowen-medium`, "Chaowen"; hidden in 2.0.0, #264) is fine-tuned on the **chaowen** dataset
   from the Open Home Foundation's crowdsourced voice-dataset collection
   (https://github.com/OHF-Voice/voice-datasets), **CC0**; the collection
   asks to be cited, and this is that citation.
@@ -105,7 +105,7 @@ Full detail, including the MIT notice for the weights:
   https://huggingface.co/datasets/Thorsten-Voice/TV-44kHz-Full) and
   **CML-TTS** German (Oliveira et al., 2023, CC BY 4.0,
   https://github.com/freds0/CML-TTS-Dataset).
-- **Pocket TTS Hindi** (not offered in 1.4.0, #264) — Saryps Labs. "Pocket TTS Hindi by Saryps Labs,
+- **Pocket TTS Hindi** (not offered in 2.0.0, #264) — Saryps Labs. "Pocket TTS Hindi by Saryps Labs,
   based on Kyutai Pocket TTS and trained with AI4Bharat IndicVoices and
   Kathbath data. Licensed under CC BY 4.0."
   (https://huggingface.co/saryps-labs/pocket-tts-hindi); its Mimi codec is
@@ -134,9 +134,9 @@ Full detail, including the MIT notice for the weights:
   trigram table is trained on, listed in
   [`LICENSES/langdetect.md`](LICENSES/langdetect.md).
 
-## Kept for screen-reader users in 1.4.0
+## Kept for screen-reader users in 2.0.0
 
-Kitten (#235) and the Kokoro engines (#209) left the app, but 1.4.0 keeps
+Kitten (#235) and the Kokoro engines (#209) left the app, but 2.0.0 keeps
 them, with espeak-ng and Open JTalk, for screen-reader users who already
 speak with them, until they switch (#266):
 

@@ -148,7 +148,7 @@ class VoicePathTest {
     @Test
     fun `a screen-reader grace user's kept voices show their 1_3_4 names, not raw ids`() {
         // #278: Kitten, Kokoro and Kokoro German are in no EngineCatalog in
-        // 1.4.0, so Speak and Aliases showed "kokoro-direct-v1_0 · Ff_siwis",
+        // 2.0.0, so Speak and Aliases showed "kokoro-direct-v1_0 · Ff_siwis",
         // and TalkBack read it aloud to the very users the grace period is for.
         assertEquals("Kokoro · Siwis", resolver.resolve(ScreenReaderGrace.SIWIS, KokoroDirectVoiceCatalog.ENGINE).summary)
         assertEquals("Kitten TTS Nano · Rosie", resolver.resolve(KittenDirectVoiceCatalog.voiceId("Rosie"), KittenDirectVoiceCatalog.ENGINE).summary)

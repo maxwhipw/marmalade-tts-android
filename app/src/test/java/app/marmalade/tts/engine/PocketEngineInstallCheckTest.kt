@@ -108,7 +108,7 @@ class PocketEngineInstallCheckTest {
         try {
             layOutV35(dir)
             val settings = SettingsRepository(NoOpPreferencesDataStore)
-            // Kathleen is English Pocket's alone (#259), and German offers no woman in 1.4.0 (#261): its default.
+            // Kathleen is English Pocket's alone (#259), and German offers no woman in 2.0.0 (#261): its default.
             assertEquals("thorsten", PocketEngine(ctx, settings, german).voiceToRender("$german:eponine"))
             // And a voice of another language, as the retirement that moves its aliases (#259).
             assertEquals("thorsten", PocketEngine(ctx, settings, german).voiceToRender("$german:kathleen"))
@@ -127,12 +127,12 @@ class PocketEngineInstallCheckTest {
         try {
             layOutV35(dir)
             val engine = PocketEngine(ctx, SettingsRepository(NoOpPreferencesDataStore), japanese)
-            // #275: the fine-tune was trained on these four, and 1.4.0 offers them.
+            // #275: the fine-tune was trained on these four, and 2.0.0 offers them.
             for (key in listOf("mahiro", "kurage", "ei", "matsukaze")) {
                 assertTrue(key, key in engine.installedVoiceKeys())
                 assertEquals(key, engine.voiceToRender("$japanese:$key"))
             }
-            // FM44 is withheld in 1.4.0 (#274): a man moves to Matsukaze; Ritsu, withheld, and another
+            // FM44 is withheld in 2.0.0 (#274): a man moves to Matsukaze; Ritsu, withheld, and another
             // language's woman to Mahiro.
             assertEquals("matsukaze", engine.voiceToRender("$japanese:fm44"))
             assertEquals("mahiro", engine.voiceToRender("$japanese:ritsu"))

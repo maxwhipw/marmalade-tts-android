@@ -52,7 +52,7 @@ data class VoiceNotice(val source: String, val change: String?)
  *  - **Hindi's and Japanese's own voices** (#172, [PocketLanguage.ownVoices]).
  *
  * **Which engine offers a voice is one rule, [offers]** (#259, Max
- * 2026-11-23, for 1.4.0): only the engine of the language its reference clip
+ * 2026-11-23, for 2.0.0): only the engine of the language its reference clip
  * is recorded in. A voice whose language has no Pocket engine is offered
  * nowhere; its latent still ships, and its credit with it, until a sync drops
  * it. A withheld voice ([VoiceLibraryData.withheld], #274: every voice Max
@@ -75,7 +75,7 @@ data class VoiceNotice(val source: String, val change: String?)
  * order (Alba, Javert, Kathleen, Rita, Ramone, Jenny: pre-#175's, with
  * Kathleen in Mary's place and Stephen gone, #269), then
  * #172's voices, then the library's order (language, then name). Under the
- * 1.4.0 rule every offered voice is a native, so only that last part shows.
+ * 2.0.0 rule every offered voice is a native, so only that last part shows.
  */
 object SharedVoices {
 
@@ -134,7 +134,7 @@ object SharedVoices {
 
     /**
      * THE RULE (#259, Max 2026-11-23): whether [engine] offers [voice]. In
-     * 1.4.0 each voice is offered only by its own language's engine, the
+     * 2.0.0 each voice is offered only by its own language's engine, the
      * language its reference clip is recorded in: an English speaker with a
      * German accent recorded in English is an English Pocket voice. Why (Max):
      * we take great care that each voice clones properly, so what the app
@@ -144,13 +144,13 @@ object SharedVoices {
      * consent. It also means each voice is checked on the engine it actually
      * runs on, and each engine can be tuned for its own voices.
      *
-     * Cross-language use is wanted after 1.4.0, per voice x engine with
+     * Cross-language use is wanted after 2.0.0, per voice x engine with
      * evidence (the voice roster, #225): this function is the one place it
      * comes back. Everything else (lists, defaults, fallbacks, retirements,
      * system TTS, the roster's `plan.py` `offered`) follows from it.
      *
      * A language may also offer only some of its own voices for now ([PocketLanguages.ONLY_VOICE_KEYS], #261:
-     * German offers only Thorsten in 1.4.0).
+     * German offers only Thorsten in 2.0.0).
      *
      * No engine offers a withheld voice ([VoiceLibraryData.withheld], #274, Max 2026-11-27: a release
      * carries only the voices he has cleared). It stays in code ([all], its notice) but has no latent, so
@@ -253,7 +253,7 @@ object SharedVoices {
 
     /**
      * True when [key] is offered by more than one engine, so a user's choice of
-     * it can follow them across languages. None is under the 1.4.0 rule ([offers]).
+     * it can follow them across languages. None is under the 2.0.0 rule ([offers]).
      */
     fun isShared(key: String): Boolean {
         val voice = byKey[key] ?: return false
@@ -289,7 +289,7 @@ object VoiceAccents {
      * on an engine of another language, else null: Rita on English Pocket is
      * `es`, on Spanish Pocket null; a key we don't ship, the developer twin
      * and every other engine's voices are null. No offered row has one under
-     * the 1.4.0 rule ([SharedVoices.offers]).
+     * the 2.0.0 rule ([SharedVoices.offers]).
      */
     fun languageOf(voice: VoiceMeta): String? =
         if (PocketLanguages.isPocket(voice.engine)) SharedVoices.accentLanguage(voice.engine, voice.id.substringAfter(':')) else null

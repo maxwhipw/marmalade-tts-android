@@ -69,7 +69,7 @@ Build the APK (`assembleFdroidDebug`) and copy it over.
 
 ## Precedent
 
-#34 rendered every language of Kokoro (removed in 1.4.0), v23 against v26, this way and scored the
+#34 rendered every language of Kokoro (removed in 2.0.0), v23 against v26, this way and scored the
 clips with Whisper on the build machine. Its driver scripts are in
 `~/coding/scratch/kokoro-v26-langs-34/` (`put_bundle.sh`, `render.py`,
 `wer.py`).

@@ -85,7 +85,7 @@ class EngineRegistry internal constructor(engines: List<TtsEngine>) {
          * "no voice yet" rather than speaking with something else. A retired
          * engine's id (Kitten Mini's, the Pocket developer twin's) that slips
          * past [app.marmalade.tts.data.liveVoiceId] lands here too; Kitten's
-         * and Kokoro's route to themselves for 1.4.0's screen-reader grace
+         * and Kokoro's route to themselves for 2.0.0's screen-reader grace
          * period (#266), and everyone else's ids of theirs are moved first.
          */
         const val DEFAULT_ENGINE: String = PocketVoiceCatalog.ENGINE

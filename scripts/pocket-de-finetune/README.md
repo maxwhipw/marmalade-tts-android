@@ -1,6 +1,6 @@
 # German Pocket download from data-curator's Thorsten fine-tune (#261)
 
-Builds the German Pocket engine download that ships in 1.4.0 from data-curator #192's fine-tune: run 2 (`rnew`, 30 %
+Builds the German Pocket engine download that ships in 2.0.0 from data-curator #192's fine-tune: run 2 (`rnew`, 30 %
 Thorsten, 70 % CML-TTS German replay), **checkpoint 1000** (Max's pick, 2026-11-27), with the **EMA** weights every
 lab render used. Same recipe as the shipped `pocket-tts-de-v2026_11b` (#68's build, #203's layout), which `run.sh base`
 rebuilds byte for byte from Kyutai's released German 6L: the recipe check. The German twin of

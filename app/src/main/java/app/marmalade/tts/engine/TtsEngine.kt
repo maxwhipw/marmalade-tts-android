@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.flow
  * Engine-agnostic TTS surface.
  *
  * Every engine (Pocket TTS, VITS — both running on
- * Microsoft `onnxruntime-android` directly — the cloud engine, and in 1.4.0
+ * Microsoft `onnxruntime-android` directly — the cloud engine, and in 2.0.0
  * Kitten and Kokoro for the screen-reader grace period, #266) implements this contract so
  * the synthesis pipeline can route to any of them through one interface.
  *
@@ -112,7 +112,7 @@ interface TtsEngine {
      *
      * [phonemizationLanguage] is an optional phonemization language code
      * (e.g. `"en-us"`). Only the engines that phonemize through espeak act
-     * on it (Kitten and Kokoro, kept for 1.4.0's screen-reader grace period,
+     * on it (Kitten and Kokoro, kept for 2.0.0's screen-reader grace period,
      * #266); null means "engine decides".
      *
      * [sentencePauseMs] is the alias's pause between sentences

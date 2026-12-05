@@ -89,7 +89,7 @@ import kotlinx.coroutines.withContext
 //
 // Espeak-mode packs (IPA ids from espeak-ng: Jenny and the developer-only
 // Ukrainian, Icelandic, Swedish and Kazakh packs) went with espeak in #235,
-// and stay gone though 1.4.0 has espeak back for the screen-reader grace
+// and stay gone though 2.0.0 has espeak back for the screen-reader grace
 // period (#266): a config that asks for espeak doesn't load ([VitsPackConfig]).
 //
 // Residency discipline: sessions build against locals,

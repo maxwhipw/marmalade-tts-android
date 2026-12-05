@@ -168,7 +168,7 @@ open class SettingsRepository internal constructor(
 
     private fun pointersIn(prefs: Preferences): PrimaryPointers {
         val stored = prefs[KEY_PRIMARY_ALIAS_IDS]
-        // An early 1.4.0 build's "<language>=!" (a cloud primary turned off) is
+        // An early 2.0.0 build's "<language>=!" (a cloud primary turned off) is
         // no pointer: that alias isn't the language's primary.
         val pointers = stored?.filter { it != ONE_LANGUAGE }?.map { it.substringBefore('=') to it.substringAfter('=') }
         return PrimaryPointers(
@@ -871,7 +871,7 @@ open class SettingsRepository internal constructor(
         private val KEY_PRIMARY_ALIAS_IDS = stringSetPreferencesKey("primary_alias_ids")
         private val KEY_CLOUD_DEFAULT_VOICES = stringSetPreferencesKey("cloud_default_voices")
 
-        /** In place of an alias id in it, from early 1.4.0 builds: the user turned that language's cloud primary off. Read as no pointer. */
+        /** In place of an alias id in it, from early 2.0.0 builds: the user turned that language's cloud primary off. Read as no pointer. */
         private const val OLD_TURNED_OFF = "!"
 
         /**
@@ -881,7 +881,7 @@ open class SettingsRepository internal constructor(
          */
         private const val ONE_LANGUAGE = "#one-language"
 
-        // The single primary of 1.3.x and of 1.4.0 test builds before #319
+        // The single primary of 1.3.x and of 2.0.0 test builds before #319
         // (a VoiceAlias.id since db v10): read until the key above is written.
         private val KEY_PRIMARY_ALIAS_ID = stringPreferencesKey("primary_alias_id")
 

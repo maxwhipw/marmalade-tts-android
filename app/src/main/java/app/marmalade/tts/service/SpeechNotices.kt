@@ -33,7 +33,7 @@ import java.util.Locale
  * user is looking at Marmalade then, which opens on the upgrade intro while
  * it is due and marks an alias with no voice on screen (#294).
  *
- * **The upgrade notice comes back (#302A).** While the 1.4.0 upgrade intro
+ * **The upgrade notice comes back (#302A).** While the 2.0.0 upgrade intro
  * is due ([AppUpgrade.introPending]), an attempt by someone without a screen
  * reader posts the upgrade notice again
  * ([FirstVoiceNotification.postUpgradeNotice], same id, so never two), with
@@ -93,7 +93,7 @@ object SpeechNotices {
         /** Nothing new: what's due is showing already, or nothing is due. */
         data object None : Notice
 
-        /** Post the 1.4.0 upgrade notice again, with sound: the intro is due and it isn't showing. */
+        /** Post the 2.0.0 upgrade notice again, with sound: the intro is due and it isn't showing. */
         data object Upgrade : Notice
 
         /**
