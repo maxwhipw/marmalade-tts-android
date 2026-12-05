@@ -130,7 +130,7 @@ its rate with no effect (`routing.py`). A request for the advertised default
 reads as an auto-filled echo and goes to the primary alias, so no row asks for
 it (speed takes Kathleen, English's women's default). The gate also checks the APK's espeak/Open JTalk/MeCab
 entries against `APK_CARRIES_GPL` (`gpl_problem`): in 2.0.0 (GPL, #266) it fails
-an APK that lacks them; from 2.0.1 (the switch flipped) one that has them. **Which cores it measures:** Android's TTS manager
+an APK that lacks them, each native library in every ABI the APK ships (C L11); from 2.0.1 (the switch flipped) one that has them. **Which cores it measures:** Android's TTS manager
 (system_server) binds the engine for every client with
 `BIND_SCHEDULE_LIKE_TOP_APP` (`dumpsys activity services`: client `system`,
 flags `0x80001`, "SLTA"), so system TTS runs on the `top-app` cpuset, X1 cores

@@ -21,8 +21,8 @@ device shows: JNI, missing assets, classes R8 stripped.
 1. Finds the test phone (a Pixel 6a by default; any other model is refused)
    and holds the shared phone lock (`~/.cache/pixel8a-bench.lock`) for the
    whole run.
-2. With `--apk`, first refuses an APK that lacks espeak-ng, Open JTalk or
-   their licences (2.0.0 carries them for the screen-reader grace period,
+2. With `--apk`, first refuses an APK that lacks espeak-ng, Open JTalk (each
+   library in every ABI it ships) or their licences (2.0.0 carries them for the screen-reader grace period,
    #266: `APK_CARRIES_GPL`; the release that drops it flips that back, and
    then an APK holding any of their files is refused, as after #235) or that
    holds a voice encoder, or whose code names

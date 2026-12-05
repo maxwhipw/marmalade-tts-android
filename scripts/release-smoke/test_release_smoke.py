@@ -48,6 +48,15 @@ class GplLeftoversTest(unittest.TestCase):
         self.assertIn("libopenjtalk-jni", problem)
         self.assertIsNotNone(smoke.gpl_problem(self.apk("classes.dex"), carries_gpl=True))
 
+    def test_each_shipped_abi_needs_every_library(self):
+        # C L11: one ABI's copy used to satisfy the check for all of them.
+        both = [*self.GRACE_APK, "lib/armeabi-v7a/libonnxruntime.so"]
+        problem = smoke.gpl_problem(self.apk(*both), carries_gpl=True)
+        self.assertIn("lib/armeabi-v7a/libespeak-ng.so", problem)
+        self.assertNotIn("lib/arm64-v8a/", problem)
+        v7a = [n.replace("arm64-v8a", "armeabi-v7a") for n in self.GRACE_APK if n.startswith("lib/")]
+        self.assertIsNone(smoke.gpl_problem(self.apk(*both, *v7a), carries_gpl=True))
+
     def test_an_mit_build_refuses_them(self):
         self.assertIsNone(smoke.gpl_problem(self.apk("classes.dex"), carries_gpl=False))
         self.assertIn("must stay MIT", smoke.gpl_problem(self.apk(*self.GRACE_APK), carries_gpl=False))
