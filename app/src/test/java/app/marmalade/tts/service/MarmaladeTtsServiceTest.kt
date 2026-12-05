@@ -170,6 +170,16 @@ class MarmaladeTtsServiceTest {
         setField(service, "watermark", watermarkAdding(0f))
         setField(service, "preprocessor", preprocessor)
         setField(service, "settings", fakeSettings)
+        // Asked whether a download hint's engine is being fetched (#334); nothing is.
+        setField(
+            service,
+            "installer",
+            app.marmalade.tts.install.EngineInstaller(
+                { java.io.File(ctx.filesDir, "engines") },
+                object : app.marmalade.tts.install.NativeEngineHandle { override fun release(engineName: String) = Unit },
+                { error("no downloads in these tests") },
+            ),
+        )
         // effectResolver is only touched on the alias-routing branch, which
         // these tests don't hit (explicit voices / no primary alias). Set a
         // dry resolver anyway so the lateinit is initialised defensively.
@@ -3267,6 +3277,39 @@ class MarmaladeTtsServiceTest {
             .allNotifications.map { org.robolectric.Shadows.shadowOf(it).contentTitle.toString() }
     }
 
+    // -- #334: a clear paragraph in a language with no voice -------------------
+
+    private val italianParagraph = "oggi il tempo è molto bello e andiamo al parco con i bambini della nostra vicina"
+
+    /** Max 2026-12-05: the English voice reads it, accent and all, and the silent hint offers Italian. */
+    @Test
+    fun downloadHint_aClearItalianParagraphOnAnEnglishOnlyPhone_isReadByEnglish_andPostsTheHint() {
+        installPocketPrimary()
+        fakeEngine.nextPcm = ShortArray(1024) { 1 }
+        assertTrue(audioBytes(speak(SynthesisRequest(italianParagraph, Bundle()))) > 0)
+        assertEquals(kathleen, fakeEngine.calls.single().second)
+        assertEquals(listOf("Looks like you're reading Italian"), shade())
+    }
+
+    /** "Bonjour" inside English text is just read, as before. */
+    @Test
+    fun downloadHint_aFrenchWordInEnglishText_postsNothing() {
+        installPocketPrimary()
+        fakeEngine.nextPcm = ShortArray(1024) { 1 }
+        speak(SynthesisRequest("She smiled and said Bonjour to the baker, then walked home through the rain with her bread", Bundle()))
+        assertEquals(1, fakeEngine.calls.size)
+        assertEquals(emptyList<String>(), shade())
+    }
+
+    @Test
+    fun downloadHint_notForALanguageTheUserSaidNotToBeRemindedOf() {
+        installPocketPrimary()
+        fakeSettings.mutedHints.value = setOf("it")
+        fakeEngine.nextPcm = ShortArray(1024) { 1 }
+        assertTrue(audioBytes(speak(SynthesisRequest(italianParagraph, Bundle()))) > 0)
+        assertEquals(emptyList<String>(), shade())
+    }
+
     private val unreadTitle = "Marmalade TTS couldn't read some text"
 
     private fun speak(request: SynthesisRequest) = FakeSynthesisCallback().also { service.onSynthesizeText(request, it) }
@@ -4322,6 +4365,13 @@ internal class FakePreprocessSettings(
     /** Primaries chosen per language (#319), on an install that has one language per alias already. */
     fun setPrimaries(byLanguage: Map<String, String>) {
         pointers.value = PrimaryPointers(byLanguage, oneLanguage = true)
+    }
+
+    /** "Don't remind me for <language>" (#334), in memory. */
+    val mutedHints = MutableStateFlow(emptySet<String>())
+    override val downloadHintMuted: Flow<Set<String>> = mutedHints
+    override suspend fun muteDownloadHint(language: String) {
+        mutedHints.value = mutedHints.value + language
     }
 
     private val onboardedState = MutableStateFlow(false)

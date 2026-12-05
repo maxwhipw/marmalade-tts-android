@@ -219,6 +219,12 @@ pack is held back too (#307).
   (#295), at most once every six hours. It names the language when the text
   settles it, and offers the download if Marmalade has a voice for it. It
   doesn't contain the text.
+- **A silent hint when you're reading a language you have no voice for**
+  (#334). A clear paragraph in Spanish, French, German, Italian, Portuguese
+  or Dutch is read by the voice you have, accent and all, and a silent
+  notification offers that language's voices, at most once every six hours.
+  Its "Don't remind me" button turns it off for that language. A foreign
+  word inside a sentence doesn't trigger it, and it doesn't contain the text.
 - **Simpler engine cards** (#315), on the Engines tab and in setup: the title is
   the engine's language, in the phone's language, with the engine's name under
   it; "Recommended" sits at the end of that line when it fits; the text takes
@@ -231,9 +237,9 @@ pack is held back too (#307).
   is read by that language's primary: in other apps, the reader and shared
   text. With one alias per language there is nothing to choose: an alias that
   is alone in its language is its primary. With several, the editor has a
-  switch, "Primary for German", instead of the "Make primary" button, and
-  each alias's language shows on its card, with a star on a primary
-  ("★ German"). Updating keeps what you had: an on-device primary stays
+  star toggle, "Primary for German", instead of the "Make primary" button, and
+  each alias's language shows on its card, and a primary's card has a star
+  on its "all unrouted apps" line. Updating keeps what you had: an on-device primary stays
   primary for its own language, and the other languages start with the first
   alias in the list.
 - **Every alias speaks one language, cloud aliases too** (#319). A cloud
@@ -314,6 +320,9 @@ pack is held back too (#307).
   is the same level for every voice: all voices on all Pocket languages
   within about 0.2 dB of each other, at about the level of YouTube and
   Spotify (−15 LUFS).
+  A voice's preview in the voice lists now plays at that same level too
+  (#330): most previews were quieter than the voice's speech, some by more
+  than 10 dB.
 - **The Text preprocessing switches are explained in your language** (#130):
   the description under each switch on an engine's Configure screen comes in
   each of the app's languages instead of always English. Its examples stay

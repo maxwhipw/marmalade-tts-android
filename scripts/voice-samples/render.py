@@ -5,6 +5,7 @@
                      [--sideload <staged archive>=<engine dir>]...
   render.py encode --wavs <dir>/<name> --detector audioseal-det16.onnx [--assets <dir>] [--only <regex>]
   render.py prune [--assets <dir>]
+  render.py level [--assets <dir>]
 
 `emulator` boots this repo's headless emulator (scripts/emulator/emulator.sh,
 its own AVD from config.json), installs the debug APK, and has the app render
@@ -23,6 +24,15 @@ the run before anything is written. Files of voices no longer in the set are
 deleted. With --only (#283) it encodes just the voices whose id matches (from an
 `emulator --only` run) and adds them to the existing clips: every other file and
 manifest row stays byte for byte, so adding a voice doesn't re-take the rest.
+It ends with `level` over every clip.
+
+`level` (#330) writes each clip's playback gain into the manifest (`gainDb`,
+with the clip's own `lufs` and its `lufsPlayed`, and the top-level `level`): the
+gain that brings the clip, through the app's preview chain (VoiceSampleLevel:
+gain, PocketLimiter, PCM16, at 48 kHz; pocketpcm.py's exact port), to the level
+live Pocket speech is solved at (PocketVoiceGainData.TARGET_LUFS), with gains.py's
+solver. The clips stay byte for byte. Rerun it when that target moves
+(VoiceSamplesTest fails until then); it is light (seconds a clip, on the hub).
 
 `prune` (#259) drops the clips of voices an engine stopped offering because
 the voice isn't recorded in that engine's language, or because the language
@@ -35,8 +45,8 @@ stays byte for byte, so a removal needs no emulator. It reads each voice's
 language from scripts/voice-library/library.json and config.json's `kept`,
 and stops on a Pocket voice it has no language for. Standard library only.
 
-Needs ffmpeg (libopus) on the PATH, and numpy + onnxruntime for the detector
-(README.md).
+Needs ffmpeg (libopus) on the PATH, numpy + onnxruntime for the detector, and
+pyloudnorm for `level` (README.md).
 """
 
 import argparse
@@ -327,11 +337,80 @@ def encode(args, cfg):
         "opus": cfg["opus"],
         "samples": dict(sorted(samples.items())),
     }
+    set_levels(manifest, assets)
     (assets / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=1) + "\n")
     total = sum(s["bytes"] for s in samples.values())
     frames = sorted(s["watermark"]["frames"] for s in samples.values())
     print(f"wrote {len(samples)} samples, {total / 1e6:.2f} MB, watermark frames min={frames[0]} "
           f"median={frames[len(frames) // 2]}, to {assets}")
+
+
+# -- the playback level (#330) --------------------------------------------------------
+
+# What the app does to a clip when it plays it (VoiceSampleLevel): decode to 48 kHz PCM16, the manifest's gain in
+# Float (PocketPcm.scale), PocketLimiter, PCM16. The clip itself is left as encoded (a re-encode would be a second
+# lossy generation, and each new target another one).
+PLAY_RATE = 48_000
+GAIN_DATA = REPO / "app/src/main/java/app/marmalade/tts/engine/pocket/PocketVoiceGainData.kt"
+CHAIN = "48 kHz PCM16 -> gainDb (PocketPcm.scale) -> PocketLimiter -> PCM16 (VoiceSampleLevel)"
+
+
+def app_target_lufs(path=GAIN_DATA):
+    """The level the app's live Pocket speech is solved at: PocketVoiceGainData.TARGET_LUFS, so a preview and the
+    voice's live speech meet wherever gains.py put the table (its TARGET_LUFS, or a run's --target)."""
+    m = re.search(r"const val TARGET_LUFS: Float = (-?[0-9.]+)f", path.read_text())
+    if not m:
+        sys.exit(f"no TARGET_LUFS in {path}")
+    return float(m.group(1))
+
+
+def decode48k(path):
+    """The clip as the app decodes it: 48 kHz mono PCM16, as floats in [-1, 1) (PCM16 / 32768, VoiceSampleLevel)."""
+    import numpy as np
+
+    raw = subprocess.run(
+        ["ffmpeg", "-loglevel", "error", "-i", str(path), "-ar", str(PLAY_RATE), "-ac", "1", "-f", "s16le", "-"],
+        check=True, capture_output=True,
+    ).stdout
+    return np.frombuffer(raw, dtype="<i2").astype(np.float64) / 32768.0
+
+
+def lufs(x):
+    import numpy as np
+    import pyloudnorm
+
+    return float(pyloudnorm.Meter(PLAY_RATE).integrated_loudness(np.asarray(x, np.float64)))
+
+
+def solve_level(x, target):
+    """(gain dB, the clip's own LUFS, its LUFS as played): the gain that brings the clip, through the app's playback
+    chain, to target. gains.py's solver: tenths of a dB, within its tolerance, at most +24 dB."""
+    import gains
+    import pocketpcm
+
+    own = lufs(x)
+    gain, played, _ = gains.solve_gain(lambda g: lufs(pocketpcm.render(x, PLAY_RATE, g)), gains.start_gain(own, target), target)
+    return gain, round(own, 2), round(played, 2)
+
+
+def set_levels(manifest, assets, target=None):
+    """Writes each sample's playback gain into the manifest (in place) and the level it was solved at."""
+    sys.path.insert(0, str(HERE.parent / "voice-roster"))
+    target = app_target_lufs() if target is None else target
+    for i, (voice_id, s) in enumerate(sorted(manifest["samples"].items())):
+        gain, own, played = solve_level(decode48k(assets / s["file"]), target)
+        s.update({"gainDb": gain, "lufs": own, "lufsPlayed": played})
+        print(f"{i + 1}/{len(manifest['samples'])} {voice_id} {own} LUFS {gain:+} dB -> {played}", flush=True)
+    manifest["level"] = {"targetLufs": target, "rate": PLAY_RATE, "chain": CHAIN}
+
+
+def level(args, cfg):
+    """`level`: solve every clip's playback gain again (a new TARGET_LUFS); the clips stay byte for byte."""
+    assets = Path(args.assets)
+    path = assets / "manifest.json"
+    manifest = json.loads(path.read_text())
+    set_levels(manifest, assets)
+    path.write_text(json.dumps(manifest, ensure_ascii=False, indent=1) + "\n")
 
 
 def short_takes(samples, share):
@@ -441,9 +520,11 @@ def main():
     c.add_argument("--only", help="regex on voice ids: encode just these and add them to the existing clips")
     r = sub.add_parser("prune")
     r.add_argument("--assets", default=str(ASSETS))
+    lv = sub.add_parser("level")
+    lv.add_argument("--assets", default=str(ASSETS))
     args = p.parse_args()
     cfg = load_config()
-    {"emulator": emulator, "encode": encode, "prune": prune}[args.cmd](args, cfg)
+    {"emulator": emulator, "encode": encode, "prune": prune, "level": level}[args.cmd](args, cfg)
 
 
 if __name__ == "__main__":

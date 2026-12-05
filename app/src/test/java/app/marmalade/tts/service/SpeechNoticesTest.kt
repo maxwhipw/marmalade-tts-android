@@ -43,6 +43,7 @@ class SpeechNoticesTest {
         java.io.File(files, SpeechNotices.TOLD_FILE).delete()
         java.io.File(files, SpeechNotices.FELL_BACK_FILE).delete()
         java.io.File(files, SpeechNotices.UNREAD_FILE).delete()
+        java.io.File(files, SpeechNotices.HINT_FILE).delete()
     }
 
     /** An alias on hidden Hindi's voice: it can't speak (#294). */
@@ -528,6 +529,135 @@ class SpeechNoticesTest {
         assertFalse(SpeechNotices.onSpeechAttempt(context, unread = text))
         shadowOf(manager).setNotificationsEnabled(true)
         assertTrue(SpeechNotices.onSpeechAttempt(context, unread = unread(hindiText)))
+    }
+
+    // -- #334: "Looks like you're reading Italian" ------------------------------
+
+    private fun foreign(language: String, muted: Set<String>? = emptySet(), fetched: Boolean = false) =
+        SpeechNotices.ForeignText(language, muted = { muted }, fetched = { _, _ -> fetched })
+
+    private fun hintNotice() = shadowOf(manager).allNotifications.single { it.extras.getString(SpeechNotices.EXTRA_HINT_LANGUAGE) != null }
+
+    private val italianOffer get() = checkNotNull(SpeechNotices.offerFor("it")) { "this build's catalog offers Italian" }
+
+    @Test
+    fun `download hint - last of all, and only when due`() {
+        val offer = italianOffer
+        fun attempt(introPending: Boolean = false) = Attempt(introPending = introPending, screenReaderOn = false, upgradeShowing = introPending, hint = offer)
+        assertEquals(Notice.DownloadHint(offer), SpeechNotices.decide(attempt()))
+        assertEquals(Notice.None, SpeechNotices.decide(attempt().copy(hintDue = false)))
+        assertEquals(Notice.None, SpeechNotices.decide(attempt(introPending = true)))
+        assertEquals(Notice.EmptyAlias(priya, newlyShown = true), SpeechNotices.decide(attempt().copy(emptyAlias = priya)))
+        assertEquals(Notice.Unread(UnreadAbout.Unclear), SpeechNotices.decide(attempt().copy(unread = UnreadAbout.Unclear)))
+        val fellBack = SpeechNotices.FellBack(priya, "Alba")
+        assertEquals(Notice.SpokeInstead(fellBack), SpeechNotices.decide(attempt().copy(fellBack = fellBack)))
+        // "Is speaking for" not due: the hint can still come.
+        assertEquals(Notice.DownloadHint(offer), SpeechNotices.decide(attempt().copy(fellBack = fellBack, fellBackDue = false)))
+        // ... but never "has no voice" in its place, as before.
+        assertEquals(Notice.None, SpeechNotices.decide(attempt().copy(fellBack = fellBack, fellBackDue = false, emptyAlias = priya, hint = null)))
+    }
+
+    /** Only what this flavour's catalog (the store listing, for Play) offers, for each of the six languages. */
+    @Test
+    fun `download hint - offers exactly what this build's catalog lists`() {
+        for (flavor in listOf("fdroid", "play")) {
+            for (language in listOf("es", "fr", "de", "it", "pt", "nl")) {
+                val listed = EngineCatalog.visibleTo(false, flavor).firstOrNull { e -> e.languageCodes.any { it.substringBefore('-') == language } }
+                assertEquals("$flavor $language", listed?.name, SpeechNotices.offerFor(language, flavor)?.engine)
+            }
+            assertNull(SpeechNotices.offerFor("ko", flavor))
+        }
+    }
+
+    @Test
+    fun `download hint - silent, names the language and size, opens Engines, and never holds the text`() {
+        val offer = italianOffer
+        assertTrue(SpeechNotices.onSpeechAttempt(context, foreign = foreign("it")))
+        val notice = hintNotice()
+        assertEquals("Looks like you're reading Italian", shadowOf(notice).contentTitle)
+        assertEquals(
+            "There are Italian voices you can download (${app.marmalade.tts.ui.formatBytes(context, offer.sizeBytes)}). Tap to see them.",
+            shadowOf(notice).contentText,
+        )
+        // Silent: no sound, no vibration, no pop-up, as the other silent notices.
+        assertEquals(android.app.Notification.GROUP_ALERT_SUMMARY, notice.groupAlertBehavior)
+        assertNull(notice.sound)
+        assertNull(notice.vibrate)
+        assertEquals(FirstVoiceNotification.CHANNEL_ID, notice.channelId)
+        // The tap opens Engines on that engine, which downloads nothing by itself.
+        val tap = shadowOf(notice.contentIntent).savedIntent
+        assertTrue(FirstVoiceNotification.opensEngines(context, tap))
+        assertEquals(offer.engine, FirstVoiceNotification.engineToShow(context, tap))
+        // One button: "Don't remind me for Italian", to this app's own receiver.
+        val button = notice.actions.single()
+        assertEquals("Don't remind me for Italian", button.title.toString())
+        val mute = shadowOf(button.actionIntent).savedIntent
+        assertEquals(ComponentName(context, DownloadHintReceiver::class.java), mute.component)
+        assertEquals("it", mute.getStringExtra(SpeechNotices.EXTRA_HINT_LANGUAGE))
+    }
+
+    @Test
+    fun `download hint - once in six hours across languages, apart from the other silent notices`() {
+        val t0 = 1_000_000_000L
+        assertTrue(SpeechNotices.onSpeechAttempt(context, foreign = foreign("it"), nowMs = t0))
+        manager.cancelAll()
+        assertFalse(SpeechNotices.onSpeechAttempt(context, foreign = foreign("es"), nowMs = t0 + 6 * hour - 1))
+        // The others keep their own six hours, and this one doesn't use theirs.
+        assertTrue(SpeechNotices.onSpeechAttempt(context, fellBack = SpeechNotices.FellBack(priya, "Alba"), nowMs = t0 + 1))
+        assertTrue(SpeechNotices.onSpeechAttempt(context, unread = unread(hindiText), nowMs = t0 + 2))
+        manager.cancelAll()
+        // Read back from disk, as after a restart.
+        // Within the six hours nothing else is asked (a screen reader repeats it on every utterance).
+        val asksNothing = SpeechNotices.ForeignText("es", muted = { error("asked the settings") }, fetched = { _, _ -> error("asked the installer") })
+        assertFalse(SpeechNotices.onSpeechAttempt(context, foreign = asksNothing, nowMs = t0 + hour))
+        assertTrue(SpeechNotices.onSpeechAttempt(context, foreign = foreign("es"), nowMs = t0 + 6 * hour))
+        assertEquals("Looks like you're reading Spanish", shadowOf(hintNotice()).contentTitle)
+    }
+
+    @Test
+    fun `download hint - never for a language the user said not to remind them of, which doesn't use up the six hours`() {
+        assertFalse(SpeechNotices.onSpeechAttempt(context, foreign = foreign("it", muted = setOf("it"))))
+        assertFalse(java.io.File(files, SpeechNotices.HINT_FILE).exists())
+        // Settings unreadable: not posted either.
+        assertFalse(SpeechNotices.onSpeechAttempt(context, foreign = foreign("it", muted = null)))
+        assertTrue(SpeechNotices.onSpeechAttempt(context, foreign = foreign("es", muted = setOf("it"))))
+    }
+
+    @Test
+    fun `download hint - never while its engine is downloading or installed, or the catalog has none`() {
+        assertFalse(SpeechNotices.onSpeechAttempt(context, foreign = foreign("it", fetched = true)))
+        assertFalse(SpeechNotices.onSpeechAttempt(context, foreign = foreign("ko")))
+        assertFalse(java.io.File(files, SpeechNotices.HINT_FILE).exists())
+        assertTrue(SpeechNotices.onSpeechAttempt(context, foreign = foreign("it")))
+    }
+
+    @Test
+    fun `download hint - not while engine-missing offers the same engine, nor with notifications off`() {
+        FirstVoiceNotification.resetRateLimit()
+        java.io.File(files, AppUpgrade.UPGRADED_FILE).writeText("")
+        try {
+            assertTrue(FirstVoiceNotification.engineMissingFor(context, "ita", { false }, 0))
+            assertFalse(SpeechNotices.onSpeechAttempt(context, foreign = foreign("it"), nowMs = hour))
+        } finally {
+            java.io.File(files, AppUpgrade.UPGRADED_FILE).delete()
+            FirstVoiceNotification.resetRateLimit()
+        }
+        manager.cancelAll()
+        shadowOf(manager).setNotificationsEnabled(false)
+        assertFalse(SpeechNotices.onSpeechAttempt(context, foreign = foreign("es")))
+        assertFalse(java.io.File(files, SpeechNotices.HINT_FILE).exists())
+    }
+
+    /** "Don't remind me for Italian": the language the button carries, and the notice goes. */
+    @Test
+    fun `download hint - its button names the language to mute and takes the notice down`() {
+        assertTrue(SpeechNotices.onSpeechAttempt(context, foreign = foreign("it")))
+        val mute = shadowOf(hintNotice().actions.single().actionIntent).savedIntent
+        assertEquals("it", SpeechNotices.hintMuteRequested(context, mute))
+        assertTrue(shadowOf(manager).allNotifications.isEmpty())
+        // Anything else carries no language.
+        assertNull(SpeechNotices.hintMuteRequested(context, Intent("other").putExtra(SpeechNotices.EXTRA_HINT_LANGUAGE, "it")))
+        assertNull(SpeechNotices.hintMuteRequested(context, null))
     }
 
     // -- only the "Voice setup" channel turned off (#318) ---------------------

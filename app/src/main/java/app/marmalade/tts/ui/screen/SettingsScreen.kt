@@ -357,7 +357,9 @@ private fun KeepaliveSection(
  * ships, here and on setup's engine step): one switch, off by default
  * ([app.marmalade.tts.install.AutoUpdates]). Only what is already
  * downloaded, and never on mobile data; off, an update waits for a tap on
- * Update. The title is Max's approved wording (strings_auto_update.xml).
+ * Update. The title is Max's approved wording (strings_auto_update.xml),
+ * here the muted line under the short label "Automatic updates", like the
+ * other rows (Max 2026-12-05, #332; setup's engine step shows the title alone).
  */
 @Composable
 private fun UpdatesSection(
@@ -371,7 +373,8 @@ private fun UpdatesSection(
             role = Role.Switch,
             onValueChange = onCheckedChange,
         ),
-        headlineContent = { Text(stringResource(R.string.auto_update_title)) },
+        headlineContent = { Text(stringResource(R.string.auto_update_label)) },
+        supportingContent = { Text(stringResource(R.string.auto_update_title)) },
         trailingContent = { Switch(checked = checked, onCheckedChange = null) },
         colors = settingsRowColors(),
     )

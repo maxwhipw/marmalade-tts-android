@@ -202,8 +202,8 @@ its entry here in the same change.
   speaks text in that language when the app has none of its own. An alias
   alone in its language is its primary by itself. A cloud alias is one only
   where the user switched it on, and can be switched off again. The UI
-  marks it with a ★ on the card's language chip ("★ German"; TalkBack:
-  "German, Primary for German"). Setup creates the first one from the voice the user picks, named
+  marks it with a ★ tile on the card's routing strip, beside its "all
+  unrouted apps" line (#337; TalkBack: "Primary for German, …"). Setup creates the first one from the voice the user picks, named
   after it ("Alba"), #87. Code: `PrimaryAliases`, `PrimaryAliasRepository`.
 - **Main alias** (#319). The alias for what carries no language (Speak's
   opening alias): the phone language's primary, else English's, else the
@@ -229,7 +229,14 @@ its entry here in the same change.
 - **Speech attempt** (#302). A system-TTS synthesis request with text, from
   another app. What makes the speech notices come back: the upgrade notice
   while the upgrade intro is due, "<alias> has no voice", and the silent
-  fall-back and "couldn't read some text" (#295) notices. In-app speech isn't one. Code: `service/SpeechNotices.kt`.
+  fall-back and "couldn't read some text" (#295) notices, and the *download hint*. In-app speech isn't one. Code: `service/SpeechNotices.kt`.
+- **Download hint** (#334, Max 2026-12-05). The silent "Looks like you're
+  reading Italian" notice: a clear paragraph (the 30-letter evidence rule) in
+  Spanish, French, German, Italian, Portuguese or Dutch, with no voice for it,
+  was read by a voice of another language, accent and all, and the catalog
+  has that language's engine. At most every 6 h across languages; a
+  per-language "Don't remind me" turns it off. Short foreign bits ("Bonjour")
+  never trigger it. Code: `SpeakerResolver.downloadHint`, `service/SpeechNotices.kt`.
 - **Readable text** (#295). The part of a text a voice can read: the scripts
   it reads (Latin for most, kana, Han and Latin for Japanese) and numbers.
   The rest is *skipped text*; a text with letters and none readable is

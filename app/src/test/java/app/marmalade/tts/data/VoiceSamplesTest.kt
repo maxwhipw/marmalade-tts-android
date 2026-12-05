@@ -1,5 +1,6 @@
 package app.marmalade.tts.data
 
+import app.marmalade.tts.engine.pocket.PocketVoiceGainData
 import app.marmalade.tts.install.EngineCatalog
 import app.marmalade.tts.install.VoicePackCatalog
 import java.io.File
@@ -8,6 +9,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.json.JSONObject
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -47,6 +49,34 @@ class VoiceSamplesTest {
         }
         val files = dir.walkTopDown().filter { it.isFile && it.extension == "opus" }.map { it.relativeTo(dir).path }.toSet()
         assertEquals("no stray files", manifest.values.map { it.file }.toSet(), files)
+    }
+
+    /**
+     * #330: the #204 clips played at the cloned recording's own level, 10–15 LU under live speech. Each now carries
+     * the gain that brings it, through the app's playback chain, to the level live Pocket speech is solved at.
+     * Fails once `gains.py` moves the target, or a clip arrives without its gain: run `render.py level`.
+     */
+    @Test
+    fun `every sample plays at live speech's level`() {
+        val json = JSONObject(File(dir, "manifest.json").readText())
+        assertEquals("render.py level", PocketVoiceGainData.TARGET_LUFS.toDouble(), json.getJSONObject("level").getDouble("targetLufs"), 1e-6)
+        val samples = json.getJSONObject("samples")
+        for (id in samples.keys()) {
+            val s = samples.getJSONObject(id)
+            assertTrue("$id has no gainDb: render.py level", s.has("gainDb"))
+            assertEquals(id, PocketVoiceGainData.TARGET_LUFS.toDouble(), s.getDouble("lufsPlayed"), 0.2)
+            assertEquals(id, s.getDouble("gainDb").toFloat(), manifest.getValue(id).gainDb)
+        }
+    }
+
+    @Test
+    fun `a sample's gain is found by its asset path`() {
+        val json = """{"version": 1, "samples": {"x:a": {"file": "x/a.opus", "text": "Hi.", "sha256": "00", "durationMs": 900, "gainDb": 4.5},
+            |"x:b": {"file": "x/b.opus", "text": "Hi.", "sha256": "00", "durationMs": 900}}}""".trimMargin()
+        val samples = VoiceSamples { json }
+        assertEquals(4.5f, samples.gainDbOf("voice-samples/x/a.opus"))
+        assertEquals("no gain in the manifest: as encoded", 0f, samples.gainDbOf("voice-samples/x/b.opus"))
+        assertEquals(0f, samples.gainDbOf("voice-samples/x/c.opus"))
     }
 
     @Test

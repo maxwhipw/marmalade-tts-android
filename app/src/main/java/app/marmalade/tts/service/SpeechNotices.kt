@@ -81,6 +81,20 @@ import java.util.Locale
  * the place of "is speaking for", since nobody spoke. Fresh installs get it
  * too, the download offer included ([OFFER_DOWNLOAD_ON_FRESH_INSTALLS]).
  *
+ * **"Looks like you're reading Italian" (#334, Max 2026-12-05).** A request
+ * whose text is clearly in Spanish, French, German, Italian, Portuguese or
+ * Dutch, with no alias or installed voice for it, is read by a voice of
+ * another language, accent and all ([SpeakerResolver.downloadHint]); when
+ * this build's catalog has that language's engine ([offerFor]), a silent
+ * notice on its own id ([HINT_ID]) offers it. At most once every
+ * [FELL_BACK_INTERVAL_MS] whichever language ([HINT_FILE], its own file,
+ * mirroring [UNREAD_FILE]'s limit); never for a language the user tapped
+ * "Don't remind me for <language>" on ([DownloadHintReceiver]), nor while the
+ * engine is downloading or installed, nor while engine-missing offers it.
+ * Its tap opens the Engines tab, which downloads nothing by itself. It comes
+ * last: any other notice that is due takes its place. Screen-reader users
+ * get it too. Never the text; each post or suppression logs one line.
+ *
  * "Screen reader on" is [ScreenReaderGrace.screenReaderOn], the grace
  * period's own definition, so the users the ruling sends to the spoken
  * warning are the ones the grace period judged: explore-by-touch on, or an
@@ -108,6 +122,35 @@ object SpeechNotices {
 
         /** Post the silent "couldn't read some text" (#295). */
         data class Unread(val about: UnreadAbout) : Notice
+
+        /** Post the silent "Looks like you're reading <language>" (#334). */
+        data class DownloadHint(val offer: Offer) : Notice
+    }
+
+    /**
+     * A request's text, clearly in [language], that a voice of another
+     * language read because nothing here speaks it (#334,
+     * [SpeakerResolver.downloadHint]). [muted]: the languages the user said
+     * not to be reminded of ([app.marmalade.tts.data.SettingsRepository.downloadHintMuted]),
+     * null when unreadable; [fetched]: whether an engine (or its [Offer.pack])
+     * is downloading or installed. Both asked only when the hint is due.
+     */
+    class ForeignText(val language: String, val muted: () -> Set<String>?, val fetched: (engine: String, pack: String?) -> Boolean)
+
+    /** What this build's catalog offers for [language]: [engine], or its [pack], a [sizeBytes] download. */
+    data class Offer(val language: String, val engine: String, val pack: String?, val sizeBytes: Long)
+
+    /**
+     * The download this build's catalog has for [language]: the first engine
+     * [EngineCatalog.visibleTo] lists for it without developer mode (so a
+     * hidden language's engine is in neither flavour and an F-Droid-only one
+     * not on Play), and a pack-based engine's pack of it; null when none.
+     */
+    internal fun offerFor(language: String, flavor: String = BuildConfig.FLAVOR): Offer? {
+        val engine = EngineCatalog.visibleTo(showDeveloper = false, flavor = flavor)
+            .firstOrNull { e -> e.languageCodes.any { UserLanguages.code(it) == language } } ?: return null
+        val pack = VoicePackCatalog.packFor(engine.name, language)
+        return Offer(language, engine.name, pack?.id, (pack?.archive ?: engine.archive).sizeBytes)
     }
 
     /** A request's text the voice could read none of, and the languages (BCP-47) this install has a voice for, asked only when needed. */
@@ -149,13 +192,9 @@ object SpeechNotices {
     ): UnreadAbout {
         val language = UnreadLanguage.of(text) ?: return UnreadAbout.Unclear
         if (spokenLanguages().any { UserLanguages.code(it) == language }) return UnreadAbout.Unclear
-        val engine = EngineCatalog.visibleTo(showDeveloper = false, flavor = flavor)
-            .firstOrNull { e -> e.languageCodes.any { UserLanguages.code(it) == language } }
-            ?: return UnreadAbout.Unsupported(language)
+        val offer = offerFor(language, flavor) ?: return UnreadAbout.Unsupported(language)
         if (!mayOfferDownload) return UnreadAbout.Unclear
-        // A pack-based engine downloads the language's pack.
-        val archive = VoicePackCatalog.packFor(engine.name, language)?.archive ?: engine.archive
-        return UnreadAbout.Downloadable(language, engine.name, archive.sizeBytes)
+        return UnreadAbout.Downloadable(language, offer.engine, offer.sizeBytes)
     }
 
     /**
@@ -200,6 +239,10 @@ object SpeechNotices {
         val unreadDue: Boolean = true,
         /** The engine-missing notice offers [unread]'s download already ([FirstVoiceNotification.offers]). */
         val engineMissingOffersIt: Boolean = false,
+        /** The download hint's offer (#334): a clear paragraph in a language with no voice was read by another one. */
+        val hint: Offer? = null,
+        /** [FELL_BACK_INTERVAL_MS] has passed since the last download hint (or there was none). */
+        val hintDue: Boolean = true,
     )
 
     /** Which notice [attempt] posts: the one source of truth (#302). */
@@ -209,10 +252,17 @@ object SpeechNotices {
         }
         // A stand-in that could read nothing spoke for nobody (#295).
         if (attempt.unread == null) {
-            attempt.fellBack?.let { return if (attempt.fellBackDue) Notice.SpokeInstead(it) else Notice.None }
+            attempt.fellBack?.let {
+                if (attempt.fellBackDue) return Notice.SpokeInstead(it)
+                // Within its six hours only the download hint may still come (#334).
+                if (attempt.emptyAlias != null) return Notice.None
+            }
         }
-        val alias = attempt.emptyAlias
-            ?: return attempt.unread?.takeIf { attempt.unreadDue && !attempt.engineMissingOffersIt }?.let(Notice::Unread) ?: Notice.None
+        val alias = attempt.emptyAlias ?: return when {
+            attempt.unread != null -> attempt.unread.takeIf { attempt.unreadDue && !attempt.engineMissingOffersIt }?.let(Notice::Unread)
+            // Last of all: the text was read, by a voice of another language (#334).
+            else -> attempt.hint?.takeIf { attempt.hintDue }?.let(Notice::DownloadHint)
+        } ?: Notice.None
         return when {
             !attempt.voiceInstalled -> Notice.None
             attempt.emptyNoticeFor == alias.id -> Notice.None
@@ -249,20 +299,31 @@ object SpeechNotices {
         voiceInstalled: Boolean = true,
         fellBack: FellBack? = null,
         unread: UnreadText? = null,
+        foreign: ForeignText? = null,
         nowMs: Long = System.currentTimeMillis(),
     ): Boolean {
         val introPending = AppUpgrade.introPending(context.filesDir)
-        if (!introPending && fellBack == null && unread == null && (emptyAlias == null || !voiceInstalled)) return false
+        if (!introPending && fellBack == null && unread == null && foreign == null && (emptyAlias == null || !voiceInstalled)) return false
         // Shortcuts to [decide]'s None before the binder calls, for the
         // states that repeat on every utterance: a fall-back or unreadable
         // text whose notice isn't due, and a screen-reader user while the
         // intro is due.
         val fellBackDue = fellBack != null && silentDue(context.filesDir, FELL_BACK_FILE, nowMs)
-        if (!introPending && unread == null && fellBack != null && !fellBackDue) return false
+        // The download hint only counts when nothing else could be due: it comes last ([decide]).
+        val hintAlone = foreign != null && unread == null && emptyAlias == null && (fellBack == null || !fellBackDue)
+        val hintDue = hintAlone && silentDue(context.filesDir, HINT_FILE, nowMs)
+        if (!introPending && hintAlone && !hintDue) return hintSuppressed(foreign, "within six hours of the last one")
+        // Its own checks first, before any binder call: a muted language repeats on every utterance.
+        val hint = if (hintDue && !introPending) hintOffer(context, foreign!!, nowMs) else null
+        if (!introPending && unread == null && fellBack != null && !fellBackDue && hint == null) return false
+        if (!introPending && hintAlone && hint == null) return false
         val unreadDue = unread != null && silentDue(context.filesDir, UNREAD_FILE, nowMs)
         if (!introPending && unread != null && emptyAlias == null && !unreadDue) return false
         // Nothing could show, so nothing is recorded as shown and every notice stays due (#318).
-        if (!FirstVoiceNotification.canShow(context)) return false
+        if (!FirstVoiceNotification.canShow(context)) {
+            if (hint != null) hintSuppressed(foreign, "notifications are off")
+            return false
+        }
         val screenReaderOn = ScreenReaderGrace.screenReaderOn(context)
         if (introPending && screenReaderOn) return false
         val shade = context.getSystemService(NotificationManager::class.java).activeNotifications
@@ -283,6 +344,8 @@ object SpeechNotices {
             unread = about,
             unreadDue = unreadDue,
             engineMissingOffersIt = about is UnreadAbout.Downloadable && FirstVoiceNotification.offers(context, about.engine, nowMs),
+            hint = hint,
+            hintDue = hintDue,
         )
         return when (val notice = decide(attempt)) {
             Notice.None -> {
@@ -310,6 +373,10 @@ object SpeechNotices {
             is Notice.Unread -> postUnread(context, notice.about, nowMs).also { posted ->
                 // Its kind and language only, never the text.
                 Log.i(TAG, "speech attempt: text the voice can't read (${notice.about}), silent notice posted=$posted")
+            }
+            is Notice.DownloadHint -> postDownloadHint(context, notice.offer, nowMs).also { posted ->
+                // Its language and engine only, never the text.
+                Log.i(TAG, "speech attempt: clear ${notice.offer.language} text read by another language's voice, download hint posted=$posted (${notice.offer.engine})")
             }
         }
     }
@@ -392,7 +459,16 @@ object SpeechNotices {
     }
 
     /** Post notification [id] on the "Voice setup" channel; false when it can't show ([FirstVoiceNotification.canShow]). */
-    private fun post(context: Context, id: Int, title: String, text: String?, silent: Boolean, tap: PendingIntent, extras: Bundle): Boolean {
+    private fun post(
+        context: Context,
+        id: Int,
+        title: String,
+        text: String?,
+        silent: Boolean,
+        tap: PendingIntent,
+        extras: Bundle,
+        action: NotificationCompat.Action? = null,
+    ): Boolean {
         if (!FirstVoiceNotification.canShow(context)) return false
         val notification = NotificationCompat.Builder(context, FirstVoiceNotification.CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_marmalade)
@@ -404,6 +480,7 @@ object SpeechNotices {
             .setOnlyAlertOnce(true)
             .setSilent(silent)
             .addExtras(extras)
+            .apply { action?.let(::addAction) }
             .build()
         return try {
             NotificationManagerCompat.from(context).notify(id, notification)
@@ -475,10 +552,99 @@ object SpeechNotices {
         return post(context, UNREAD_ID, context.getString(R.string.unread_notice_title), text, silent = true, tap, extras)
     }
 
+    // -- the silent download hint (#334) --------------------------------------
+
+    /** Its notification id: one at a time, whichever language. */
+    const val HINT_ID = 334
+
+    /** When it was last posted (epoch ms), in filesDir: its own six hours, apart from the other silent notices' (mirrors [UNREAD_FILE]). */
+    const val HINT_FILE = "download-hint-notice-at.txt"
+
+    /** Its button's action ([DownloadHintReceiver]): don't remind me for [EXTRA_HINT_LANGUAGE]. */
+    const val ACTION_MUTE_HINT = "app.marmalade.tts.action.MUTE_DOWNLOAD_HINT"
+
+    /** The hint's language (ISO-639-1), on its button's intent and in its extras. */
+    const val EXTRA_HINT_LANGUAGE = "app.marmalade.tts.extra.HINT_LANGUAGE"
+
+    /**
+     * [foreign]'s offer, when the hint may post: the catalog has its engine,
+     * the user didn't turn the language off, the engine isn't downloading or
+     * installed, and engine-missing isn't offering it already. Logs why not.
+     */
+    private fun hintOffer(context: Context, foreign: ForeignText, nowMs: Long): Offer? {
+        val language = foreign.language
+        val offer = offerFor(language) ?: return null.also { hintSuppressed(foreign, "this build's catalog has no engine for it") }
+        val muted = foreign.muted() ?: return null.also { hintSuppressed(foreign, "the settings couldn't be read") }
+        if (language in muted) return null.also { hintSuppressed(foreign, "the user said not to be reminded") }
+        if (foreign.fetched(offer.engine, offer.pack)) return null.also { hintSuppressed(foreign, "${offer.engine} is downloading or installed") }
+        if (FirstVoiceNotification.offers(context, offer.engine, nowMs)) return null.also { hintSuppressed(foreign, "engine-missing offers ${offer.engine}") }
+        return offer
+    }
+
+    /**
+     * One log line for a hint that isn't posted, and why; false, for
+     * [onSpeechAttempt]. Info the first time in a row for that language and
+     * reason, debug after: a screen reader repeats it on every utterance.
+     */
+    private fun hintSuppressed(foreign: ForeignText?, why: String): Boolean {
+        val line = "speech attempt: clear ${foreign?.language} text read by another language's voice, no download hint: $why"
+        if (line != lastSuppressed) Log.i(TAG, line) else Log.d(TAG, line)
+        lastSuppressed = line
+        return false
+    }
+
+    @Volatile private var lastSuppressed: String? = null
+
+    /**
+     * Post the silent "Looks like you're reading <language>". The time is
+     * stored first, and without it nothing is posted: TalkBack may read the
+     * notification aloud through this engine, in a language that may be the
+     * very one, so an unlimited post could go round (as [postUnread]).
+     */
+    private fun postDownloadHint(context: Context, offer: Offer, nowMs: Long): Boolean {
+        if (runCatching { File(context.filesDir, HINT_FILE).writeText(nowMs.toString()) }.isFailure) return false
+        val locale = context.resources.configuration.locales[0] ?: Locale.getDefault()
+        val name = Locale.forLanguageTag(offer.language).getDisplayLanguage(locale)
+        val text = context.getString(R.string.download_hint_text, name, formatBytes(context, offer.sizeBytes))
+        val mute = PendingIntent.getBroadcast(
+            context,
+            HINT_ID,
+            Intent(ACTION_MUTE_HINT).setClass(context, DownloadHintReceiver::class.java).putExtra(EXTRA_HINT_LANGUAGE, offer.language),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val extras = Bundle().apply {
+            putString(FirstVoiceNotification.EXTRA_ENGINE, offer.engine)
+            putString(EXTRA_HINT_LANGUAGE, offer.language)
+        }
+        return post(
+            context,
+            HINT_ID,
+            context.getString(R.string.download_hint_title, name),
+            text,
+            silent = true,
+            FirstVoiceNotification.openEnginesTap(context, offer.engine, requestCode = HINT_ID),
+            extras,
+            NotificationCompat.Action(0, context.getString(R.string.download_hint_mute, name), mute),
+        )
+    }
+
+    /**
+     * The language "Don't remind me for <language>" was tapped for, from its
+     * button's [intent] (null for anything else); the hint goes. The caller
+     * stores it ([DownloadHintReceiver]).
+     */
+    fun hintMuteRequested(context: Context, intent: Intent?): String? {
+        if (intent?.action != ACTION_MUTE_HINT) return null
+        val language = intent.getStringExtra(EXTRA_HINT_LANGUAGE)?.takeIf { it.isNotBlank() } ?: return null
+        NotificationManagerCompat.from(context).cancel(HINT_ID)
+        Log.i(TAG, "download hint: the user said not to be reminded for $language")
+        return language
+    }
+
     /** [engine] was just installed: a notice offering its download goes. */
     fun cancelOfferOf(context: Context, engine: String) {
         context.getSystemService(NotificationManager::class.java).activeNotifications
-            .filter { it.id == UNREAD_ID && it.notification.extras.getString(FirstVoiceNotification.EXTRA_ENGINE) == engine }
+            .filter { (it.id == UNREAD_ID || it.id == HINT_ID) && it.notification.extras.getString(FirstVoiceNotification.EXTRA_ENGINE) == engine }
             .forEach { NotificationManagerCompat.from(context).cancel(it.id) }
     }
 

@@ -28,7 +28,10 @@
    "watermark": {
     "frames": 0.996,
     "bits": 16
-   }
+   },
+   "gainDb": 4.7,
+   "lufs": -16.34,
+   "lufsPlayed": -15.02
   },
   "pocket-tts-en-v2026_04:alba": {
    "file": "pocket-tts-en-v2026_04/alba.opus",
@@ -40,7 +43,10 @@
    "watermark": {
     "frames": 0.992,
     "bits": 16
-   }
+   },
+   "gainDb": 4.0,
+   "lufs": -18.94,
+   "lufsPlayed": -15.02
   },
   "pocket-tts-en-v2026_04:greggy": {
    "file": "pocket-tts-en-v2026_04/greggy.opus",
@@ -52,7 +58,10 @@
    "watermark": {
     "frames": 0.969,
     "bits": 16
-   }
+   },
+   "gainDb": 2.6,
+   "lufs": -15.96,
+   "lufsPlayed": -15.03
   },
   "pocket-tts-en-v2026_04:kathleen": {
    "file": "pocket-tts-en-v2026_04/kathleen.opus",
@@ -64,7 +73,10 @@
    "watermark": {
     "frames": 0.947,
     "bits": 16
-   }
+   },
+   "gainDb": 11.0,
+   "lufs": -23.15,
+   "lufsPlayed": -15.05
   },
   "pocket-tts-en-v2026_04:ramone": {
    "file": "pocket-tts-en-v2026_04/ramone.opus",
@@ -76,7 +88,10 @@
    "watermark": {
     "frames": 1.0,
     "bits": 16
-   }
+   },
+   "gainDb": 3.1,
+   "lufs": -17.85,
+   "lufsPlayed": -15.08
   },
   "pocket-tts-en-v2026_04:robert": {
    "file": "pocket-tts-en-v2026_04/robert.opus",
@@ -88,7 +103,10 @@
    "watermark": {
     "frames": 0.992,
     "bits": 16
-   }
+   },
+   "gainDb": 2.7,
+   "lufs": -15.8,
+   "lufsPlayed": -15.0
   },
   "pocket-tts-es:chujus": {
    "file": "pocket-tts-es/chujus.opus",
@@ -100,7 +118,10 @@
    "watermark": {
     "frames": 1.0,
     "bits": 16
-   }
+   },
+   "gainDb": 21.3,
+   "lufs": -29.47,
+   "lufsPlayed": -15.03
   },
   "pocket-tts-es:manahen": {
    "file": "pocket-tts-es/manahen.opus",
@@ -112,7 +133,10 @@
    "watermark": {
     "frames": 0.972,
     "bits": 16
-   }
+   },
+   "gainDb": 12.6,
+   "lufs": -21.98,
+   "lufsPlayed": -15.05
   },
   "pocket-tts-es:rita": {
    "file": "pocket-tts-es/rita.opus",
@@ -124,7 +148,10 @@
    "watermark": {
     "frames": 0.996,
     "bits": 16
-   }
+   },
+   "gainDb": 16.0,
+   "lufs": -24.88,
+   "lufsPlayed": -14.96
   },
   "pocket-tts-es:yesid": {
    "file": "pocket-tts-es/yesid.opus",
@@ -136,7 +163,10 @@
    "watermark": {
     "frames": 1.0,
     "bits": 16
-   }
+   },
+   "gainDb": 11.4,
+   "lufs": -20.78,
+   "lufsPlayed": -15.02
   },
   "pocket-tts-es:zerocool": {
    "file": "pocket-tts-es/zerocool.opus",
@@ -148,7 +178,10 @@
    "watermark": {
     "frames": 0.923,
     "bits": 16
-   }
+   },
+   "gainDb": 13.0,
+   "lufs": -25.27,
+   "lufsPlayed": -15.07
   },
   "pocket-tts-fr:2181": {
    "file": "pocket-tts-fr/2181.opus",
@@ -160,7 +193,10 @@
    "watermark": {
     "frames": 1.0,
     "bits": 16
-   }
+   },
+   "gainDb": -1.9,
+   "lufs": -13.11,
+   "lufsPlayed": -15.01
   },
   "pocket-tts-fr:erick": {
    "file": "pocket-tts-fr/erick.opus",
@@ -172,7 +208,10 @@
    "watermark": {
     "frames": 0.997,
     "bits": 16
-   }
+   },
+   "gainDb": 11.2,
+   "lufs": -23.84,
+   "lufsPlayed": -15.03
   },
   "pocket-tts-fr:estelle": {
    "file": "pocket-tts-fr/estelle.opus",
@@ -184,7 +223,10 @@
    "watermark": {
     "frames": 0.991,
     "bits": 16
-   }
+   },
+   "gainDb": 4.2,
+   "lufs": -19.2,
+   "lufsPlayed": -15.04
   },
   "pocket-tts-fr:ssa150803": {
    "file": "pocket-tts-fr/ssa150803.opus",
@@ -196,7 +238,10 @@
    "watermark": {
     "frames": 0.964,
     "bits": 16
-   }
+   },
+   "gainDb": 7.8,
+   "lufs": -21.25,
+   "lufsPlayed": -14.96
   },
   "pocket-tts-it:paola": {
    "file": "pocket-tts-it/paola.opus",
@@ -208,7 +253,10 @@
    "watermark": {
     "frames": 0.972,
     "bits": 16
-   }
+   },
+   "gainDb": 10.8,
+   "lufs": -25.79,
+   "lufsPlayed": -15.07
   },
   "pocket-tts-ja:ei": {
    "file": "pocket-tts-ja/ei.opus",
@@ -220,7 +268,10 @@
    "watermark": {
     "frames": 0.981,
     "bits": 16
-   }
+   },
+   "gainDb": -0.4,
+   "lufs": -14.58,
+   "lufsPlayed": -14.98
   },
   "pocket-tts-ja:kurage": {
    "file": "pocket-tts-ja/kurage.opus",
@@ -232,7 +283,10 @@
    "watermark": {
     "frames": 0.991,
     "bits": 16
-   }
+   },
+   "gainDb": 2.1,
+   "lufs": -16.33,
+   "lufsPlayed": -15.05
   },
   "pocket-tts-ja:mahiro": {
    "file": "pocket-tts-ja/mahiro.opus",
@@ -244,7 +298,10 @@
    "watermark": {
     "frames": 0.93,
     "bits": 16
-   }
+   },
+   "gainDb": 3.2,
+   "lufs": -16.91,
+   "lufsPlayed": -15.02
   },
   "pocket-tts-ja:matsukaze": {
    "file": "pocket-tts-ja/matsukaze.opus",
@@ -256,7 +313,10 @@
    "watermark": {
     "frames": 0.968,
     "bits": 16
-   }
+   },
+   "gainDb": -0.4,
+   "lufs": -14.58,
+   "lufsPlayed": -15.0
   },
   "pocket-tts-nl:alex": {
    "file": "pocket-tts-nl/alex.opus",
@@ -268,7 +328,10 @@
    "watermark": {
     "frames": 0.997,
     "bits": 16
-   }
+   },
+   "gainDb": 9.3,
+   "lufs": -19.21,
+   "lufsPlayed": -15.04
   },
   "pocket-tts-nl:nathalie": {
    "file": "pocket-tts-nl/nathalie.opus",
@@ -280,7 +343,10 @@
    "watermark": {
     "frames": 0.973,
     "bits": 16
-   }
+   },
+   "gainDb": 5.3,
+   "lufs": -20.07,
+   "lufsPlayed": -15.02
   },
   "pocket-tts-nl:pim": {
    "file": "pocket-tts-nl/pim.opus",
@@ -292,7 +358,10 @@
    "watermark": {
     "frames": 0.986,
     "bits": 16
-   }
+   },
+   "gainDb": 10.6,
+   "lufs": -21.66,
+   "lufsPlayed": -15.06
   },
   "pocket-tts-nl:ronnie": {
    "file": "pocket-tts-nl/ronnie.opus",
@@ -304,7 +373,10 @@
    "watermark": {
     "frames": 1.0,
     "bits": 16
-   }
+   },
+   "gainDb": 3.8,
+   "lufs": -16.34,
+   "lufsPlayed": -15.01
   },
   "pocket-tts-pt:cadu": {
    "file": "pocket-tts-pt/cadu.opus",
@@ -316,7 +388,15 @@
    "watermark": {
     "frames": 0.996,
     "bits": 16
-   }
+   },
+   "gainDb": 12.5,
+   "lufs": -23.33,
+   "lufsPlayed": -15.03
   }
+ },
+ "level": {
+  "targetLufs": -15.0,
+  "rate": 48000,
+  "chain": "48 kHz PCM16 -> gainDb (PocketPcm.scale) -> PocketLimiter -> PCM16 (VoiceSampleLevel)"
  }
 }

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="auto_update_section">更新</string>
+    <string name="auto_update_label">自动更新</string>
     <string name="auto_update_title">在 Wi-Fi 下自动更新语音引擎</string>
 </resources>
