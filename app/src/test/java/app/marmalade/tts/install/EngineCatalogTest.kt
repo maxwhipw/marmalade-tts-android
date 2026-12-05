@@ -359,7 +359,7 @@ class EngineCatalogTest {
             EngineDescriptor(
                 name = "empty",
                 displayName = "Empty",
-                descriptionRes = R.string.engine_pocket_desc,
+                intro = EngineIntro.Credit(R.string.engine_pocket_credit),
                 downloadSizeBytes = 1L,
                 installedSizeBytes = 1L,
                 isRecommended = false,
@@ -370,7 +370,6 @@ class EngineCatalogTest {
                 ),
                 licenseNotice = "",
                 licenseSummaryRes = R.string.engine_pocket_license,
-                taglineRes = R.string.engine_pocket_tagline,
                 languageCodes = listOf("en"),
             )
             throw AssertionError("expected IllegalArgumentException for empty archive url")
@@ -385,7 +384,7 @@ class EngineCatalogTest {
             EngineDescriptor(
                 name = "tiny",
                 displayName = "Tiny",
-                descriptionRes = R.string.engine_pocket_desc,
+                intro = EngineIntro.Credit(R.string.engine_pocket_credit),
                 downloadSizeBytes = 0L,
                 installedSizeBytes = 0L,
                 isRecommended = false,
@@ -396,7 +395,6 @@ class EngineCatalogTest {
                 ),
                 licenseNotice = "",
                 licenseSummaryRes = R.string.engine_pocket_license,
-                taglineRes = R.string.engine_pocket_tagline,
                 languageCodes = listOf("en"),
             )
             throw AssertionError("expected IllegalArgumentException for zero archive size")

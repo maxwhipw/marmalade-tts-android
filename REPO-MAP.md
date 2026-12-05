@@ -2566,7 +2566,7 @@ and `MarmaladeSynthService` is its foreground host. System TTS
 
 ### Install / download
 - `install/EngineCatalog.kt` — descriptors for installable engines
-  (URL, sha256, archiveRoot, label, isRecommended). Single tarball
+  (URL, sha256, archiveRoot, label, isRecommended, intro: see "Engine intro"). Single tarball
   per engine (`.tar.gz` since engines v29; the extractor still reads a
   `.tar.bz2`, picked by magic bytes).
 - `install/EngineInstaller.kt` — HTTP download, sha256 verify,
@@ -2889,6 +2889,26 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   keep their word. No Speed or Quality on engines: `SpeedTier` and
   `EngineDescriptor.quality` are gone. Tested by `EngineCardTest`. Dialogs,
   the download step and the detail screen still say `displayName`.
+- **Engine intro: a tagline and description, or a credit line** (#301, Max
+  2026-12-05): `EngineDescriptor.intro` (`install/EngineIntro.kt`) is an
+  `EngineIntro.Pitch` (tagline on the card, description in the install and
+  details dialogs and on the engine page) or an `EngineIntro.Credit`: one line,
+  "Pocket TTS by Kyutai · 4 voices", in all four places. Every Pocket engine
+  has a credit (Small Pocket borrows English's); only hidden Hindi (its #172
+  draft, `engine_pocket_language_tagline` + `engine_pocket_hi_desc`) and VITS
+  keep a pitch. German has its own `engine_pocket_de_credit`, the same text as
+  `engine_pocket_credit` until Max decides whether it credits the Thorsten
+  fine-tune; Japanese's `engine_pocket_ja_credit` names takuma104 and
+  Marmalade. The count is `EngineVoiceCount.of(engine)`:
+  `PocketVoiceFiles.offeredKeys` (the pickers' own set, so withheld and
+  held-back voices are already out), 0 for an `fdroidOnly` engine on Play or a
+  hidden language; never hand-typed. The text is the
+  `engine_credit_voice_count` plural ("%1$s · %2$d voices", so each locale
+  orders it and applies its plural rules), rendered by
+  `ui/components/EngineIntroText.kt` (`engineTagline` / `engineDescription`).
+  Its screen-reader text (`engineIntroSemantics`) reads the " · " as a comma,
+  so no speech engine names the symbol (TalkBack's own speech can't be
+  captured on the 6a: it doesn't log it). Tested by `EngineCreditLineTest`.
 - `install/QualityGrade.kt` — the voice packs' ranked scale, shown by
   `ui/components/QualityMeter.kt` (#78). Max's listening grades, pinned by
   QualityGradeTest; agents never change them.
