@@ -2889,7 +2889,9 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   `engine_credit_voice_count` plural ("%1$s · %2$d voices", so each locale
   orders it and applies its plural rules), rendered by
   `ui/components/EngineIntroText.kt` (`engineTagline` / `engineDescription`).
-  Tested by `EngineCreditLineTest`.
+  Its screen-reader text (`engineIntroSemantics`) reads the " · " as a comma,
+  so no speech engine names the symbol (TalkBack's own speech can't be
+  captured on the 6a: it doesn't log it). Tested by `EngineCreditLineTest`.
 - `install/QualityGrade.kt` — the voice packs' ranked scale, shown by
   `ui/components/QualityMeter.kt` (#78). Max's listening grades, pinned by
   QualityGradeTest; agents never change them.

@@ -17,6 +17,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 // -----------------------------------------------------------------------------
@@ -155,5 +156,23 @@ class EngineCreditLineTest {
     fun `Japanese has one form`() {
         assertEquals("Kyutai の Pocket TTS · 1 ボイス", creditLine(resources, R.string.engine_pocket_credit, 1))
         assertEquals("Kyutai の Pocket TTS · 12 ボイス", creditLine(resources, R.string.engine_pocket_credit, 12))
+    }
+
+    @Test
+    fun `a screen reader hears a comma, not the middle dot, in every locale`() {
+        for (locale in listOf("en", "es", "fr", "hi", "it", "ja", "pt-rBR", "zh-rCN")) {
+            RuntimeEnvironment.setQualifiers(locale)
+            for (res in listOf(R.string.engine_pocket_credit, R.string.engine_pocket_de_credit, R.string.engine_pocket_ja_credit)) {
+                for (n in listOf(1, 4, 12)) {
+                    val line = creditLine(resources, res, n)
+                    assertTrue("$locale: $line", line.contains(" · "))
+                    val spoken = spokenCreditLine(line)
+                    assertFalse("$locale: $spoken", spoken.contains("·"))
+                    assertTrue("$locale: $spoken", spoken.contains("$n"))
+                }
+            }
+        }
+        RuntimeEnvironment.setQualifiers("en")
+        assertEquals("Pocket TTS by Kyutai, 4 voices", spokenCreditLine(creditLine(resources, R.string.engine_pocket_credit, 4)))
     }
 }

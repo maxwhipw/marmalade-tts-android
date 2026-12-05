@@ -3,8 +3,11 @@ package app.marmalade.tts.ui.components
 import android.content.res.Resources
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import app.marmalade.tts.R
 import app.marmalade.tts.install.EngineDescriptor
 import app.marmalade.tts.install.EngineIntro
@@ -29,6 +32,16 @@ private fun creditLine(engine: EngineDescriptor, intro: EngineIntro.Credit): Str
     val count = EngineVoiceCount.of(engine)
     return pluralStringResource(R.plurals.engine_credit_voice_count, count, stringResource(intro.creditRes), count)
 }
+
+/**
+ * For the Text showing [engineTagline] or [engineDescription]: a credit line's
+ * screen-reader text reads its " · " as a comma, so no speech engine names the
+ * symbol (#301). Every locale's `engine_credit_voice_count` uses " · ".
+ */
+fun Modifier.engineIntroSemantics(engine: EngineDescriptor, text: String): Modifier =
+    if (engine.intro is EngineIntro.Credit) semantics { contentDescription = spokenCreditLine(text) } else this
+
+internal fun spokenCreditLine(line: String): String = line.replace(" · ", ", ")
 
 /** [creditLine] outside composition, the same resources and arguments (tests). */
 internal fun creditLine(resources: Resources, @StringRes creditRes: Int, count: Int): String =
