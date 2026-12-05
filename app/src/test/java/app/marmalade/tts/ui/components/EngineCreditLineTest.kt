@@ -56,21 +56,12 @@ class EngineCreditLineTest {
 
     @Test
     fun `each engine's count is its voice list, the same in both flavours`() {
-        val expected = mapOf(
-            PocketVoiceCatalog.ENGINE to 10,
-            PocketLanguages.GERMAN.engine to 1,
-            PocketLanguages.FRENCH.engine to 4,
-            PocketLanguages.SPANISH.engine to 5,
-            PocketLanguages.PORTUGUESE.engine to 1,
-            PocketLanguages.ITALIAN.engine to 1,
-            PocketLanguages.DUTCH.engine to 4,
-            PocketLanguages.JAPANESE.engine to 4,
-        )
-        assertEquals(pocketEngines.toSet(), expected.keys)
-        for (flavor in flavors) for ((engine, n) in expected) {
-            val descriptor = EngineCatalog.byName(engine)!!
-            assertEquals("$engine $flavor", n, EngineVoiceCount.of(descriptor, flavor))
-            assertEquals("$engine $flavor", SharedVoices.forEngine(engine).size, EngineVoiceCount.of(descriptor, flavor))
+        // The lists themselves (2.0.0: en 10, de 1, fr 4, es 5, pt 1, it 1, nl 4, ja 4) are ClearedVoicesTest's to pin.
+        for (flavor in flavors) for (engine in pocketEngines) {
+            val count = EngineVoiceCount.of(EngineCatalog.byName(engine)!!, flavor)
+            assertEquals("$engine $flavor", SharedVoices.forEngine(engine).size, count)
+            assertEquals("$engine $flavor", PocketLanguages.byEngine(engine)?.voices?.size ?: PocketVoiceCatalog.voices.size, count)
+            assertTrue("$engine $flavor", count >= 1)
         }
     }
 
@@ -160,12 +151,17 @@ class EngineCreditLineTest {
 
     @Test
     fun `a screen reader hears a comma, not the middle dot, in every locale`() {
-        for (locale in listOf("en", "es", "fr", "hi", "it", "ja", "pt-rBR", "zh-rCN")) {
+        // A word only that locale's line has, so a locale that fell back to English fails.
+        val words = mapOf(
+            "en" to "by", "es" to "de Kyutai", "fr" to "par", "hi" to "का", "it" to "di Kyutai",
+            "ja" to "ボイス", "pt-rBR" to "da Kyutai", "zh-rCN" to "语音",
+        )
+        for ((locale, word) in words) {
             RuntimeEnvironment.setQualifiers(locale)
             for (res in listOf(R.string.engine_pocket_credit, R.string.engine_pocket_de_credit, R.string.engine_pocket_ja_credit)) {
                 for (n in listOf(1, 4, 12)) {
                     val line = creditLine(resources, res, n)
-                    assertTrue("$locale: $line", line.contains(" · "))
+                    assertTrue("$locale: $line", line.contains(" · ") && line.contains(word))
                     val spoken = spokenCreditLine(line)
                     assertFalse("$locale: $spoken", spoken.contains("·"))
                     assertTrue("$locale: $spoken", spoken.contains("$n"))
