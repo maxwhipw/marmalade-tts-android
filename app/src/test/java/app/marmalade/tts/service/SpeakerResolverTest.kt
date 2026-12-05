@@ -693,6 +693,17 @@ class SpeakerResolverTest {
     private val korean = "안녕하세요"
     private val ukrainian = "Привіт, як справи"
     private val cloudJa = cloud.withLanguage("ja")
+    /**
+     * Every Cyrillic-script language the app can name: one a request can
+     * carry ([TtsLocales]: Bulgarian) or a voice pack speaks (Ukrainian).
+     * A new one fails the F3 test until it has a case there.
+     */
+    private val cyrillicLanguagesTheAppCanName: Set<String> = run {
+        val cyrillic = mapOf("ru" to "rus", "uk" to "ukr", "bg" to "bul", "sr" to "srp", "mk" to "mkd", "be" to "bel", "kk" to "kaz")
+        val packs = VoicePackCatalog.all.flatMap { p -> p.voices.map { it.languageCode.substringBefore('-') } }.toSet()
+        cyrillic.filter { (two, three) -> TtsLocales.toIso2Language(three) != null || two in packs }.keys
+    }
+
     private val uk = alias("uk", VitsVoiceCatalog.voiceId(VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM.voices.first().voiceKey))
 
     /**
@@ -737,6 +748,24 @@ class SpeakerResolverTest {
         assertEquals("cloud", rig(en, cloudJa).said(ask(name, app = cloudJa)))
         assertEquals("ja", rig(en, ja).said(ask("iPhone", app = ja)))
         assertEquals("cloud", rig(en, cloud).said(ask(name, app = cloud)))
+    }
+
+    /**
+     * Review F3: the veto and row 3 read one table of what each language is
+     * written in ([app.marmalade.tts.preprocessing.ReadableText.lettersOfLanguage]).
+     * A cloud alias of each Cyrillic language the app can name, routed to an
+     * app, reads that language's text, short or long.
+     */
+    @Test
+    fun `335 A F3 - a routed cloud alias of a Cyrillic language reads its own text`() {
+        val texts = mapOf("uk" to listOf("Привіт", "Сьогодні дуже гарна погода, і ми йдемо до парку"), "bg" to listOf("Здравей", "Днес времето е много хубаво и отиваме в парка"))
+        assertEquals(cyrillicLanguagesTheAppCanName, texts.keys)
+        for ((language, says) in texts) {
+            val routed = cloud.withLanguage(language)
+            for (text in says) assertEquals("$language: $text", "cloud", rig(en, routed).said(ask(text, app = routed)))
+            // Latin-letter text too short to tell stays with it as well.
+            assertEquals(language, "cloud", rig(en, routed).said(ask(name, app = routed)))
+        }
     }
 
     /**

@@ -482,13 +482,13 @@ internal class SpeakerResolver(
     /**
      * The script veto (Max 2026-12-05, #335): "a script can rule a language
      * out even when it can't confirm one". Text with letters, none of them
-     * Latin and none in a script [language]'s voices read
-     * ([ReadableText.scriptsOfLanguage]), is clearly not in [language],
-     * however short: Russian or Korean letters are never English. Latin
-     * letters rule nothing out: short Latin text says too little (a name, a
-     * product), and Japanese, Chinese and Hindi text mixes them in. As the
-     * table is #295's, an on-device voice of a language ruled out would have
-     * skipped all of the text's letters.
+     * Latin and none in a script [language] is written in
+     * ([ReadableText.lettersOfLanguage], row 3's table too), is clearly not
+     * in [language], however short: Russian or Korean letters are never
+     * English. Latin letters rule nothing out: short Latin text says too
+     * little (a name, a product), and Japanese, Chinese and Hindi text mixes
+     * them in. An on-device voice of a language ruled out would have
+     * skipped all of the text's letters (#295's table is a superset).
      *
      * Asked of a routed alias only: a primary already gets only text mostly
      * in its language's letters ([ofLanguage]'s [isWrittenIn]), and rows 5
@@ -496,7 +496,7 @@ internal class SpeakerResolver(
      */
     private fun ruledOut(language: String, text: String): Boolean {
         val scripts = letterScripts(text)
-        return scripts.isNotEmpty() && UnicodeScript.LATIN !in scripts && scripts.none { it in ReadableText.scriptsOfLanguage(language) }
+        return scripts.isNotEmpty() && UnicodeScript.LATIN !in scripts && scripts.none { it in ReadableText.lettersOfLanguage(language) }
     }
 
     /**
@@ -519,7 +519,7 @@ internal class SpeakerResolver(
     /** Whether [language] is written in the letters most of [text] is in; true with no letters. */
     private fun isWrittenIn(language: String, text: String): Boolean {
         val main = mainScripts(text)
-        return main.isEmpty() || main.any { it in lettersOf(language) }
+        return main.isEmpty() || main.any { it in ReadableText.lettersOfLanguage(language) }
     }
 
     private fun hasVoiceFor(language: String, ask: SpeechAsk): Boolean =
@@ -580,15 +580,6 @@ internal class SpeakerResolver(
      * ([ofLanguage] checked those).
      */
     private fun mayRead(alias: VoiceAlias, text: String): Boolean = isCloud(alias) || reads(alias, text)
-
-    /** The letters [language] is written in. */
-    private fun lettersOf(language: String): Set<UnicodeScript> = when (language) {
-        "ja" -> setOf(UnicodeScript.HIRAGANA, UnicodeScript.KATAKANA, UnicodeScript.HAN)
-        "zh" -> setOf(UnicodeScript.HAN)
-        "hi" -> setOf(UnicodeScript.DEVANAGARI)
-        "uk", "bg" -> setOf(UnicodeScript.CYRILLIC)
-        else -> LATIN
-    }
 
     companion object {
         /**

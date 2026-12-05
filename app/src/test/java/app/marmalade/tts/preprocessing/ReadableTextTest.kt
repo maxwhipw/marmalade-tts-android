@@ -65,8 +65,24 @@ class ReadableTextTest {
                 ReadableText.scriptsOfLanguage(p.voices.first().languageCode.substringBefore('-')),
             )
         }
+        // What a language is written in (row 3, the veto) is part of what its voices read.
+        for (l in listOf("en", "de", "es", "fr", "it", "pt", "nl", "ja", "zh", "hi", "uk", "bg")) {
+            assertTrue(l, ReadableText.scriptsOfLanguage(l).containsAll(ReadableText.lettersOfLanguage(l)))
+        }
         assertEquals(setOf(UnicodeScript.CYRILLIC, UnicodeScript.LATIN), ReadableText.letterScripts("Привет John 42 ✓"))
         assertEquals(emptySet<UnicodeScript>(), ReadableText.letterScripts("42 ✓ …"))
+    }
+
+    /** Review F3: one table says what each language is written in; Bulgarian and Ukrainian in Cyrillic. */
+    @Test
+    fun `what each language is written in`() {
+        val cyrillic = setOf(UnicodeScript.CYRILLIC)
+        assertEquals(cyrillic, ReadableText.lettersOfLanguage("bg"))
+        assertEquals(cyrillic, ReadableText.lettersOfLanguage("uk"))
+        assertEquals(setOf(UnicodeScript.HIRAGANA, UnicodeScript.KATAKANA, UnicodeScript.HAN), ReadableText.lettersOfLanguage("ja"))
+        assertEquals(setOf(UnicodeScript.HAN), ReadableText.lettersOfLanguage("zh"))
+        assertEquals(setOf(UnicodeScript.DEVANAGARI), ReadableText.lettersOfLanguage("hi"))
+        for (l in listOf("en", "de", "es", "fr", "it", "pt", "nl")) assertEquals(l, setOf(UnicodeScript.LATIN), ReadableText.lettersOfLanguage(l))
     }
 
     // -- Latin voices --------------------------------------------------------
