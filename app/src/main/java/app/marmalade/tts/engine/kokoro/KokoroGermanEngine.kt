@@ -35,7 +35,9 @@ import javax.inject.Singleton
 //     [app.marmalade.tts.phonemizer.GermanG2P] (normalizer + override lexicon +
 //     tied espeak-de + postprocess + the ʏ→y vocab repair). The bundle ships
 //     no lexicon-zh.txt or openjtalk_dic, so the base's zh/ja pipelines never
-//     load and never fire (lang is fixed to "de").
+//     load and never fire. An explicit phonemization language still wins,
+//     as in the base: the grace warning reads Thorsten's English warning
+//     as en-us ([app.marmalade.tts.engine.GraceWarning]).
 //
 // Speed is a Tempo time-stretch on the output like the base engine
 // (supportsNativeSpeed = false, inherited) — the model's speed tensor is fed

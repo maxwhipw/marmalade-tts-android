@@ -3,8 +3,9 @@ package app.marmalade.tts.phonemizer
 // -----------------------------------------------------------------------------
 // SymbolWords — "<", ">", "#1" and "&" in words, before espeak (#140).
 //
-// Voices narrowed to the structural rules (non-English Kokoro, Kitten on auto,
-// VITS packs) hand these signs to espeak as written, and espeak-ng 1.52
+// Voices narrowed to the structural rules that go through espeak (the grace
+// period's non-English Kokoro, Kitten on auto; VITS packs did until #235)
+// hand these signs to espeak as written, and espeak-ng 1.52
 // (tools/espeak-shim-check, 2026-11-06):
 // - drops a bare "<" or ">" in every language: "x < 7" reads "x 7"; "<=" is
 //   "igual" alone in Spanish and nothing in French; "≤" and "≥" it drops in

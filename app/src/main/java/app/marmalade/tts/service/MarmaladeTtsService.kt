@@ -129,13 +129,14 @@ import kotlinx.coroutines.withContext
 //      ▼
 //   callback.done()   (or callback.error() on any exception)
 //
-//   Voice negotiation (onLoadVoice / onGetVoices) accepts any voice
-//   belonging to a known engine so the system can enumerate every
-//   catalog through Settings → Languages → TTS.
+//   Voice negotiation (onLoadVoice / onGetVoices) lists and loads only
+//   voices that can speak here (#294: not one whose engine or pack isn't
+//   downloaded, nor a hidden language's).
 //
 //   Language negotiation (onIsLanguageAvailable / onGetDefaultVoiceNameFor)
-//   answers from the languages of the *installed* voices — English always,
-//   plus whatever else is on disk (the Pocket languages, VITS packs).
+//   answers from the languages of the *installed* voices (the Pocket
+//   languages, VITS packs) and the cloud primaries' languages: English once
+//   any voice is installed, LANG_MISSING_DATA before that.
 //   Who speaks a request in a language: SpeakerResolver.
 //
 //   onLoadLanguage additionally fires a background warm-up — calling
@@ -161,10 +162,10 @@ import kotlinx.coroutines.withContext
  * 1. `onSynthesizeText` resolves the requested voice against [VoiceMetaDao],
  *    picks the engine from `voice.engine`, asks that engine for PCM, and
  *    streams it through the callback in `callback.maxBufferSize` chunks.
- * 2. `onIsLanguageAvailable` / `onLoadLanguage` answer for English plus
- *    every language an installed engine ships a voice for.
- * 3. `onLoadVoice` accepts any voice ID seeded for a known engine, and
- *    `onGetVoices` enumerates them all.
+ * 2. `onIsLanguageAvailable` / `onLoadLanguage` answer for every language
+ *    an installed voice speaks (English once any voice is installed).
+ * 3. `onLoadVoice` accepts a voice that can speak here, and `onGetVoices`
+ *    lists those (#294).
  *
  * Failures (missing model, JNI crash, etc.) surface as `callback.error()`
  * with a logged reason. The system retries or falls back to its default

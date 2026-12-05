@@ -301,8 +301,9 @@ app/src/main/
 When investigating **{concern}**, start at **{files}**:
 
 ### Synthesis pipeline (input → audio out)
-- `audio/SynthesisPipeline.kt` — *canonical* pipeline since v0.1.17;
-  shared by all three call sites
+- `audio/SynthesisPipeline.kt` — the emoji-prosody/effects chain; its one
+  caller is `MarmaladeTtsService.batchedSynthesis` (an utterance with an
+  emotion emoji)
 - `audio/Synthesizer.kt` — in-app Speak path
 - `service/MarmaladeTtsService.kt` — system TTS service (external
   apps call here); has `runBlocking` hot-path caches (v0.1.16) for
