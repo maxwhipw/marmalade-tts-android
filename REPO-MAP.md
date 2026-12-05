@@ -963,7 +963,15 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   (`isConnectionLoss`: a timeout, socket error or DNS failure in the cause
   chain); an HTTP error status, a full disk or a sha mismatch stays a
   failure, so a persistent server error is still tried once, not refetched
-  on every Wi-Fi spell. Only AutoUpdates' stops
+  on every Wi-Fi spell. AutoUpdates itself (Fa L25) doesn't count a
+  connection loss as a try even with the app on screen (that one still shows
+  Failed: a Wi-Fi drop reaches the socket before the network change), and
+  retries a cut-off download every `RETRY_CUT_OFF_MS` (15 min) while the
+  network stays allowed. Its swap's release goes through
+  `InstallStop.releaseWhenIdle` → `EngineResidency.releaseWhenIdle` (Fa M10):
+  it waits until no synthesis holds the engine (or 10 min), marking it
+  `evicting` in the same locked section, so TalkBack or the reader isn't cut
+  off mid-sentence and a synthesis starting then waits and reloads. Only AutoUpdates' stops
   carry it: a user's download that fails stays Failed with Retry (which
   resumes), since onboarding's Installing step has no Retry for a
   NotInstalled row and couldn't continue. Nothing holds the process during a

@@ -13,6 +13,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -188,6 +189,41 @@ class AutoUpdatesTest {
         run.unmetered.value = false
         runCurrent()
         run.unmetered.value = true
+        runCurrent()
+        assertEquals(listOf(pocket, pocket), installer.installs)
+    }
+
+    /** Fa L25: it waited for the network to drop and come back, which may not happen for days. */
+    @Test
+    fun `a cut-off download goes again later while the phone stays on Wi-Fi`() = runTest {
+        val installer = FakeInstaller(mutableMapOf(pocket to outdated))
+        installer.gate.complete(Result.failure(InstallInterruptedException()))
+        start(installer, on = true, free = true)
+        installer.gate = CompletableDeferred()
+        assertEquals(listOf(pocket), installer.installs)
+        advanceTimeBy(AutoUpdates.RETRY_CUT_OFF_MS - 1_000)
+        runCurrent()
+        assertEquals(listOf(pocket), installer.installs)
+        advanceTimeBy(2_000)
+        runCurrent()
+        assertEquals(listOf(pocket, pocket), installer.installs)
+    }
+
+    /** Fa L25: a Wi-Fi drop reaches the socket before the network change stops the update. */
+    @Test
+    fun `a dropped connection isn't counted as tried, a failure is`() = runTest {
+        val installer = FakeInstaller(mutableMapOf(pocket to outdated))
+        installer.gate.complete(Result.failure(java.net.SocketException("Software caused connection abort")))
+        val run = start(installer, on = true, free = true)
+        installer.gate = CompletableDeferred()
+        installer.gate.complete(Result.failure(IOException("HTTP 404")))
+        run.unmetered.value = false
+        runCurrent()
+        run.unmetered.value = true
+        runCurrent()
+        assertEquals(listOf(pocket, pocket), installer.installs)
+        // The 404 counted: no third try, and no retry timer.
+        advanceTimeBy(AutoUpdates.RETRY_CUT_OFF_MS * 2)
         runCurrent()
         assertEquals(listOf(pocket, pocket), installer.installs)
     }

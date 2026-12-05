@@ -392,6 +392,33 @@ class EngineInstallerTest {
         )
     }
 
+    /** Fa M10: an automatic update's swap releases the engine through its stop's releaseWhenIdle. */
+    @Test
+    fun anAutomaticUpdatesReleaseWaitsThroughItsStop() = runTest {
+        val v1Descriptor = stageBundle(BUNDLE_LAYOUT.toMutableMap().apply { this["tokenizer.model"] = "v1".toByteArray() })
+        assertTrue(installer.install(v1Descriptor) {}.isSuccess)
+        val v2Archive = buildArchive(
+            BUNDLE_LAYOUT.toMutableMap().apply { this["tokenizer.model"] = "v2".toByteArray() },
+            archiveRootName = ARCHIVE_ROOT,
+        )
+        fetcher.payloads[v1Descriptor.archive.url] = v2Archive
+        val v2Descriptor = v1Descriptor.copy(
+            archive = v1Descriptor.archive.copy(sha256 = sha256Hex(v2Archive), sizeBytes = v2Archive.size.toLong()),
+            downloadSizeBytes = v2Archive.size.toLong(),
+        )
+        val waitedFor = mutableListOf<String>()
+        val stop = InstallStop(releaseWhenIdle = { engine, release ->
+            waitedFor += engine
+            assertFalse("released before the gate let it", fakeEngine.released)
+            release()
+        })
+
+        assertTrue(installer.installViaDescriptor(v2Descriptor, onProgress = {}, stop = stop).isSuccess)
+
+        assertEquals(listOf(ENGINE_NAME), waitedFor)
+        assertTrue(fakeEngine.released)
+    }
+
     /**
      * Issue #38: an update replaces the whole directory. No file of the old
      * install survives next to the new weights (#241: an older download's

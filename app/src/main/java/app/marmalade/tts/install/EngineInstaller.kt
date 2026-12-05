@@ -840,7 +840,7 @@ open class EngineInstaller @Inject constructor(
                     stateKey = key,
                     // Only this pack: an update of one pack must not stop a
                     // read in another (#119).
-                    release = { engineHandle.releasePack(pack.engine, pack.id) },
+                    release = { ticket.release(pack.engine) { engineHandle.releasePack(pack.engine, pack.id) } },
                     label = "pack ${pack.id}",
                     archive = pack.archive,
                     installedSizeBytes = pack.installedSizeBytes,
@@ -947,7 +947,7 @@ open class EngineInstaller @Inject constructor(
                 if (current) return@withLock Result.success(Unit)
                 runArchiveInstall(
                     stateKey = descriptor.name,
-                    release = { engineHandle.release(descriptor.name) },
+                    release = { ticket.release(descriptor.name) { engineHandle.release(descriptor.name) } },
                     label = descriptor.name,
                     archive = descriptor.archive,
                     installedSizeBytes = descriptor.installedSizeBytes,
@@ -2170,6 +2170,12 @@ internal class InstallTicket(private val generation: AtomicLong, val stop: Insta
     fun throwIfCancelled() {
         if (cancelled) throw InstallCancelledException()
     }
+
+    /** The swap's [release] of [engine]: at once, or for an automatic update once the engine is quiet. */
+    fun release(engine: String, release: () -> Unit) {
+        val stop = stop
+        if (stop == null) release() else stop.releaseWhenIdle(engine, release)
+    }
 }
 
 /**
@@ -2188,7 +2194,7 @@ private fun Throwable.isOutOfSpace(): Boolean =
  * frozen process's does when it thaws (#313 M7b). An HTTP error status, a
  * full disk or a wrong download is not.
  */
-private fun Throwable.isConnectionLoss(): Boolean =
+internal fun Throwable.isConnectionLoss(): Boolean =
     generateSequence(this) { it.cause }.any {
         it is java.io.InterruptedIOException || it is java.net.SocketException || it is java.net.UnknownHostException
     }
@@ -2217,7 +2223,15 @@ private val HEX_CHARS = "0123456789abcdef".toCharArray()
  * began. A network failure of its download then returns
  * [InstallInterruptedException] instead of a failure (#313 M7b).
  */
-class InstallStop(internal val backgrounded: () -> Boolean = { false }) {
+class InstallStop(
+    internal val backgrounded: () -> Boolean = { false },
+    /**
+     * Runs the swap's release of an engine (Fa M10): an automatic update waits
+     * there until the engine isn't speaking
+     * ([app.marmalade.tts.service.EngineResidency.releaseWhenIdle]).
+     */
+    internal val releaseWhenIdle: (engine: String, release: () -> Unit) -> Unit = { _, release -> release() },
+) {
     @Volatile
     internal var requested: Boolean = false
         private set

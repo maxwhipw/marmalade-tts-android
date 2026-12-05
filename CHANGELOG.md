@@ -736,6 +736,10 @@ pack is held back too (#307).
   first, a long silence for a long paragraph.
 - **"Loading article…" gives up after a minute on a site that answers very
   slowly** (#340), instead of waiting until it had sent 5 MB.
+- **An automatic update waits for its engine to stop speaking** (#340)
+  before switching to the new version, instead of cutting off the screen
+  reader or the reader mid-sentence. One cut off by a dropped connection is
+  tried again within 15 minutes while the phone stays on Wi-Fi.
 
 ## [1.3.4] - 2026-11-07
 

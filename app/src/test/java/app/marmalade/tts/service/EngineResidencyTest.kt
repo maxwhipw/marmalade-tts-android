@@ -321,6 +321,55 @@ class EngineResidencyTest {
         synth.join(5_000)
     }
 
+    private fun quietResidency() = EngineResidency(
+        releasers = linkedMapOf<String, () -> Unit>(pocket to {}),
+        keepaliveMode = { KeepaliveMode.Smart },
+        clock = { now },
+        idleTimeoutMs = SMART_TIMEOUT_MS,
+        // Not part of these tests: markSynth's own fire-and-forget sweep.
+        scope = CoroutineScope(kotlinx.coroutines.Job().apply { cancel() }),
+    )
+
+    /** Fa M10: an automatic update's release waits for the engine's speech to end. */
+    @Test
+    fun `releaseWhenIdle waits for a running synthesis, and one starting during the release waits for it`() {
+        val r = quietResidency()
+        r.markSynth(pocket)
+        val released = CountDownLatch(1)
+        val releaseMayFinish = CountDownLatch(1)
+        val updater = thread {
+            r.releaseWhenIdle(pocket, maxWaitMs = 10_000) {
+                released.countDown()
+                releaseMayFinish.await()
+            }
+        }
+        assertFalse("released while Pocket was speaking", released.await(300, TimeUnit.MILLISECONDS))
+        r.endSynth(pocket)
+        assertTrue("never released once quiet", released.await(5, TimeUnit.SECONDS))
+
+        val synthStarted = CountDownLatch(1)
+        val synth = thread {
+            r.beginSynth(pocket)
+            synthStarted.countDown()
+        }
+        assertFalse("a synthesis started mid-release", synthStarted.await(300, TimeUnit.MILLISECONDS))
+        releaseMayFinish.countDown()
+        assertTrue("beginSynth never returned", synthStarted.await(5, TimeUnit.SECONDS))
+        updater.join(5_000)
+        synth.join(5_000)
+    }
+
+    @Test
+    fun `releaseWhenIdle releases anyway after its wait`() {
+        val r = quietResidency()
+        r.markSynth(pocket)
+        val started = System.nanoTime()
+        var released = false
+        r.releaseWhenIdle(pocket, maxWaitMs = 200) { released = true }
+        assertTrue(released)
+        assertTrue((System.nanoTime() - started) / 1_000_000 >= 190)
+    }
+
     /**
      * #306 M8: the Narrator's loop marked its engine through beginSynth, so a
      * release in progress (seconds, when it waits for a load) held Stop, Pause

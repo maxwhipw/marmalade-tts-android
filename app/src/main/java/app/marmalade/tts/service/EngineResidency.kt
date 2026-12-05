@@ -206,6 +206,39 @@ class EngineResidency internal constructor(
             if (n <= 0) inFlight.remove(engineName) else inFlight[engineName] = n
             lastActivated[engineName] = clock()
             lastUse[engineName] = ++useSeq
+            // Wakes a [releaseWhenIdle] waiting for this engine.
+            (stateLock as Object).notifyAll()
+        }
+    }
+
+    /**
+     * Runs [release] for [engine] once nothing is speaking with it, or after
+     * [maxWaitMs] in any case (Fa M10): an automatic update's swap mustn't cut
+     * off TalkBack or the reader mid-sentence. Blocks the calling (installer)
+     * thread meanwhile. As in a sweep, the engine is marked [evicting] in the
+     * same locked section that found it idle, so a synthesis starting then
+     * waits in [awaitRelease] and reloads it afterwards.
+     */
+    fun releaseWhenIdle(engine: String, maxWaitMs: Long = IDLE_RELEASE_MAX_WAIT_MS, release: () -> Unit) {
+        synchronized(stateLock) {
+            val until = System.nanoTime() + maxWaitMs * 1_000_000
+            while ((inFlight[engine] ?: 0) > 0 || engine in evicting) {
+                val leftMs = (until - System.nanoTime()) / 1_000_000
+                if (leftMs <= 0) {
+                    Log.i(TAG, "releasing $engine for an update while it's in use: waited ${maxWaitMs / 1000}s")
+                    break
+                }
+                (stateLock as Object).wait(leftMs)
+            }
+            evicting += engine
+        }
+        try {
+            release()
+        } finally {
+            synchronized(stateLock) {
+                evicting -= engine
+                (stateLock as Object).notifyAll()
+            }
         }
     }
 
@@ -326,6 +359,13 @@ class EngineResidency internal constructor(
          * and the Speak screen's selection, at ~290 MB native each for Pocket.
          */
         const val MAX_RESIDENT = 3
+
+        /**
+         * How long an automatic update's release waits for its engine to go
+         * quiet ([releaseWhenIdle]). Speech comes in utterances with gaps
+         * between them; a reader paused over the engine holds it the whole time.
+         */
+        const val IDLE_RELEASE_MAX_WAIT_MS = 10 * 60_000L
 
         /** Above this share of the Java heap cap, a sweep releases everything it may (#181). */
         const val HEAP_LOW_FRACTION = 0.75
