@@ -265,8 +265,8 @@ so test one at a time.
 The rc build is a separate app (`app.marmalade.tts.rc`) with its own data, and
 it isn't debuggable, so engine bundles can't be copied into it. Install each
 engine once through the rc's own UI: open Marmalade (rc) → Engines → install
-Kitten, Pocket TTS and its languages, and VITS Marmalade's Jenny pack (the
-APK carries no engine since #112). `adb install -r` keeps them across later builds. When a build's
+Pocket TTS and its languages (the APK carries no engine since #112; Kitten
+and the Jenny pack left in #235). `adb install -r` keeps them across later builds. When a build's
 catalog moves an engine to a new download, the gate refuses that engine until
 it is updated the same way (Engines → Update).
 
@@ -324,16 +324,19 @@ On a fresh, wiped AVD of its own (the AOSP image `scripts/emulator/emulator.sh
 provision` installs; its disk images are deleted afterwards) it:
 
 1. installs the rc build and the probe, and lets setup's engine step
-   download Kitten (the APK carries no voice since #112; Kitten is what this
-   emulator is recommended, and any other download stops the run). That is
+   download English Pocket (the APK carries no voice since #112; English
+   Pocket is the static English pick, since this emulator reports no CPU
+   frequencies, and any other download stops the run; Kitten, the small
+   download this used, left in #235). That is
    network use the app is meant to make, so it happens before the window:
    then it looks up a marker name and starts counting the app UID's packets
    and connections;
 2. walks the app as a new user would, offline: the rest of the setup guide
    (a voice preview through `MarmaladeSynthService`), a typed sentence spoken
    from the Speak tab, every tab. Both in-app plays must show in logcat
-   (`TopAppHold: self session bound`). Then every Kitten voice speaks a
-   sentence through the public TTS API, as another app would. No cloud
+   (`TopAppHold: self session bound`). Then the first few English Pocket
+   voices (`PROBE_VOICES`) speak a sentence through the public TTS API, as
+   another app would. No cloud
    voice, download or shared link;
 3. looks up a second marker name. PASS needs 0 packets and 0 connections from
    the app's UID, and every DNS query in the capture between the two markers
