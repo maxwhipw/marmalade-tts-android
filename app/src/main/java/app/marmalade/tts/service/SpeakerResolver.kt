@@ -25,8 +25,9 @@ internal sealed interface Speaker {
 
     /**
      * Nobody on the phone may read the text: no on-device voice at all, and
-     * it isn't a cloud voice's (Max 2026-12-03, #325). Quiet, with #295's
-     * "couldn't read some text".
+     * it isn't a cloud voice's (Max 2026-12-03, #325); or an app routed to a
+     * cloud alias sent text clearly in a language nobody speaks (Max
+     * 2026-12-04, #327). Quiet, with #295's "couldn't read some text".
      */
     data object Nobody : Speaker
 }
@@ -77,8 +78,9 @@ private val DUTCH_NOT_ENGLISH = setOf("de", "van", "en", "te", "je")
  *  1. The app's own alias. Unclear or short text (a name) always stays with
  *     it, ahead of the request's language, which Android stamps on by itself.
  *     Text clearly in a language it doesn't speak ([clearLanguage]) goes on to
- *     rows 3 and 4 for that language, and stays when nobody speaks it (Max
- *     2026-12-03). From an on-device alias it never goes to a cloud one
+ *     rows 3 and 4 for that language, and stays with an on-device alias when
+ *     nobody speaks it (Max 2026-12-03); a cloud alias never reads it:
+ *     [Speaker.Nobody] (Max 2026-12-04, #327). From an on-device alias it never goes to a cloud one
  *     ([mayReachCloud]): the first on-device alias of the language takes it
  *     instead of a cloud primary. Letters its voice can't read go to an on-device primary
  *     whose voice reads them.
@@ -178,6 +180,10 @@ internal class SpeakerResolver(
             return asked(own, ask, its ?: languageOfText(ask).code)
         }
         ofLanguage(language, ask, cloudToo = mayReachCloud(own))?.let { return if (speaks(own)) it else it.copy(standsFor = own) }
+        // A cloud alias never reads clearly other-language text nobody speaks,
+        // nor does its fallback (Max 2026-12-04, #327): "the English cloud
+        // alias must NOT read it".
+        if (isCloud(own)) return SpeakerChoice(Speaker.Nobody, language)
         return asked(own, ask, language)
     }
 

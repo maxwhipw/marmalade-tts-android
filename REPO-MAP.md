@@ -3416,7 +3416,10 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   primary's language takes its place there, and #295's filter, which a cloud
   voice skips (`ReadableText.scriptsOf` is null for it), keeps letters nobody
   reads quiet. With no on-device voice at all, `Speaker.Nobody`: the service
-  answers start and done with no audio and posts #295's notice. The same holds
+  answers start and done with no audio and posts #295's notice. Also
+  `Speaker.Nobody` (#327, Max 2026-12-04): an app routed to a cloud alias
+  sends text clearly in a language nobody here speaks; the cloud alias never
+  reads it, nor its fallback (row 1, replacing #325 review L5's keep). The same holds
   in-app: `VoiceForLanguage`'s last step never hands a cloud main alias a
   language nothing speaks, `LanguageVoiceSelector` counts unclear text as the
   phone's language, a one-shot with no voice named follows its text's

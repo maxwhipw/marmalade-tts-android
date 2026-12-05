@@ -109,14 +109,35 @@ class SpeakerResolverTest {
      * Changed by Max's ruling of 2026-12-03 22:00, one language per alias:
      * until then a multilingual cloud alias routed to an app kept text in
      * every language (provisional). Now it hands clearly other-language text
-     * on like an on-device one, and keeps it when nobody speaks it.
+     * on like an on-device one.
      */
     @Test
     fun `row 1 - a routed cloud alias hands clearly other-language text on`() {
         assertEquals("de", rig(en, de, cloud).said(ask(german, app = cloud)))
-        assertEquals("cloud", rig(en, cloud).said(ask(german, app = cloud)))
         assertEquals("cloud", rig(en, de, cloud).said(ask(english, app = cloud)))
         assertEquals("cloud", rig(en, de, cloud).said(ask(name, app = cloud)))
+    }
+
+    /**
+     * Changed by Max's ruling of 2026-12-04 (#327, replacing #325 review L5's
+     * keep), on an app routed to an English cloud alias that gets clearly
+     * German text no voice on the phone speaks: "the English cloud alias must
+     * NOT read it". Nobody: a screen reader hears #327's line, any other app
+     * gets the silent "couldn't read some text". Its offline fallback doesn't
+     * read it either. An on-device routed alias keeps such text, as before.
+     */
+    @Test
+    fun `row 1 - a routed cloud alias never reads clearly other-language text nobody speaks`() {
+        val nobody = rig(en, cloud).choose(ask(german, app = cloud))
+        assertEquals(Speaker.Nobody, nobody.speaker)
+        assertEquals("de", nobody.language)
+        assertEquals("nobody", rig(en, cloud, offline = true).said(ask(german, app = cloud)))
+        assertEquals("nobody", rig(en, cloud).said(ask(japanese, app = cloud)))
+        // Its own language, and unclear text, it still reads.
+        assertEquals("cloud", rig(en, cloud).said(ask(english, app = cloud)))
+        assertEquals("cloud", rig(en, cloud).said(ask(name, app = cloud)))
+        // An on-device routed alias: unchanged.
+        assertEquals("fr", rig(en, fr).said(ask(german, app = fr)))
     }
 
     /**
