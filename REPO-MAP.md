@@ -1579,7 +1579,10 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   disk through `FirstVoice.usableEngines`: `EngineInstaller.state()`'s first
   value only says the directory exists, which hid the notification on the
   6a), and the
-  update replaces the whole directory, encoder included. The Pocket developer
+  update replaces the whole directory. Its encoder goes sooner: each start
+  deletes any `*encoder*.onnx` in a Pocket engine's directory
+  (`RetiredEngineFiles.deletePocketEncoders`), leaving the rest (bundle.json
+  still names the encoder, so the download stays Outdated, unusable). The Pocket developer
   twin ("Pocket TTS Clean", `pocket-tts-en-v2026_04-dev`, F-Droid developer
   mode) encoded its v10 archive's WAVs on the phone and is gone
   (`data/RetiredPocketDev.kt`: start-up moves its aliases to English
@@ -4065,7 +4068,8 @@ library fingerprint; prunes withdrawn Pocket voices) →
 `migrateRetiredVoices` over `resolveRetirements(allRetirements - kept, canSpeak)`
 (Kokoro's and Kitten's voices included) → `promoteRetiredVoiceFallbacks` →
 `deleteRetiredPacks()` → `RetiredEngineFiles.delete` + `deleteEspeakData`
-(removed engines' downloads, 1.3.x's espeak-ng data) → debug engine rows
+(removed engines' downloads, 1.3.x's espeak-ng data) →
+`RetiredEngineFiles.deletePocketEncoders` (a 1.3.x Pocket download's encoder) → debug engine rows
 upserted.
 
 **In-app Speak (SpeakScreen)** → `SpeakViewModel.speak(text)` →
