@@ -501,7 +501,7 @@ class SpeechNoticesTest {
 
     @Test
     fun `unread text - not while engine-missing offers the same language, which doesn't use up its six hours`() {
-        FirstVoiceNotification.resetRateLimit()
+        FirstVoiceNotification.resetRateLimit(context)
         java.io.File(files, AppUpgrade.UPGRADED_FILE).writeText("")
         try {
             val t0 = 1_000_000_000L
@@ -512,13 +512,13 @@ class SpeechNoticesTest {
             assertFalse(SpeechNotices.onSpeechAttempt(context, unread = unread(japaneseText), nowMs = t0 + 2 * hour))
             // Showing after a restart, which forgot the limit.
             assertTrue(FirstVoiceNotification.engineMissingFor(context, "jpn", { false }, t0 + 6 * hour))
-            FirstVoiceNotification.resetRateLimit()
+            FirstVoiceNotification.resetRateLimit(context)
             assertFalse(SpeechNotices.onSpeechAttempt(context, unread = unread(japaneseText), nowMs = t0 + 7 * hour))
             // Another language isn't what it offers.
             assertTrue(SpeechNotices.onSpeechAttempt(context, unread = unread(hindiText), nowMs = t0 + 7 * hour))
         } finally {
             java.io.File(files, AppUpgrade.UPGRADED_FILE).delete()
-            FirstVoiceNotification.resetRateLimit()
+            FirstVoiceNotification.resetRateLimit(context)
         }
     }
 
@@ -664,14 +664,14 @@ class SpeechNoticesTest {
 
     @Test
     fun `download hint - not while engine-missing offers the same engine, nor with notifications off`() {
-        FirstVoiceNotification.resetRateLimit()
+        FirstVoiceNotification.resetRateLimit(context)
         java.io.File(files, AppUpgrade.UPGRADED_FILE).writeText("")
         try {
             assertTrue(FirstVoiceNotification.engineMissingFor(context, "ita", { false }, 0))
             assertFalse(SpeechNotices.onSpeechAttempt(context, foreign = foreign("it"), nowMs = hour))
         } finally {
             java.io.File(files, AppUpgrade.UPGRADED_FILE).delete()
-            FirstVoiceNotification.resetRateLimit()
+            FirstVoiceNotification.resetRateLimit(context)
         }
         manager.cancelAll()
         shadowOf(manager).setNotificationsEnabled(false)
@@ -725,7 +725,7 @@ class SpeechNoticesTest {
 
     @Test
     fun `channel off - the upgrade and engine-missing notices don't count as shown`() {
-        FirstVoiceNotification.resetRateLimit()
+        FirstVoiceNotification.resetRateLimit(context)
         channel(on = false)
         introDue()
         assertFalse(SpeechNotices.onSpeechAttempt(context))
@@ -734,6 +734,6 @@ class SpeechNoticesTest {
         channel(on = true)
         // Its six hours weren't used up.
         assertTrue(FirstVoiceNotification.engineMissingFor(context, "deu", { false }, nowMs = 1) { true })
-        FirstVoiceNotification.resetRateLimit()
+        FirstVoiceNotification.resetRateLimit(context)
     }
 }

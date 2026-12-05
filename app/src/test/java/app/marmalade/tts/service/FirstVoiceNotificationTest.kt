@@ -127,7 +127,7 @@ class FirstVoiceNotificationTest {
 
     @Test
     fun `engine missing for a language goes to upgraders and new installs set up with no voice, offers that language's Pocket, one notification (#267, #269)`() {
-        FirstVoiceNotification.resetRateLimit()
+        FirstVoiceNotification.resetRateLimit(context)
         val files = context.filesDir
         val none = { _: String -> false }
         // A fresh install with a voice, or still in setup, never gets it; one set up with none does (#317).
@@ -135,7 +135,7 @@ class FirstVoiceNotificationTest {
         assertFalse(FirstVoiceNotification.engineMissingFor(context, "deu", none, nowMs = 0))
         assertTrue(FirstVoiceNotification.engineMissingFor(context, "deu", none, nowMs = 0) { true })
         FirstVoiceNotification.cancel(context)
-        FirstVoiceNotification.resetRateLimit()
+        FirstVoiceNotification.resetRateLimit(context)
         // An upgraded one does: German's Pocket, by ISO-639-3 or -1.
         AppUpgrade.recordStart(files, 10040010, hadDatabase = true)
         assertTrue(FirstVoiceNotification.engineMissingFor(context, "deu", none, nowMs = 0))
@@ -149,7 +149,7 @@ class FirstVoiceNotificationTest {
         posted = shadowOf(manager).allNotifications.single()
         assertEquals("Italian voice not installed", shadowOf(posted).contentTitle)
         assertTrue(FirstVoiceNotification.engineMissingFor(context, "it", none, nowMs = FirstVoiceNotification.OTHER_ENGINE_MS + FirstVoiceNotification.SAME_ENGINE_MS))
-        FirstVoiceNotification.resetRateLimit()
+        FirstVoiceNotification.resetRateLimit(context)
         // Nothing to install: hidden Hindi and Chinese, a language no Pocket speaks, an engine that is installed.
         assertFalse(FirstVoiceNotification.engineMissingFor(context, "hin", none, nowMs = 0))
         assertFalse(FirstVoiceNotification.engineMissingFor(context, "zh", none, nowMs = 0))
@@ -164,7 +164,7 @@ class FirstVoiceNotificationTest {
 
     @Test
     fun `while the upgrade intro is due, engine missing leaves the upgrade notice alone (#287)`() = kotlinx.coroutines.test.runTest {
-        FirstVoiceNotification.resetRateLimit()
+        FirstVoiceNotification.resetRateLimit(context)
         val files = context.filesDir
         val none = { _: String -> false }
         java.io.File(files, AppUpgrade.VERSION_FILE).writeText("10030044")
@@ -208,7 +208,7 @@ class FirstVoiceNotificationTest {
 
     @Test
     fun `the tap names the engine it offers, so Engines shows it (#300)`() {
-        FirstVoiceNotification.resetRateLimit()
+        FirstVoiceNotification.resetRateLimit(context)
         AppUpgrade.recordStart(context.filesDir, 10040010, hadDatabase = true)
         AppUpgrade.clearIntro(context.filesDir)
         assertTrue(FirstVoiceNotification.engineMissingFor(context, "fr", { false }, nowMs = 0))

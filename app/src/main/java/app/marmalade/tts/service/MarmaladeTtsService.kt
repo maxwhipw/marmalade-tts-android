@@ -354,7 +354,8 @@ class MarmaladeTtsService : TextToSpeechService() {
         variant: String?,
     ): Int = availability(lang, country).also {
         // A client asking for a language no installed voice speaks (#267, #269):
-        // setLanguage only asks this for one, it never loads it.
+        // setLanguage asks this (through onGetDefaultVoiceNameFor) and never
+        // loads such a language. A plain isLanguageAvailable probe lands here too.
         if (it == TextToSpeech.LANG_NOT_SUPPORTED || it == TextToSpeech.LANG_MISSING_DATA) engineMissing(lang)
     }
 
@@ -378,7 +379,10 @@ class MarmaladeTtsService : TextToSpeechService() {
         country: String?,
         variant: String?,
     ): Int {
-        val result = onIsLanguageAvailable(lang, country, variant)
+        // Not onIsLanguageAvailable: Android calls this from super.onCreate()
+        // with the phone's TTS language, before any app asked for anything,
+        // so a missing language here posts no engine-missing notice (review M1).
+        val result = availability(lang, country)
         val supported = result == TextToSpeech.LANG_AVAILABLE ||
             result == TextToSpeech.LANG_COUNTRY_AVAILABLE ||
             result == TextToSpeech.LANG_COUNTRY_VAR_AVAILABLE

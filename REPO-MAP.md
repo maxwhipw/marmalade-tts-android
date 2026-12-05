@@ -767,11 +767,14 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   language's own Pocket (`FirstVoice.pocketEngineFor`: never English in its
   place, nothing for hidden hi/zh or a language Pocket doesn't speak), the
   same notification id, updated, rate-limited (same engine 6 h, another
-  1 min; in memory; the upgrade notice counts), and nothing at all while
+  1 min; kept in `files/engine-missing-notice-at.txt`, review M1; the
+  upgrade notice counts), and nothing at all while
   the 2.0.0 upgrade intro is due (`AppUpgrade.introPending`, #287: the
   upgrade notice stays until the user has been through the intro). Its text
   is approved, all 8 locales (`strings_pocket_missing.xml`, #287). System TTS calls it from
-  `onIsLanguageAvailable` (unsupported: setLanguage only queries such a language),
+  `onIsLanguageAvailable` (unsupported: setLanguage only queries such a language,
+  through `onGetDefaultVoiceNameFor`), never from `onLoadLanguage`, which
+  Android calls from `onCreate` with the phone's language (review M1),
   "no voice installed", and a Pocket voice whose engine isn't installed.
   The notification names `FirstVoice.engineFor(system language)` (Pocket
   for it, else English Pocket) and has no button: its tap

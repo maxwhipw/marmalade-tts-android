@@ -19,6 +19,7 @@ import app.marmalade.tts.install.EngineCatalog
 import app.marmalade.tts.install.EngineDescriptor
 import app.marmalade.tts.install.FirstVoice
 import app.marmalade.tts.ui.formatBytes
+import java.io.File
 import java.util.Locale
 
 /**
@@ -109,7 +110,7 @@ object FirstVoiceNotification {
             .build()
         return notify(NotificationManagerCompat.from(context), notification).also { posted ->
             // An app's request for the phone's language moments later doesn't replace it.
-            if (posted) lastMissing = FirstVoice.engineFor(systemLanguage).name to System.currentTimeMillis()
+            if (posted) recordMissing(context, FirstVoice.engineFor(systemLanguage).name, System.currentTimeMillis())
         }
     }
 
@@ -136,7 +137,7 @@ object FirstVoiceNotification {
             if (voiceless) R.string.first_voice_notification_offer else R.string.pocket_notice_text,
         ).also { posted ->
             // It offers [engine] already: an app's request for its language moments later doesn't replace it.
-            if (posted) lastMissing = engine.name to System.currentTimeMillis()
+            if (posted) recordMissing(context, engine.name, System.currentTimeMillis())
         }
     }
 
@@ -173,9 +174,9 @@ object FirstVoiceNotification {
             Log.i(TAG, "engine missing for $language: not posted, the upgrade intro is still due")
             return false
         }
-        if (engineInstalled(engine.name) || !mayPost(engine.name, nowMs)) return false
+        if (engineInstalled(engine.name) || !mayPost(context, engine.name, nowMs)) return false
         return post(context, engine, R.string.pocket_missing_title, R.string.pocket_missing_text).also { posted ->
-            if (posted) lastMissing = engine.name to nowMs
+            if (posted) recordMissing(context, engine.name, nowMs)
             Log.i(TAG, "engine missing for $language: ${engine.name} posted=$posted")
         }
     }
@@ -187,26 +188,40 @@ object FirstVoiceNotification {
      * offer the same download a second time.
      */
     internal fun offers(context: Context, engine: String, nowMs: Long): Boolean {
-        val recent = lastMissing?.let { (last, at) -> last == engine && nowMs - at in 0 until SAME_ENGINE_MS } == true
+        val recent = lastMissing(context)?.let { (last, at) -> last == engine && nowMs - at in 0 until SAME_ENGINE_MS } == true
         return recent || context.getSystemService(NotificationManager::class.java).activeNotifications
             .any { it.id == NOTIFICATION_ID && it.notification.extras.getString(EXTRA_ENGINE) == engine }
     }
 
-    /** The engine [engineMissingFor] last offered, and when. */
-    @Volatile private var lastMissing: Pair<String, Long>? = null
+    /**
+     * The engine [engineMissingFor] last offered, and when (epoch ms), from
+     * [MISSING_FILE]: the limit outlives the process, as the other notices'
+     * do (review M1: in memory it reset at every cold start of the service).
+     */
+    private fun lastMissing(context: Context): Pair<String, Long>? = runCatching {
+        val (engine, at) = File(context.filesDir, MISSING_FILE).readText().trim().split('\t')
+        engine to at.toLong()
+    }.getOrNull()
+
+    private fun recordMissing(context: Context, engine: String, nowMs: Long) {
+        runCatching { File(context.filesDir, MISSING_FILE).writeText("$engine\t$nowMs") }
+            .onFailure { Log.w(TAG, "couldn't keep the engine-missing limit", it) }
+    }
 
     /** The same engine again at most every [SAME_ENGINE_MS]; another engine's update at most every [OTHER_ENGINE_MS]. */
-    private fun mayPost(engine: String, nowMs: Long): Boolean {
-        val (lastEngine, at) = lastMissing ?: return true
+    private fun mayPost(context: Context, engine: String, nowMs: Long): Boolean {
+        val (lastEngine, at) = lastMissing(context) ?: return true
         val since = nowMs - at
         return since < 0 || since >= if (engine == lastEngine) SAME_ENGINE_MS else OTHER_ENGINE_MS
     }
 
     /** For tests: forget the rate limit. */
-    internal fun resetRateLimit() {
-        lastMissing = null
+    internal fun resetRateLimit(context: Context) {
+        File(context.filesDir, MISSING_FILE).delete()
     }
 
+    /** "<engine>\t<epoch ms>" of the last offer, in filesDir ([lastMissing]). */
+    internal const val MISSING_FILE = "engine-missing-notice-at.txt"
     internal const val SAME_ENGINE_MS = 6 * 60 * 60_000L
     internal const val OTHER_ENGINE_MS = 60_000L
 
