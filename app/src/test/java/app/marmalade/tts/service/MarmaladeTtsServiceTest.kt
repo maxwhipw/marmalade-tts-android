@@ -3970,7 +3970,7 @@ class MarmaladeTtsServiceTest {
         assertEquals(listOf(cloudFailedTitle), shade())
         // Again, its six hours over: the line from memory, the same notice.
         ctx.getSystemService(android.app.NotificationManager::class.java).cancelAll()
-        java.io.File(ctx.filesDir, SpeechNotices.FELL_BACK_FILE).delete()
+        java.io.File(ctx.filesDir, SpeechNotices.CLOUD_FAILED_FILE).delete()
         assertSpokeWithoutError(speak(fromScreenReader(japanese)))
         assertEquals(1, fakeEngine.calls.size)
         assertEquals(listOf(cloudFailedTitle), shade())

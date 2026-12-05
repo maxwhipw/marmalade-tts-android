@@ -868,8 +868,9 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     channel never heads-up), "<stand-in> is speaking for <alias>" (a voice
     by its display name), at most
     once per `FELL_BACK_INTERVAL_MS` (6 h) across all aliases, last time in
-    `files/alias-fell-back-notice-at.txt` so a restart keeps it; one at a
-    time; tap opens the alias like #302B's. Screen-reader users get the
+    `files/alias-fell-back-notice-at.txt` so a restart keeps it (a cloud
+    failure's on its own clock, `files/cloud-failed-notice-at.txt`, review
+    L21); one at a time; tap opens the alias like #302B's. Screen-reader users get the
     same and no spoken warning (Max: no doubled speech). Not while the
     intro is due. Strings DRAFT, all 8 locales
     (`strings_alias_fell_back_notice.xml`).
@@ -929,9 +930,10 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     binder call; `resolveSpeaker` guards `downloadHint` so it never costs
     speech. Strings signed off, all 8 locales
     (`strings_download_hint.xml`).
-  - **"Screen reader on"** = `ScreenReaderGrace.screenReaderOn` (touch
-    exploration, or an enabled `FEEDBACK_SPOKEN` accessibility service),
-    the grace period's own test.
+  - **"Screen reader on"** = `SpeechNotices.screenReaderOn`: touch
+    exploration, or an enabled `FEEDBACK_SPOKEN` service that can explore by
+    touch. Not Select to Speak (review L22, as `NoVoiceLine.screenReaderOf`);
+    the grace decision keeps its own test (`ScreenReaderGrace.screenReaderOn`).
   - **Channel**: all use `first_voice` ("Voice setup"),
     `IMPORTANCE_DEFAULT`: sound and a status-bar icon, no heads-up.
     `FirstVoiceNotification.canShow` is the one check before any of them:
