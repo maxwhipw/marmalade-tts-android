@@ -494,7 +494,7 @@ internal fun EngineCard(
                     ),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+                    modifier = Modifier.progressAnnouncement(stringResource(R.string.engines_downloading_spoken)),
                 )
             }
             if (state is InstallState.Extracting) {
@@ -517,7 +517,7 @@ internal fun EngineCard(
                     ),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+                    modifier = Modifier.progressAnnouncement(stringResource(R.string.engines_installing_spoken)),
                 )
             }
             if (state is InstallState.Failed) {
@@ -710,6 +710,17 @@ fun DismissErrorButton(onClick: () -> Unit) {
         onClick = onClick,
         modifier = Modifier.semantics { contentDescription = label },
     ) { Text(stringResource(R.string.engines_dismiss)) }
+}
+
+/**
+ * A progress line's semantics: a polite live region that says only [phase]
+ * ("Downloading", "Installing"), so TalkBack announces it once as the phase
+ * starts, not on every byte-count update (about a hundred per download). The
+ * progress bar beside it carries the percentage.
+ */
+fun Modifier.progressAnnouncement(phase: String): Modifier = semantics {
+    contentDescription = phase
+    liveRegion = LiveRegionMode.Polite
 }
 
 /**

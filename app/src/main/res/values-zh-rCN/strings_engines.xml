@@ -19,6 +19,8 @@
     <string name="engines_size_summary">下载 %1$s · 安装后占用 %2$s</string>
     <string name="engines_downloading_progress">正在下载 · %1$s / %2$s</string>
     <string name="engines_installing_progress">正在安装 · %1$s / %2$s</string>
+    <string name="engines_downloading_spoken">正在下载</string>
+    <string name="engines_installing_spoken">正在安装</string>
 
     <!-- Engines tab: on-device / cloud source switch -->
     <string name="engines_tab_local">设备端</string>
