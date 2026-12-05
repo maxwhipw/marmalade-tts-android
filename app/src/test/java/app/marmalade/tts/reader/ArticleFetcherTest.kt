@@ -386,7 +386,7 @@ class ArticleFetcherTest {
 
     // -- C L3 / Fa L14 / B L4: a deadline over the whole fetch, and a cancel closes it ----------
 
-    /** Answers with a big Content-Length, then sends one byte every 100 ms until the client hangs up. */
+    /** Answers 200, then sends one byte every 100 ms until the client hangs up. */
     private class TricklingServer : AutoCloseable {
         private val socket = java.net.ServerSocket(0, 4, java.net.InetAddress.getByName("127.0.0.1"))
         @Volatile var clientGone = false
@@ -402,7 +402,9 @@ class ArticleFetcherTest {
                         crlf = if ((c == '\r'.code && crlf % 2 == 0) || (c == '\n'.code && crlf % 2 == 1)) crlf + 1 else 0
                     }
                     val out = client.getOutputStream()
-                    out.write("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 1000000\r\n\r\n".toByteArray())
+                    // No Content-Length, as CloudApiEngineTest's stalling server: with one, the
+                    // JDK's disconnect() first drains the keep-alive body (Android's doesn't).
+                    out.write("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nConnection: close\r\n\r\n".toByteArray())
                     out.flush()
                     try {
                         while (true) {
