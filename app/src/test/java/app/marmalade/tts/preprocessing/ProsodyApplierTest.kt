@@ -197,9 +197,10 @@ class ProsodyApplierTest {
                 pieces += stream.process(input.copyOfRange(at, at + n))
                 at += n
             }
+            pieces += stream.finish()
             val streamed = pieces.fold(ShortArray(0)) { acc, p -> acc + p }
-            // Only the tail [finish] would add is missing.
-            assertTrue("$emotion length ${streamed.size} vs ${whole.size}", whole.size - streamed.size in 0..2)
+            // With [finish]'s tail nothing is lost (R3 review L5).
+            assertEquals("$emotion length", whole.size, streamed.size)
             for (i in streamed.indices) {
                 assertTrue("$emotion sample $i: ${streamed[i]} vs ${whole[i]}", abs(streamed[i] - whole[i]) <= 1)
             }

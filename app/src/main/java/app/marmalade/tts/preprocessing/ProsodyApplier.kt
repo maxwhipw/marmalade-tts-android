@@ -112,7 +112,7 @@ object ProsodyApplier {
      * [process] calls, so slicing the input doesn't change the sound and a
      * segment with an emoji plays as it renders instead of after it.
      * [finish] returns the last output sample or two, which need the input's
-     * end; a streaming caller may drop them.
+     * end.
      */
     class Stream(private val sampleRate: Int, emotion: Emotion) {
         private val p: ProsodyParams? = PARAMS[emotion]?.takeIf { emotion != Emotion.Neutral }

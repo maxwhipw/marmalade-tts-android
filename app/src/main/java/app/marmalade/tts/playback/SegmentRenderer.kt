@@ -90,6 +90,7 @@ internal class SegmentRenderer(
             var audioSum = 0.0
             // A non-neutral emotion shapes each chunk as it streams (Fa M12).
             var shaper: ProsodyApplier.Stream? = null
+            var resumeOwed = false
             var rate = 0
             stream.collect { audio ->
                 rate = audio.sampleRate
@@ -107,14 +108,23 @@ internal class SegmentRenderer(
                 }
                 val heard = if (prepared.emotion == Emotion.Neutral) audio else {
                     val st = shaper ?: ProsodyApplier.Stream(audio.sampleRate, prepared.emotion).also { shaper = it }
-                    shaped(st, audio)
+                    shaped(st, audio, resumePoint = audio.resumePoint || resumeOwed).also { resumeOwed = false }
                 }
-                emit(RenderEvent.Chunk(index++, heard, renderMs, skewed = waited))
+                if (heard.pcm.isEmpty() && audio.pcm.isNotEmpty()) {
+                    // A piece too short to yield a shaped sample: its resume point goes to the next one.
+                    resumeOwed = heard.resumePoint
+                } else {
+                    emit(RenderEvent.Chunk(index++, heard, renderMs, skewed = waited))
+                }
                 if (!permit.value) {
                     permit.first { it }
                     waited = true
                 }
                 lastResume = clock()
+            }
+            // The shaped stream's last sample or two need the input's end (R3 review L5).
+            shaper?.finish()?.takeIf { it.isNotEmpty() }?.let { tail ->
+                emit(RenderEvent.Chunk(index++, SynthAudio(tail, rate, resumePoint = false), 0, skewed = true))
             }
             if (warm && audioSum >= MIN_RTF_AUDIO_MS && renderSum > 0) {
                 val language = UtteranceLanguage.renderLanguage(voice.engine, voice.voiceId, prepared.phonemizationLanguage)
@@ -137,11 +147,11 @@ internal class SegmentRenderer(
     }
 
     /** [audio] through [stream]; its added pause scales with it, so the RTF still leaves that silence out. */
-    private fun shaped(stream: ProsodyApplier.Stream, audio: SynthAudio): SynthAudio {
-        if (audio.pcm.isEmpty()) return audio
+    private fun shaped(stream: ProsodyApplier.Stream, audio: SynthAudio, resumePoint: Boolean): SynthAudio {
+        if (audio.pcm.isEmpty()) return audio.copy(resumePoint = resumePoint)
         val pcm = stream.process(audio.pcm)
         val silence = (audio.addedSilence.toLong() * pcm.size / audio.pcm.size).toInt()
-        return audio.copy(pcm = pcm, addedSilence = silence)
+        return audio.copy(pcm = pcm, addedSilence = silence, resumePoint = resumePoint)
     }
 
     companion object {
