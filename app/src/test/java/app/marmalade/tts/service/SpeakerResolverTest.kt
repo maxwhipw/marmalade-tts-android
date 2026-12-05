@@ -685,11 +685,73 @@ class SpeakerResolverTest {
         assertEquals("en", who(rig.line(ask)!!.choice))
     }
 
+    // -- #334: a clear paragraph in a language with no voice ----------------------
+
+    private val italian = "oggi il tempo è molto bello e andiamo al parco con i bambini della nostra vicina"
+    private val spanish = "hoy hace muy buen tiempo y vamos al parque grande con los niños de la vecina"
+    private val portuguese = "hoje o tempo está muito bonito e nós vamos ao parque com as crianças da vizinha"
+    private val bonjour = "She smiled and said Bonjour to the baker, then walked home through the rain with her bread"
+
+    /**
+     * Max 2026-12-05: a clear paragraph in Spanish, French, German, Italian,
+     * Portuguese or Dutch with no voice for it is read by the voice there is,
+     * accent and all, and the download hint names its language.
+     */
+    @Test
+    fun `334 - a clear paragraph in one of the six languages with no voice for it - read by English, the hint names it`() {
+        val rig = rig(en)
+        for ((text, language) in listOf(italian to "it", spanish to "es", french to "fr", german to "de", portuguese to "pt", dutch to "nl")) {
+            for (app in listOf(null, en)) {
+                val ask = ask(text, app = app)
+                val choice = rig.choose(ask)
+                assertEquals("$language, routed=${app != null}", "en", who(choice))
+                assertEquals("$language, routed=${app != null}", language, rig.hint(ask))
+            }
+        }
+    }
+
+    /** Short foreign bits inside a sentence ("Bonjour") are just read, as before: no hint. */
+    @Test
+    fun `334 - no hint for a foreign word in English text, English text, or a name`() {
+        val rig = rig(en)
+        for (text in listOf(bonjour, english, name, "ciao", "")) assertNull(text, rig.hint(ask(text)))
+    }
+
+    @Test
+    fun `334 - no hint when an alias or an installed voice speaks the language`() {
+        assertNull(rig(en, fr).hint(ask(french)))
+        assertNull(rig(en, de).hint(ask(german, app = en)))
+        assertNull(rig(en, installed = PocketLanguages.GERMAN.voices).hint(ask(german)))
+        // A cloud alias of the language counts too.
+        assertNull(rig(en, cloudDe).hint(ask(german)))
+        // An alias of it whose voice is gone: its own notices say what to do.
+        assertNull(rig(en, fr, silent = setOf(fr)).hint(ask(french)))
+    }
+
+    @Test
+    fun `334 - no hint when nobody reads the text, or for languages outside the six`() {
+        // A routed cloud alias never reads clearly other-language text nobody speaks (#327).
+        assertNull(rig(en, cloud).hint(ask(german, app = cloud)))
+        assertNull(rig(en).hint(ask(russian)))
+        assertNull(rig(en).hint(ask(japanese)))
+    }
+
+    /** An Italian phone with only an English voice: Italian text is in the phone's language, and still clearly Italian. */
+    @Test
+    fun `334 - the phone's own language counts when it has no voice`() {
+        val rig = rig(en, home = "it")
+        val ask = ask(italian, language = "ita")
+        assertEquals("en", who(rig.choose(ask)))
+        assertEquals("it", rig.hint(ask))
+        assertNull(rig.hint(ask(english, language = "ita")))
+    }
+
     // -- Helpers -------------------------------------------------------------------
 
     private class Rig(val resolver: SpeakerResolver) {
         fun choose(ask: SpeechAsk) = resolver.choose(ask)
         fun said(ask: SpeechAsk) = who(resolver.choose(ask))
+        fun hint(ask: SpeechAsk) = resolver.downloadHint(ask, resolver.choose(ask))
         fun standIn(alias: VoiceAlias, ask: SpeechAsk, language: String) =
             (resolver.standIn(alias, ask, language) as? Speaker.OfAlias)?.alias?.id
     }
