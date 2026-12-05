@@ -1,5 +1,6 @@
 package app.marmalade.tts.ui.screen
 
+import android.util.Log
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -39,14 +40,12 @@ data class EffectCard(
  * under the card that raised it). At most one preview runs at a time — starting
  * another stops the first.
  *
- * [errorRes] names the failure; [errorDetail] carries the engine's own message
- * when there is one, which has no resource to come from.
+ * [errorRes] names the failure; the engine's own detail goes to logcat only.
  */
 data class EffectsPreviewState(
     val playingId: String? = null,
     val errorId: String? = null,
     @StringRes val errorRes: Int? = null,
-    val errorDetail: String? = null,
 )
 
 /**
@@ -105,11 +104,8 @@ class EffectsViewModel @Inject constructor(
             _preview.value = result.fold(
                 onSuccess = { EffectsPreviewState() },
                 onFailure = {
-                    EffectsPreviewState(
-                        errorId = card.id,
-                        errorRes = R.string.effects_preview_failed,
-                        errorDetail = it.message,
-                    )
+                    Log.w("EffectsViewModel", "effect preview failed: ${it.message}", it)
+                    EffectsPreviewState(errorId = card.id, errorRes = R.string.effects_preview_failed)
                 },
             )
         }

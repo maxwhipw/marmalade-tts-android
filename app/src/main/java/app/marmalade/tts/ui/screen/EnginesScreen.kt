@@ -714,15 +714,16 @@ fun DismissErrorButton(onClick: () -> Unit) {
 
 /**
  * The text explaining [state] to the user: the localized message for a known
- * [InstallFailure] (a missing release asset, a full disk), else the
- * installer's own reason. Shared by the engine cards and the pack rows so the
- * same failure reads the same everywhere.
+ * [InstallFailure] (a missing release asset, a full disk), else "Install
+ * failed" (the installer's own reason is English and technical; it logs it).
+ * Shared by the engine cards, the pack rows and setup so the same failure
+ * reads the same everywhere.
  */
 @Composable
 fun installFailureText(state: InstallState.Failed): String = when (state.failure) {
     InstallFailure.NOT_AVAILABLE -> stringResource(R.string.install_error_not_available)
     InstallFailure.NO_SPACE -> stringResource(R.string.install_error_no_space)
-    null -> state.reason
+    null -> stringResource(R.string.engines_install_failed)
 }
 
 @Composable

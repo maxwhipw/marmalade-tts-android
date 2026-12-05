@@ -780,9 +780,7 @@ private fun InstallRow(
             }
             is InstallState.Failed -> {
                 Text(
-                    text = installFailureText(state).ifBlank {
-                        stringResource(R.string.onboarding_install_failed)
-                    },
+                    text = installFailureText(state),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )
