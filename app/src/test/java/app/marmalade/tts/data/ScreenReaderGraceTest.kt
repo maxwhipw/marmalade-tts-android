@@ -201,6 +201,31 @@ class ScreenReaderGraceTest {
         assertEquals(emptySet<String>(), ScreenReaderGrace.updateAtStart(updated, setOf(bella), { talkBack }).kept)
     }
 
+    /**
+     * R4 Fa L3: a grace file that is there but can't be read used to read as
+     * "decided, nothing kept", and start-up then deleted the engines. Now it
+     * is undecided for a request, and the start-up step stops instead of
+     * deciding again (here TalkBack is off at this start, which would end it).
+     */
+    @Test
+    fun `an unreadable grace file keeps the voices speaking and stops the start-up step`() {
+        val files = dir().withEngines(KittenDirectVoiceCatalog.ENGINE)
+        ScreenReaderGrace.write(files, setOf(bella))
+        val state = File(files, ScreenReaderGrace.STATE_FILE)
+        org.junit.Assume.assumeTrue("needs a file this user can't read", state.setReadable(false) && !state.canRead())
+        try {
+            assertNull(ScreenReaderGrace.read(files))
+            assertTrue(ScreenReaderGrace.isKept(files, bella))
+            val noScreenReader = ScreenReaderGrace.Phone(screenReaderOn = false, marmaladeIsDefaultEngine = true)
+            org.junit.Assert.assertThrows(IllegalStateException::class.java) {
+                ScreenReaderGrace.updateAtStart(files, setOf(bella), { noScreenReader })
+            }
+        } finally {
+            state.setReadable(true)
+        }
+        assertEquals(setOf(bella), ScreenReaderGrace.read(files))
+    }
+
     @Test
     fun `a fresh install decides no grace and never asks again`() {
         val files = dir()

@@ -519,8 +519,9 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     ("Kokoro · Siwis"). Without it the UI and TalkBack showed raw ids.
   - **Storage**: `files/screen-reader-grace.txt`, one kept voice id per line
     (absent = undecided: a kept-looking voice still speaks then, unwarned;
-    empty = no grace / over). `isKept` reads it per request, like
-    `canSpeakOnDisk`.
+    empty = no grace / over; present but unreadable = undecided for a
+    request, and `updateAtStart` throws, so that start decides and deletes
+    nothing). `isKept` reads it per request, like `canSpeakOnDisk`.
   - **Effect**: kept ids leave the retirement map (`allRetirements - kept`
     at start; `liveVoiceId` and `isRetiredOnDisk` per request, so system TTS
     advertises and speaks them), their engines' files and espeak-ng's data
