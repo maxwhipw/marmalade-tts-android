@@ -2517,7 +2517,10 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   involvement). Caches under `filesDir/cloud/`; a failed cache write or
   row replace (a full disk) fails the refresh or discovery instead of
   throwing (`storeAndSync`, #312 L9); `sync` itself throws, and
-  `CloudApiViewModel.setKey` shows it on the card (#318). The remote copy may add
+  `CloudApiViewModel.setKey` shows it on the card (#318). A document with a
+  non-https `baseUrl` or a provider id outside `[a-z0-9_-]+` (it names
+  `voices-<id>.json` and is a part of every voice id) is refused whole, and
+  the bundled list stays. The remote copy may add
   providers and change models, but may only move a **built-in**
   provider's `baseUrl` (where saved API keys go) within its own site —
   `CloudProviders.pinBuiltInSites`; an off-site move keeps the bundled
