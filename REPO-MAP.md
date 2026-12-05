@@ -3544,7 +3544,9 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   PRIMARY pill, is gone). TalkBack hears "Primary for German, Routed apps: …"
   on the strip (`routingStripSpoken`, `RoutingStripSpokenTest`), never "star". A cloud alias's editor has
   a Language row (the engines' languages, `AliasViewModel.cloudLanguages`),
-  one "Primary for <language>" switch, a fallback picker of that language's
+  one "Primary for <language>" toggle (a rounded star since #324, Max's
+  pick 2026-12-05: `PrimaryStar`, a checkbox-role toggle with the locked
+  hint as its click label; "the switch" below), a fallback picker of that language's
   on-device aliases (plus a stored fallback of another language, shown as it
   is used), and "Copy for another language", which opens an unsaved copy
   (`copyForLanguage`; with unsaved edits it asks "Discard changes?" first).

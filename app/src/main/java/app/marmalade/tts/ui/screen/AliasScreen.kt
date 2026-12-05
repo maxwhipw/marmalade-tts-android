@@ -5,6 +5,7 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,10 +25,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -50,15 +50,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
+import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.ModalBottomSheetProperties
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -76,7 +75,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
@@ -91,6 +92,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -98,15 +101,15 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.marmalade.tts.R
+import app.marmalade.tts.data.EmptyVoice
+import app.marmalade.tts.data.PocketVoiceCatalog
+import app.marmalade.tts.data.SentencePause
+import app.marmalade.tts.data.SmallPocket
+import app.marmalade.tts.data.VoicePath
 import app.marmalade.tts.data.aliasCardOrder
 import app.marmalade.tts.data.db.AppAliasMapping
 import app.marmalade.tts.data.db.Effect
 import app.marmalade.tts.data.db.VoiceAlias
-import app.marmalade.tts.data.EmptyVoice
-import app.marmalade.tts.data.SentencePause
-import app.marmalade.tts.data.SmallPocket
-import app.marmalade.tts.data.PocketVoiceCatalog
-import app.marmalade.tts.data.VoicePath
 import app.marmalade.tts.ui.components.MarmaladeCard
 import app.marmalade.tts.ui.components.MarmaladeSheet
 import app.marmalade.tts.ui.components.RefusedSaveEffect
@@ -114,11 +117,16 @@ import app.marmalade.tts.ui.components.SpeedSlider
 import app.marmalade.tts.ui.components.SteppedSliderTrack
 import app.marmalade.tts.ui.components.languageName
 import app.marmalade.tts.ui.theme.MarmaladeMotion
+import app.marmalade.tts.ui.theme.MarmaladeStarOn
+import app.marmalade.tts.ui.theme.MarmaladeStarOnDark
 import app.marmalade.tts.ui.theme.MarmaladeToast
 import app.marmalade.tts.ui.theme.MarmaladeToastInk
 import app.marmalade.tts.ui.theme.depth
-import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
 
 // -----------------------------------------------------------------------------
 // Data flow
@@ -1510,9 +1518,12 @@ private fun primaryLabel(languages: List<String>, several: Boolean): PrimaryLabe
 }
 
 /**
- * The editor's "Primary for <language>" switches (#319), in place of the old
- * "Make primary" button. One that can't be turned off says what to do
- * instead when it is tapped.
+ * The editor's "Primary for <language>" rows (#319), in place of the old
+ * "Make primary" button: a rounded star toggle since #324 (Max's pick
+ * 2026-12-05, primary-star-lab; the cards' routing strip keeps its pointy
+ * star). It behaves as the switch did: one that can't be emptied (the last
+ * on-device primary) says what to do instead when it is tapped, and TalkBack
+ * hears a toggle "Primary for German", checked or not, with that hint.
  */
 @Composable
 private fun PrimarySwitches(switches: List<PrimarySwitch>, onSet: (language: String, on: Boolean) -> Unit) {
@@ -1524,10 +1535,11 @@ private fun PrimarySwitches(switches: List<PrimarySwitch>, onSet: (language: Str
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .toggleable(value = switch.on, role = Role.Switch) { on ->
+                    .clickable(role = Role.Checkbox, onClickLabel = if (switch.locked) instead else null) {
                         if (switch.locked) Toast.makeText(context, instead, Toast.LENGTH_SHORT).show()
-                        else onSet(switch.language, on)
+                        else onSet(switch.language, !switch.on)
                     }
+                    .semantics { toggleableState = ToggleableState(switch.on) }
                     .heightIn(min = 48.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -1536,9 +1548,40 @@ private fun PrimarySwitches(switches: List<PrimarySwitch>, onSet: (language: Str
                     style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier.weight(1f),
                 )
-                Switch(checked = switch.on, onCheckedChange = null)
+                Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    PrimaryStar(on = switch.on, modifier = Modifier.size(24.dp))
+                }
             }
         }
+    }
+}
+
+/**
+ * The editor's rounded primary star (#324, the lab's): a 5-point star in a
+ * 24-unit box, outer radius 8.2, inner 4.4, centred at (12, 12.7), drawn with
+ * a 2.6 round-joined outline (the rounded tips); filled when [on].
+ */
+@Composable
+private fun PrimaryStar(on: Boolean, modifier: Modifier = Modifier) {
+    val color = when {
+        !on -> MaterialTheme.depth.dim
+        MaterialTheme.depth.isDark -> MarmaladeStarOnDark
+        else -> MarmaladeStarOn
+    }
+    Canvas(modifier) {
+        val unit = size.minDimension / 24f
+        val star = Path().apply {
+            for (k in 0 until 10) {
+                val a = -PI / 2 + k * PI / 5
+                val r = if (k % 2 == 0) 8.2f else 4.4f
+                val x = (12f + r * cos(a).toFloat()) * unit
+                val y = (12.7f + r * sin(a).toFloat()) * unit
+                if (k == 0) moveTo(x, y) else lineTo(x, y)
+            }
+            close()
+        }
+        if (on) drawPath(star, color)
+        drawPath(star, color, style = Stroke(width = 2.6f * unit, join = StrokeJoin.Round))
     }
 }
 
