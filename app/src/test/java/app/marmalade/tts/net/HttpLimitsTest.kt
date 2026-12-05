@@ -45,21 +45,43 @@ class HttpLimitsTest {
     }
 
     @Test
-    fun `a keyed list request sends the fixed User-Agent and doesn't follow a redirect, an unkeyed one does`() {
+    fun `a keyed list request follows a redirect only on the same host, keeping the key and User-Agent`() {
         LoopbackHttpServer { path ->
             when (path) {
-                "/models" -> Response(302, listOf("Location" to "/moved"))
+                "/models" -> Response(301, listOf("Location" to "/v1/models"))
+                else -> Response(200, body = "[]".toByteArray())
+            }
+        }.use { server ->
+            assertEquals("[]", UrlCloudJsonHttp().get(server.url("/models"), apiKey = "k"))
+            assertEquals(2, server.requestCount)
+            assertEquals("Bearer k", server.lastHeaders["authorization"])
+            assertEquals(HttpLimits.USER_AGENT, server.lastHeaders["user-agent"])
+        }
+        LoopbackHttpServer { path ->
+            when (path) {
+                "/models" -> Response(302, listOf("Location" to "http://localhost:1/elsewhere"))
                 else -> Response(200, body = "[]".toByteArray())
             }
         }.use { server ->
             try {
                 UrlCloudJsonHttp().get(server.url("/models"), apiKey = "k")
-                fail("a keyed redirect must not be followed")
+                fail("a keyed redirect to another host must not be followed")
             } catch (e: IOException) {
                 assertTrue(e.message.orEmpty(), e.message.orEmpty().contains("302"))
             }
-            assertEquals(HttpLimits.USER_AGENT, server.lastHeaders["user-agent"])
-            assertEquals("[]", UrlCloudJsonHttp().get(server.url("/models"), apiKey = null))
+            assertEquals(1, server.requestCount)
+        }
+    }
+
+    @Test
+    fun `an unkeyed list request follows a redirect`() {
+        LoopbackHttpServer { path ->
+            when (path) {
+                "/list" -> Response(302, listOf("Location" to "/moved"))
+                else -> Response(200, body = "[]".toByteArray())
+            }
+        }.use { server ->
+            assertEquals("[]", UrlCloudJsonHttp().get(server.url("/list"), apiKey = null))
             assertEquals(HttpLimits.USER_AGENT, server.lastHeaders["user-agent"])
         }
     }
