@@ -3,7 +3,7 @@ package app.marmalade.tts.audio
 import kotlin.math.abs
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -18,8 +18,18 @@ class VoiceSampleLevelTest {
     private val input = ShortArray(4800) { ((((it * 7919) % 2001) - 1000) * 16).toShort() }
 
     @Test
-    fun `no gain plays the clip as decoded`() {
-        assertSame(input, VoiceSampleLevel.apply(input, 48_000, 0f))
+    fun `no gain under the ceiling plays the clip as decoded, within 1 LSB`() {
+        val out = VoiceSampleLevel.apply(input, 48_000, 0f)
+        assertEquals(input.size, out.size)
+        for (i in input.indices) assertTrue("sample $i", abs(out[i] - input[i]) <= 1)
+    }
+
+    /** Review (#330): `render.py level` measures a 0.0 dB clip through the limiter too, so the app must as well. */
+    @Test
+    fun `no gain still goes through the limiter`() {
+        val loud = ShortArray(4800) { if (it % 2 == 0) 32000 else -32000 }
+        val out = VoiceSampleLevel.apply(loud, 48_000, 0f)
+        assertTrue(out.maxOf { abs(it.toInt()) } < 28_000)
     }
 
     @Test

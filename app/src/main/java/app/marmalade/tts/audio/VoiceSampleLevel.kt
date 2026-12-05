@@ -16,9 +16,12 @@ import app.marmalade.tts.engine.pocket.PocketPcm
  */
 object VoiceSampleLevel {
 
-    /** [pcm] at [sampleRate] with [gainDb] applied and limited; [pcm] itself at 0 dB (a manifest without gains). */
+    /**
+     * [pcm] at [sampleRate] with [gainDb] applied and limited: at 0 dB too, as
+     * `render.py level` measures it (under the ceiling that is the clip
+     * within 1 LSB: PCM16 in as /32768, out as ×32767 truncated, like live speech).
+     */
     fun apply(pcm: ShortArray, sampleRate: Int, gainDb: Float): ShortArray {
-        if (gainDb == 0f) return pcm
         val x = FloatArray(pcm.size) { pcm[it] / 32768f }
         PocketPcm.scale(x, PocketPcm.dbToLinear(gainDb))
         return PocketPcm.toPcm16(PocketLimiter(sampleRate).next(x, last = true))
