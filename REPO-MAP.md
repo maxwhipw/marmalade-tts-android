@@ -3447,7 +3447,9 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   copies are found by voice, language and createdAt just after the original
   (not by name, which changes with the phone's language). While it fails
   (a Room or DataStore error) every read of `stored` fails, so system TTS
-  errors until a later start succeeds. The
+  errors until a later start succeeds. Once per install: a done run leaves
+  `files/one-language-per-alias`, so a settings-file reset (which clears
+  `oneLanguage` with the pointers) doesn't run it again over the copies. The
   defaults here (who keeps the original, the copy names) are Max's accepted
   defaults, easy to change. `settle()` reads Room inside the DataStore
   edit, so a choice made at the same moment isn't lost; inside an edit, never

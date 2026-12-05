@@ -14,8 +14,10 @@ import androidx.datastore.preferences.core.emptyPreferences
  * Nothing the user made lives in this file: aliases, app routes and effects
  * are in Room, cloud API keys in their own encrypted file. A reset loses only
  * settings: the onboarded flag (setup runs again, and offers "Finish setup"
- * since the aliases are still there), the primary-alias pointer (self-healed
- * to the first alias that speaks) and default voice, theme, reader and
+ * since the aliases are still there), the primary-alias pointers (each
+ * language's self-healed to its first on-device alias that speaks; a cloud
+ * primary isn't chosen again by itself, and the aliases keep their languages,
+ * [PrimaryAliasRepository.ensureOneLanguage]) and default voice, theme, reader and
  * per-engine text-rule settings, "Languages you speak", keep-loaded and
  * auto-update choices, speed measurements, the What's new and cloud
  * disclaimer flags, the saved cloud key URLs (re-recorded from the provider

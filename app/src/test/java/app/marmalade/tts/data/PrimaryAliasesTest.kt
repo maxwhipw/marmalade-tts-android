@@ -76,6 +76,30 @@ class PrimaryAliasesTest {
         assertTrue(settings.pointers.value.oneLanguage)
     }
 
+    /**
+     * R4 Fa L4: a settings-file reset clears the one-language flag with the
+     * pointers. The split ran once per install, so it doesn't run again: the
+     * copies keep their languages ("alloy · German" stayed German, where a
+     * second run made it English) and no copy is made twice.
+     */
+    @Test
+    fun `a settings reset after the split leaves every alias its language`() = runTest {
+        java.util.Locale.setDefault(java.util.Locale.US)
+        val marker = java.io.File(kotlin.io.path.createTempDirectory("one-language").toFile(), PrimaryAliasRepository.ONE_LANGUAGE_MARKER)
+        settings.setOldPrimary("alloy")
+        val dao = FakeAliasDao(listOf(alba, alloy, thorsten))
+        fakePrimaryAliases(settings, dao, mappings, FakeDao(voices), oneLanguageMarker = marker).settle()
+        assertTrue(marker.exists())
+        val split = dao.getAll().value.associate { it.name to it.cloudLanguage }
+        assertEquals("de", split["alloy · German"])
+
+        settings.pointers.value = PrimaryPointers() // the reset: empty settings
+        val after = fakePrimaryAliases(settings, dao, mappings, FakeDao(voices), oneLanguageMarker = marker)
+        after.settle()
+        assertEquals(split, dao.getAll().value.associate { it.name to it.cloudLanguage })
+        assertTrue(settings.pointers.value.oneLanguage)
+    }
+
     @Test
     fun `a one-language cloud primary becomes that language's`() = runTest {
         settings.setOldPrimary("sky")
