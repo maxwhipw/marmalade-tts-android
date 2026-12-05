@@ -1400,6 +1400,12 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   removal and a golden voice (alba, kurage, mahiro, matsukaze since #276), and with nothing to drop reproduces the
   committed files exactly (its test). `PocketVoiceGainData.kt` then loses
   those voices' rows and takes the new `LATENTS_SHA256`.
+- **English voices reading other languages** (#329, research for #316;
+  `scripts/voice-roster/english_reads_others.*`, README section there): 4
+  English voices on English Pocket read one paragraph per language (Latin
+  script as written, Japanese as hand-written romaji) beside a native engine's
+  voice, scored by Whisper large-v3 told the language (Kana-CER for Japanese).
+  Reuses the roster plan, `render.py` and `score.py`; nothing in the app.
 - **Voice roster lab** (#225, `scripts/voice-roster/`, README there): every
   voice the app carries in code (library, kept, withheld) on every Pocket
   engine the catalogs name (`PocketBundleReleases.kt`, `SmallPocket.SIZE`),
