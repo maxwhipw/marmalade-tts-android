@@ -87,11 +87,12 @@ ever sees your text. Details in [PRIVACY.md](PRIVACY.md).
 
 ## License
 
-Source files and the released APK are **MIT**: the app contains no GPL
-code. Engine downloads carry models and pronunciation data only. Every
-third-party license is browsable inside the app at **Settings → About →
-Open-source licenses**, and in [NOTICE.md](NOTICE.md) /
-[LICENSES/](LICENSES/).
+Marmalade's own source code is MIT licensed and contains no GPL code. The
+published app also contains the espeak-ng phonemizer, compiled from source,
+so the app you install is distributed under GPL-3.0-or-later. Engine
+downloads carry models and pronunciation data only. Every third-party
+license is browsable inside the app at **Settings → About → Open-source
+licenses**, and in [NOTICE.md](NOTICE.md) / [LICENSES/](LICENSES/).
 
 ## Related projects
 
