@@ -20,6 +20,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -79,7 +80,13 @@ fun PersonaSheet(
     onCreate: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    MarmaladeSheet(onDismissRequest = onDismiss) {
+    // Opens all the way: at the half-open stop the escape hatches below the
+    // alias list ("New alias") start below the fold (#366), as in the
+    // reader's alias sheet.
+    MarmaladeSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
         Text(
             text = stringResource(R.string.speak_sheet_title),
             style = MaterialTheme.typography.titleMedium,
