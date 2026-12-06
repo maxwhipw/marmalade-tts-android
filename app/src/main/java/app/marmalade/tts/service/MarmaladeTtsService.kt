@@ -687,7 +687,7 @@ class MarmaladeTtsService : TextToSpeechService() {
                 clientCallback.start(NOBODY_SAMPLE_RATE, AudioFormat.ENCODING_PCM_16BIT, 1)
                 clientCallback.done()
             }
-            if (letters) speechNotices(null, voiceInstalled = true, fellBack = null, unread = rawText)
+            if (letters) speechNotices(null, voiceInstalled = true, fellBack = null, unread = rawText, unreadLanguage = params.unreadLanguage)
             return
         }
         speak(request, rawText, params, clientCallback)
@@ -930,8 +930,15 @@ class MarmaladeTtsService : TextToSpeechService() {
         fellBack: SpeechNotices.FellBack?,
         unread: String? = null,
         foreignLanguage: String? = null,
+        unreadLanguage: String? = null,
     ) {
-        val unreadText = unread?.let { SpeechNotices.UnreadText(it) { installedVoices().flatMap(ScreenReaderGrace::languagesOf) } }
+        // On-device voices only: a cloud provider's voices speak only through an alias (#343), and
+        // Venice's Kokoro lists Hindi ones, which made Hindi text "a language with a voice" (#354 F2).
+        val unreadText = unread?.let {
+            SpeechNotices.UnreadText(it, unreadLanguage) {
+                installedVoices().filter { v -> v.engine != CloudApiVoiceCatalog.ENGINE }.flatMap(ScreenReaderGrace::languagesOf)
+            }
+        }
         val foreign = foreignLanguage?.let { language ->
             SpeechNotices.ForeignText(
                 language,
@@ -1232,8 +1239,10 @@ class MarmaladeTtsService : TextToSpeechService() {
         val fellBack: SpeechNotices.FellBack? = null,
         /** The language the text is clearly in, which this voice reads without speaking it: the download hint's (#334, [SpeakerResolver.downloadHint]). */
         val foreignLanguage: String? = null,
-        /** [Speaker.Nobody]: nobody on the phone may read the text; the other fields are unused but [noVoiceLine]. */
+        /** [Speaker.Nobody]: nobody on the phone may read the text; the other fields are unused but [noVoiceLine] and [unreadLanguage]. */
         val nobody: Boolean = false,
+        /** [SpeakerChoice.unreadLanguage]: the language Latin-letter text nobody may read is clearly in, for its notice (#354 F1). */
+        val unreadLanguage: String? = null,
         /** What this voice says instead of the request's text: #327's line. */
         val text: String? = null,
         /**
@@ -1305,7 +1314,9 @@ class MarmaladeTtsService : TextToSpeechService() {
         }
         if (choice.speaker == Speaker.Nobody) {
             Log.d(TAG, "speaker: lang=${request.language} text=${choice.language} requested=${request.voiceName} → nobody")
-            return@runBlocking SynthParams(voiceId = "", speed = 1f, effectBlocks = emptyList(), nobody = true, noVoiceLine = noVoiceLine)
+            return@runBlocking SynthParams(
+                voiceId = "", speed = 1f, effectBlocks = emptyList(), nobody = true, noVoiceLine = noVoiceLine, unreadLanguage = choice.unreadLanguage,
+            )
         }
         // The hint is optional: its failure never costs the speech.
         val foreign = runCatching { resolver.downloadHint(ask, choice) }.onFailure { Log.w(TAG, "download hint failed", it) }.getOrNull()

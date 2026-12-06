@@ -257,8 +257,10 @@ pack is held back too (#307).
   and Chinese aren't supported.
 - **A silent notification when an app's text couldn't be read at all**
   (#295), at most once every six hours. It names the language when the text
-  settles it, and offers the download if Marmalade has a voice for it. It
-  doesn't contain the text.
+  makes it clear (a clear paragraph in Latin letters too, #354), and offers
+  the download if Marmalade has a voice for it. A cloud provider's voices
+  don't count as a voice for it unless an alias uses one. It doesn't contain
+  the text.
 - **A silent hint when you're reading a language you have no voice for**
   (#334, #339). A clear paragraph in a language Marmalade recognises (English,
   Spanish, French, German, Italian, Portuguese, Dutch or Japanese) is read by

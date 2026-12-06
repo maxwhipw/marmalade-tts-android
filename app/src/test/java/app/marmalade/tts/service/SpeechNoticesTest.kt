@@ -482,6 +482,26 @@ class SpeechNoticesTest {
         assertEquals(UnreadAbout.Unclear, about(japaneseText, offer = false))
     }
 
+    /**
+     * #354 F1: Latin letters never settle a language, so the resolver's clear
+     * one ([SpeakerChoice.unreadLanguage]) is named: Italian text gets the
+     * Italian offer, not the "letters" text. Letters that settle it win.
+     */
+    @Test
+    fun `unread text - Latin text names the language the resolver found it clearly in`() {
+        fun about(text: String, clear: String?, spoken: List<String> = listOf("de-DE")) =
+            SpeechNotices.unreadAbout(text, { spoken }, mayOfferDownload = true, flavor = "fdroid", clearLanguage = clear)
+        val italian = EngineCatalog.visibleTo(false, "fdroid").first { it.name == PocketLanguages.ITALIAN.engine }
+        assertEquals(UnreadAbout.Downloadable("it", italian.name, italian.archive.sizeBytes), about("oggi il tempo è molto bello", "it"))
+        val english = SpeechNotices.offerFor("en", "fdroid")!!
+        assertEquals(UnreadAbout.Downloadable("en", english.engine, english.sizeBytes), about("the weather is nice today", "en"))
+        assertEquals(UnreadAbout.Unclear, about("oggi il tempo è molto bello", null))
+        // A voice of it installed: the plain text, as before.
+        assertEquals(UnreadAbout.Unclear, about("the weather is nice today", "en", spoken = listOf("en-US")))
+        // The text's own letters come first.
+        assertEquals(UnreadAbout.Unsupported("hi"), about(hindiText, "en"))
+    }
+
     @Test
     fun `unread text - a silent notice on a fresh install, once in six hours whichever language, kept apart from the fell-back one`() {
         assertFalse(AppUpgrade.wasUpgraded(files))

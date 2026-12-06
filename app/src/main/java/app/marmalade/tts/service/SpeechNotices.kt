@@ -157,8 +157,13 @@ object SpeechNotices {
         return Offer(language, engine.name, pack?.id, (pack?.archive ?: engine.archive).sizeBytes)
     }
 
-    /** A request's text the voice could read none of, and the languages (BCP-47) this install has a voice for, asked only when needed. */
-    class UnreadText(val text: String, val spokenLanguages: () -> Collection<String>)
+    /**
+     * A request's text the voice could read none of; [language], the one it
+     * is clearly in when its letters don't say ([SpeakerChoice.unreadLanguage],
+     * Latin text); and the languages (BCP-47) this install has an on-device
+     * voice for, asked only when needed.
+     */
+    class UnreadText(val text: String, val language: String? = null, val spokenLanguages: () -> Collection<String>)
 
     /** What the "couldn't read some text" notice says about the text (#295). */
     sealed interface UnreadAbout {
@@ -183,7 +188,8 @@ object SpeechNotices {
 
     /**
      * What the notice says about [text]: its language when the text settles
-     * it ([UnreadLanguage], never the request's label), and whether this
+     * it ([UnreadLanguage], else [clearLanguage], the resolver's for Latin
+     * text, #354 F1; never the request's label), and whether this
      * build's catalog ([EngineCatalog.visibleTo] without developer mode, so a
      * hidden language's engine is in neither flavour and an F-Droid-only one
      * not on Play) has a voice for it. [spokenLanguages]: see [UnreadText].
@@ -193,8 +199,9 @@ object SpeechNotices {
         spokenLanguages: () -> Collection<String>,
         mayOfferDownload: Boolean,
         flavor: String = BuildConfig.FLAVOR,
+        clearLanguage: String? = null,
     ): UnreadAbout {
-        val language = UnreadLanguage.of(text) ?: return UnreadAbout.Unclear
+        val language = UnreadLanguage.of(text) ?: clearLanguage ?: return UnreadAbout.Unclear
         if (spokenLanguages().any { UserLanguages.code(it) == language }) return UnreadAbout.Unclear
         val offer = offerFor(language, flavor) ?: return UnreadAbout.Unsupported(language)
         if (!mayOfferDownload) return UnreadAbout.Unclear
@@ -339,7 +346,7 @@ object SpeechNotices {
         if (introPending && screenReaderOn) return false
         val shade = context.getSystemService(NotificationManager::class.java).activeNotifications
         val about = unread?.let {
-            unreadAbout(it.text, it.spokenLanguages, OFFER_DOWNLOAD_ON_FRESH_INSTALLS || AppUpgrade.wasUpgraded(context.filesDir))
+            unreadAbout(it.text, it.spokenLanguages, OFFER_DOWNLOAD_ON_FRESH_INSTALLS || AppUpgrade.wasUpgraded(context.filesDir), clearLanguage = it.language)
         }
         val attempt = Attempt(
             introPending = introPending,

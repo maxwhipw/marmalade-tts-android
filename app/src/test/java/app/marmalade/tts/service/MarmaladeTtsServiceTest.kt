@@ -4121,6 +4121,56 @@ class MarmaladeTtsServiceTest {
         assertEquals(listOf("es-cloud couldn't speak"), shade())
     }
 
+    // -- #354: speech notices from the #326 battery (B3) -----------------------
+
+    /** The text of the notification on [id]. */
+    private fun noticeText(id: Int): String? {
+        val ctx: Context = ApplicationProvider.getApplicationContext()
+        val notice = org.robolectric.Shadows.shadowOf(ctx.getSystemService(android.app.NotificationManager::class.java)).getNotification(id)
+        return org.robolectric.Shadows.shadowOf(notice).contentText?.toString()
+    }
+
+    /**
+     * #354 F2: B3's Hindi got the "letters" text because a Venice key lists
+     * Venice's Kokoro voices, Hindi ones among them, and those counted as a
+     * Hindi voice on the phone. Cloud voices speak only through an alias
+     * (#343): the notice says Hindi isn't supported.
+     */
+    @Test
+    fun unreadText_aCloudProvidersHindiVoicesDontMakeHindiSupported() {
+        installPocketPrimary()
+        val hindiCloud = VoiceMeta(
+            id = "${CloudApiVoiceCatalog.ENGINE}:venice:tts-kokoro:hf_alpha",
+            engine = CloudApiVoiceCatalog.ENGINE,
+            displayName = "hf_alpha",
+            languageCode = "hi-IN",
+            sampleRate = 24_000,
+            gender = "female",
+        )
+        register(FakeCloudEngine())
+        setField(service, "voiceDao", FakeVoiceMetaDao(listOf(hindiCloud) + PocketVoiceCatalog.voices + VitsVoiceCatalog.voices))
+        assertSilentSuccess(speak(SynthesisRequest(devanagari, Bundle())))
+        assertEquals(listOf(unreadTitle), shade())
+        assertEquals("Hindi isn't supported yet.", noticeText(SpeechNotices.UNREAD_ID))
+    }
+
+    /**
+     * #354 F1: an app routed to an English cloud alias sends clearly Italian
+     * text nobody here speaks: nobody reads it (Max 2026-12-04), and the
+     * notice offers Italian, as #334's hint would, not "letters this voice
+     * can't read".
+     */
+    @Test
+    fun unreadText_clearItalianNobodyMayRead_offersItalian() {
+        val nova = alias("nova", cloudAlice.id).copy(phonemizationLanguage = "en")
+        installCloudVoices("bf_alice")
+        installRoutes(nova, alias("alba", englishDefault))
+        assertSilentSuccess(speak(fromCaller(italianParagraph)))
+        assertEquals(listOf(unreadTitle), shade())
+        val text = noticeText(SpeechNotices.UNREAD_ID).orEmpty()
+        assertTrue(text, text.startsWith("Tap to download a Italian voice ("))
+    }
+
     /**
      * Review F4: the line's sayer is a cloud voice that fails too (a German
      * phone, German and Japanese cloud primaries on one bad key, Alba the

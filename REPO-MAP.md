@@ -915,7 +915,12 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     in-app speech. A screen reader also hears #327's no-voice line (under "Who
     speaks"); the notice posts as for anyone. The language is the text's (`lang/UnreadLanguage.kt`, null
     unless the text settles it; not `LangDetector.script`, which answers "hi"
-    for Marathi), never the request's. `unreadAbout`: no voice in this
+    for Marathi), never the request's; Latin letters never settle it, so for
+    text nobody may read (`Speaker.Nobody`) the resolver's clear language
+    (`SpeakerChoice.unreadLanguage`: the 30-letter rule, Latin text only, #354
+    F1) is named instead. Spoken languages are the on-device voices' only:
+    a cloud provider's catalog voices (Venice's Kokoro lists Hindi ones)
+    speak only through an alias (#354 F2). `unreadAbout`: no voice in this
     flavour's `EngineCatalog.visibleTo` (hidden languages included) →
     "isn't supported yet"; one it lists → the download offer, whose tap shows
     that engine on the Engines tab; unclear, or a voice for it installed →
