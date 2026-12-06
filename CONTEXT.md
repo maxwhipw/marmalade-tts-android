@@ -177,7 +177,9 @@ its entry here in the same change.
   **grace warning** at most every 10 minutes. Without a screen reader the
   engines go at the update. A kept Kokoro voice is kept as **Siwis**
   (`ff_siwis`, #267), the one Kokoro voice with consent; she reads the phone's
-  language. Nobody else can get Kitten or Kokoro. Code: `ScreenReaderGrace`
+  language. An alias moved onto her is a **stand-in**: it keeps its old
+  voice's language and leaves her for that voice's retirement when its own
+  language's Pocket speaks (#359). Nobody else can get Kitten or Kokoro. Code: `ScreenReaderGrace`
   (`data/`), `GraceWarning` (`engine/`). 2.0.1 removes it.
 - **Upgrade reminder** (#342, Max 2026-12-05). The "major update" notice
   again, silently, every 12 hours while the upgrade intro is due and no Pocket
@@ -370,7 +372,9 @@ its entry here in the same change.
   `ERROR_NOT_INSTALLED_YET`. Replaces the 2026-08-09 rule "never un-bake
   Kitten". With Marmalade as the system engine and no voice, TalkBack is
   silent (it doesn't fall back on another engine; seen on the 6a), an
-  accepted rough edge: no relay, no unasked download. See **First voice**.
+  accepted rough edge: no relay, no unasked download. So setup doesn't
+  offer the system-engine step to a screen-reader user until an on-device
+  voice is installed (#356, Max 2026-12-06). See **First voice**.
 - **First voice** (#235). What the phone needs while no on-device engine is
   installed: setup downloads one on a fresh install; after an update, one
   notification names Pocket for the system language (English where Pocket

@@ -52,7 +52,7 @@
 
     <string name="settings_debug">Debug</string>
     <string name="settings_benchmark">Benchmark</string>
-    <string name="settings_benchmark_desc">Misura i tempi di sintesi di ogni motore. Pocket mostra il dettaglio per fase; i motori sherpa mostrano caricamento, totale e rapporto col tempo reale.</string>
+    <string name="settings_benchmark_desc">Misura i tempi di sintesi di ogni motore. Pocket mostra il dettaglio per fase; gli altri motori mostrano caricamento, totale e rapporto col tempo reale.</string>
 
     <!-- LicensesScreen / LicenseTextScreen -->
     <string name="settings_licenses_licensing">Licenze</string>

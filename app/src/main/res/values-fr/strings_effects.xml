@@ -3,7 +3,7 @@
     <!-- Effects catalog -->
     <string name="effects_title">Effets</string>
     <string name="effects_create">Créer un effet</string>
-    <string name="effects_intro">Appliquez un effet à une voix en l\'associant à un alias (onglet Alias → Effet). Appuyez sur + pour créer le vôtre, ou modifiez un effet intégré pour en dériver votre propre copie.</string>
+    <string name="effects_intro">Créez des effets ou utilisez un effet intégré, puis appliquez-les en les ajoutant à un alias.</string>
     <string name="effects_builtin">Intégré</string>
     <string name="effects_delete_title">Supprimer «&#160;%1$s&#160;»&#160;?</string>
     <string name="effects_delete_message">Cela supprime l\'effet. Tout alias qui l\'utilise encore repassera sans effet.</string>

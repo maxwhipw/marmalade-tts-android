@@ -36,15 +36,17 @@ pack is held back too (#307).
   voice is off, and a grace user's aliases and default voice on one move to
   Siwis. Kokoro German's one voice, Thorsten, whose recordings are
   consented, stays Thorsten. A kept voice shows the name 1.3.4 gave it, such
-  as "Kokoro · Siwis" (#278). Siwis reads English, Spanish, Italian, Portuguese, German and
+  as "Kokoro · Siwis" (#278); an alias she speaks for stays in its own
+  voice's language, in the app and for other apps (#359). Siwis reads English, Spanish, Italian, Portuguese, German and
   Japanese in that language, with a French accent. Before its speech, at most once every ten minutes, it says
   that Marmalade TTS has updated, that a Pocket voice needs installing in the app,
   and that Kokoro and Kitten will be removed soon, in the voice's language
   where the app is translated (#287). Nothing else changes for
   these users, and nobody can newly download Kitten or Kokoro. A kept voice
-  ends once a Pocket TTS engine for its language can speak (for Siwis, the
-  languages of the voices she replaced; what used her then moves to that
-  Pocket's first woman), or once nothing uses it: from then on its speech comes
+  ends once a Pocket TTS engine for its language can speak (an alias Siwis
+  speaks for ends with its own voice's language, and moves to that Pocket's
+  default voice for its old voice's gender: English women to Kathleen, men to
+  Alba), or once nothing uses it: from then on its speech comes
   from the new voice, and its files are deleted at the next start. Without a
   screen reader on, Kitten and Kokoro are deleted at the update's first start.
   A later release removes the grace period. To keep these engines
@@ -218,6 +220,10 @@ pack is held back too (#307).
   install with no prompt; it reads nothing else about the network.
 
 ### Changed
+- **Setup no longer asks screen-reader users to make Marmalade the system
+  voice before they have a voice to speak with** (#356). With TalkBack (or
+  another screen reader) on and no voice downloaded, setup ends before that
+  step, so the phone's own voice keeps reading.
 - **An alias with no voice can't be picked to speak with** (#346). On the
   Speak screen and in the reader, an alias whose engine isn't downloaded, or
   whose voice is gone, shows "No voice" and can't be tapped, and a cloud
@@ -555,6 +561,22 @@ pack is held back too (#307).
   test build speaks with its engine's default voice.
 
 ### Fixed
+- **TalkBack reads the app more clearly** (#352). Screen titles, the cloud
+  terms' sections, cloud provider names and an article's section titles are
+  headings. Mode, Color, Keep engine loaded and the reader's font are read
+  as radio buttons ("1 of 3"), not check boxes. The uninstall and install
+  dialogs name the language, like the button that opens them ("Uninstall
+  English?"), and cancelling the uninstall dialog puts focus back on its
+  button. The alias editor's voice and effect fields and its sliders, the
+  effect editor's sliders and the alias cards' app line are read once, not
+  twice. Settings rows that open a page or a link are read as buttons, and
+  each effect card is one stop plus its buttons. The reader's contents
+  entries are no longer read as tabs. The Effects tab's help text no longer
+  mentions an Edit button that built-in effects don't have.
+- **The reader opens Wikipedia articles that failed with "The site refused
+  the request"** (#358). Wikipedia and the other Wikimedia sites now get the
+  app's name as its User-Agent instead of a browser's; other sites are
+  unchanged.
 - **Play during a phone call shows paused instead of playing with no sound**
   (#347). The read waits, paused, and starts when the call ends, as a read
   interrupted by a call already did.

@@ -52,7 +52,7 @@
 
     <string name="settings_debug">डीबग</string>
     <string name="settings_benchmark">बेंचमार्क</string>
-    <string name="settings_benchmark_desc">हर इंजन का सिंथेसिस समय मापता है। Pocket के लिए चरण-दर-चरण ब्यौरा दिखता है; sherpa इंजनों के लिए लोड + कुल समय + रियलटाइम रेशियो।</string>
+    <string name="settings_benchmark_desc">हर इंजन का सिंथेसिस समय मापता है। Pocket के लिए चरण-दर-चरण ब्यौरा दिखता है; बाकी इंजनों के लिए लोड + कुल समय + रियलटाइम रेशियो।</string>
 
     <!-- LicensesScreen / LicenseTextScreen -->
     <string name="settings_licenses_licensing">लाइसेंसिंग</string>

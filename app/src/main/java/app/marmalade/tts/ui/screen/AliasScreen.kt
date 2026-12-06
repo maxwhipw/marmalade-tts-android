@@ -88,6 +88,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
@@ -227,7 +228,7 @@ fun AliasScreen(
     val aliasNames by routingViewModel.aliasNames.collectAsStateWithLifecycle()
     val routingSheet by routingViewModel.sheetState.collectAsStateWithLifecycle()
 
-    val voiceChange by voiceChangeViewModel.ui.collectAsStateWithLifecycle()
+    val voiceChange by voiceChangeViewModel.shown.collectAsStateWithLifecycle()
     // The card lands above the first alias after the list has laid out, and a
     // lazy list keeps its first item in place, which hid the card above the
     // top edge. Show it when the list was at its top.
@@ -311,7 +312,7 @@ fun AliasScreen(
         contentWindowInsets = WindowInsets(0),
         topBar = {
             CenterAlignedTopAppBar(
-                title = { Text(stringResource(R.string.alias_title)) },
+                title = { Text(stringResource(R.string.alias_title), modifier = Modifier.semantics { heading() }) },
                 windowInsets = WindowInsets(0),
             )
         },
@@ -737,7 +738,7 @@ private fun RoutingStrip(
 
     // Which apps are routed is otherwise conveyed by launcher icons alone —
     // nothing a screen reader can read. The names replace the icon row and
-    // the "3 apps" count in a single announcement.
+    // the visible line in a single announcement.
     val appNames = rememberAppLabels(routedApps.map { it.packageName })
     val routingSummary = routingStripSpoken(LocalContext.current.resources, appNames, primaryFor)
 
@@ -760,7 +761,9 @@ private fun RoutingStrip(
             .fillMaxWidth()
             .clip(shape)
             .then(if (tappable) Modifier.clickable(onClick = onClick) else Modifier)
-            .semantics(mergeDescendants = true) { contentDescription = routingSummary },
+            // Cleared, not merged: the merged texts repeated the summary
+            // ("…Routed apps: all unrouted apps, All unrouted apps", #352).
+            .clearAndSetSemantics { contentDescription = routingSummary },
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -1059,9 +1062,12 @@ private fun AliasEditorSheet(
             Column {
                 val speedText = stringResource(R.string.alias_speed_chip, state.speed)
                 val speedLabel = stringResource(R.string.alias_speed)
+                // The slider says "Speed" and the value, so TalkBack skips the
+                // caption (#352: it read both).
                 Text(
                     text = stringResource(R.string.alias_speed_label, speedText),
                     style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.clearAndSetSemantics {},
                 )
                 // Shared with the reader's alias dial (#71).
                 SpeedSlider(
@@ -1184,9 +1190,11 @@ private fun SentencePauseSlider(
 ) {
     Column {
         val valueText = stringResource(sentencePauseName(value))
+        // Spoken by the slider (name and stop), so not a stop of its own.
         Text(
             text = stringResource(R.string.alias_sentence_pause_label, valueText),
             style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.clearAndSetSemantics {},
         )
         val haptics = LocalHapticFeedback.current
         val name = stringResource(R.string.alias_sentence_pause)
@@ -1279,7 +1287,7 @@ private fun VoiceRowField(
  * you obviously meant to press does nothing.
  */
 @Composable
-private fun PickerField(
+internal fun PickerField(
     label: String,
     value: String,
     onClick: () -> Unit,
@@ -1289,15 +1297,20 @@ private fun PickerField(
     errorText: String? = null,
 ) {
     Column {
+        // The control below says the label, so TalkBack skips this caption.
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(bottom = 4.dp),
+            modifier = Modifier
+                .padding(bottom = 4.dp)
+                .clearAndSetSemantics {},
         )
         // The label sits outside the tappable Surface, so a screen reader
         // landing on the control would otherwise announce the value alone
-        // ("Aria", not "Voice: Aria"). Name the control explicitly.
+        // ("Aria", not "Voice: Aria"). Name the control explicitly, as a
+        // button, and keep the texts inside out of it: they repeated the
+        // value ("Voice: Alba, Pocket TTS, Alba, Pocket TTS", #352).
         val spoken = if (supporting != null) "$value, $supporting" else value
         // The raised step of the surface ramp with a hairline: it sits up off
         // the sheet like the lab's voice row. Only an error colours the edge.
@@ -1315,10 +1328,15 @@ private fun PickerField(
             ),
             modifier = Modifier
                 .fillMaxWidth()
-                .semantics { contentDescription = "$label: $spoken" },
+                .semantics {
+                    contentDescription = "$label: $spoken"
+                    role = Role.Button
+                },
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                modifier = Modifier
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
+                    .clearAndSetSemantics {},
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(modifier = Modifier.weight(1f)) {

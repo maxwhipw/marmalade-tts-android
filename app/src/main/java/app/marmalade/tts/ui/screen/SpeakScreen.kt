@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -172,7 +173,11 @@ fun SpeakScreen(
         playbackState is PlaybackState.Loading
     val isModelMissing = playbackState is PlaybackState.ModelMissing
 
+    // The bar shows the wordmark, not a title (Max, 2026-08-09), so the
+    // screen names itself to TalkBack as a pane, with no visible text (#352).
+    val paneName = stringResource(R.string.speak_nav_speak)
     Scaffold(
+        modifier = Modifier.semantics { paneTitle = paneName },
         // Nested-Scaffold inset handoff: AppRoot's outer Scaffold already
         // consumes the status-bar inset, so this inner Scaffold and its
         // TopAppBar must opt out — otherwise the top app bar adds a second

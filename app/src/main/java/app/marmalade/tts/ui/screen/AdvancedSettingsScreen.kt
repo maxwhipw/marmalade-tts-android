@@ -150,7 +150,7 @@ private fun BenchmarkSection(onClick: () -> Unit) {
     SectionHeader(stringResource(R.string.settings_debug))
 
     MarmaladeListItem(
-        modifier = Modifier.clickable(onClick = onClick),
+        modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
         headlineContent = { Text(stringResource(R.string.settings_benchmark)) },
         supportingContent = {
             Text(text = stringResource(R.string.settings_benchmark_desc))

@@ -185,6 +185,7 @@ fun OnboardingScreen(
     val userLanguages by viewModel.userLanguages.collectAsStateWithLifecycle()
     val autoUpdateOnWifi by viewModel.autoUpdateOnWifi.collectAsStateWithLifecycle()
     val upgradeComplete by viewModel.upgradeComplete.collectAsStateWithLifecycle()
+    val setupDone by viewModel.setupDone.collectAsStateWithLifecycle()
     val offersSkip by viewModel.offersSkip.collectAsStateWithLifecycle()
     val upgrading by viewModel.upgrading.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -192,6 +193,11 @@ fun OnboardingScreen(
     // An upgrader's setup ends here (#268): the host shows "Update completed".
     LaunchedEffect(upgradeComplete) {
         if (upgradeComplete) onComplete(viewModel.withoutVoice.value)
+    }
+    // A screen-reader user with no on-device voice ends before the
+    // system-engine step (q27), as its Finish would end setup.
+    LaunchedEffect(setupDone) {
+        if (setupDone) onComplete(viewModel.withoutVoice.value)
     }
 
     // "Languages you speak" (#155), opened from the engine step's line. Setup

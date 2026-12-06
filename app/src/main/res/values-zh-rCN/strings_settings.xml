@@ -52,7 +52,7 @@
 
     <string name="settings_debug">调试</string>
     <string name="settings_benchmark">性能测试</string>
-    <string name="settings_benchmark_desc">测量各引擎的合成耗时。Pocket 会显示分阶段明细；sherpa 引擎则给出加载时间、总耗时和实时率。</string>
+    <string name="settings_benchmark_desc">测量各引擎的合成耗时。Pocket 会显示分阶段明细；其他引擎则给出加载时间、总耗时和实时率。</string>
 
     <!-- LicensesScreen / LicenseTextScreen -->
     <string name="settings_licenses_licensing">许可</string>
