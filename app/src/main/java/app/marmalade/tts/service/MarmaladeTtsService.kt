@@ -587,14 +587,17 @@ class MarmaladeTtsService : TextToSpeechService() {
     private fun liveVoiceName(voiceName: String): String = liveVoiceId(voiceName, filesDir)
 
     /**
-     * The aliases [onGetDefaultVoiceNameFor] named as each app's default, as
-     * `<uid>:<alias id>`: Android stamps that name into the app's requests by
-     * itself (at connection and on every `setLanguage`), so a request of that
-     * app naming one is our echo, routed as if it named nothing; any other
-     * alias it names is its own pick ([resolveSpeaker]). Per app, so one
-     * app's echo never cancels another's pick. Read from
-     * [SettingsRepository.namedDefaults] on first use and written back as it
-     * grows: a client keeps the name across our process's death.
+     * The alias names [onGetDefaultVoiceNameFor] gave each app as its
+     * default, as `<uid>:<name>`: Android stamps that name into the app's
+     * requests by itself (at connection and on every `setLanguage`), so a
+     * request of that app naming one is our echo, routed as if it named
+     * nothing, whichever alias has the name now (a renamed alias's old name
+     * given to another, #351 L2); any other alias it names is its own pick
+     * ([resolveSpeaker]). Per app, so one app's echo never cancels another's
+     * pick. Read from [SettingsRepository.namedDefaults] on first use and
+     * written back as it grows: a client keeps the name across our process's
+     * death. Only grows, so a name once given as an app's default is never
+     * that app's pick (#351 L1, REPO-MAP).
      */
     private val namedDefaults: MutableSet<String> by lazy {
         ConcurrentHashMap.newKeySet<String>().apply {
@@ -602,7 +605,7 @@ class MarmaladeTtsService : TextToSpeechService() {
         }
     }
 
-    private fun namedDefault(uid: Int, aliasId: String) = "$uid:$aliasId"
+    private fun namedDefault(uid: Int, name: String) = "$uid:$name"
 
     /** The calling app's uid; a seam for tests, which call the binder methods directly. */
     internal var callingUid: () -> Int = { android.os.Binder.getCallingUid() }
@@ -623,7 +626,7 @@ class MarmaladeTtsService : TextToSpeechService() {
         variant: String?,
     ): String {
         val listed = defaultFor(lang, country) ?: return ""
-        val entry = namedDefault(callingUid(), listed.alias.id)
+        val entry = namedDefault(callingUid(), listed.name)
         if (namedDefaults.add(entry)) {
             // Written before the client can stamp it into a request.
             runCatching { runBlocking { settings.addNamedDefault(entry) } }
@@ -1270,8 +1273,8 @@ class MarmaladeTtsService : TextToSpeechService() {
         // The alias the app picked by name (#343): not one we named as its default, which Android
         // stamps on by itself. Any other name (an old voice id, a renamed alias's) is no name (q10).
         val picked = request.voiceName?.takeIf { it.isNotBlank() }
+            ?.takeUnless { namedDefault(request.callerUid, it) in namedDefaults }
             ?.let { name -> primaries.ordered.firstOrNull { it.name == name } }
-            ?.takeUnless { namedDefault(request.callerUid, it.id) in namedDefaults }
         val ask = SpeechAsk(
             text = request.charSequenceText?.toString().orEmpty(),
             // The alias the user routed the app to, else the one it picked: both are the app's own.
