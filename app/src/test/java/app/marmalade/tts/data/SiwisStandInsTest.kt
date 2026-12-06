@@ -355,4 +355,33 @@ class SiwisStandInsTest {
         hook.onChanged(PocketLanguages.FRENCH.engine)
         assertEquals(frenchWoman, aliases.voiceOf("F"))
     }
+
+    /**
+     * #362 (head's decision): an alias the app named after Siwis (#357's per
+     * language alias, "Siwis", "Siwis 2") takes its new voice's name when it
+     * leaves her, numbered when taken; one the user named keeps its name.
+     */
+    @Test
+    fun `an alias named after Siwis is named after its new voice when it leaves her`() = runTest {
+        val mahiro = PocketLanguages.JAPANESE.voices.single { it.id == japaneseWoman }.spokenName
+        val aliases = FakeAliasDao(
+            listOf(
+                alias("a", alpha).copy(name = "Siwis"),
+                alias("b", alpha).copy(name = "Siwis 2"),
+                alias("c", alpha).copy(name = "Sakura"),
+                alias("d", kathleen).copy(name = mahiro),
+            ),
+        )
+        val settings = FakeSettings(initialId = alba)
+        val hook = engineFilesChanged(settings, aliases, EngineFilesDir { files })
+        start(aliases, settings)
+        assertEquals(listOf(siwis, siwis, siwis), listOf("a", "b", "c").map { aliases.voiceOf(it) })
+        install(PocketLanguages.JAPANESE.engine)
+        hook.onChanged(PocketLanguages.JAPANESE.engine)
+        val after = aliases.getAll().first().associate { it.id to (it.name to it.voiceId) }
+        assertEquals("$mahiro 2" to japaneseWoman, after["a"])
+        assertEquals("$mahiro 3" to japaneseWoman, after["b"])
+        assertEquals("Sakura" to japaneseWoman, after["c"])
+        assertEquals(mahiro to kathleen, after["d"])
+    }
 }
