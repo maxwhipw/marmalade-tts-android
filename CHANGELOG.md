@@ -36,15 +36,17 @@ pack is held back too (#307).
   voice is off, and a grace user's aliases and default voice on one move to
   Siwis. Kokoro German's one voice, Thorsten, whose recordings are
   consented, stays Thorsten. A kept voice shows the name 1.3.4 gave it, such
-  as "Kokoro · Siwis" (#278). Siwis reads English, Spanish, Italian, Portuguese, German and
+  as "Kokoro · Siwis" (#278); an alias she speaks for stays in its own
+  voice's language, in the app and for other apps (#359). Siwis reads English, Spanish, Italian, Portuguese, German and
   Japanese in that language, with a French accent. Before its speech, at most once every ten minutes, it says
   that Marmalade TTS has updated, that a Pocket voice needs installing in the app,
   and that Kokoro and Kitten will be removed soon, in the voice's language
   where the app is translated (#287). Nothing else changes for
   these users, and nobody can newly download Kitten or Kokoro. A kept voice
-  ends once a Pocket TTS engine for its language can speak (for Siwis, the
-  languages of the voices she replaced; what used her then moves to that
-  Pocket's first woman), or once nothing uses it: from then on its speech comes
+  ends once a Pocket TTS engine for its language can speak (an alias Siwis
+  speaks for ends with its own voice's language, and moves to that Pocket's
+  default voice for its old voice's gender: English women to Kathleen, men to
+  Alba), or once nothing uses it: from then on its speech comes
   from the new voice, and its files are deleted at the next start. Without a
   screen reader on, Kitten and Kokoro are deleted at the update's first start.
   A later release removes the grace period. To keep these engines

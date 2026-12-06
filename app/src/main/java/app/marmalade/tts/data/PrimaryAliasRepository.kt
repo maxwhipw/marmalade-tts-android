@@ -52,6 +52,8 @@ class PrimaryAliasRepository internal constructor(
     private val works: (voiceId: String) -> Boolean,
     /** The voice that speaks for an id ([liveVoiceId]). */
     private val live: (voiceId: String) -> String,
+    /** The Kokoro voice an alias Siwis stands in for had ([ScreenReaderGrace.siwisOriginOf], #359). */
+    private val siwisOrigin: (aliasId: String) -> String? = { null },
     /** The phone's language, or English ([LanguageRoute.localeLanguage]). */
     private val home: () -> String,
     /** "Languages you speak", as language codes. */
@@ -93,6 +95,7 @@ class PrimaryAliasRepository internal constructor(
         signal = signal,
         works = { emptyVoiceOf(it, files.get()) == null },
         live = { liveVoiceId(it, files.get()) },
+        siwisOrigin = { ScreenReaderGrace.siwisOriginOf(files.get(), it) },
         home = route::localeLanguage,
         spokenByUser = { languages.languages.first().mapTo(LinkedHashSet(), UserLanguages::code) },
         copyPattern = { context.getString(R.string.alias_copy_name) },
@@ -206,8 +209,13 @@ class PrimaryAliasRepository internal constructor(
         if (PrimaryAliases.isCloud(alias)) return alias.cloudLanguage ?: CloudApiVoiceCatalog.languageOf(alias.voiceId) ?: home()
         val live = live(alias.voiceId)
         // A grace user's Kokoro alias is in its own voice's language, not in
-        // that of Siwis, who speaks for it (#267).
-        val own = if (live == ScreenReaderGrace.SIWIS) ScreenReaderGrace.languageOf(alias.voiceId) else PrimaryAliases.onDeviceLanguageOf(live)
+        // that of Siwis, who speaks for it (#267), also once start-up moved it
+        // onto her (#359: the voice it had is recorded).
+        val own = if (live == ScreenReaderGrace.SIWIS) {
+            ScreenReaderGrace.languageOf(siwisOrigin(alias.id) ?: alias.voiceId)
+        } else {
+            PrimaryAliases.onDeviceLanguageOf(live)
+        }
         // A voice this build doesn't know counts as the phone language's, so
         // its alias still gets its "has no voice" notice.
         return own ?: home()

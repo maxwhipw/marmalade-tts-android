@@ -23,6 +23,7 @@ import app.marmalade.tts.data.ScreenReaderGrace
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.VoiceLibraryData
 import app.marmalade.tts.data.movableRetiredVoices
+import app.marmalade.tts.data.endSiwisStandIns
 import app.marmalade.tts.data.migrateRetiredEngines
 import app.marmalade.tts.data.migrateRetiredVoices
 import app.marmalade.tts.data.movableRetirements
@@ -281,12 +282,23 @@ class MarmaladeTtsApplication : Application() {
             if (storedDefault == null && ScreenReaderGrace.isGraceEngineVoice(defaultVoice)) prefs.setDefaultVoiceId(defaultVoice)
             // A kept Kokoro voice is kept as Siwis (#267): its aliases and the
             // default voice move there, before the retirements below would
-            // move them to Pocket. The moves are recorded for the voices-changed
-            // card; the 2.0.0 upgrade flow clears that record (#268).
+            // move them to Pocket.
             // Before they move: an alias on an English Kokoro voice is English's
             // primary, which its new voice, French Siwis, no longer says (#319).
             if (grace.moves.isNotEmpty()) primaryAliases.get().settle()
+            // What each alias moving onto Siwis had, so it keeps its language
+            // and later goes where that voice retires (#359).
+            ScreenReaderGrace.recordSiwisOrigins(
+                filesDir,
+                aliasDao.get().getAll().first().associate { it.id to it.voiceId },
+                prefs.defaultVoiceId.first(),
+                grace.moves,
+            )
             migrateRetiredVoices(grace.moves, aliasDao.get(), dao, prefs)
+            // An alias Siwis stood in for whose own language's Pocket speaks
+            // now goes to it, before the retirements below would send it to
+            // hers, French (#359).
+            endSiwisStandIns(filesDir, aliasDao.get(), prefs)
             // Retired voices (issue #19: Pocket's `marius`; #160, #171: the
             // unconsented ones and Kokoro) move onto their replacement on every
             // start, release builds too, and after the reseed so no catalog row

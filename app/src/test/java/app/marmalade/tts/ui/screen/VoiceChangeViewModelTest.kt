@@ -17,6 +17,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
@@ -90,6 +91,17 @@ class VoiceChangeViewModelTest {
         vm.dismiss()
         assertEquals(emptyList<RetiredVoiceMove>(), settings.voiceMoves.value)
         assertNull(vm.ui.first { it == null })
+    }
+
+    /** #359: whatever writes the record (a grace period's end included), 2.0.0 shows no card. */
+    @Test
+    fun `the card is shown nowhere in this release, though the record holds moves`() = runTest {
+        assertFalse(VoiceChangeViewModel.SHOWN)
+        val settings = FakeSettings(initialId = alba)
+        settings.addRetiredVoiceMoves(listOf(RetiredVoiceMove("Reading", nicole, alba)))
+        val vm = viewModel(settings, RecordingInstaller(tempFolder.newFolder()))
+        vm.ui.first { it != null }
+        assertNull(vm.shown.value)
     }
 
     @Test

@@ -177,7 +177,9 @@ its entry here in the same change.
   **grace warning** at most every 10 minutes. Without a screen reader the
   engines go at the update. A kept Kokoro voice is kept as **Siwis**
   (`ff_siwis`, #267), the one Kokoro voice with consent; she reads the phone's
-  language. Nobody else can get Kitten or Kokoro. Code: `ScreenReaderGrace`
+  language. An alias moved onto her is a **stand-in**: it keeps its old
+  voice's language and leaves her for that voice's retirement when its own
+  language's Pocket speaks (#359). Nobody else can get Kitten or Kokoro. Code: `ScreenReaderGrace`
   (`data/`), `GraceWarning` (`engine/`). 2.0.1 removes it.
 - **Upgrade reminder** (#342, Max 2026-12-05). The "major update" notice
   again, silently, every 12 hours while the upgrade intro is due and no Pocket

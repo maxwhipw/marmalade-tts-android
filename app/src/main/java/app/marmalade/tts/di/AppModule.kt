@@ -24,6 +24,7 @@ import app.marmalade.tts.data.canSpeakOnDisk
 import app.marmalade.tts.data.EmptyVoiceCheck
 import app.marmalade.tts.data.EngineAliasRepository
 import app.marmalade.tts.data.emptyVoiceOf
+import app.marmalade.tts.data.endSiwisStandIns
 import app.marmalade.tts.data.PrimaryAliasRepository
 import app.marmalade.tts.data.ProtectedAliases
 import app.marmalade.tts.data.promoteRetiredVoiceFallbacks
@@ -335,7 +336,9 @@ object AppModule {
  * speed-up warning re-learns it (#40). And a voice that start-up could only
  * move to a fallback may now have its intended voice, so it moves there at
  * once rather than at the next start (#171: a download in setup, the
- * upgrade flow's included, or on the Engines screen). And a Pocket engine takes the
+ * upgrade flow's included, or on the Engines screen), as does a screen-reader
+ * grace user's alias on Siwis whose own language's Pocket this is (#359,
+ * [endSiwisStandIns]). And a Pocket engine takes the
  * update's install-Pocket notification down ([installed], #267). And
  * an engine with no alias gets one ([ensureAliases], #357), [signal] tells
  * the screens showing what can speak to re-read it, and a language whose
@@ -352,6 +355,9 @@ internal fun engineFilesChanged(
 ): EngineFilesChanged = EngineFilesChanged { engine ->
     settings.clearEngineRtf(engine)
     promoteRetiredVoiceFallbacks({ canSpeakOnDisk(files.get(), it) }, aliases, settings)
+    // A grace user's alias on Siwis whose own language's Pocket this was speaks it now (#359).
+    endSiwisStandIns(files.get(), aliases, settings)
+    // After those moves, so an engine is judged by what speaks now (#357).
     ensureAliases()
     signal.changed()
     settlePrimaries()
