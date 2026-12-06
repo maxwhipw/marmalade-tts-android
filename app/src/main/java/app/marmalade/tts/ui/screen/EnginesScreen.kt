@@ -4,7 +4,6 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,13 +51,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -90,7 +89,7 @@ import app.marmalade.tts.ui.components.engineCardTitle
 import app.marmalade.tts.ui.components.engineDescription
 import app.marmalade.tts.ui.components.recommendedLabel
 import app.marmalade.tts.ui.formatBytes
-import app.marmalade.tts.ui.rememberTouchExplorationEnabled
+import app.marmalade.tts.ui.moveAccessibilityFocusTo
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 
@@ -685,17 +684,16 @@ private fun EngineActions(
             is InstallState.Downloading, is InstallState.Extracting ->
                 ActionIcon(Icons.Filled.Close, stringResource(R.string.engines_cancel_download), quiet, onCancel)
             InstallState.Installed -> {
-                // Compose won't move TalkBack's focus itself, but TalkBack
-                // follows input focus. A clickable only takes input focus in
-                // non-touch mode, so the button is focusable while TalkBack runs;
-                // its own interaction source draws no focus ring.
-                val uninstallFocus = remember { FocusRequester() }
-                val screenReader = rememberTouchExplorationEnabled()
+                // Cancelling the uninstall dialog hands TalkBack's focus back
+                // to this button (#352): it landed at the top of the screen.
+                val view = LocalView.current
+                val tag = "uninstall:$title"
                 LaunchedEffect(refocusUninstall) {
                     if (refocusUninstall) {
-                        // Let the dialog's window go first, or focus stays in it.
+                        // Let the dialog's window go first, or TalkBack's own
+                        // pick for the returning window wins.
                         delay(REFOCUS_DELAY_MS)
-                        runCatching { uninstallFocus.requestFocus() }
+                        view.moveAccessibilityFocusTo(tag)
                         onUninstallRefocused()
                     }
                 }
@@ -704,7 +702,7 @@ private fun EngineActions(
                     stringResource(R.string.engines_uninstall_named, title),
                     quiet,
                     onUninstall,
-                    Modifier.focusRequester(uninstallFocus).focusable(enabled = screenReader),
+                    Modifier.testTag(tag),
                 )
                 ActionIcon(Icons.Filled.Settings, stringResource(R.string.engines_configure_named, title), main, onEngineSettings)
             }
@@ -737,7 +735,7 @@ private fun ActionIcon(icon: ImageVector, label: String, tint: Color, onClick: (
     IconButton(onClick = onClick, modifier = modifier) { Icon(icon, contentDescription = label, tint = tint) }
 }
 
-private const val REFOCUS_DELAY_MS = 300L
+private const val REFOCUS_DELAY_MS = 500L
 
 @Composable
 private fun ActionWord(@StringRes word: Int, label: String, onClick: () -> Unit) {

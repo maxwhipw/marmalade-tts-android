@@ -1,6 +1,8 @@
 package app.marmalade.tts.ui.reader
 
+import android.content.Context
 import android.os.SystemClock
+import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
@@ -53,6 +55,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -96,7 +99,6 @@ import app.marmalade.tts.reader.ReaderPlaybackStatus
 import app.marmalade.tts.service.SpeakDispatcher
 import app.marmalade.tts.ui.components.WorkingDots
 import app.marmalade.tts.ui.openInBrowser
-import app.marmalade.tts.ui.rememberTouchExplorationEnabled
 import app.marmalade.tts.ui.theme.MarmaladeMotion
 import app.marmalade.tts.ui.theme.SoftShadow
 import app.marmalade.tts.ui.theme.darkDepth
@@ -571,6 +573,29 @@ private fun FollowSpokenBlock(
             listState.scrollToItem(tocJump.blockIndex + 1)
         }
     }
+}
+
+/**
+ * Whether a touch-exploration service (TalkBack) is running, kept live: the
+ * listener flips it when the user toggles TalkBack with the reader open.
+ */
+@Composable
+private fun rememberTouchExplorationEnabled(): Boolean {
+    val context = LocalContext.current
+    val manager = remember(context) {
+        context.getSystemService(Context.ACCESSIBILITY_SERVICE) as AccessibilityManager
+    }
+    var enabled by remember(manager) { mutableStateOf(manager.isTouchExplorationEnabled) }
+    DisposableEffect(manager) {
+        val listener = AccessibilityManager.TouchExplorationStateChangeListener {
+            enabled = it
+        }
+        manager.addTouchExplorationStateChangeListener(listener)
+        // Catch a toggle that landed between the first read and registering.
+        enabled = manager.isTouchExplorationEnabled
+        onDispose { manager.removeTouchExplorationStateChangeListener(listener) }
+    }
+    return enabled
 }
 
 /**
