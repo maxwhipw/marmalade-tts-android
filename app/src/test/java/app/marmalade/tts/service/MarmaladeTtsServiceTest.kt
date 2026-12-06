@@ -4218,6 +4218,40 @@ class MarmaladeTtsServiceTest {
     }
 
     /**
+     * q23 (decided 2026-12-06): an alias an app picks by name works like a
+     * route. Clear other-language text goes to that language's voice, but
+     * from an on-device pick never to a cloud alias, not even the language's
+     * cloud primary (Max 2026-12-03 21:43): it stays with the pick. An
+     * unpicked request's does go to the cloud primary.
+     */
+    @Test
+    fun q23_anOnDevicePicksClearOtherLanguageTextNeverGoesToACloudPrimary() {
+        installCloudVoices("bf_alice")
+        val cloudGerman = alias("de-cloud", cloudAlice.id).copy(phonemizationLanguage = "de", createdAt = 1L)
+        val ramoneAlias = alias("ramone", ramone).copy(createdAt = 2L)
+        installPrimary(engine = PocketVoiceCatalog.ENGINE, voiceId = kathleen, phonemizationLanguage = null, others = listOf(cloudGerman, ramoneAlias))
+        fakeSettings.setPrimaries(mapOf("en" to "id-test", "de" to cloudGerman.id))
+        fakeSettings.keys.value = mapOf("venice" to "a-key")
+        val german = "Das Wetter ist heute sehr schön, deshalb gehen wir zu Fuß zum Markt und kaufen frisches Brot."
+        assertEquals(ramone, resolve(newRequestWithVoice(german, ramoneAlias.name)).voiceId)
+        assertEquals(cloudAlice.id, resolve(SynthesisRequest(german, Bundle())).voiceId)
+        // Its own language stays with it.
+        assertEquals(ramone, resolve(newRequestWithVoice("Your download has finished and the file is ready to use.", ramoneAlias.name)).voiceId)
+    }
+
+    /** q23: the user's route for an app beats the alias the app picked by name. */
+    @Test
+    fun q23_theUsersRouteBeatsTheAppsPick() {
+        val kath = alias("kath", kathleen)
+        val ramoneAlias = alias("ramone", ramone)
+        installRoutes(kath, alias("alba", englishDefault), others = listOf(ramoneAlias))
+        val request = fromCaller("hello").also { setVoiceName(it, ramoneAlias.name) }
+        assertEquals(kathleen, resolve(request).voiceId)
+        // Without the route, the pick holds.
+        assertEquals(ramone, resolve(newRequestWithVoice("hello", ramoneAlias.name)).voiceId)
+    }
+
+    /**
      * Review F4: the line's sayer is a cloud voice that fails too (a German
      * phone, German and Japanese cloud primaries on one bad key, Alba the
      * only voice here, who can't read Japanese). The line goes to Alba, in
