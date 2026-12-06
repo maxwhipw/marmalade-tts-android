@@ -18,6 +18,7 @@ import app.marmalade.tts.install.AutoUpdates
 import app.marmalade.tts.install.EngineCatalog
 import app.marmalade.tts.install.FirstVoice
 import app.marmalade.tts.service.FirstVoiceNotification
+import app.marmalade.tts.service.UpgradeReminder
 import app.marmalade.tts.data.ScreenReaderGrace
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.VoiceLibraryData
@@ -333,6 +334,8 @@ class MarmaladeTtsApplication : Application() {
             // (#268); a later one, the install-Pocket notification when no
             // Pocket engine is installed (#267). Never on a fresh install.
             FirstVoiceNotification.postAfterUpgrade(this@MarmaladeTtsApplication) { FirstVoice.usableEngines(installer.get()) }
+            // The upgrade notice again every 12 hours until the upgrade is set up (#342).
+            UpgradeReminder.check(this@MarmaladeTtsApplication)
         }
     }
 
