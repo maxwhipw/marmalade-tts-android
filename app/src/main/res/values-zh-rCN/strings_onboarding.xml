@@ -43,8 +43,6 @@
         <item quantity="other">再显示 %1$d 个</item>
     </plurals>
 
-    <string name="onboarding_alias_finish_setup">完成设置</string>
-
     <string name="onboarding_alias_no_voices">没有可用语音 — 请先安装引擎。</string>
 
     <string name="onboarding_background_title_allowed">已允许后台运行</string>

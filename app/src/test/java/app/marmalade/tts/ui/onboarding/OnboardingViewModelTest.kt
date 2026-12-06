@@ -24,6 +24,7 @@ import app.marmalade.tts.ui.screen.PreviewState
 import app.marmalade.tts.ui.screen.RecordingPlayer
 import app.marmalade.tts.util.MainDispatcherRule
 import app.marmalade.tts.util.cancelAndJoinScope
+import app.marmalade.tts.ui.screen.fakeEngineAliases
 import app.marmalade.tts.ui.screen.fakePrimaryAliases
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -487,10 +488,6 @@ class OnboardingViewModelTest {
         assertEquals(false, settings.onboarded.first())
         assertEquals(OnboardingStep.BackgroundUnrestricted, vm.step.first())
         assertTrue("aliasCreated flips once the alias is saved", vm.aliasCreated.first { it })
-        assertFalse(
-            "Finish setup must not flash in while the step leaves",
-            vm.aliasOnEntry.value,
-        )
     }
 
     @Test
@@ -616,18 +613,26 @@ class OnboardingViewModelTest {
         assertEquals(ramone.id, player.calls.single().voiceId)
     }
 
+    /**
+     * #357: the download already made English Pocket's alias, named after its
+     * first voice; "Use Ramone" gives that alias the voice and its name, and
+     * makes it English's primary. No second alias.
+     */
     @Test
-    fun finishSetupWithAnAliasAlreadySavedMovesOnWithoutAnother() = runTest {
-        val aliasDao = FakeAliasDao(initial = listOf(alias("narrator")))
-        val vm = newViewModel(aliasDao = aliasDao, installer = POCKET_ON_DISK)
-        vm.aliasCreated.first { it }
+    fun useVoiceEditsTheAliasTheDownloadMade() = runTest {
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, initialOnboarded = false)
+        val made = alias("Alba").copy(id = "id-made", voiceId = PocketVoiceCatalog.DEFAULT_VOICE_ID)
+        val aliasDao = FakeAliasDao(initial = listOf(made))
+        val vm = newViewModel(settings = settings, aliasDao = aliasDao, installer = POCKET_ON_DISK)
         vm.prepareVoiceStep()
 
-        assertTrue("the step offers Finish setup", vm.aliasOnEntry.value)
-        assertTrue(vm.skipVoiceStep())
+        vm.pickVoice(PocketVoiceCatalog.voiceId("ramone"))
+        vm.selectedVoice.first { it?.displayName == "Ramone" }
+        vm.useVoice()
 
+        assertEquals(listOf(made.copy(name = "Ramone", voiceId = PocketVoiceCatalog.voiceId("ramone"))), aliasDao.getAll().first())
+        assertEquals(mapOf("en" to "id-made"), settings.pointers.value.byLanguage)
         assertEquals(OnboardingStep.BackgroundUnrestricted, vm.step.value)
-        assertTrue(aliasDao.upsertedAliases.isEmpty())
     }
 
     // -- device-driven card labels; the Recommended card first (#63) ------
@@ -1573,6 +1578,7 @@ class OnboardingViewModelTest {
             installer, settings, aliasDao, voiceDao, deviceProbe, player, speedGuesses, asksNotifications,
             languageFlow ?: flowOf(languages),
             fakePrimaryAliases(settings, aliasDao, works = { emptyVoiceCheck.of(it) == null }),
+            fakeEngineAliases(aliasDao, voiceDao, works = { emptyVoiceCheck.of(it) == null }, languages = languages),
         )
     }
 

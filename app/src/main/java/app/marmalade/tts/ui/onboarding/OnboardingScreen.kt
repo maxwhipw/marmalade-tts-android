@@ -129,10 +129,9 @@ import java.util.Locale
 //     │        the engine is unpicked; none left → back to EnginePick
 //     │
 //     ├── ChooseVoice step (VoiceStep.kt, #87): the installed voices with a
-//     │    speaker each, one picked → "Use Alba" → vm.useVoice() (saves the
-//     │    first alias, named after the voice) → battery step; "Finish setup"
-//     │    → vm.skipVoiceStep() when an alias already exists; "Skip" →
-//     │    vm.continueWithoutVoice() when nothing can speak (#145)
+//     │    speaker each, one picked → "Use Alba" → vm.useVoice() (gives the
+//     │    voice to the alias its engine's download made, #357) → battery
+//     │    step; "Skip" → vm.continueWithoutVoice() when nothing can speak (#145)
 //     │
 //     ├── Battery → Notifications → System default → vm.finish() +
 //     │    onComplete(vm.withoutVoice): the host opens Engines without a voice
@@ -177,7 +176,6 @@ fun OnboardingScreen(
     val selected by viewModel.selectedEngineIds.collectAsStateWithLifecycle()
     val installStates by viewModel.installStates.collectAsStateWithLifecycle()
     val voiceGroups by viewModel.voiceGroups.collectAsStateWithLifecycle()
-    val aliasOnEntry by viewModel.aliasOnEntry.collectAsStateWithLifecycle()
     val selectedVoice by viewModel.selectedVoice.collectAsStateWithLifecycle()
     val previewState by viewModel.previewState.collectAsStateWithLifecycle()
     val probeDone by viewModel.probeDone.collectAsStateWithLifecycle()
@@ -273,13 +271,11 @@ fun OnboardingScreen(
                         groups = voiceGroups,
                         selected = selectedVoice,
                         previewState = previewState,
-                        aliasOnEntry = aliasOnEntry,
                         onPrepare = viewModel::prepareVoiceStep,
                         onPick = viewModel::pickVoice,
                         onTogglePreview = { viewModel.togglePreview(it) },
                         onStopPreview = viewModel::stopPreview,
                         onUse = viewModel::useVoice,
-                        onFinish = { viewModel.skipVoiceStep() },
                         onSkip = viewModel::continueWithoutVoice,
                         onBack = viewModel::back,
                     )

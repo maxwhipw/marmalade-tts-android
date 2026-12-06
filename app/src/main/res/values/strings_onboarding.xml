@@ -44,8 +44,6 @@
         <item quantity="other">Show %1$d more</item>
     </plurals>
 
-    <string name="onboarding_alias_finish_setup">Finish setup</string>
-
     <string name="onboarding_alias_no_voices">No voices available — install an engine first.</string>
 
     <string name="onboarding_background_title_allowed">Background allowed</string>

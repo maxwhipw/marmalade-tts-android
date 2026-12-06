@@ -86,13 +86,11 @@ internal fun ChooseVoiceStep(
     groups: List<VoiceGroup>?,
     selected: VoiceMeta?,
     previewState: PreviewState,
-    aliasOnEntry: Boolean,
     onPrepare: () -> Unit,
     onPick: (String) -> Unit,
     onTogglePreview: (VoiceMeta) -> Unit,
     onStopPreview: () -> Unit,
     onUse: () -> Unit,
-    onFinish: () -> Unit,
     onSkip: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -205,14 +203,6 @@ internal fun ChooseVoiceStep(
             ) {
                 // spokenName: no flag emoji on the button or in TalkBack.
                 Text(stringResource(R.string.onboarding_voice_use, selected?.spokenName.orEmpty()))
-            }
-        }
-        // An alias already existed when the step opened (sideloaded data, or
-        // setup restarted after an alias was saved): move on without saving
-        // another.
-        if (aliasOnEntry) {
-            TextButton(onClick = onFinish, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.onboarding_alias_finish_setup))
             }
         }
         Spacer(Modifier.height(16.dp))
