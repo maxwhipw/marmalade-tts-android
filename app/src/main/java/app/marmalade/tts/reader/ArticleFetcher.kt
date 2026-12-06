@@ -5,6 +5,7 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -116,10 +117,12 @@ open class ArticleFetcher internal constructor(
     private val isPublicHost: (String) -> Boolean = PublicAddress::isPublicHost,
     /** The whole fetch, every hop and the body included; a test shortens it. */
     private val deadlineMs: Long = DEADLINE_MS,
+    /** The languages each request asks for ([AcceptLanguage]): the phone's, in the app. */
+    private val locales: () -> List<Locale>,
 ) {
 
     @Inject
-    constructor() : this(secureHop = { upgradeToHttps(it) })
+    constructor() : this(secureHop = { upgradeToHttps(it) }, locales = AcceptLanguage::deviceLocales)
 
     /**
      * GET [url], following redirects manually, and return the raw body.
@@ -274,7 +277,7 @@ open class ArticleFetcher internal constructor(
             readTimeout = READ_TIMEOUT_MS
             setRequestProperty("User-Agent", USER_AGENT)
             setRequestProperty("Accept", ACCEPT)
-            setRequestProperty("Accept-Language", "en;q=0.9,*;q=0.5")
+            AcceptLanguage.header(locales()).takeIf { it.isNotEmpty() }?.let { setRequestProperty("Accept-Language", it) }
         }
 
     /**

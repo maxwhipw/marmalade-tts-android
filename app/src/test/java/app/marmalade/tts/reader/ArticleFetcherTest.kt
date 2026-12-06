@@ -1,6 +1,7 @@
 package app.marmalade.tts.reader
 
 import java.net.URL
+import java.util.Locale
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertArrayEquals
@@ -24,10 +25,10 @@ class ArticleFetcherTest {
      * at the bottom. The loopback server stands in for a public site; the
      * public-hosts tests below use the real check.
      */
-    private val fetcher = ArticleFetcher(secureHop = { it }, isPublicHost = { true })
+    private val fetcher = ArticleFetcher(secureHop = { it }, isPublicHost = { true }, locales = PHONE)
 
     /** The app's own host check ([PublicAddress.isPublicHost]). */
-    private val realHostCheck = ArticleFetcher(secureHop = { it })
+    private val realHostCheck = ArticleFetcher(secureHop = { it }, locales = PHONE)
 
     private fun html(body: String) = "<html><body>$body</body></html>".toByteArray()
 
@@ -69,6 +70,22 @@ class ArticleFetcherTest {
         }
     }
 
+    // -- Accept-Language (#347 q17) ------------------------------------------
+
+    @Test
+    fun `each request asks for the phone's languages, as a browser does`() = runTest {
+        val french = ArticleFetcher(
+            secureHop = { it },
+            isPublicHost = { true },
+            locales = { listOf(Locale.CANADA_FRENCH, Locale.US) },
+        )
+        LoopbackHttpServer { path -> if (path == "/hop") redirect(302, "/end") else ok(html("<p>x</p>")) }.use { server ->
+            french.fetch(server.url("/hop")) as FetchResult.Success
+            // The last hop's request, after a redirect.
+            assertEquals("fr-CA,fr;q=0.9,en-US;q=0.8,en;q=0.7", server.lastHeaders["accept-language"])
+        }
+    }
+
     // -- tracking parameters (#128) -----------------------------------------
 
     @Test
@@ -100,7 +117,7 @@ class ArticleFetcherTest {
     @Test
     fun `a redirect from a public host into a private one is refused before it is requested`() = runTest {
         // 127.0.0.1 stands in for a public site, "localhost" for the home network.
-        val onlyLoopbackPublic = ArticleFetcher(secureHop = { it }, isPublicHost = { it == "127.0.0.1" })
+        val onlyLoopbackPublic = ArticleFetcher(secureHop = { it }, isPublicHost = { it == "127.0.0.1" }, locales = PHONE)
         LoopbackHttpServer { path ->
             if (path == "/start") redirect(302, "http://localhost:1/admin") else ok(html("<p>x</p>"))
         }.use { server ->
@@ -165,7 +182,7 @@ class ArticleFetcherTest {
      */
     @Test
     fun `a host that doesn't resolve is a network error, not a private one`() = runTest {
-        val offline = ArticleFetcher(secureHop = { it }, isPublicHost = { throw java.net.UnknownHostException(it) })
+        val offline = ArticleFetcher(secureHop = { it }, isPublicHost = { throw java.net.UnknownHostException(it) }, locales = PHONE)
         LoopbackHttpServer { ok(html("<p>x</p>")) }.use { server ->
             val result = offline.fetch(server.url("/article"))
 
@@ -366,6 +383,7 @@ class ArticleFetcherTest {
                 URL(url.toString().replace("/plain/", "/tls/"))
             },
             isPublicHost = { true },
+            locales = PHONE,
         )
         val body = html("<p>secure</p>")
         LoopbackHttpServer { path ->
@@ -431,7 +449,7 @@ class ArticleFetcherTest {
 
     @Test
     fun `a server that trickles its body is cut off at the deadline`() = kotlinx.coroutines.runBlocking {
-        val quick = ArticleFetcher(secureHop = { it }, isPublicHost = { true }, deadlineMs = 1_000)
+        val quick = ArticleFetcher(secureHop = { it }, isPublicHost = { true }, deadlineMs = 1_000, locales = PHONE)
         TricklingServer().use { server ->
             val started = System.nanoTime()
             val result = quick.fetch(server.url("/slow"))
@@ -456,5 +474,9 @@ class ArticleFetcherTest {
             while (!server.clientGone && System.nanoTime() < until) Thread.sleep(50)
             assertTrue("connection closed", server.clientGone)
         }
+    }
+
+    private companion object {
+        val PHONE: () -> List<Locale> = { listOf(Locale.US) }
     }
 }

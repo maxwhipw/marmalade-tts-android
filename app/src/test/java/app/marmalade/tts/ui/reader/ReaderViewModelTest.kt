@@ -21,6 +21,7 @@ import app.marmalade.tts.install.VoicePackCatalog
 import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
+import app.marmalade.tts.playback.FocusGrant
 import app.marmalade.tts.playback.NarratorConfig
 import app.marmalade.tts.playback.NarratorHarness
 import app.marmalade.tts.playback.ResolveTarget
@@ -382,7 +383,7 @@ class ReaderViewModelTest {
     @Test
     fun `audio focus refused surfaces as a failure`() = runTest {
         val vm = newViewModel(extraction = threeBlocks())
-        h.focus.grant = false
+        h.focus.grant = FocusGrant.Denied
         vm.state.first()
         h.run(3_000)
 
@@ -534,6 +535,44 @@ class ReaderViewModelTest {
         assertNull("a held article must not be fetched again", fetcher.seenUrl)
     }
 
+    /** #347 q19: the article is forgotten 30 minutes after reading pauses; reopening fetches the page. */
+    @Test
+    fun `an article left paused for 30 minutes is fetched again when the reader reopens`() = runTest {
+        val controller = newController()
+        val vm = newViewModel(extraction = threeBlocks(), controller = controller)
+        vm.state.first()
+        h.settle()
+        vm.onPlayPause()
+        h.run(29 * 60_000L)
+        assertEquals(ReaderPlaybackStatus.Paused, vm.playback.first().status)
+        assertTrue(controller.article(url) != null)
+        h.run(60_000L + 10)
+        assertNull(controller.article(url))
+
+        val fetcher = FakeFetcher(success())
+        val reopened = newViewModel(extraction = threeBlocks(), fetcher = fetcher, controller = controller)
+        reopened.state.first()
+        assertEquals(url, fetcher.seenUrl)
+    }
+
+    /** #347 q19: a reader still on screen when the article is forgotten plays it from its own copy. */
+    @Test
+    fun `a reader left open past the 30 minutes plays from the start again`() = runTest {
+        val controller = newController()
+        val vm = newViewModel(extraction = threeBlocks(), controller = controller)
+        vm.state.first()
+        h.runUntil { h.firstHeard(articleId(), 1) != null }
+        vm.onPlayPause()
+        h.run(30 * 60_000L + 10)
+        assertNull(controller.article(url))
+        assertEquals(ReaderPlaybackStatus.Idle, vm.playback.first().status)
+
+        vm.onPlayPause()
+        h.settle()
+        assertEquals(ReaderPlaybackStatus.Playing, vm.playback.first().status)
+        h.runUntil(what = "the first block again") { h.firstHeard(articleId(), 0) != null }
+    }
+
     /**
      * #128 (SEC-6): a link another app hands Marmalade (not the user's own share)
      * asks "Read this page?" first; nothing is fetched until he taps.
@@ -573,7 +612,7 @@ class ReaderViewModelTest {
     fun `the user's own share of a private address is refused, nothing sent`() = runTest {
         LoopbackHttpServer { LoopbackHttpServer.Response(status = 200, body = "<p>router</p>".toByteArray()) }.use { server ->
             val vm = newViewModel(
-                fetcher = ArticleFetcher(secureHop = { it }),
+                fetcher = ArticleFetcher(secureHop = { it }, locales = { listOf(java.util.Locale.US) }),
                 savedState = mapOf(ReaderViewModel.ARG_URL to server.url("/admin")),
             )
 

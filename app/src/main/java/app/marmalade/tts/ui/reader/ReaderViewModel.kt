@@ -39,6 +39,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import java.net.URL
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -444,9 +445,9 @@ class ReaderViewModel @Inject constructor(
     fun onSpeedChange(speed: Float) = playbackController.setSpeed(speed)
 
     /** Read from the tapped block — plays even when paused (design point 9's tap-to-seek). */
-    fun onBlockTapped(index: Int) = playbackController.playFrom(index)
+    fun onBlockTapped(index: Int) = reloadingFirst { playbackController.playFrom(index) }
 
-    fun onPlayPause() = playbackController.togglePlayPause()
+    fun onPlayPause() = reloadingFirst { playbackController.togglePlayPause() }
 
     /**
      * Leaving the reader by back navigation (the top-bar arrow or system back)
@@ -461,7 +462,7 @@ class ReaderViewModel @Inject constructor(
         if (_state.value != ReaderUiState.Confirm) playbackController.pauseForNavigation()
     }
 
-    fun onNextBlock() = playbackController.next()
+    fun onNextBlock() = reloadingFirst { playbackController.next() }
 
     /**
      * The user picked [aliasId] in the reader: read the rest of this article in
@@ -474,7 +475,31 @@ class ReaderViewModel @Inject constructor(
         }
     }
 
-    fun onPreviousBlock() = playbackController.previous()
+    fun onPreviousBlock() = reloadingFirst { playbackController.previous() }
+
+    private var reload: Job? = null
+
+    /**
+     * Run a transport [command], first handing the controller this screen's
+     * article again if it has forgotten it: it does 30 minutes after reading
+     * stops, finishes or pauses (#347 q19), and a screen left open that long
+     * still shows the text. The voice is picked afresh, as for a new article.
+     */
+    private fun reloadingFirst(command: () -> Unit) {
+        val ready = _state.value as? ReaderUiState.Ready
+        if (ready == null || playbackController.article(url) != null) {
+            command()
+            return
+        }
+        // A second tap while the first reloads: the first's command stands.
+        if (reload?.isActive == true) return
+        reload = viewModelScope.launch {
+            val article = ReaderArticle(url, ready.title, ready.byline, ready.blocks, ready.totalTextChars)
+            val voice = withContext(parseDispatcher) { voicePicker.voiceFor(article) }
+            playbackController.open(article, startingSpeed(voice), voice)
+            command()
+        }
+    }
 
     private suspend fun load() {
         if (url.isEmpty()) {

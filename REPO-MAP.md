@@ -981,8 +981,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   subclass of `InstallCancelledException`), keeps the partial, deletes the
   scratch dir and publishes the disk state, so no Failed card shows for an
   update the user never started. Only a connection loss counts
-  (`isConnectionLoss`: a timeout, socket error or DNS failure in the cause
-  chain); an HTTP error status, a full disk or a sha mismatch stays a
+  (`isConnectionLoss`: a timeout, socket error, DNS failure or TLS failure
+  (`SSLException`, #349) in the cause chain); an HTTP error status, a full disk or a sha mismatch stays a
   failure, so a persistent server error is still tried once, not refetched
   on every Wi-Fi spell. AutoUpdates itself (Fa L25) doesn't count a
   connection loss as a try even with the app on screen (that one still shows
@@ -2423,7 +2423,19 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   every speed change (cloud too) is the writer's live Tempo, engines render
   at 1.0 (speed range: the article 0.5–3, the reader's slider 0.5–2; a one-shot
   0.25–4, system TTS's range, for the intent's `EXTRA_SPEED`); permanent focus loss → `Paused(FocusLoss)`; 30 min paused → stopped
-  (Idle, the shell stops); Previous/Next act on the article only (Next past
+  (Idle, the shell stops). The same 30 min timer (`armRestTimer`, token
+  `pausedToken`) runs from an article's stop, finish, failure or unplayed
+  open too, and when it fires on an article still resting the article is
+  retired, text and all (#347 q19): `state.article` goes null,
+  `ReaderPlaybackController` drops its copy when it sees that, and a reader
+  reopened afterwards fetches the page again (one still on screen hands its
+  own copy back before Play, Next, Previous or a block tap: `reloadingFirst`).
+  A focus request may be delayed (`FocusGrant.Delayed`: Android refuses focus
+  during a call, ringing included, unless the request accepts a delayed
+  gain): the hold counts as taken but suspended, like a transient loss, so
+  Play during a call, or during any transient loss, leaves the session
+  `Paused(Focus)` (shown as paused, not a silent Playing) until the GAIN
+  resumes it (#347 q18). Previous/Next act on the article only (Next past
   the last block finishes it; from a stopped article both start playing, as
   the reader always did). `play`/`pause`/`toggle` act on the one-shot on air,
   else the article (notification, media keys); `playArticle`/`pauseArticle`
@@ -2631,8 +2643,11 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   a pack's seeded from its own folder.
   - Refuses up front (`InstallFailure.NO_SPACE`) when free space can't
     hold the remaining download + unpacked size + margin; HTTP 404/410
-    maps to `InstallFailure.NOT_AVAILABLE`. `InstallState.Failed.failure`
+    maps to `InstallFailure.NOT_AVAILABLE`; a connection loss
+    (`isConnectionLoss`) to `InstallFailure.CONNECTION` ("Couldn't reach the
+    download server…", #349). `InstallState.Failed.failure`
     carries the kind; `ui/screen/EnginesScreen.installFailureText(state)`
+    (string from `installFailureRes`)
     is the one localized rendering (engine cards, pack rows, onboarding):
     an unknown kind reads "Install failed", never `Failed.reason` (English,
     technical; logged). The same rule holds for every error the UI shows
@@ -2653,6 +2668,16 @@ and `MarmaladeSynthService` is its foreground host. System TTS
     packs as for engines (`Outdated.usable`, #307 L12). No engine ships in the APK
     (#112, #235); the `contentFingerprint` path for 1.3.x's APK-copied
     Kitten went with Kitten.
+  - A user's download whose connection drops retries by itself before it
+    fails (#349, `downloadRetrying`): up to 3 more tries after pauses of 2,
+    5 and 10 s (`DOWNLOAD_RETRY_PAUSES_MS`; the `downloadRetryPausesMs` seam
+    is 0 in `TestInstaller`), each resuming from the partial through the same
+    Range path. The state stays on Downloading meanwhile, so no Failed shows
+    between tries, and each retry logs `Download of … dropped …; retry n`. A
+    Cancel stops the pause at once (it polls the ticket every 100 ms). Only a
+    connection loss retries, never an HTTP error, a full disk or a sha
+    mismatch, and never an automatic update (a ticket with a `stop`):
+    AutoUpdates keeps its own `RETRY_MS` policy.
   - A failed download keeps its partial archive for resume
     (`Failed.partialDownloadBytes`); "Remove download" →
     `discardDownload` / `discardPackDownload` deletes it. The partial
@@ -3017,14 +3042,14 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   it ("1600" → "sixteen hundred", "1066" → "ten sixty-six"; Whisper on
   renders), but `number` spells everything outside 1900-2099 as a count, so
   "in 1850" became "one thousand eight hundred fifty". It writes a 1000-2099
-  out as a year after a year word ("in", "of", "since" …, with a range: "from
-  1914 to 1918"), a capitalised month, before or after an era, as a decade
-  ("1850s") or alone on its line; a lowercase word after it that isn't a small
-  word ("of 1234 people") leaves it to `number` unless it's a round hundred,
-  and so does a clause end ([.!?;:], not a comma) after "of" for a 1000-1899
-  that isn't a round hundred or range end, unless a time word comes before
-  ("the summer of 1776."; #306 L8: "a total of 1250."); the other year words
-  read a year there ("finished by 1850.").
+  out as a year as a decade ("1850s"), after a capitalised month or an era,
+  before an era, and (1900-2099 only) after any year word ("by", "of", "from"
+  …, with a range: "from 1914 to 1918") or alone on its line. A 1000-1899
+  with no month or era is a year only after "in", "since", "year" or "years"
+  ("the year 1500"), or as a decade (#347 q12, Max 2026-12-05): "1234", "1850
+  people", "a total of 1250.", "by 1850" read as counts. A lowercase word
+  after it that isn't a small word ("in 1201 cases") leaves it to `number`
+  unless it's a round hundred.
   1900-2099 with no year context still reach the engine as digits, which
   Pocket reads as a year. An amount of money isn't one (#192): `number`
   spells a 1900-2099 followed by a currency name (a scale word may come
@@ -3777,7 +3802,11 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   public.example while the OkHttp that connects goes to 127.0.0.1, and the
   JDK's URL rejects it outright, so a parsed URL can't be trusted there. The
   confirm card shows such an authority whole. Every fetch drops tracking query
-  parameters on every hop (`reader/TrackingParameters`). The whole fetch,
+  parameters on every hop (`reader/TrackingParameters`) and asks for the
+  phone's languages as a browser does (`reader/AcceptLanguage`, #347 q17:
+  `LocaleList` order, each tag then its bare language, deduplicated,
+  q falling by 0.1, at most 8 tags, Unicode extensions dropped; JVM tests
+  pass `locales`, since `LocaleList` is a stub there). The whole fetch,
   every hop and the body, has a 60 s deadline (`ArticleFetcher.DEADLINE_MS`,
   inside `ArticleLoadHold`'s 90 s), and a cancel or the deadline disconnects
   the open connection from a watcher, since blocking reads don't see a

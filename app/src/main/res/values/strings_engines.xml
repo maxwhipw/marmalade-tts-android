@@ -171,6 +171,7 @@
          room for the download plus its unpacked files. -->
     <string name="install_error_not_available">This download isn\'t available yet. Try again later.</string>
     <string name="install_error_no_space">Not enough free storage for this download. Free up some space and try again.</string>
+    <string name="install_error_connection">Couldn\'t reach the download server. Check your connection and try again.</string>
     <string name="engines_uninstall_failed">Uninstall failed</string>
 
     <!-- Cloud API engine card (EnginesScreen) -->
