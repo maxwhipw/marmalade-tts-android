@@ -278,7 +278,8 @@ class NarratorSessionsTest {
         assertEquals(Status.Paused(PausedBy.Focus), h.article.status)
         val t = h.now()
         h.run(3_000)
-        assertEquals(0.0, h.audibleMs(Track.Main, from = t), 0.0)
+        // The user's pause lands at the next slice.
+        assertEquals(0.0, h.audibleMs(Track.Main, from = t + 10), 0.0)
         // A second tap changes nothing.
         h.narrator.togglePlayPause()
         h.settle()
