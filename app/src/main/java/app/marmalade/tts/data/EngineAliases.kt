@@ -155,14 +155,14 @@ interface EngineAliasUpkeep {
     /** Give each downloaded engine left with no alias a fresh one ([EngineAliasRepository.ensure]): run after a delete and a save. */
     suspend fun ensure()
 
-    /** Of [aliases], each that is its downloaded engine's last, with that engine's name ([EngineAliases.soleOnSlot]). */
-    fun lastOnEngine(aliases: List<VoiceAlias>): Map<String, String>
+    /** Of [aliases], each that is its downloaded engine's last, with that engine's name, where the delete confirmation says so ([EngineAliasRepository.lastOnEngine]). */
+    suspend fun lastOnEngine(aliases: List<VoiceAlias>): Map<String, String>
 
     companion object {
         /** Nothing to keep up: no fresh aliases, no alias last on its engine (tests). */
         val NONE = object : EngineAliasUpkeep {
             override suspend fun ensure() {}
-            override fun lastOnEngine(aliases: List<VoiceAlias>) = emptyMap<String, String>()
+            override suspend fun lastOnEngine(aliases: List<VoiceAlias>) = emptyMap<String, String>()
         }
     }
 }

@@ -635,6 +635,29 @@ class OnboardingViewModelTest {
         assertEquals(OnboardingStep.BackgroundUnrestricted, vm.step.value)
     }
 
+    /**
+     * #365 M1: setup reached again (settings reset) with the user's own alias
+     * on the engine, "Work" on Alba at 1.4×. "Use Alba" leaves it as it is and
+     * makes a new alias, which becomes English's primary.
+     */
+    @Test
+    fun useVoiceLeavesTheUsersOwnAliasAloneAndMakesANewOne() = runTest {
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, initialOnboarded = false)
+        val work = alias("Work").copy(voiceId = PocketVoiceCatalog.DEFAULT_VOICE_ID, speed = 1.4f)
+        val aliasDao = FakeAliasDao(initial = listOf(work))
+        val vm = newViewModel(settings = settings, aliasDao = aliasDao, installer = POCKET_ON_DISK)
+        vm.prepareVoiceStep()
+        vm.selectedVoice.first { it?.displayName == "Alba" }
+
+        vm.useVoice()
+
+        val all = aliasDao.getAll().first()
+        assertEquals(work, all.single { it.id == work.id })
+        val made = all.single { it.id != work.id }
+        assertEquals("Alba" to PocketVoiceCatalog.DEFAULT_VOICE_ID, made.name to made.voiceId)
+        assertEquals(mapOf("en" to made.id), settings.pointers.value.byLanguage)
+    }
+
     // -- device-driven card labels; the Recommended card first (#63) ------
 
     @Test

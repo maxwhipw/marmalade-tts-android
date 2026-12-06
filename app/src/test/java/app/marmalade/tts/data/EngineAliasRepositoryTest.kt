@@ -91,12 +91,79 @@ class EngineAliasRepositoryTest {
         assertEquals(listOf(ScreenReaderGrace.SIWIS), repo.ensure().map { it.voiceId })
     }
 
+    /**
+     * Max, q22: "named after its first voice", the voice setup's voice step
+     * lists first ([EngineAliases.voiceOrder]), whatever voice Speak uses
+     * (#365: #357 took the stored default first).
+     */
     @Test
-    fun `the stored default voice is the engine's alias, else the user's language comes first`() = runTest {
-        val withDefault = fakeEngineAliases(FakeAliasDao(), FakeDao(rows), works = { it.startsWith(en) }, storedDefault = kathleen)
-        assertEquals(listOf(kathleen), withDefault.ensure().map { it.voiceId })
+    fun `the engine's alias is on its first voice for the user's languages`() = runTest {
+        val english = fakeEngineAliases(FakeAliasDao(), FakeDao(rows), works = { it.startsWith(en) })
+        assertEquals(listOf(alba), english.ensure().map { it.voiceId })
         val french = fakeEngineAliases(FakeAliasDao(), FakeDao(rows), works = downloaded, languages = listOf(Locale.FRANCE))
         assertEquals(listOf(estelle, alba), french.ensure().map { it.voiceId })
+    }
+
+    private val smallPocket = SmallPocket.voiceId("alba")
+    private val ukrainian = VitsVoiceCatalog.voiceId("uk-ukrainian_tts-medium#0")
+
+    /** Small Pocket (developer-only, F-Droid only) and an unreleased VITS pack's voice, both on disk. */
+    private fun offered(showDeveloper: Boolean, flavor: String): Set<String> = kotlinx.coroutines.runBlocking {
+        val rows = listOf(voice(smallPocket, "Alba"), voice(ukrainian, "Lada", "uk-UA"))
+        fakeEngineAliases(FakeAliasDao(), FakeDao(rows), showDeveloper = showDeveloper, flavor = flavor)
+            .ensure().mapTo(HashSet()) { it.voiceId }
+    }
+
+    /**
+     * #365 M2: an engine gets an alias only where the pickers offer its voices
+     * ([isOfferedVoice], shared with [pickableVoices]): a developer engine or
+     * an unreleased pack only in F-Droid developer mode, an `fdroidOnly`
+     * engine never on Play, even with developer mode stored on.
+     */
+    @Test
+    fun `no alias for an engine the pickers hide, in either flavour`() {
+        assertEquals(emptySet<String>(), offered(showDeveloper = false, flavor = "fdroid"))
+        assertEquals(setOf(smallPocket, ukrainian), offered(showDeveloper = true, flavor = "fdroid"))
+        assertEquals(emptySet<String>(), offered(showDeveloper = false, flavor = "play"))
+        assertEquals(emptySet<String>(), offered(showDeveloper = true, flavor = "play"))
+    }
+
+    /**
+     * #365 L2: the delete confirmation says a fresh alias is made, and to
+     * uninstall the engine on the Engines tab, only where both are true: not
+     * for Kitten (a grace engine, on no Engines tab), nor for Small Pocket
+     * with developer mode off (no fresh alias, not listed).
+     */
+    @Test
+    fun `an engine's last alias carries the delete sentence only for an engine Engines lists and ensure remakes`() = runTest {
+        val bella = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID
+        val aliases = listOf(alias("k", "Kathleen", kathleen), alias("b", "Bella", bella), alias("s", "Small", smallPocket))
+        val rows = rows + voice(smallPocket, "Alba")
+        val plain = fakeEngineAliases(FakeAliasDao(aliases), FakeDao(rows), graceKept = { setOf(bella) }, flavor = "fdroid")
+        assertEquals(mapOf("k" to "Pocket TTS"), plain.lastOnEngine(aliases))
+        val developer = fakeEngineAliases(FakeAliasDao(aliases), FakeDao(rows), graceKept = { setOf(bella) }, showDeveloper = true, flavor = "fdroid")
+        assertEquals(setOf("k", "s"), developer.lastOnEngine(aliases).keys)
+    }
+
+    /**
+     * #365 L1: the Siwis stand-ins' end (which prunes the origins file to the
+     * aliases it read) runs in [EngineAliasRepository.exclusive], and an
+     * [EngineAliasRepository.ensure] meanwhile waits for it.
+     */
+    @Test
+    fun `ensure waits while an exclusive block runs`() = runTest {
+        val dao = FakeAliasDao()
+        val repo = fakeEngineAliases(dao, FakeDao(rows), works = downloaded)
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val held = async { repo.exclusive { gate.await() } }
+        runCurrent()
+        val made = async { repo.ensure() }
+        runCurrent()
+        assertFalse(made.isCompleted)
+        assertEquals(emptyList<VoiceAlias>(), dao.getAll().first())
+        gate.complete(Unit)
+        held.await()
+        assertEquals(listOf(alba, estelle), made.await().map { it.voiceId })
     }
 
     @Test
@@ -107,15 +174,35 @@ class EngineAliasRepositoryTest {
         assertEquals(emptyList<VoiceAlias>(), repo.ensure())
     }
 
+    /** A fresh install: the download made "Alba", and setup's pick edits it, again on Back and Use. */
     @Test
-    fun `setup's pick gives the voice and its name to the engine's alias, a name the user gave stays`() = runTest {
-        val dao = FakeAliasDao(listOf(alias("a", "Alba", alba), alias("j", "Mon français", estelle)))
+    fun `setup's pick gives the voice and its name to the alias the download made`() = runTest {
+        val dao = FakeAliasDao()
         val repo = fakeEngineAliases(dao, FakeDao(rows), works = downloaded)
-        val picked = repo.pick(rows[1])
-        assertEquals(alias("a", "Kathleen", kathleen), picked)
-        val french = repo.pick(voice(PocketLanguages.FRENCH.voiceId("erick"), "Erick", "fr-FR"))
-        assertEquals("Mon français", french.name)
-        assertEquals(listOf("a", "j"), dao.getAll().first().map { it.id })
+        val made = repo.ensure().single { it.voiceId == alba }
+        assertEquals(made.copy(name = "Kathleen", voiceId = kathleen), repo.pick(rows[1]))
+        assertEquals(made.copy(name = "Alba", voiceId = alba), repo.pick(rows[0]))
+        assertEquals(2, dao.getAll().first().size)
+    }
+
+    /**
+     * #365 M1: a user whose settings were reset reaches setup again with
+     * aliases of their own on the engine. Each stays as it is, and the pick
+     * makes a new alias beside them.
+     */
+    @Test
+    fun `setup's pick leaves an alias the user made or changed alone, and makes a new one`() = runTest {
+        val own = listOf(
+            alias("w", "Work", kathleen).copy(speed = 1.4f),
+            alias("n", "Alba", alba).copy(effectId = "builtin:cave"),
+            alias("p", "Kathleen", kathleen).copy(sentencePauseMs = 300),
+            alias("r", "Alba 2", alba),
+        )
+        val dao = FakeAliasDao(own)
+        val picked = fakeEngineAliases(dao, FakeDao(rows), works = downloaded, routed = setOf("r")).pick(rows[0])
+        assertEquals("Alba 3" to alba, picked.name to picked.voiceId)
+        assertTrue(picked.id !in own.map { it.id })
+        assertEquals(own + picked, dao.getAll().first())
     }
 
     @Test

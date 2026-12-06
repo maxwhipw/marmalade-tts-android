@@ -136,16 +136,30 @@ fun List<VoiceMeta>.pickableVoices(
     assets: InstalledVoiceAssets,
     showDeveloper: Boolean,
     flavor: String = BuildConfig.FLAVOR,
-): List<VoiceMeta> {
+): List<VoiceMeta> = filterAvailable(assets).filter { voice ->
+    isOfferedVoice(voice, showDeveloper, flavor) &&
+        !HiddenLanguages.hidesVoice(voice.id) &&
+        voice.engine !in RetiredEngineFiles.ENGINES
+}
+
+/**
+ * Whether this build offers [voice] at all, on disk or not, in [flavor] with
+ * developer mode [showDeveloper] ([EngineCatalog.effectiveDeveloperMode]):
+ * not on a developer-only engine without developer mode, not on an
+ * `fdroidOnly` engine in the Play build, not in an unreleased pack unless
+ * [VoicePackCatalog.showsUnreleased]. The rules [pickableVoices] adds to
+ * what's on disk, and the ones an engine's automatic alias follows
+ * ([EngineAliasRepository.ensure], #365), so the two can't disagree.
+ */
+fun isOfferedVoice(
+    voice: VoiceMeta,
+    showDeveloper: Boolean,
+    flavor: String = BuildConfig.FLAVOR,
+): Boolean {
     val developer = EngineCatalog.effectiveDeveloperMode(showDeveloper, flavor)
-    val showUnreleased = VoicePackCatalog.showsUnreleased(developer, flavor)
-    return filterAvailable(assets).filter { voice ->
-        (developer || voice.engine !in EngineCatalog.developerOnlyNames) &&
-            (flavor != "play" || EngineCatalog.byName(voice.engine)?.fdroidOnly != true) &&
-            (showUnreleased || isVoiceReleased(voice)) &&
-            !HiddenLanguages.hidesVoice(voice.id) &&
-            voice.engine !in RetiredEngineFiles.ENGINES
-    }
+    return (developer || voice.engine !in EngineCatalog.developerOnlyNames) &&
+        (flavor != "play" || EngineCatalog.byName(voice.engine)?.fdroidOnly != true) &&
+        (VoicePackCatalog.showsUnreleased(developer, flavor) || isVoiceReleased(voice))
 }
 
 /**

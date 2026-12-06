@@ -230,7 +230,9 @@ pack is held back too (#307).
   a fresh one is made for it at once, and deleting an engine's last alias
   says so first. An uninstalled engine's aliases stay,
   with no voice, until you delete them or pick a new voice. Setup's "Pick a voice" now sets the voice of the
-  alias the download made, and its "Finish setup" button is gone.
+  alias the download made (an alias you made or changed yourself is left as
+  it is, and a new one is made beside it), and its "Finish setup" button is
+  gone.
 - **Setup no longer asks screen-reader users to make Marmalade the system
   voice before they have a voice to speak with** (#356). With TalkBack (or
   another screen reader) on and no voice downloaded, setup ends before that

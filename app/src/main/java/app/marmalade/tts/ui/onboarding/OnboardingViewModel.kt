@@ -111,8 +111,8 @@ import kotlinx.coroutines.launch
 //   useVoice()
 //     │
 //     ├── engineAliases.pick(voice): the alias the download made for that
-//     │     engine (#357) takes the voice, and its name while it has its
-//     │     old voice's; made now if missing
+//     │     engine (#357) takes the voice and its name, while nobody has
+//     │     touched it; else a new alias (a user's own stays, #365 M1)
 //     ├── primaryAliases.make(id, its language)
 //     └── step = BackgroundUnrestricted
 //
@@ -1082,10 +1082,10 @@ class OnboardingViewModel internal constructor(
     /**
      * Give the selected voice to its engine's alias and make that its
      * language's primary. The download made the alias (#357), named after
-     * the engine's first voice; it takes this voice's name too while it
-     * still has its old voice's ([EngineAliasRepository.pick]). Back, then
-     * Use again, edits the same alias. Speed and effect stay as they are;
-     * the Aliases tab has them.
+     * the engine's first voice; it takes this voice and its name while
+     * nobody has touched it, and an alias the user made or changed stays as
+     * it is, with a new one made beside it ([EngineAliasRepository.pick],
+     * #365 M1). Back, then Use again, edits the same alias.
      *
      * Then the battery step, on every path. Before #87, "Use defaults"
      * skipped it and "Save and continue" didn't; with one path left, everyone
