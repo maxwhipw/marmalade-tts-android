@@ -3920,6 +3920,15 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   Welcome → EnginePick → Installing → ChooseVoice → BackgroundUnrestricted
   → NotificationPermission → SystemDefault, one path for everyone (#87:
   the old "Use defaults" shortcut skipped the battery step).
+  **SystemDefault and screen readers (#356, q27):** `goPast` into
+  SystemDefault with a screen reader on (`ScreenReaderGrace.screenReaderOn`,
+  asked at that moment, so TalkBack turned on mid-setup counts) first checks
+  the disk for an on-device voice (`onDeviceVoiceInstalled`: the voice
+  step's `pickableVoices` over `probeInstalledVoiceAssets` with cloud left
+  out). With none, setup ends there instead: `finish()` plus `setupDone`
+  (the screen's `onComplete`), or an upgrader's `completeUpgrade()`.
+  Without a screen reader the step always shows (q3). Settings → "Set as
+  system TTS engine" has no such gate.
   Both of its ViewModels (the fresh install's, and `UpgradeFlow`'s keyed
   `"upgrade-setup"`) are activity-scoped, outside the nav graph, so they
   outlive setup: the Room-backed `aliasCreated`, `voiceGroups` and

@@ -216,6 +216,10 @@ pack is held back too (#307).
   install with no prompt; it reads nothing else about the network.
 
 ### Changed
+- **Setup no longer asks screen-reader users to make Marmalade the system
+  voice before they have a voice to speak with** (#356). With TalkBack (or
+  another screen reader) on and no voice downloaded, setup ends before that
+  step, so the phone's own voice keeps reading.
 - **An alias with no voice can't be picked to speak with** (#346). On the
   Speak screen and in the reader, an alias whose engine isn't downloaded, or
   whose voice is gone, shows "No voice" and can't be tapped, and a cloud
