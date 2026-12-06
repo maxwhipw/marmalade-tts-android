@@ -298,7 +298,7 @@ class ReaderViewModel @Inject constructor(
      * Who is reading this article, or null when nobody can be named (no
      * primary alias). Follows the Narrator's routing: the primary, the alias
      * the language rule or the user picked (a deleted one, or one with no
-     * voice, falls back to the primary, as
+     * voice, falls back to the primary unless that is a cloud one, as
      * [app.marmalade.tts.service.TtsRouter.resolveAlias] does), or an
      * installed voice.
      */
@@ -308,7 +308,8 @@ class ReaderViewModel @Inject constructor(
             val alias = when (val voice = pb.voice) {
                 VoiceChoice.Primary -> primary
                 is VoiceChoice.Alias ->
-                    rows.firstOrNull { it.id == voice.aliasId && it.id !in empty } ?: primary
+                    rows.firstOrNull { it.id == voice.aliasId && it.id !in empty }
+                        ?: primary?.takeUnless(PrimaryAliases::isCloud)
                 is VoiceChoice.Installed ->
                     return@combine ReadingVoice(null, voicePaths.resolve(voice.voiceId, voice.engine).voice)
             }

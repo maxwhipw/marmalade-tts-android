@@ -601,6 +601,22 @@ class SpeakViewModelTest {
         vm.currentVoice.first { it?.id == adam.voiceId }
     }
 
+    @Test
+    fun activeAliasLosingItsVoice_withNoneToTakeOver_isDropped() = runTest {
+        val only = pocketAlias("only", "ramone").copy(speed = 1.5f)
+        var noVoice = emptySet<String>()
+        val vm = newViewModel(aliases = listOf(only), noVoice = { noVoice })
+        vm.personas.first { it.size == 1 }
+        vm.applyAlias(only.id)
+        vm.activeAlias.first { it == only.id }
+
+        noVoice = setOf(only.voiceId)
+        vm.onScreenEntered()
+
+        vm.activeAlias.first { it == null }
+        assertEquals("the alias's speed goes with it", 1.0f, vm.currentSpeed.value, 0.0f)
+    }
+
     // -- helpers ---------------------------------------------------------------
 
     private fun newViewModel(

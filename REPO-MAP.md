@@ -1243,9 +1243,11 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   and the reader's dial, where `PersonaRow` shows such a row dimmed, saying
   "No voice" as the card does, disabled (TalkBack: "disabled"); Speak's
   active alias that loses its voice hands over to `PrimaryAliases.main` when
-  that one can speak (re-checked on screen entry, since deleting an engine
-  ticks no signal), and `TtsRouter.resolveAlias` reads past a named alias
-  with no voice as past a deleted one (the reader's chip follows); the cloud
+  that one can speak, else is dropped (the row names the voice, the install
+  banner explains), re-checked on screen entry since deleting an engine ticks
+  no signal; `TtsRouter.resolveAlias` reads past a named alias with no voice
+  as past a deleted one, and the reader's chip follows it (never naming a
+  cloud primary the router won't use); the cloud
   editor's offline-fallback list (`fallbackCandidates`) leaves such an alias
   out unless it is the fallback in use, the routing strip (an empty
   alias shows no "Route apps to …" invitation, and its sheet opens

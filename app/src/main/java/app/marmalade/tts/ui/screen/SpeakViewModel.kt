@@ -231,12 +231,7 @@ class SpeakViewModel @Inject constructor(
                 // Manual voice change — drop everything the alias set up so
                 // the next speak() doesn't smuggle stale effect/speed onto a
                 // voice the user just hand-picked.
-                _activeAlias.value = null
-                _currentEffectBlocks.value = emptyList()
-                _currentSpeed.value = 1.0f
-                _currentPhonemizationLanguage.value = null
-                currentSentencePauseMs = 0
-                expectedAliasVoiceId = null
+                dropAlias()
             }
         },
         voiceDao.getAll(),
@@ -362,12 +357,13 @@ class SpeakViewModel @Inject constructor(
         // #346 q14: an active alias whose voice went away (its engine deleted,
         // say) doesn't keep speaking a stale choice: Speak goes back to the
         // routing it opens with, the main alias, when that one has a voice.
-        // With none that can speak, it stays, and Speak's install banner says why.
+        // With none that can, the alias is dropped and the row names the
+        // voice, which Speak's install banner explains.
         combine(_activeAlias, emptyIds) { active, empty -> active?.takeIf { it in empty }?.let { it to empty } }
             .onEach { stale ->
                 val (id, empty) = stale ?: return@onEach
                 val main = primaryAliases.now().main?.id
-                if (main != null && main != id && main !in empty) applyAlias(main)
+                if (main != null && main != id && main !in empty) applyAlias(main) else dropAlias()
             }
             .launchIn(viewModelScope)
 
@@ -440,6 +436,16 @@ class SpeakViewModel @Inject constructor(
         if (state is PlaybackState.ModelMissing || state is PlaybackState.Error) {
             _playbackState.value = PlaybackState.Idle
         }
+    }
+
+    /** No alias in play: the voice speaks dry, at 1.0×, with no pause. */
+    private fun dropAlias() {
+        _activeAlias.value = null
+        _currentEffectBlocks.value = emptyList()
+        _currentSpeed.value = 1.0f
+        _currentPhonemizationLanguage.value = null
+        currentSentencePauseMs = 0
+        expectedAliasVoiceId = null
     }
 
     /**
