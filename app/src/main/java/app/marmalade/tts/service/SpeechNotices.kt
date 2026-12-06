@@ -12,7 +12,10 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import app.marmalade.tts.BuildConfig
 import app.marmalade.tts.R
+import app.marmalade.tts.data.EmptyVoice
 import app.marmalade.tts.data.db.VoiceAlias
+import app.marmalade.tts.data.downloadEngineFor
+import app.marmalade.tts.data.downloadName
 import app.marmalade.tts.data.emptyVoiceOf
 import app.marmalade.tts.install.AppUpgrade
 import app.marmalade.tts.install.EngineCatalog
@@ -452,14 +455,41 @@ object SpeechNotices {
                 ?: context.getString(R.string.cloud_failed_notice_title, fellBack.from.name),
             if (fellBack.voiceFailed || fellBack.to == null) null else context.getString(R.string.alias_fell_back_notice_text, fellBack.from.name, fellBack.to),
             silent = true,
+            offerDownload = !fellBack.voiceFailed,
         )
 
     /**
      * Post notification [id] about [alias], whose tap opens it in the editor.
      * [silent]: no sound or vibration ever; otherwise it alerts when newly
      * shown and not when it changes while showing (only alert once).
+     *
+     * [offerDownload]: when the alias's voice isn't on the phone and Engines
+     * lists its engine, the notice offers what its card does (#354 U5, Max
+     * 2026-12-02 C): the card's reason in place of [text], and "Download",
+     * which, like the tap, opens Engines on that engine.
      */
-    private fun post(context: Context, id: Int, alias: VoiceAlias, title: String, text: String?, silent: Boolean): Boolean {
+    private fun post(
+        context: Context,
+        id: Int,
+        alias: VoiceAlias,
+        title: String,
+        text: String?,
+        silent: Boolean,
+        offerDownload: Boolean = true,
+    ): Boolean {
+        val extras = Bundle().apply {
+            putString(EXTRA_ALIAS_ID, alias.id)
+            putString(EXTRA_VOICE_ID, alias.voiceId)
+        }
+        val empty = if (offerDownload) emptyVoiceOf(alias.voiceId, context.filesDir) as? EmptyVoice.NotDownloaded else null
+        val engine = empty?.let { downloadEngineFor(it, EngineCatalog.visibleTo(showDeveloper = false).mapTo(HashSet()) { e -> e.name }) }
+        if (engine != null) {
+            // Its own request code: the other notices' taps keep their engine or alias.
+            val tap = FirstVoiceNotification.openEnginesTap(context, engine, id)
+            val download = NotificationCompat.Action(0, context.getString(R.string.alias_empty_download), tap)
+            val reason = context.getString(R.string.alias_empty_not_downloaded, empty.downloadName())
+            return post(context, id, title, reason, silent, tap, extras, download)
+        }
         val tap = PendingIntent.getActivity(
             context,
             // Its own request code: the other notice's tap keeps its alias.
@@ -469,10 +499,6 @@ object SpeechNotices {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val extras = Bundle().apply {
-            putString(EXTRA_ALIAS_ID, alias.id)
-            putString(EXTRA_VOICE_ID, alias.voiceId)
-        }
         return post(context, id, title, text, silent, tap, extras)
     }
 

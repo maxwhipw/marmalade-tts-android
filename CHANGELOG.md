@@ -103,7 +103,9 @@ pack is held back too (#307).
   opens that alias to pick a voice. When nothing can stand in, the request
   fails as before and a notification with sound says the
   alias has no voice, once at a time (once per alias with a screen reader
-  on, until the alias works again); tapping it opens the alias. Both go
+  on, until the alias works again); tapping it opens the alias. When the
+  alias's engine just isn't downloaded, both offer "Download", as its card
+  does, which opens that engine on the Engines tab (#354). Both go
   away once the alias is given a working voice, deleted or loses the app's
   route.
 - **Pocket TTS speaks seven more languages** (GitHub #30, #172): seven new

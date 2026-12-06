@@ -860,7 +860,14 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     can't swap it for ever); not again after a dismissal until the voice
     speaks again (`cancelIfSpeaks` drops its line) or the alias is fixed or
     deleted (`files/empty-alias-notice-told.txt`, "<alias id> <voice id>"
-    lines). Not while the intro is due. It replaces engine-missing for that request
+    lines). Not while the intro is due. An alias whose voice is
+    `EmptyVoice.NotDownloaded` on an engine Engines lists (`downloadEngineFor`,
+    without developer mode) gets what its card offers instead (#354 U5): the
+    card's reason ("Pocket TTS French isn't on this phone",
+    `alias_empty_not_downloaded`) as its text, and a "Download" action; both
+    it and the tap open Engines on that engine (`openEnginesTap`). Its extras
+    still name the alias, so an install takes it down. #302C's "is speaking
+    for" does the same; a failed voice's "couldn't speak" never. It replaces engine-missing for that request
     (`engineMissingMayPost`), except with no voice installed at all, where
     engine-missing's Engines tab is the fix. Tap: `ACTION_OPEN_ALIAS` +
     `EXTRA_ALIAS_ID` through `FirstVoiceEntry` (`aliasToOpen`) →
@@ -1316,9 +1323,10 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   ("Speech notices" under Install / download). Conflict C is settled (Max
   2026-12-02: "Download"): when the voice's engine isn't downloaded and
   Engines lists it, the note offers "Download" in place of "Pick a voice",
-  opening Engines on that engine (`downloadEngineFor`, AppRoot's
-  `enginesFocus`, as a notification tap does); a grace engine keeps "Pick a
-  voice". The note's look is still open for a lab.
+  opening Engines on that engine (`data/EmptyVoice.kt`'s `downloadEngineFor`,
+  AppRoot's `enginesFocus`, as a notification tap does); a grace engine keeps
+  "Pick a voice". The alias notices offer the same (#354 U5, "Speech
+  notices"). The note's look is still open for a lab.
 - **Shared Pocket voices** (#175, `data/SharedVoices.kt`): one set of
   consented voices for all the Pocket engines, each offered by its own
   language's engine (above): data-curator's `ready` voices, plus Alba
