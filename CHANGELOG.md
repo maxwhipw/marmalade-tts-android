@@ -212,8 +212,9 @@ pack is held back too (#307).
 ### Changed
 - **An alias with no voice can't be picked to speak with** (#346). On the
   Speak screen and in the reader, an alias whose engine isn't downloaded, or
-  whose voice is gone, shows "No voice" and can't be tapped. If the alias
-  Speak was using loses its voice, Speak goes back to your main alias.
+  whose voice is gone, shows "No voice" and can't be tapped, and a cloud
+  alias's offline fallback list leaves it out. If the alias Speak was using
+  loses its voice, Speak goes back to your main alias.
 - **Each Pocket TTS engine credits who made it, with its voice count** (#301),
   in place of its tagline and description: "by Kyutai with 4 voices" on its
   card, under "Pocket TTS", and "Pocket TTS by Kyutai with 4 voices" in its

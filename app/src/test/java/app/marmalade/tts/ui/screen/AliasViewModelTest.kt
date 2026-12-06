@@ -1558,6 +1558,21 @@ class AliasViewModelTest {
         assertEquals(listOf(other.id), vm.fallbackCandidates().map { it.id })
     }
 
+    /** #346 q14: an offline fallback speaks too, so an alias with no voice isn't offered as one. */
+    @Test
+    fun fallbackCandidates_leaveOutAnAliasWithNoVoice_unlessItIsTheOneInUse() = runTest {
+        val gone = alias("gone", voiceId = "${PocketVoiceCatalog.ENGINE}:nobody")
+        val other = alias("other")
+        val vm = newViewModel(
+            aliases = listOf(gone, other),
+            emptyVoiceCheck = { if (it == gone.voiceId) EmptyVoice.NoVoice else null },
+        )
+        vm.emptyVoices.first { it.isNotEmpty() }
+
+        assertEquals(listOf(other.id), vm.fallbackCandidates().map { it.id })
+        assertEquals("the picker still names the fallback in use", listOf(gone.id, other.id), vm.fallbackCandidates(keep = gone.id).map { it.id })
+    }
+
     // -- helpers --------------------------------------------------------------
 
     /**

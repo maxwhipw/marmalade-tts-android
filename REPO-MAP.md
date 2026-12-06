@@ -1245,7 +1245,9 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   active alias that loses its voice hands over to `PrimaryAliases.main` when
   that one can speak (re-checked on screen entry, since deleting an engine
   ticks no signal), and `TtsRouter.resolveAlias` reads past a named alias
-  with no voice as past a deleted one (the reader's chip follows), the routing strip (an empty
+  with no voice as past a deleted one (the reader's chip follows); the cloud
+  editor's offline-fallback list (`fallbackCandidates`) leaves such an alias
+  out unless it is the fallback in use, the routing strip (an empty
   alias shows no "Route apps to …" invitation, and its sheet opens
   `removeOnly`: routed apps can go, none can be added), every path that sets
   a primary (`PrimaryAliases.of`: an empty alias is only a language's primary
