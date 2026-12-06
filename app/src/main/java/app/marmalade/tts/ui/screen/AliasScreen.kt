@@ -310,7 +310,7 @@ fun AliasScreen(
         contentWindowInsets = WindowInsets(0),
         topBar = {
             CenterAlignedTopAppBar(
-                title = { Text(stringResource(R.string.alias_title)) },
+                title = { Text(stringResource(R.string.alias_title), modifier = Modifier.semantics { heading() }) },
                 windowInsets = WindowInsets(0),
             )
         },

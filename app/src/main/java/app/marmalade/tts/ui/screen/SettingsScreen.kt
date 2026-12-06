@@ -145,7 +145,7 @@ fun SettingsScreen(
             // under the bar, and no other screen does that — Settings was the
             // only one whose title background changed colour as you scrolled.
             CenterAlignedTopAppBar(
-                title = { Text(stringResource(R.string.settings_title)) },
+                title = { Text(stringResource(R.string.settings_title), modifier = Modifier.semantics { heading() }) },
                 windowInsets = WindowInsets(0),
             )
         },

@@ -41,6 +41,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -182,6 +184,7 @@ private fun CloudDisclaimerGate(
                     text = stringResource(R.string.engines_cloud_disclaimer_title),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.semantics { heading() },
                 )
                 Spacer(Modifier.height(16.dp))
 
@@ -255,6 +258,7 @@ private fun DisclaimerPoint(title: String, body: String) {
         text = title,
         style = MaterialTheme.typography.titleSmall,
         fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.semantics { heading() },
     )
     Spacer(Modifier.height(4.dp))
     Text(
@@ -298,7 +302,7 @@ private fun ProviderCard(
                     text = provider.displayName,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).semantics { heading() },
                 )
                 if (busy) {
                     CircularProgressIndicator(

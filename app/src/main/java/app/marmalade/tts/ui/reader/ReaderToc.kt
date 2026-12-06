@@ -23,9 +23,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
@@ -147,7 +151,7 @@ fun ReaderTocDrawer(
 }
 
 @Composable
-private fun TocList(
+internal fun TocList(
     entries: List<TocEntry>,
     currentBlockIndex: Int?,
     onEntryTapped: (Int) -> Unit,
@@ -188,13 +192,18 @@ private fun TocList(
                             overflow = TextOverflow.Ellipsis,
                         )
                     },
-                    // `selected` also tells TalkBack which section is being read.
                     selected = isCurrent,
                     onClick = { onEntryTapped(entry.blockIndex) },
                     colors = itemColors,
+                    // NavigationDrawerItem is a Tab to TalkBack ("Origins, Tab"),
+                    // but an entry jumps to a section (#352). Its semantics are
+                    // replaced: the title, what a double-tap does, and Selected on
+                    // the section being read only, as the article's rows say it.
                     modifier = Modifier
                         .padding(start = TOC_INDENT * entry.depth)
-                        .semantics {
+                        .clearAndSetSemantics {
+                            text = AnnotatedString(entry.text)
+                            if (isCurrent) selected = true
                             onClick(label = readFromHere) {
                                 onEntryTapped(entry.blockIndex)
                                 true

@@ -62,6 +62,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
@@ -185,7 +186,7 @@ fun EnginesScreen(
         topBar = {
             CenterAlignedTopAppBar(
                 // Top-level tab — no back arrow; the bottom bar is the way out.
-                title = { Text(stringResource(R.string.engines_title)) },
+                title = { Text(stringResource(R.string.engines_title), modifier = Modifier.semantics { heading() }) },
                 windowInsets = WindowInsets(0),
             )
         },
