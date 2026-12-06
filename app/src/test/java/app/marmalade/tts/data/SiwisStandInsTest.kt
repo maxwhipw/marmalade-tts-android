@@ -366,8 +366,13 @@ class SiwisStandInsTest {
         install(PocketLanguages.JAPANESE.engine)
         hook.onChanged(PocketLanguages.JAPANESE.engine)
         assertEquals(japaneseWoman, aliases.voiceOf(japaneseNow.id))
-        assertEquals(emptySet<String>(), start(aliases, settings, systemVoices = system, engineAliases = engineAliases).kept)
+        val last = start(aliases, settings, systemVoices = system, engineAliases = engineAliases)
+        assertEquals(emptySet<String>(), last.kept)
         assertEquals(listOf(kathleen, japaneseWoman), aliases.getAll().first().map { it.voiceId })
+        // Kokoro's files go after this start; the next one forgets the records (#360 L2) and makes nothing.
+        RetiredEngineFiles.delete(files, RetiredEngineFiles.deletable(ScreenReaderGrace.protectedEngines(last.kept)))
+        start(aliases, settings, systemVoices = system, engineAliases = engineAliases)
         assertEquals(emptyMap<String, String>(), ScreenReaderGrace.siwisOrigins(files))
+        assertEquals(2, aliases.getAll().first().size)
     }
 }
