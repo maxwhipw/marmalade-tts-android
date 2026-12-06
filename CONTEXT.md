@@ -197,7 +197,8 @@ its entry here in the same change.
   installed (#287). Code: `OnboardingViewModel.startUpgrade`.
 - **Alias.** A user-named bundle of a voice, a speed and an effect, e.g.
   "Steady narrator". Apps and the reader speak through aliases, not raw
-  voices. In code it is `VoiceAlias`; the UI components call it a
+  voices: other apps see the aliases, each by its own name, as the engine's
+  voices, and no bare voice (#343). In code it is `VoiceAlias`; the UI components call it a
   *persona* (`PersonaSheet`, `PersonaRow`). Every alias speaks **one
   language** (#319, Max 2026-12-03 22:00): an on-device alias its voice's,
   a cloud alias the one in its editor's Language row. The same cloud voice

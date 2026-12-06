@@ -70,12 +70,14 @@ the class under load on the build machine (a repeat rule or
 
 **Release smoke gate (#28), before every release:**
 `scripts/release-smoke/release-smoke.py --apk <-PsmokeRelease APK>` makes
-every engine × language the build advertises speak one sentence on the
+every alias the rc phone lists (apps see aliases, not voices, #343; the
+phone keeps one at 1.0×, no effect, on each voice to check:
+`scripts/release-smoke/README.md`) speak one sentence on the
 Pixel 6a, from the R8 build, and exits non-zero on any failure (no audio,
 implausible length, silence, or an error/exception logged by the app's
 process; for Pocket French and Portuguese also a short opening sentence
 that didn't come as its own piece, #195/#196, read from the app's `pieces:`
-line), or on any advertised voice no release may offer (an unexpected
+line), or on any voice an alias spoke that no release may offer (an unexpected
 engine, a hidden language's, an unreleased VITS pack's or a withheld one,
 #305 L18). It drives the app through the public `TextToSpeech` API from a
 test-only probe APK (`scripts/release-smoke/probe/`, built by the SDK's
@@ -122,13 +124,12 @@ previous take's audio would have finished playing, so the playback horizon
 is empty and each take is the cold case. It
 writes a listening lab (`speed-lab.html`, “as heard” clips with the stalls
 put in). System-TTS path only; the in-app reader's segment scheduling isn't
-measured. **Every row checks which voice spoke it** (#50): the TTS service
-logs `onSynthesizeText: asked=… voice=… engine=… speed=… effectBlocks=…` at
-Info (R8 keeps it), and a row fails unless the voice it asked for spoke it at
-its rate with no effect (`routing.py`). A request for the advertised default
-(English Pocket's Alba since #269, Mary from #235, Kitten's Bella before)
-reads as an auto-filled echo and goes to the primary alias, so no row asks for
-it (speed takes Kathleen, English's women's default). The gate also checks the APK's espeak/Open JTalk/MeCab
+measured. **Every row checks which voice spoke it** (#50, #343): the TTS service
+logs `onSynthesizeText: voice=… engine=… speed=… effectBlocks=… chars=… lang=… asked=…`
+at Info (R8 keeps it; `asked`, an alias name that may hold spaces, is last),
+and a row fails unless the alias it asked for was the one named, at its rate
+with no effect (`routing.py`); the smoke pass records which voice each alias
+spoke, and the speed stage asks for the alias on each of its voices. The gate also checks the APK's espeak/Open JTalk/MeCab
 entries against `APK_CARRIES_GPL` (`gpl_problem`): in 2.0.0 (GPL, #266) it fails
 an APK that lacks them, each native library in every ABI the APK ships (C L11); from 2.0.1 (the switch flipped) one that has them. **Which cores it measures:** Android's TTS manager
 (system_server) binds the engine for every client with
@@ -3363,11 +3364,32 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
 - `service/MarmaladeTtsService.kt` — `TextToSpeechService` subclass;
   handles `onSynthesizeText`, `onIsLanguageAvailable`, `onLoadLanguage`,
   `onGetLanguage`, `onLoadVoice`
-  - **`onLoadVoice` refuses a voice that can't speak** (#294, `emptyVoiceOf`):
-    a saved 1.3.x Kokoro Hindi id (mapped onto hidden Rasa) or a voice whose
-    engine isn't downloaded answers ERROR, not SUCCESS, so the framework
-    leaves the client's voice unset. A request that names such a voice
-    directly still resolves as before (and fails as not installed).
+  - **Apps see aliases, not voices** (#343, Max 2026-12-05: "We don't
+    expose voices to apps, we expose aliases to apps"; `service/AppVoices.kt`).
+    `onGetVoices` lists the user's aliases by their own names: an on-device
+    one whose live voice is on the phone (`advertisableVoices`: released,
+    not hidden, downloaded), in its voice's language and region, then a cloud
+    one whose provider has a key, in its Language row's language (network,
+    high latency). No bare voice or cloud catalog voice is listed.
+    `onIsLanguageAvailable`, `onLoadLanguage` and `CheckVoiceDataActivity`
+    count a language only through an alias that speaks it (a grace user's
+    Siwis alias: every language she reads, #267); a cloud alias that is no
+    primary is listed, so an app may pick it, but counts for none (a cloud
+    voice is never a fallback, #325). English stays the baseline: available
+    (missing data) whenever any alias is listed. `onLoadVoice` (and
+    `onIsValidVoiceName`) answers SUCCESS only for a listed name, so a
+    client's old voice id, or a renamed or deleted alias's name, gets ERROR
+    and keeps its previous voice (q10). Alias names are unique (Room index).
+  - **What a request's name means** (`resolveSpeaker`): a listed alias's
+    name is the app's own alias (row 1, like a route; a route wins), unless
+    it is a default `onGetDefaultVoiceNameFor` named for that app (Android
+    stamps the default language's default name onto every client at
+    connection, the auto-fill echo): those are kept per calling uid in
+    `named_default_aliases` (`<uid>:<aliasId>`, outliving the process), and
+    a request from that uid naming one is routed as no name. Per app, so
+    one app's echo never cancels another's pick. Any other name is no name:
+    normal routing, no gender-matched stand-in (q10). A plain availability
+    check posts no "voice not installed" (q9); a speech attempt does.
   - **Warm-up follows the loaded language** (#240): `onLoadLanguage` warms
     the engine of `warmUpVoiceFor`, the voice `onGetDefaultVoiceNameFor`
     would answer (English: the primary alias/default voice; another
@@ -3386,46 +3408,21 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     and `setLanguage()` return `LANG_NOT_SUPPORTED`, while speaking keeps
     working (reproduced on the 6a). Found chasing Samsung Routines' "Couldn't
     load voices" (GitHub #37); whether it is that report's cause is
-    unconfirmed without a Samsung phone. English answers come from `englishDefaultVoiceId` (primary
-    alias's voice → English Pocket's default → an installed English voice,
-    each only if listed), and `SpeakerResolver.pickedByName` treats that substitute as an
-    auto-fill echo, so the primary still speaks. Reproduce a client's view
-    with the smoke probe's `voices` mode (`scripts/release-smoke/README.md`).
-  - **Cloud voices are listed last** (`advertisableVoices`, #117): the DAO
-    orders by engine id and `cloud-api-v1` sorts first. Locale defaults go
-    through `localeDefaultVoice`: an on-device voice of the language beats a
-    cloud voice of the exact region (the in-app rule,
-    `VoiceForLanguage.installedVoiceFor`); a cloud voice answers only for a
-    language no on-device voice speaks. Whether other apps may pick or be
-    offered cloud voices at all is #122.
-  - **A cloud primary's language is available** (#328, Max 2026-12-04;
-    `service/CloudLanguageVoices.kt`, `cloudLanguageVoices()`). A cloud voice
-    is listed in its catalog language (OpenAI's all en-US), and Android stamps
-    a client's requests with the locale of the voice the default names, so a
-    German cloud primary's own voice would turn a `setLanguage(GERMAN)`
-    client's requests English and short German text would miss the alias
-    (review M1). So for each cloud primary whose provider has a key and whose
-    voice is listed under another language (`CloudLanguageVoices.of`; one
-    listed in its own, region aside, gets none), the service lists a voice
-    `<voiceId>@<language>` in that language (`onGetVoices`, network;
-    `onLoadVoice` accepts it while listed), `onGetDefaultVoiceNameFor` names
-    it for that language, `onIsLanguageAvailable` counts only that language
-    (never English by itself, review L2), and `onLoadLanguage` reports it.
-    A request naming one is our echo, never a pick: `resolveSpeaker` drops
-    the name and the request's language, which Android took from that voice,
-    decides (row 3). Not recorded in `cloud_default_voices`. Not every
-    language a provider could speak with no alias of it: asked of Max.
-    Read from the service's snapshots of the primaries and the keys
-    (`followCloudKeys`). Before they arrive (`onLoadLanguage` runs in
-    `onCreate` on the main thread), one read of the primaries, so a
-    cloud-only phone language isn't "not supported" with an install notice;
-    the keys then only off the main thread (the Keystore may be waited on),
-    while on it any key stored counts (`anyCloudApiKeyStored`, review L3). A
-    failed read is none. `CheckVoiceDataActivity` (CHECK_TTS_DATA, which
-    Android's TTS settings read) reports the same languages available; it
-    answers on the main thread, so any key stored counts there.
+    unconfirmed without a Samsung phone. The answer (`defaultFor`): the
+    language's primary if listed, else another listed alias of the language
+    (its region first), else one that reads it (Siwis), else the main alias,
+    else the first listed; never a cloud alias that is no primary. Reproduce
+    a client's view with the smoke probe's `voices` mode
+    (`scripts/release-smoke/README.md`).
+  - **Snapshots.** The list reads the service's snapshots of the primaries
+    and the keys (`followPrimaries`, `followCloudKeys`). Before they arrive
+    (`onLoadLanguage` runs in `onCreate` on the main thread), one read of
+    the primaries; the keys then only off the main thread (the Keystore may
+    be waited on), while on it any key stored counts (`anyCloudApiKeyStored`,
+    review L3). A failed read is none. `CheckVoiceDataActivity` answers on
+    the main thread, so any key stored counts there.
   - **Country matches** (`TtsLocales.availability`): a language/region is
-    `LANG_COUNTRY_AVAILABLE` when an installed voice carries that region;
+    `LANG_COUNTRY_AVAILABLE` when a listed alias carries that region;
     English with any voice installed is at least `LANG_AVAILABLE`, and en-US
     always a country match (en-GB is one only with a British voice, #116).
     `TtsLocalesTest` walks every released catalog row, so a pack released in
@@ -3438,13 +3435,13 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     empty, `onGetDefaultVoiceNameFor` is "", and `onSynthesizeText` calls
     `error(ERROR_NOT_INSTALLED_YET)` then `done()`, no `start()` (AOSP dispatches
     the error to the client from `done()`; without it the client hears nothing). With no primary
-    alias (setup unfinished) the absolute fallback is an installed voice.
-    A requested Kitten Bella (1.3.x's advertised default, saved by a
-    client) counts as an auto-fill echo like Alba, the default since #269 (#235).
+    alias (setup unfinished) the absolute fallback is an installed voice:
+    speech still routes (rows 4 and 6), though no alias means nothing is
+    listed and only the English baseline answers.
 - `service/CheckVoiceDataActivity.kt` — Android invokes this to
-  enumerate installed voices (BCP-47 → ISO-639-3 conversion). Filters
-  through `MarmaladeTtsService.advertisableVoices`, the same rule the
-  service's voice list uses (VITS per pack + released only)
+  enumerate the available languages (BCP-47 → ISO-639-3 conversion): the
+  aliases' languages through `AppVoices`, the same rule the service's voice
+  list uses; other catalog voices' languages are reported unavailable
 - `service/GetSampleTextActivity.kt` — the sample sentence for Settings'
   "Listen to an example", in the language Settings asks for (its
   `language` extra), read from that language's resources (#312 M9);
@@ -3594,19 +3591,14 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   language, and `TtsRouter.resolveAlias` never replaces a deleted alias with
   a cloud main alias. A cloud alias the user picks (Speak,
   an app's route, a voice an app picks by name) is a choice, not a fallback.
-- `onGetDefaultVoiceNameFor` answers with the language's primary's voice (a
-  cloud one only if its listed voice is in that language, else the on-device
-  default of the language); it never names a cloud voice but a primary's
-  (#325 review H1). Before answering "" (setLanguage then fails) it names
-  the phone language's primary, a cloud one too (review N2).
-  Android stamps that into `voiceName` for any client that calls
-  `setLanguage`, so `pickedByName` reads it back as an echo, not a pick. The
-  service keeps every cloud voice it named on disk (DataStore
-  `cloud_default_voices`, review N1: a client keeps the name across our
-  process's death): a request carrying one is an echo even once that alias
-  is no longer a primary (review M1). A different voice picked by name stays deliberate, a cloud
-  one too if we never named it (the echo check compares only the on-device
-  defaults the service names, review B M5).
+- `onGetDefaultVoiceNameFor` answers with an alias's name (#343; the TTS
+  service surface section): the language's primary when listed, never a
+  cloud alias that is no primary (#325 review H1). Android stamps that into
+  `voiceName` for any client that calls `setLanguage`; the service records
+  it per calling uid (`named_default_aliases`, outliving the process), so a
+  request from that app naming it is an echo, routed as no name, even once
+  that alias is no longer a primary (review M1). Another alias an app names
+  is its pick (row 1), a cloud one too.
 - **The no-voice line** (#327, Max 2026-12-04; `service/NoVoiceLine.kt`,
   `SpeakerResolver.noVoiceLine`). A screen reader that is on (an enabled
   spoken-feedback accessibility service of the caller's package that can
@@ -3675,10 +3667,15 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   (`FellBack.to` null, `cloud_failed_notice_title`), never "is speaking
   for", the same whether the line was rendered or replayed (review F5).
   Other apps are as before: row e's stand-in still reads for them.
-- A cloud alias's failure: `SynthParams.ifCloudFails` (asked only then) speaks
-  the whole utterance, only while no audio was delivered. `service/StartAtFirstAudio`
-  holds `callback.start()` back until the first audio, so the fallback can
-  have another sample rate. With no network at all (`NetworkState.none`)
+- An alias's voice failing: `SynthParams.ifFails` (asked only then) speaks
+  the whole utterance by the resolver's stand-in, only while no audio was
+  delivered: a cloud provider's failure, or an on-device engine that won't
+  load (q11, Max 2026-12-05: "in accordance with the other rules"; the
+  failed engine's voices count as not working, so the stand-in is on
+  another engine; the notice is the title-only one, `FellBack.voiceFailed`).
+  `service/StartAtFirstAudio` holds `callback.start()` back until the first
+  audio for every alias request, so the stand-in can have another sample
+  rate. #335's line is a cloud failure's only. With no network at all (`NetworkState.none`)
   the cloud isn't tried. In a language no on-device voice speaks, an on-device
   alias still speaks (row e).
 

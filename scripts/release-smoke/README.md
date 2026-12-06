@@ -397,6 +397,11 @@ adb -s "$SERIAL" shell am instrument -w -e engine app.marmalade.tts.rc \
     -e mode voices app.marmalade.tts.smokeprobe/.SmokeProbe
 ```
 
+A `speak` run with `-e staleName <name>` also sends that voice name with the
+request, listed or not, as a long-lived client still carrying a 1.3.x voice id
+or a renamed alias's name does: the app routes it as naming nothing (#343 q10),
+and its `asked=` log field shows the name.
+
 ## Not covered
 
 - How the audio sounds. Ear tests stay manual (`docs/release/device-test-lab.html`);
