@@ -394,7 +394,13 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
 - **System TTS** (`MarmaladeTtsService.streamingSynthesis` / `batchedSynthesis`):
   after the StreamingEffectChain, via `markedInOrder`; whole engine slices,
   windows ≤ 1 s. Audio produced before an engine failure is still delivered
-  first (the fallback's "partly heard" rule depends on it).
+  first (the fallback's "partly heard" rule depends on it). **The first window
+  is what 2.0.0's first sound costs over 1.3.4** (#353, B1 U1): on the 6a
+  (R8 builds, warm, Pocket English, both orders) the engine's first audio came
+  as early as 1.3.4's, then waited 41–169 ms for its first window to be marked
+  before `audioAvailable`. Short and long texts pay it alike; the text work
+  before the engine (speaker, rules, notices, chunk planning) is under ~20 ms
+  on a 400-character text.
 - **The engines allow for the marker's delay** (`engine/MarkingDelay`, in
   ChunkMode.kt, carried by `markedInOrder` while marking and by the
   Narrator's render job for on-device voices via `WatermarkPort`; absent =
@@ -3819,7 +3825,11 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   inside `ArticleLoadHold`'s 90 s), and a cancel or the deadline disconnects
   the open connection from a watcher, since blocking reads don't see a
   coroutine cancel (C L3). A name rebound to a private address between the
-  check and the connect gets no request: https fails its handshake first. Note `am start` of
+  check and the connect gets no request: https fails its handshake first.
+  A non-2xx answer logs `W ArticleFetcher: HTTP <code> from <host>` (#353;
+  host only, never the URL): the reader shows 403 and 429 alike, and
+  Wikimedia's bot filter answers this client 429 on pages its edge hasn't
+  cached (B6). Note `am start` of
   MainActivity with extras while its task is up only brings the task forward
   (no `onNewIntent`), so emulator checks of this path start cold. MainActivity takes a request only from a fresh
   launch or `onNewIntent` — not a recreation or a Recents replay (a
@@ -4511,7 +4521,9 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   ones count and are never evicted; Kitten stood outside the cap as
   `alwaysWarm` until #235, none is exempt now), and releases the least recently used
   one beyond that, however recently it spoke (logcat `evicting <engine>: least
-  recently used of more than 3`). Persistent is not capped: its warm-all would
+  recently used of more than 3`; a "not in use" eviction logs only when the
+  engine was loaded, #353: every sweep runs `release()` on each untouched
+  catalog engine, a no-op, and logged 13 lines per speech start). Persistent is not capped: its warm-all would
   reload whatever the cap evicted. In every mode, once our Java heap is over
   75 % of its cap (`HEAP_LOW_FRACTION`; `Runtime`, a limit the system's
   low-memory signal never reports) a sweep releases all but the
