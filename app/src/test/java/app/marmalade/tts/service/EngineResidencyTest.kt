@@ -42,7 +42,7 @@ class EngineResidencyTest {
      * kick off queue on the test dispatcher and never race the explicit
      * [EngineResidency.sweepNow] calls each test makes.
      */
-    private fun residency(released: Releases, sweepScope: CoroutineScope) = EngineResidency(
+    private fun residency(released: Releases, sweepScope: CoroutineScope, isLoaded: (String) -> Boolean = { true }) = EngineResidency(
         releasers = linkedMapOf<String, () -> Unit>(
             vits to { released.names += vits },
             small to { released.names += small },
@@ -54,6 +54,7 @@ class EngineResidencyTest {
         lowMemory = { lowMemory },
         scope = sweepScope,
         releaseWhenAllIdle = { released.watermark++ },
+        isLoaded = isLoaded,
     )
 
     @Test
@@ -62,6 +63,14 @@ class EngineResidencyTest {
         residency(released, backgroundScope).sweepNow()
         assertEquals(listOf(vits, small, pocket), released.names)
         assertEquals(1, released.watermark)
+    }
+
+    @Test
+    fun `an engine that isn't loaded is still released, only no longer logged`() = runTest {
+        // #353: isLoaded only quiets the log; the release stays (idempotent on an unloaded engine).
+        val released = Releases()
+        residency(released, backgroundScope, isLoaded = { false }).sweepNow()
+        assertEquals(listOf(vits, small, pocket), released.names)
     }
 
     // -- the watermark generator (#163) goes once no engine is kept ------------

@@ -112,6 +112,8 @@ class EngineResidency internal constructor(
     private val maxResident: Int = MAX_RESIDENT,
     /** Is our own Java heap nearly full? [javaHeapLow] in the app. */
     private val heapLow: () -> Boolean = { false },
+    /** Engine name → is it loaded now ([app.marmalade.tts.engine.TtsEngine.isLoaded]); only decides what a sweep logs. */
+    private val isLoaded: (String) -> Boolean = { true },
 ) : ResidencyPort {
     @Inject
     constructor(
@@ -126,6 +128,7 @@ class EngineResidency internal constructor(
         lowMemory = { systemLowOnMemory(context) },
         releaseWhenAllIdle = watermark::release,
         heapLow = ::javaHeapLow,
+        isLoaded = { name -> engines.find(name)?.isLoaded() ?: true },
     )
 
     /** Serializes sweeps so two triggers can't both decide to release the same engine. */
@@ -307,11 +310,16 @@ class EngineResidency internal constructor(
                 when {
                     overCap && heapFull -> "Java heap nearly full"
                     overCap -> "least recently used of more than $maxResident"
-                    idle == Long.MAX_VALUE -> "not in use"
+                    idle == Long.MAX_VALUE -> NOT_IN_USE
                     else -> "idle ${idle / 1000}s"
                 }
             } ?: continue
-            Log.i(TAG, "evicting $name: $why, selected=$selected${if (pressure) ", low memory" else ""}${if (heapFull) ", ${heapSummary()}" else ""}")
+            // An engine no synthesis touched and nothing loaded goes through release() on every
+            // sweep (a no-op), and every synthesis start sweeps: logging those buried the real
+            // evictions under one line per catalog engine, installed or not (#353, B6 U4).
+            if (why != NOT_IN_USE || isLoaded(name)) {
+                Log.i(TAG, "evicting $name: $why, selected=$selected${if (pressure) ", low memory" else ""}${if (heapFull) ", ${heapSummary()}" else ""}")
+            }
             try {
                 // Idempotent on an unloaded engine (two uncontended mutexes,
                 // then a no-op), so an engine this process never touched
@@ -345,6 +353,7 @@ class EngineResidency internal constructor(
 
     companion object {
         private const val TAG = "EngineResidency"
+        private const val NOT_IN_USE = "not in use"
 
         /** Under memory pressure, an engine no synthesis touched for this long is released. */
         const val PRESSURE_IDLE_MS = 60_000L
