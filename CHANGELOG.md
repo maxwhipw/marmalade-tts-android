@@ -18,6 +18,9 @@ research into consented Chinese voices. The developer-mode Ukrainian voice
 pack is held back too (#307).
 
 ### Added
+- **Setup's downloads can be cancelled** (#346), as on the Engines tab.
+  Cancelling deletes what was downloaded; with nothing left downloading,
+  setup goes back to the engine choice, to pick again or skip.
 - **A grace period for screen-reader users on Kitten or Kokoro** (#266). If a
   screen reader is on when this version first starts, Marmalade is the phone's
   speech engine, and an alias, the default voice or the voice it speaks for
@@ -207,6 +210,10 @@ pack is held back too (#307).
   install with no prompt; it reads nothing else about the network.
 
 ### Changed
+- **An alias with no voice can't be picked to speak with** (#346). On the
+  Speak screen and in the reader, an alias whose engine isn't downloaded, or
+  whose voice is gone, shows "No voice" and can't be tapped. If the alias
+  Speak was using loses its voice, Speak goes back to your main alias.
 - **Each Pocket TTS engine credits who made it, with its voice count** (#301),
   in place of its tagline and description: "by Kyutai with 4 voices" on its
   card, under "Pocket TTS", and "Pocket TTS by Kyutai with 4 voices" in its
@@ -433,6 +440,8 @@ pack is held back too (#307).
   and signs a release.
 
 ### Removed
+- **The greyed-out language field on English Pocket TTS aliases** (#346),
+  which only said the engine speaks English.
 - **Voices whose consent is still being reviewed aren't in this version**
   (#274), nor are voices whose copy didn't sound enough like their speaker
   in listening tests (#276). An alias, default voice or app request on one moves to another
