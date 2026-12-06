@@ -333,7 +333,7 @@ class SiwisStandInsTest {
     fun `Siwis kept for a system voice with no alias gets an alias in its language, which moves with the rest`() = runTest {
         val aliases = FakeAliasDao(listOf(alias("Heart", heart)))
         val settings = FakeSettings(initialId = heart)
-        val engineAliases = EngineAliasRepository(aliases, FakeDao(emptyList()), EngineFilesDir { files }, { settings.defaultVoiceId.first() }, { emptyList() })
+        val engineAliases = EngineAliasRepository(aliases, FakeDao(emptyList()), EngineFilesDir { files }, { emptyList() })
         val hook = engineFilesChanged(settings, aliases, EngineFilesDir { files }, ensureAliases = { engineAliases.ensure() })
         val primaries = fakePrimaryAliases(
             settings, aliases,

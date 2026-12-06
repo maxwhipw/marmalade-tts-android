@@ -297,8 +297,10 @@ class MarmaladeTtsApplication : Application() {
             migrateRetiredVoices(grace.moves, aliasDao.get(), dao, prefs)
             // An alias Siwis stood in for whose own language's Pocket speaks
             // now goes to it, before the retirements below would send it to
-            // hers, French (#359).
-            endSiwisStandIns(filesDir, aliasDao.get(), prefs)
+            // hers, French (#359). Under the engine aliases' lock, so an
+            // install hook's alias and origin record made meanwhile aren't
+            // pruned (#365 L1).
+            engineAliases.get().exclusive { endSiwisStandIns(filesDir, aliasDao.get(), prefs) }
             // Retired voices (issue #19: Pocket's `marius`; #160, #171: the
             // unconsented ones and Kokoro) move onto their replacement on every
             // start, release builds too, and after the reseed so no catalog row

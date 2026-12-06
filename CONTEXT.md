@@ -218,7 +218,9 @@ its entry here in the same change.
   (a Pocket engine, a VITS pack, a grace engine while kept; a kept Siwis one per
   language she still answers for) always has: made
   at its install, and at start-up for engines already on the phone, named
-  after its first voice; setup's voice step edits it. No alias is locked:
+  after its first voice (the one setup lists first), only for an engine the
+  pickers offer; setup's voice step edits it while nobody has touched it.
+  No alias is locked:
   when a delete or a new voice leaves a downloaded engine with none, a fresh
   one is made at once. Not a stored label, just the rule (REPO-MAP, "One
   alias per downloaded engine").
