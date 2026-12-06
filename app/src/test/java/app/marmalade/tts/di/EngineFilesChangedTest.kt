@@ -13,7 +13,9 @@ import app.marmalade.tts.install.EngineFilesDir
 import app.marmalade.tts.install.EngineFilesSignal
 import app.marmalade.tts.install.VoicePackCatalog
 import app.marmalade.tts.ui.screen.FakeAliasDao
+import app.marmalade.tts.ui.screen.FakeDao
 import app.marmalade.tts.ui.screen.FakeSettings
+import app.marmalade.tts.ui.screen.fakeEngineAliases
 import app.marmalade.tts.ui.screen.fakePrimaryAliases
 import java.io.File
 import java.nio.file.Files
@@ -79,6 +81,29 @@ class EngineFilesChangedTest {
         settings.setOldPrimary("a1")
         hook.onChanged(PocketVoiceCatalog.ENGINE)
         assertEquals("a1", settings.pointers.value.byLanguage?.get("en"))
+    }
+
+    /**
+     * #357: a download from the Engines tab (no walkthrough) gives its engine
+     * an alias at once, which becomes its language's primary, so other apps
+     * see that language (#343). A second install of it makes no other.
+     */
+    @Test
+    fun `a download gives its engine an alias, which becomes the language's primary`() = runTest {
+        val aliases = FakeAliasDao(emptyList())
+        val settings = FakeSettings(javert)
+        val works = { id: String -> emptyVoiceOf(id, files) == null }
+        val primaries = fakePrimaryAliases(settings, aliases, works = works)
+        val engineAliases = fakeEngineAliases(aliases, FakeDao(PocketVoiceCatalog.voices), works = works)
+        val hook = engineFilesChanged(settings, aliases, EngineFilesDir { files }, EngineFilesSignal(), primaries::settle, { engineAliases.ensure() })
+
+        pocketDownload()
+        hook.onChanged(PocketVoiceCatalog.ENGINE)
+        hook.onChanged(PocketVoiceCatalog.ENGINE)
+
+        val made = aliases.getAll().first().single()
+        assertEquals("Alba" to PocketVoiceCatalog.DEFAULT_VOICE_ID, made.name to made.voiceId)
+        assertEquals(mapOf("en" to made.id), settings.pointers.value.byLanguage)
     }
 
     @Test
