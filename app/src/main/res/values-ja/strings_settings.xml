@@ -52,7 +52,7 @@
 
     <string name="settings_debug">デバッグ</string>
     <string name="settings_benchmark">ベンチマーク</string>
-    <string name="settings_benchmark_desc">エンジンごとの合成時間を計測します。Pocket はフェーズ別の内訳を、sherpa 系エンジンは読み込み時間・合計時間・リアルタイム比を表示します。</string>
+    <string name="settings_benchmark_desc">エンジンごとの合成時間を計測します。Pocket はフェーズ別の内訳を、その他のエンジンは読み込み時間・合計時間・リアルタイム比を表示します。</string>
 
     <!-- LicensesScreen / LicenseTextScreen -->
     <string name="settings_licenses_licensing">ライセンス</string>

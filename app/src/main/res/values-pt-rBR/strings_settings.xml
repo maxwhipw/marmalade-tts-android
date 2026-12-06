@@ -52,7 +52,7 @@
 
     <string name="settings_debug">Depuração</string>
     <string name="settings_benchmark">Benchmark</string>
-    <string name="settings_benchmark_desc">Mede os tempos de síntese de cada motor. O Pocket mostra a divisão por fase; os motores sherpa mostram carregamento + total + razão de tempo real.</string>
+    <string name="settings_benchmark_desc">Mede os tempos de síntese de cada motor. O Pocket mostra a divisão por fase; os outros motores mostram carregamento + total + razão de tempo real.</string>
 
     <!-- LicensesScreen / LicenseTextScreen -->
     <string name="settings_licenses_licensing">Licenciamento</string>

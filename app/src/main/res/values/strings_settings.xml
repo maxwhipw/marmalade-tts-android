@@ -54,7 +54,7 @@
 
     <string name="settings_debug">Debug</string>
     <string name="settings_benchmark">Benchmark</string>
-    <string name="settings_benchmark_desc">Measure per-engine synth timings. Pocket shows a phase breakdown; sherpa engines get load + total + realtime ratio.</string>
+    <string name="settings_benchmark_desc">Measure per-engine synth timings. Pocket shows a phase breakdown; other engines get load + total + realtime ratio.</string>
 
     <!-- LicensesScreen / LicenseTextScreen -->
     <string name="settings_licenses_licensing">Licensing</string>
