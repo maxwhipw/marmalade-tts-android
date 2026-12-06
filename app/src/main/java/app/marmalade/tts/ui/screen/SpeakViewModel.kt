@@ -18,18 +18,22 @@ import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.data.db.VoiceAliasDao
 import app.marmalade.tts.data.db.VoiceMeta
 import app.marmalade.tts.data.db.VoiceMetaDao
-import app.marmalade.tts.data.emptyAliasIds
+import app.marmalade.tts.di.IoDispatcher
 import app.marmalade.tts.install.EngineCatalog
 import app.marmalade.tts.install.EngineFilesSignal
 import app.marmalade.tts.ui.components.Persona
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
@@ -74,6 +78,13 @@ import kotlinx.coroutines.launch
 //     │
 //     └── actions ──► onTextChanged / speak() / cancel() / applyAlias(id)
 // -----------------------------------------------------------------------------
+
+/** [SpeakViewModel]'s one read of which voices can't speak. */
+private data class VoiceState(
+    val emptyIds: Set<String> = emptySet(),
+    /** The current voice's id and whether it can speak; null before the first read. */
+    val current: Pair<String, Boolean>? = null,
+)
 
 /** Coarse UI state for the playback area on the Speak screen. */
 sealed class PlaybackState {
@@ -128,8 +139,9 @@ class SpeakViewModel @Inject constructor(
     private val primaryAliases: PrimaryAliasRepository,
     private val effectResolver: EffectResolver,
     private val voicePaths: VoicePathResolver,
-    emptyVoiceCheck: EmptyVoiceCheck,
+    private val emptyVoiceCheck: EmptyVoiceCheck,
     engineFiles: EngineFilesSignal,
+    @IoDispatcher private val io: CoroutineDispatcher,
 ) : ViewModel() {
 
     private val _text = MutableStateFlow("")
@@ -259,14 +271,29 @@ class SpeakViewModel @Inject constructor(
     /** Bumped by [onScreenEntered]: an engine deleted elsewhere ticks no signal. */
     private val diskChecks = MutableStateFlow(0)
 
+    /** When the voices' disk state is re-read: screen entry and every install. */
+    private val voiceChecks = combine(diskChecks, engineFiles.changes) { a, b -> a to b }
+
     /**
-     * The aliases whose voice can't speak (#346 q14): their rows in the
-     * sheet can't be picked, and an active one hands over to the main alias.
-     * Re-read on screen entry and after every install.
+     * What can't speak here ([EmptyVoiceCheck]), read in one pass on [io] so
+     * the sheet and the row never judge from different moments:
+     * [VoiceState.emptyIds], the aliases whose voice can't speak (#346 q14:
+     * their rows in the sheet can't be picked, and an active one hands over
+     * to the main alias), and [VoiceState.current], whether [currentVoice]
+     * can (#364), keyed by its id so a verdict on the previous voice is never
+     * read as this one's.
      */
-    private val emptyIds: StateFlow<Set<String>> =
-        emptyAliasIds(aliases, emptyVoiceCheck, combine(diskChecks, engineFiles.changes) { a, b -> a to b })
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+    private val voiceState: StateFlow<VoiceState> =
+        combine(aliases, currentVoice, voiceChecks) { rows, voice, _ ->
+            VoiceState(
+                emptyIds = rows.filter { emptyVoiceCheck.of(it.voiceId) != null }.mapTo(HashSet()) { it.id },
+                current = voice?.let { it.id to (emptyVoiceCheck.of(it.id) == null) },
+            )
+        }
+            .flowOn(io)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), VoiceState())
+
+    private val emptyIds: Flow<Set<String>> = voiceState.map { it.emptyIds }.distinctUntilChanged()
 
     /** Every saved persona, in the order the alias screen shows them. */
     val personas: StateFlow<List<Persona>> =
@@ -290,11 +317,13 @@ class SpeakViewModel @Inject constructor(
      * Null only during the first frame, before either flow has produced
      * anything. When the user has hand-picked a voice rather than applying
      * a persona there is no alias to name, so the voice stands in for one —
-     * the row must always say what will be heard, and "nothing selected"
-     * is never true once a default voice exists.
+     * the row must always say what will be heard. A stand-in voice that
+     * can't speak here (no alias, no engine: the stored default is still
+     * English Pocket's Alba) has [Persona.hasVoice] false, and the screen
+     * says "No voice" instead of naming it (#364, Max q14).
      */
     val currentPersona: StateFlow<Persona?> =
-        combine(personas, activeAlias, currentVoice) { list, active, voice ->
+        combine(personas, activeAlias, currentVoice, voiceState) { list, active, voice, state ->
             list.firstOrNull { it.id == active }
                 ?: voice?.let {
                     val path = voicePaths.resolve(it.id, it.engine)
@@ -304,6 +333,8 @@ class SpeakViewModel @Inject constructor(
                         subtitle = path.collapsed,
                         isCloud = path.isCloud,
                         isPrimary = false,
+                        // Unchecked yet: assume it speaks, so the row doesn't flash "No voice".
+                        hasVoice = state.current?.takeIf { (id, _) -> id == it.id }?.second ?: true,
                     )
                 }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -365,6 +396,18 @@ class SpeakViewModel @Inject constructor(
                 val (id, empty) = stale ?: return@onEach
                 val next = openingAlias(empty)?.id
                 if (next != null && next != id && next !in empty) applyAlias(next) else dropAlias()
+            }
+            .launchIn(viewModelScope)
+
+        // #364: the same for a hand-picked voice that can no longer speak (its
+        // engine uninstalled): Speak goes to the alias it opens with when that
+        // one can. With none that can, the row says "No voice".
+        combine(_activeAlias, voiceState) { active, state ->
+            state.emptyIds.takeIf { active == null && state.current?.second == false }
+        }
+            .onEach { empty ->
+                if (empty == null) return@onEach
+                openingAlias(empty)?.id?.takeIf { it !in empty }?.let(::applyAlias)
             }
             .launchIn(viewModelScope)
 
@@ -443,13 +486,17 @@ class SpeakViewModel @Inject constructor(
      * The alias Speak opens with: the main alias ([PrimaryAliases.main]), or,
      * when its voice can't speak ([empty]), the first primary whose voice can
      * (#346 q14: English's primary with its engine not downloaded shouldn't
-     * stand in front of a Japanese one that speaks).
+     * stand in front of a Japanese one that speaks), else the first alias
+     * whose voice can (#364: "No voice" only when no alias can speak; it also
+     * covers an alias saved while Speak is open, whose primary may not be
+     * settled when the alias list changes).
      */
     private suspend fun openingAlias(empty: Set<String>): VoiceAlias? {
         val primaries = primaryAliases.now()
         val main = primaries.main
         return main?.takeIf { it.id !in empty }
             ?: primaries.ordered.firstOrNull { it.id in primaries.ids && it.id !in empty }
+            ?: primaries.ordered.firstOrNull { it.id !in empty }
             ?: main
     }
 
@@ -568,6 +615,8 @@ class SpeakViewModel @Inject constructor(
         if (state is PlaybackState.Speaking || state is PlaybackState.Loading) return
         val voice = currentVoice.value ?: return
         val voiceId = voice.id
+        // The button is off then; this guards a tap racing the check (#364).
+        if (currentPersona.value?.hasVoice == false) return
 
         val effectBlocks = _currentEffectBlocks.value
         val speed = _currentSpeed.value

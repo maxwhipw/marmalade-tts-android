@@ -6,6 +6,7 @@ import app.marmalade.tts.audio.EffectChain
 import app.marmalade.tts.audio.SpeechPlayer
 import app.marmalade.tts.audio.SynthesizerException
 import app.marmalade.tts.data.BuiltinEffects
+import app.marmalade.tts.data.CloudApiVoiceCatalog
 import app.marmalade.tts.data.EmptyVoice
 import app.marmalade.tts.data.EmptyVoiceCheck
 import app.marmalade.tts.data.KittenDirectVoiceCatalog
@@ -356,6 +357,7 @@ class SpeakViewModelTest {
             voicePaths = VoicePathResolver { null },
             emptyVoiceCheck = EmptyVoiceCheck.NONE,
             engineFiles = EngineFilesSignal(),
+            io = mainDispatcherRule.dispatcher,
         )
 
         // Subscribe to keep WhileSubscribed hot. Initially voices is empty,
@@ -636,7 +638,100 @@ class SpeakViewModelTest {
         vm.activeAlias.first { it == german.id }
     }
 
+    // -- nothing that can speak (#364) ------------------------------------------
+
+    /** Seen on the 6a: no alias and no engine, and the row still named "Alba · Pocket TTS". */
+    @Test
+    fun noAliasAndAVoiceThatCantSpeak_rowSaysNoVoice() = runTest {
+        val alba = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID
+        val vm = newViewModel(noVoice = { setOf(alba) })
+
+        val persona = vm.currentPersona.first { it != null && !it.hasVoice }!!
+
+        assertEquals("the stored voice is still what it would try", alba, vm.currentVoice.value?.id)
+        assertTrue(!persona.hasVoice)
+    }
+
+    @Test
+    fun noAliasAndAVoiceThatCanSpeak_rowNamesIt() = runTest {
+        val vm = newViewModel()
+
+        val persona = vm.currentPersona.first { it != null }!!
+
+        assertTrue(persona.hasVoice)
+        assertEquals(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, persona.id)
+    }
+
+    @Test
+    fun voicelessAliasDroppedWithNoneToTakeOver_rowSaysNoVoice() = runTest {
+        val only = pocketAlias("only", "ramone")
+        var noVoice = emptySet<String>()
+        val vm = newViewModel(aliases = listOf(only), noVoice = { noVoice })
+        vm.personas.first { it.size == 1 }
+        vm.applyAlias(only.id)
+        vm.currentPersona.first { it?.id == only.id && it.hasVoice }
+
+        // Its engine uninstalled on the Engines tab, then back to Speak.
+        noVoice = setOf(only.voiceId)
+        vm.onScreenEntered()
+
+        vm.activeAlias.first { it == null }
+        vm.currentPersona.first { it != null && !it.hasVoice }
+    }
+
+    @Test
+    fun speak_withNothingThatCanSpeak_doesNothing() = runTest {
+        val player = RecordingPlayer(behaviour = { Result.success(Unit) })
+        val vm = newViewModel(player = player, noVoice = { setOf(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID) })
+        vm.currentPersona.first { it != null && !it.hasVoice }
+
+        vm.onTextChanged("Hello")
+        vm.speak()
+
+        assertTrue("nothing reaches the player", player.calls.isEmpty())
+        assertEquals(PlaybackState.Idle, vm.playbackState.value)
+    }
+
+    @Test
+    fun aHandPickedVoiceThatCantSpeak_givesWayToAPrimaryThatSpeaks() = runTest {
+        val adam = pocketAlias("adam", "kathleen")
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
+        settings.setOldPrimary(adam.id)
+        var noVoice = emptySet<String>()
+        val vm = newViewModel(settings = settings, aliases = listOf(adam), noVoice = { noVoice })
+        vm.activeAlias.first { it == adam.id }
+        // A voice hand-picked in the picker...
+        settings.setDefaultVoiceId("pocket-tts-en-v2026_04:ramone")
+        vm.activeAlias.first { it == null }
+        vm.currentPersona.first { it?.id == "pocket-tts-en-v2026_04:ramone" }
+        // ...whose engine then goes.
+        noVoice = setOf("pocket-tts-en-v2026_04:ramone")
+        vm.onScreenEntered()
+
+        vm.activeAlias.first { it == adam.id }
+        vm.currentPersona.first { it?.id == adam.id && it.hasVoice }
+    }
+
+    /** Seen on the 6a: a cloud alias saved with Speak open sat in the sheet while the row said "No voice". */
+    @Test
+    fun noPrimaryButAnAliasThatSpeaks_rowTakesIt() = runTest {
+        val cloudy = VoiceAlias(
+            id = "id-cloudy",
+            name = "Cloudy",
+            engine = CloudApiVoiceCatalog.ENGINE,
+            voiceId = CloudApiVoiceCatalog.voiceId("openai", "tts-1", "nova"),
+            speed = 1.0f,
+            effectPreset = "NONE",
+            createdAt = 0L,
+        )
+        val vm = newViewModel(aliases = listOf(cloudy), noVoice = { setOf(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID) })
+
+        vm.activeAlias.first { it == cloudy.id }
+        vm.currentPersona.first { it?.id == cloudy.id && it.hasVoice }
+    }
+
     // -- helpers ---------------------------------------------------------------
+
 
     private fun newViewModel(
         player: SpeechPlayer = RecordingPlayer(behaviour = { Result.success(Unit) }),
@@ -663,6 +758,7 @@ class SpeakViewModelTest {
             voicePaths = VoicePathResolver { null },
             emptyVoiceCheck = { voiceId -> EmptyVoice.NoVoice.takeIf { voiceId in noVoice() } },
             engineFiles = EngineFilesSignal(),
+            io = mainDispatcherRule.dispatcher,
         )
     }
 

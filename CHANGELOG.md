@@ -576,6 +576,10 @@ pack is held back too (#307).
 ### Fixed
 - **Speak's voice sheet opens all the way** (#366): with four or more aliases
   it opened half way, and "New alias" was hidden under the navigation bar.
+- **Speak no longer names a voice that can't speak** (#364). With no
+  alias and no engine on the phone, it showed "Alba · Pocket TTS". It now
+  says "No voice", the Speak button is off, and "Tap to install a TTS
+  engine" (opens the Engines tab) shows at once.
 - **TalkBack reads the app more clearly** (#352). Screen titles, the cloud
   terms' sections, cloud provider names and an article's section titles are
   headings. Mode, Color, Keep engine loaded and the reader's font are read

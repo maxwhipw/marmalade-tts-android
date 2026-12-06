@@ -1315,15 +1315,28 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   which `engineFilesChanged` ticks), `AliasTabViewModel` (the Aliases tab's
   dot, same triggers plus every tab change), **the alias pickers** (#346
   q14, Max 2026-12-05: "You shouldn't be able to pick an alias that doesn't
-  have a voice"): `emptyAliasIds` feeds `Persona.hasVoice` in Speak's sheet
-  and the reader's dial, where `PersonaRow` shows such a row dimmed, saying
+  have a voice"): `Persona.hasVoice` in Speak's sheet (`SpeakViewModel.voiceState`,
+  one pass on `@IoDispatcher` that also checks the current voice) and the
+  reader's dial (`emptyAliasIds`), where `PersonaRow` shows such a row dimmed, saying
   "No voice" as the card does, disabled (TalkBack: "disabled"); Speak's
   active alias that loses its voice hands over to the alias Speak opens with
   (`openingAlias`: `PrimaryAliases.main`, or when that has no voice the first
-  primary that has one; the same correction catches a voiceless main opened
-  at start) when that one can speak, else is dropped (the row names the voice, the install
-  banner explains), re-checked on screen entry since deleting an engine ticks
-  no signal; `TtsRouter.resolveAlias` reads past a named alias with no voice
+  primary that has one, else the first alias that has one, #364: "No voice"
+  only when no alias can speak, and an alias saved while Speak is open is
+  taken before its primary settles; the same correction catches a voiceless main opened
+  at start) when that one can speak, else is dropped, re-checked on screen
+  entry since deleting an engine ticks no signal. **Speak never names a voice
+  that can't speak (#364):** with no alias in play the row falls back to the
+  stored default voice (English Pocket's Alba on a fresh install), so
+  `SpeakViewModel.currentVoiceSpeaks` checks that voice too, and its
+  stand-in `Persona` gets `hasVoice` false when it can't speak: the row says
+  "No voice" (the cards' `alias_empty_no_voice`, no subtitle), Speak is off,
+  the sheet ticks nothing, and the status line shows the install link
+  (`speak_install_cta_generic`, → Engines) at once, not after a failed tap.
+  A hand-picked voice that loses its voice hands over to `openingAlias` the
+  same way when that one can speak. "No voice" shows only when no alias can
+  speak; a cloud voice is never empty, so a cloud-only user with no alias
+  left still sees the stored voice if it is a cloud one; `TtsRouter.resolveAlias` reads past a named alias with no voice
   as past a deleted one, and the reader's chip follows it (never naming a
   cloud primary the router won't use); the cloud
   editor's offline-fallback list (`fallbackCandidates`) leaves such an alias
@@ -4123,7 +4136,7 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   `finish()` then completes with no alias and no primary, and
   `OnboardingScreen`'s `onComplete(withoutVoice)` makes `AppRoot` open the
   Engines tab once (`openEngines`, a saveable one-shot). Every screen copes
-  with no voice: Speak's Speak button shows "Tap to install …" (→ Engines),
+  with no voice: Speak says "No voice", its Speak button is off and "Tap to install a TTS engine" (→ Engines) shows (#364),
   the Aliases editor's voice sheet says to install an engine from the Engines
   tab, the reader names the engine it would read with (no primary alias: the
   Narrator's `DEFAULT_VOICE`, English Pocket's Alba since #269), and system TTS answers ERROR_NOT_INSTALLED_YET (#112b). While speed
