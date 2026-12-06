@@ -16,7 +16,10 @@ import app.marmalade.tts.reader.ExtractionResult
 import app.marmalade.tts.reader.FetchResult
 import app.marmalade.tts.reader.PublicAddress
 import app.marmalade.tts.reader.ReaderArticle
+import app.marmalade.tts.data.EmptyVoiceCheck
 import app.marmalade.tts.data.db.VoiceAliasDao
+import app.marmalade.tts.data.emptyAliasIds
+import app.marmalade.tts.install.EngineFilesSignal
 import app.marmalade.tts.perf.DeviceProbe
 import app.marmalade.tts.perf.DeviceProbeSource
 import app.marmalade.tts.perf.EngineRecommender
@@ -176,6 +179,8 @@ class ReaderViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val loadHold: ArticleLoadHold,
     private val voicePaths: VoicePathResolver,
+    emptyVoiceCheck: EmptyVoiceCheck,
+    engineFiles: EngineFilesSignal,
 ) : ViewModel() {
 
     /** The shared link. Non-null in practice — the route can't be built without it. */
@@ -264,9 +269,18 @@ class ReaderViewModel @Inject constructor(
             }
         }.stateIn(viewModelScope, SharingStarted.Eagerly, "")
 
+    /**
+     * The aliases whose voice can't speak (#346 q14): not pickable in the
+     * dial, and one the article was read with hands over to the primary, as
+     * [app.marmalade.tts.service.TtsRouter.resolveAlias] does.
+     */
+    private val emptyIds: StateFlow<Set<String>> =
+        emptyAliasIds(aliasDao.getAll(), emptyVoiceCheck, engineFiles.changes)
+            .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
     /** Every alias, for the reader's alias picker, in the alias screen's order. */
     val aliases: StateFlow<List<Persona>> =
-        combine(aliasDao.getAll(), primaryAliases.primaries) { rows, primaries ->
+        combine(aliasDao.getAll(), primaryAliases.primaries, emptyIds) { rows, primaries, empty ->
             rows.map { alias ->
                 val path = voicePaths.resolve(alias.voiceId, alias.engine)
                 Persona(
@@ -275,6 +289,7 @@ class ReaderViewModel @Inject constructor(
                     subtitle = path.summary,
                     isCloud = path.isCloud,
                     isPrimary = alias.id in primaries.ids,
+                    hasVoice = alias.id !in empty,
                 )
             }
         }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -282,16 +297,18 @@ class ReaderViewModel @Inject constructor(
     /**
      * Who is reading this article, or null when nobody can be named (no
      * primary alias). Follows the Narrator's routing: the primary, the alias
-     * the language rule or the user picked (a deleted one falls back to the
-     * primary, as [app.marmalade.tts.service.TtsRouter.resolveAlias] does), or
-     * an installed voice.
+     * the language rule or the user picked (a deleted one, or one with no
+     * voice, falls back to the primary, as
+     * [app.marmalade.tts.service.TtsRouter.resolveAlias] does), or an
+     * installed voice.
      */
     val readingVoice: StateFlow<ReadingVoice?> =
-        combine(playback, aliasDao.getAll(), primaryAliases.primaries) { pb, rows, primaries ->
+        combine(playback, aliasDao.getAll(), primaryAliases.primaries, emptyIds) { pb, rows, primaries, empty ->
             val primary = primaries.main
             val alias = when (val voice = pb.voice) {
                 VoiceChoice.Primary -> primary
-                is VoiceChoice.Alias -> rows.firstOrNull { it.id == voice.aliasId } ?: primary
+                is VoiceChoice.Alias ->
+                    rows.firstOrNull { it.id == voice.aliasId && it.id !in empty } ?: primary
                 is VoiceChoice.Installed ->
                     return@combine ReadingVoice(null, voicePaths.resolve(voice.voiceId, voice.engine).voice)
             }

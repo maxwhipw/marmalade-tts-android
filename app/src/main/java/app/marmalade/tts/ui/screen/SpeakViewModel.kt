@@ -9,6 +9,7 @@ import app.marmalade.tts.audio.EffectBlock
 import app.marmalade.tts.audio.EffectResolver
 import app.marmalade.tts.audio.SpeechPlayer
 import app.marmalade.tts.audio.SynthesizerException
+import app.marmalade.tts.data.EmptyVoiceCheck
 import app.marmalade.tts.data.PrimaryAliasRepository
 import app.marmalade.tts.data.PrimaryAliases
 import app.marmalade.tts.data.SettingsRepository
@@ -17,7 +18,9 @@ import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.data.db.VoiceAliasDao
 import app.marmalade.tts.data.db.VoiceMeta
 import app.marmalade.tts.data.db.VoiceMetaDao
+import app.marmalade.tts.data.emptyAliasIds
 import app.marmalade.tts.install.EngineCatalog
+import app.marmalade.tts.install.EngineFilesSignal
 import app.marmalade.tts.ui.components.Persona
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -125,6 +128,8 @@ class SpeakViewModel @Inject constructor(
     private val primaryAliases: PrimaryAliasRepository,
     private val effectResolver: EffectResolver,
     private val voicePaths: VoicePathResolver,
+    emptyVoiceCheck: EmptyVoiceCheck,
+    engineFiles: EngineFilesSignal,
 ) : ViewModel() {
 
     private val _text = MutableStateFlow("")
@@ -256,9 +261,21 @@ class SpeakViewModel @Inject constructor(
             initialValue = emptyList(),
         )
 
+    /** Bumped by [onScreenEntered]: an engine deleted elsewhere ticks no signal. */
+    private val diskChecks = MutableStateFlow(0)
+
+    /**
+     * The aliases whose voice can't speak (#346 q14): their rows in the
+     * sheet can't be picked, and an active one hands over to the main alias.
+     * Re-read on screen entry and after every install.
+     */
+    private val emptyIds: StateFlow<Set<String>> =
+        emptyAliasIds(aliases, emptyVoiceCheck, combine(diskChecks, engineFiles.changes) { a, b -> a to b })
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+
     /** Every saved persona, in the order the alias screen shows them. */
     val personas: StateFlow<List<Persona>> =
-        combine(aliases, primaryAliases.primaries) { rows, primaries ->
+        combine(aliases, primaryAliases.primaries, emptyIds) { rows, primaries, empty ->
             rows.map { alias ->
                 val path = voicePaths.resolve(alias.voiceId, alias.engine)
                 Persona(
@@ -267,6 +284,7 @@ class SpeakViewModel @Inject constructor(
                     subtitle = path.summary,
                     isCloud = path.isCloud,
                     isPrimary = alias.id in primaries.ids,
+                    hasVoice = alias.id !in empty,
                 )
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -341,6 +359,18 @@ class SpeakViewModel @Inject constructor(
             }
             .launchIn(viewModelScope)
 
+        // #346 q14: an active alias whose voice went away (its engine deleted,
+        // say) doesn't keep speaking a stale choice: Speak goes back to the
+        // routing it opens with, the main alias, when that one has a voice.
+        // With none that can speak, it stays, and Speak's install banner says why.
+        combine(_activeAlias, emptyIds) { active, empty -> active?.takeIf { it in empty }?.let { it to empty } }
+            .onEach { stale ->
+                val (id, empty) = stale ?: return@onEach
+                val main = primaryAliases.now().main?.id
+                if (main != null && main != id && main !in empty) applyAlias(main)
+            }
+            .launchIn(viewModelScope)
+
         // P-D: eagerly pre-load the engine that backs the current voice so a
         // subsequent Speak tap doesn't pay model-load + warmup as part of
         // TTFA. Fires whenever the selection changes (manual pick or alias
@@ -376,8 +406,11 @@ class SpeakViewModel @Inject constructor(
      * Engines and navigating back doesn't change the voice, so no flow
      * re-emits — without this hook the "Tap to install" banner stayed
      * stuck (Speak disabled) until the user typed or switched voice.
+     * Also re-reads which aliases have no voice (an engine deleted on the
+     * Engines tab ticks no signal).
      */
     fun onScreenEntered() {
+        diskChecks.value++
         if (_playbackState.value !is PlaybackState.ModelMissing) return
         val voice = currentVoice.value ?: return
         viewModelScope.launch {

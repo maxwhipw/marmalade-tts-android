@@ -6,6 +6,8 @@ import app.marmalade.tts.audio.EffectChain
 import app.marmalade.tts.audio.SpeechPlayer
 import app.marmalade.tts.audio.SynthesizerException
 import app.marmalade.tts.data.BuiltinEffects
+import app.marmalade.tts.data.EmptyVoice
+import app.marmalade.tts.data.EmptyVoiceCheck
 import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.KokoroDirectVoiceCatalog
 import app.marmalade.tts.data.PocketVoiceCatalog
@@ -13,6 +15,7 @@ import app.marmalade.tts.data.ScreenReaderGrace
 import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.data.db.VoiceMeta
 import app.marmalade.tts.data.db.VoiceMetaDao
+import app.marmalade.tts.install.EngineFilesSignal
 import app.marmalade.tts.util.MainDispatcherRule
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -350,6 +353,8 @@ class SpeakViewModelTest {
             effectResolver = FakeEffectResolver(),
             // No cloud providers configured — every test voice is on-device.
             voicePaths = VoicePathResolver { null },
+            emptyVoiceCheck = EmptyVoiceCheck.NONE,
+            engineFiles = EngineFilesSignal(),
         )
 
         // Subscribe to keep WhileSubscribed hot. Initially voices is empty,
@@ -554,6 +559,48 @@ class SpeakViewModelTest {
         )
     }
 
+    // -- an alias with no voice (#346 q14) --------------------------------------
+
+    private fun pocketAlias(name: String, voice: String) = VoiceAlias(
+        id = "id-$name",
+        name = name,
+        engine = PocketVoiceCatalog.ENGINE,
+        voiceId = "pocket-tts-en-v2026_04:$voice",
+        speed = 1.0f,
+        effectPreset = "NONE",
+        createdAt = 0L,
+    )
+
+    @Test
+    fun personas_anAliasWithNoVoiceIsMarked() = runTest {
+        val gone = pocketAlias("gone", "nobody")
+        val vm = newViewModel(aliases = listOf(pocketAlias("adam", "kathleen"), gone), noVoice = { setOf(gone.voiceId) })
+
+        val personas = vm.personas.first { rows -> rows.size == 2 && rows.any { !it.hasVoice } }
+
+        assertEquals(mapOf("adam" to true, "gone" to false), personas.associate { it.name to it.hasVoice })
+    }
+
+    @Test
+    fun activeAliasLosingItsVoice_handsOverToTheMainAlias() = runTest {
+        val adam = pocketAlias("adam", "kathleen")
+        val fr = pocketAlias("fr", "ramone")
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
+        settings.setOldPrimary(adam.id)
+        var noVoice = emptySet<String>()
+        val vm = newViewModel(settings = settings, aliases = listOf(adam, fr), noVoice = { noVoice })
+        vm.personas.first { it.size == 2 }
+        vm.applyAlias(fr.id)
+        vm.activeAlias.first { it == fr.id }
+
+        // Its engine deleted on the Engines tab, then back to Speak.
+        noVoice = setOf(fr.voiceId)
+        vm.onScreenEntered()
+
+        vm.activeAlias.first { it == adam.id }
+        vm.currentVoice.first { it?.id == adam.voiceId }
+    }
+
     // -- helpers ---------------------------------------------------------------
 
     private fun newViewModel(
@@ -562,6 +609,8 @@ class SpeakViewModelTest {
         settings: FakeSettings = FakeSettings(initialId = defaultVoiceId),
         aliases: List<VoiceAlias> = emptyList(),
         aliasDao: FakeAliasDao? = null,
+        /** Voice ids that can't speak (the empty check), read at each check. */
+        noVoice: () -> Set<String> = { emptySet() },
     ): SpeakViewModel {
         require(aliasDao == null || aliases.isEmpty()) {
             "Pass either aliasDao or aliases, not both"
@@ -573,10 +622,12 @@ class SpeakViewModelTest {
             settings = settings,
             voiceDao = dao,
             aliasDao = resolvedAliasDao,
-            primaryAliases = fakePrimaryAliases(settings, resolvedAliasDao),
+            primaryAliases = fakePrimaryAliases(settings, resolvedAliasDao, works = { it !in noVoice() }),
             effectResolver = FakeEffectResolver(),
             // No cloud providers configured — every test voice is on-device.
             voicePaths = VoicePathResolver { null },
+            emptyVoiceCheck = { voiceId -> EmptyVoice.NoVoice.takeIf { voiceId in noVoice() } },
+            engineFiles = EngineFilesSignal(),
         )
     }
 

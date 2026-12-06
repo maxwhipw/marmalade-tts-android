@@ -1237,7 +1237,15 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   `strings_empty_voice.xml`, English only until Max signs them off; read on
   IO, re-read on screen entry and on every install via `EngineFilesSignal`,
   which `engineFilesChanged` ticks), `AliasTabViewModel` (the Aliases tab's
-  dot, same triggers plus every tab change), the routing strip (an empty
+  dot, same triggers plus every tab change), **the alias pickers** (#346
+  q14, Max 2026-12-05: "You shouldn't be able to pick an alias that doesn't
+  have a voice"): `emptyAliasIds` feeds `Persona.hasVoice` in Speak's sheet
+  and the reader's dial, where `PersonaRow` shows such a row dimmed, saying
+  "No voice" as the card does, disabled (TalkBack: "disabled"); Speak's
+  active alias that loses its voice hands over to `PrimaryAliases.main` when
+  that one can speak (re-checked on screen entry, since deleting an engine
+  ticks no signal), and `TtsRouter.resolveAlias` reads past a named alias
+  with no voice as past a deleted one (the reader's chip follows), the routing strip (an empty
   alias shows no "Route apps to …" invitation, and its sheet opens
   `removeOnly`: routed apps can go, none can be added), every path that sets
   a primary (`PrimaryAliases.of`: an empty alias is only a language's primary

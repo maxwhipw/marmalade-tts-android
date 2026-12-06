@@ -1,5 +1,6 @@
 package app.marmalade.tts.service
 
+import app.marmalade.tts.data.EmptyVoice
 import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.data.db.VoiceAliasDao
 import app.marmalade.tts.ui.screen.fakePrimaryAliases
@@ -30,9 +31,10 @@ class TtsRouterTest {
             createdAt = 0L,
         )
 
-    private fun routerWith(vararg aliases: VoiceAlias) = TtsRouter(
+    private fun routerWith(vararg aliases: VoiceAlias, noVoice: Set<String> = emptySet()) = TtsRouter(
         aliasDao = MapAliasDao(aliases.toList()),
-        primaryAliases = fakePrimaryAliases(settings, MapAliasDao(aliases.toList())),
+        primaryAliases = fakePrimaryAliases(settings, MapAliasDao(aliases.toList()), works = { it !in noVoice }),
+        emptyVoiceCheck = { voiceId -> EmptyVoice.NoVoice.takeIf { voiceId in noVoice } },
     )
 
     // -- An alias named by the caller (the reader's article-language switch) ---
@@ -54,6 +56,16 @@ class TtsRouterTest {
         settings.setOldPrimary(kathleen.id)
 
         assertEquals(kathleen, router.resolveAlias("uuid-deleted"))
+    }
+
+    /** #346 q14: an alias whose voice went away (its engine deleted) is read past like a deleted one. */
+    @Test
+    fun `a named alias with no voice falls back to the primary`() = runBlocking {
+        val fr = alias("uuid-fr", "Estelle", "pocket-tts-fr:estelle")
+        val router = routerWith(kathleen, fr, noVoice = setOf(fr.voiceId))
+        settings.setOldPrimary(kathleen.id)
+
+        assertEquals(kathleen, router.resolveAlias(fr.id))
     }
 
     /** Max 2026-12-03 (#325): a cloud voice never stands in, also not for a deleted alias. */

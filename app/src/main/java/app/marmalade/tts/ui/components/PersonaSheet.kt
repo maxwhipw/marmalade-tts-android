@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -54,6 +55,11 @@ data class Persona(
     /** Needs the network. Drives the cloud glyph; on-device gets none. */
     val isCloud: Boolean,
     val isPrimary: Boolean,
+    /**
+     * False when its voice can't speak here (an empty alias, #294): the row
+     * says "No voice" and can't be picked (#346 q14, Max 2026-12-05).
+     */
+    val hasVoice: Boolean = true,
 )
 
 /**
@@ -126,12 +132,14 @@ fun PersonaSheet(
  * its wash and ripple read as a tile, not a stripe. The ListItem's own fill
  * is cleared ([SheetRowColors]) so the sheet's surface shows through.
  * A non-null [selected] makes it one choice of a list, which TalkBack reads
- * as "selected" when it is the active one.
+ * as "selected" when it is the active one. [enabled] false dims it and
+ * takes the tap away; TalkBack reads it as disabled.
  */
 private fun Modifier.sheetRow(
     shape: Shape,
     wash: Color,
     selected: Boolean? = null,
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ): Modifier = this
     .padding(horizontal = 8.dp)
@@ -139,18 +147,24 @@ private fun Modifier.sheetRow(
     .background(wash)
     .then(
         if (selected == null) {
-            Modifier.clickable(onClick = onClick)
+            Modifier.clickable(enabled = enabled, onClick = onClick)
         } else {
-            Modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            Modifier.selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
         },
     )
+    .alpha(if (enabled) 1f else DISABLED_ALPHA)
+
+/** Material's disabled content alpha. */
+private const val DISABLED_ALPHA = 0.38f
 
 private val SheetRowColors
     @Composable get() = ListItemDefaults.colors(containerColor = Color.Transparent)
 
 /**
  * One persona: its name (and "Primary"), model · voice, the cloud glyph, a
- * check when [active]. The active row also carries the toast wash.
+ * check when [active]. The active row also carries the toast wash. One
+ * without a voice ([Persona.hasVoice]) says "No voice", as its alias card
+ * does, and is disabled.
  */
 @Composable
 fun PersonaRow(persona: Persona, active: Boolean, onClick: () -> Unit) {
@@ -181,7 +195,7 @@ fun PersonaRow(persona: Persona, active: Boolean, onClick: () -> Unit) {
         supportingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = persona.subtitle,
+                    text = if (persona.hasVoice) persona.subtitle else stringResource(R.string.alias_empty_no_voice),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
@@ -203,6 +217,12 @@ fun PersonaRow(persona: Persona, active: Boolean, onClick: () -> Unit) {
             }
         },
         colors = SheetRowColors,
-        modifier = Modifier.sheetRow(MaterialTheme.shapes.small, wash, selected = active, onClick = onClick),
+        modifier = Modifier.sheetRow(
+            MaterialTheme.shapes.small,
+            wash,
+            selected = active,
+            enabled = persona.hasVoice,
+            onClick = onClick,
+        ),
     )
 }
