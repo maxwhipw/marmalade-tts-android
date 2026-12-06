@@ -405,8 +405,9 @@ class MarmaladeTtsService : TextToSpeechService() {
      * arrive (Android calls [onLoadLanguage] from `onCreate`), one read of the
      * aliases. The keys are read then only off the main thread, where the
      * Keystore may be waited on; on it, any key stored counts (#328 review
-     * L3). A failed read is none: while the aliases can't be read (a failing
-     * one-language update, REPO-MAP), system TTS errors anyway.
+     * L3). A failed key read is no key: it costs only the cloud aliases
+     * (#351 L3). A failed read of the aliases is none: while they can't be
+     * read (a failing one-language update, REPO-MAP), system TTS errors anyway.
      */
     private fun appVoices(): List<AppVoices.Listed> = runCatching {
         val stored = primariesSnapshot ?: runBlocking { storedPrimaries() }
@@ -414,7 +415,10 @@ class MarmaladeTtsService : TextToSpeechService() {
             ?: if (Looper.myLooper() == Looper.getMainLooper()) {
                 settings.anyCloudApiKeyStored().let { any -> { any } }
             } else {
-                keysWithValues(runBlocking { settings.cloudApiKeysNow() }).let { keys -> { it in keys } }
+                val keys = runCatching { runBlocking { settings.cloudApiKeysNow() } }
+                    .onFailure { Log.w(TAG, "couldn't read the cloud keys: no cloud alias listed", it) }
+                    .getOrDefault(emptyMap())
+                keysWithValues(keys).let { names -> { it in names } }
             }
         val primaries = runBlocking { primaryAliases.of(stored) }
         AppVoices.of(primaries.ordered, primaries.ids, primaryAliases::languageOf, installedVoices(), ::liveVoiceName, keyed)
