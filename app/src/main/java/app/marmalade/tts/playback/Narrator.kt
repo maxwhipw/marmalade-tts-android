@@ -27,7 +27,11 @@ data class NarratorConfig(
     val budgetMs: Double = RenderPlanner.ON_DEVICE_BUDGET_MS,
     /** Previous restarts the segment after this long into it (from its first HEARD frame). */
     val restartWindowMs: Long = 2_000L,
-    /** A paused session is stopped after this long (§6 Q7: 30 min; the shell then stops itself). */
+    /**
+     * A paused session is stopped after this long (§6 Q7: 30 min; the shell
+     * then stops itself), and an article stopped, finished or paused this long
+     * is forgotten, its text with it (#347 q19).
+     */
     val pausedTimeoutMs: Long = 30 * 60_000L,
     /** How long audio may wait for the host to become foreground before the session fails. */
     val hostTimeoutMs: Long = 5_000L,
@@ -80,7 +84,9 @@ data class NarratorConfig(
  *  - a permanent focus loss pauses the article and keeps its place
  *    ([PausedBy.FocusLoss]);
  *  - a session paused for [NarratorConfig.pausedTimeoutMs] is stopped (the
- *    shell sees Idle and stops, clearing the notification);
+ *    shell sees Idle and stops, clearing the notification); an article
+ *    paused, stopped or finished that long is retired, its text with it
+ *    (#347 q19, Max 2026-12-05);
  *  - shared text has no Previous/Next: they act on the article only.
  */
 class Narrator(
@@ -388,7 +394,7 @@ class Narrator(
         )
         article = s
         log("open key=${msg.key} segs=${msg.segments.size} speed=${msg.speed}")
-        if (msg.autoplay) playSession(s)
+        if (msg.autoplay) playSession(s) else armRestTimer(s)
     }
 
     /** What play/pause/toggle act on: the one-shot on air, else the article. */
@@ -402,10 +408,13 @@ class Narrator(
             Status.Buffering, Status.Playing -> return
             is Status.Paused -> {
                 if (!acquireFocus(s)) return
+                // Another app holds focus for now: paused, not a silent Playing,
+                // until its GAIN resumes it (#347 q18).
+                if (focusSuspended && st.by == PausedBy.Focus) return
                 s.pausedAt?.let { s.pausedInSegmentMs += clock() - it }
                 s.pausedAt = null
                 if (st.by == PausedBy.Interrupt && oneShots.any { it.track == Track.Interrupt }) return
-                resumeSession(s)
+                if (focusSuspended) pauseSession(s, PausedBy.Focus) else resumeSession(s)
             }
             Status.Idle, Status.Finished, is Status.Failed -> {
                 if (s.status == Status.Finished) {
@@ -431,6 +440,11 @@ class Narrator(
         s.heardStartAt = null
         s.pausedInSegmentMs = 0
         if (s.voice == null) resolve(s)
+        // It prepares meanwhile; the GAIN after the transient loss resumes it (#347 q18).
+        if (focusSuspended) {
+            s.pausedAt = null
+            s.status = Status.Paused(PausedBy.Focus)
+        }
     }
 
     /** Paused → on air: carry on from the writer's audio, or start from the listener's chunk. */
@@ -484,24 +498,32 @@ class Narrator(
         if (s.pausedAt == null) s.pausedAt = clock()
         s.status = Status.Paused(by)
         log("pause session=${s.id} by=$by")
-        if (by == PausedBy.User || by == PausedBy.FocusLoss || by == PausedBy.Navigation) {
-            val token = ++renderSeq
-            s.pausedToken = token
-            scope.launch {
-                delay(config.pausedTimeoutMs)
-                inbox.trySend(Msg.PausedTimeout(s.id, token))
-            }
+        if (by == PausedBy.User || by == PausedBy.FocusLoss || by == PausedBy.Navigation) armRestTimer(s)
+    }
+
+    /**
+     * [s] rests: paused by the user, a permanent loss or navigation, or (an
+     * article) loaded but stopped, finished or failed. If it still rests
+     * after [NarratorConfig.pausedTimeoutMs], [pausedTimeoutNow] ends it.
+     */
+    private fun armRestTimer(s: Session) {
+        val token = ++renderSeq
+        s.pausedToken = token
+        scope.launch {
+            delay(config.pausedTimeoutMs)
+            inbox.trySend(Msg.PausedTimeout(s.id, token))
         }
     }
 
     private fun pausedTimeoutNow(msg: Msg.PausedTimeout) {
         val s = sessionById(msg.sessionId) ?: return
         val st = s.status
-        if (s.pausedToken != msg.token || st !is Status.Paused) return
-        if (st.by == PausedBy.Focus || st.by == PausedBy.Interrupt) return
-        log("paused timeout session=${s.id}")
+        if (s.pausedToken != msg.token || s.wantsAudio) return
+        if (st == Status.Paused(PausedBy.Focus) || st == Status.Paused(PausedBy.Interrupt)) return
+        log("rest timeout session=${s.id}")
         if (s.isArticle) {
-            stopArticle(s)
+            // Its text goes too (#347 q19): the reader fetches the page again.
+            retire(s)
             return
         }
         // The article this one-shot interrupted stops with it: resuming it
@@ -697,8 +719,9 @@ class Narrator(
             a.ended = false
             a.writeSeg = a.cursor
             a.writeChunk = a.listenerChunk()
-            a.status = Status.Buffering
             a.startGranted = false
+            // Still under a transient loss: it waits for the GAIN, paused (#347 q18).
+            if (focusSuspended) pauseSession(a, PausedBy.Focus) else a.status = Status.Buffering
             log("resume after interrupt seg=${a.cursor} chunk=${a.writeChunk} heard=${a.heardChunk} epoch=${a.epoch}")
         }
     }
@@ -719,12 +742,13 @@ class Narrator(
         a.heardChunk = null
         a.dropPcm()
         releaseResidency(a)
+        if (a === article) armRestTimer(a)
     }
 
-    /** Replace the article: its session is gone for good. */
+    /** Replace or forget the article: its session is gone for good. */
     private fun retire(a: Session) {
-        stopArticle(a)
         article = null
+        stopArticle(a)
     }
 
     private fun stopAll() {
@@ -763,10 +787,13 @@ class Narrator(
     private fun acquireFocus(s: Session): Boolean {
         if (focusHeld) return true
         log("focus request")
-        focusHeld = focus.request()
+        val grant = focus.request()
+        focusHeld = grant != FocusGrant.Denied
         // A fresh grant is never suspended: a transient loss belonged to the
-        // hold before it, and its GAIN will never come.
-        if (focusHeld) focusSuspended = false
+        // hold before it, and its GAIN will never come. A delayed one waits
+        // for its own GAIN, as after a transient loss (#347 q18).
+        focusSuspended = grant == FocusGrant.Delayed
+        if (focusSuspended) log("focus delayed")
         if (!focusHeld) {
             log("focus denied")
             // As any failure (#309 L4): a paused session's queued audio, render and residency go.
@@ -1250,6 +1277,7 @@ class Narrator(
                     s.begun = false
                     s.dropPcm()
                     releaseResidency(s)
+                    armRestTimer(s)
                 } else {
                     endOneShot(s, Outcome.Played)
                 }

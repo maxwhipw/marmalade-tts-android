@@ -39,7 +39,9 @@ import kotlinx.coroutines.launch
 //
 //     - holds the extracted article (design point 8: in memory only, dies with
 //       the process) so the screen can rebind without a refetch — re-sharing
-//       the link or reopening from the notification finds it here;
+//       the link or reopening from the notification finds it here — until
+//       the Narrator forgets it, 30 minutes after reading stops, finishes or
+//       pauses (#347 q19);
 //     - forwards the reader's commands to the Narrator, bringing the host
 //       service up first when a command may start audio (Android 16 mutes a
 //       bare activity's AudioTrack — the service must be foreground);
@@ -175,6 +177,19 @@ class ReaderPlaybackController internal constructor(
     private var mainId: String? = null
 
     init {
+        // The Narrator forgets an article left stopped, finished or paused for
+        // 30 minutes (#347 q19): forget its text here too, so reopening the
+        // reader fetches the page again. Only once the Narrator had shown it:
+        // just after open() it may not have loaded ours yet.
+        scope.launch {
+            var shown: String? = null
+            narrator.state.map { it.article?.key }.distinctUntilChanged().collect { key ->
+                val h = held.value
+                // compareAndSet: a new article opened meanwhile stays.
+                if (key == null && shown != null && h.article?.url == shown) held.compareAndSet(h, Held())
+                shown = key
+            }
+        }
         // Only what can change the voice counts: renaming a primary or
         // setting its fallback must not restart the block being read.
         scope.launch {

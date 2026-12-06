@@ -10,6 +10,7 @@ import android.os.PowerManager
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.VoiceLatencyTracker
 import app.marmalade.tts.playback.FocusChange
+import app.marmalade.tts.playback.FocusGrant
 import app.marmalade.tts.playback.FocusPort
 import app.marmalade.tts.playback.HostPort
 import app.marmalade.tts.playback.NarratorShell
@@ -62,23 +63,26 @@ class AudioFocusPort @Inject constructor(
     /** Set once, right after the Narrator is built (it needs this port first). */
     @Volatile var shell: NarratorShell? = null
 
-    /** The granted request; touched only on the Narrator's loop. */
+    /** The granted (or delayed) request; touched only on the Narrator's loop. */
     private var held: AudioFocusRequest? = null
 
     private val listener = AudioManager.OnAudioFocusChangeListener { code ->
         focusChangeOf(code)?.let { shell?.onFocusChange(it) }
     }
 
-    override fun request(): Boolean {
-        val am = audioManager ?: return false
+    override fun request(): FocusGrant {
+        val am = audioManager ?: return FocusGrant.Denied
         val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
             .setAudioAttributes(SPEECH_ATTRIBUTES)
             .setOnAudioFocusChangeListener(listener, handler)
             .setWillPauseWhenDucked(true)
+            // During a call (ringing too) Android refuses focus outright
+            // unless the request may wait; then GAIN comes when it ends (#347 q18).
+            .setAcceptsDelayedFocusGain(true)
             .build()
-        val granted = am.requestAudioFocus(request) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
-        held = request.takeIf { granted }
-        return granted
+        val grant = focusGrantOf(am.requestAudioFocus(request))
+        held = request.takeIf { grant != FocusGrant.Denied }
+        return grant
     }
 
     override fun abandon() {
@@ -93,6 +97,12 @@ class AudioFocusPort @Inject constructor(
                 .setUsage(AudioAttributes.USAGE_MEDIA)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                 .build()
+        }
+
+        internal fun focusGrantOf(code: Int): FocusGrant = when (code) {
+            AudioManager.AUDIOFOCUS_REQUEST_GRANTED -> FocusGrant.Granted
+            AudioManager.AUDIOFOCUS_REQUEST_DELAYED -> FocusGrant.Delayed
+            else -> FocusGrant.Denied
         }
 
         /** An AudioManager focus change as the Narrator sees it; null for codes it ignores. */

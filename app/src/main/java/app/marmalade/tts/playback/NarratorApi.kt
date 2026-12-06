@@ -332,14 +332,25 @@ fun interface EngineLookup {
 }
 
 interface FocusPort {
-    /** Request audio focus; true when granted. Called only while not held (one request per hold). */
-    fun request(): Boolean
+    /**
+     * Request audio focus. Called only while not held (one request per hold);
+     * a [FocusGrant.Delayed] request is held too, and its GAIN comes later.
+     */
+    fun request(): FocusGrant
 
     /** Abandon the held request (the same request object the grant was for). */
     fun abandon()
 }
 
 enum class FocusChange { LossTransient, LossTransientCanDuck, Loss, Gain }
+
+enum class FocusGrant {
+    Granted,
+
+    /** Another app holds focus for now (a call ringing or going on): a GAIN follows when it lets go (#347 q18). */
+    Delayed,
+    Denied,
+}
 
 fun interface HostPort {
     /** True while the host service is foreground NOW (not merely attached). */

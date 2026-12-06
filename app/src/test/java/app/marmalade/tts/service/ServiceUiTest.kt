@@ -7,6 +7,7 @@ import app.marmalade.tts.playback.ArticleView
 import app.marmalade.tts.playback.ErrorNotice
 import app.marmalade.tts.playback.FailureKind
 import app.marmalade.tts.playback.FocusChange
+import app.marmalade.tts.playback.FocusGrant
 import app.marmalade.tts.playback.NarratorState
 import app.marmalade.tts.playback.OneShotView
 import app.marmalade.tts.playback.Origin
@@ -204,5 +205,9 @@ class ServiceUiTest {
         assertEquals(FocusChange.Loss, AudioFocusPort.focusChangeOf(AudioManager.AUDIOFOCUS_LOSS))
         assertEquals(FocusChange.Gain, AudioFocusPort.focusChangeOf(AudioManager.AUDIOFOCUS_GAIN))
         assertNull(AudioFocusPort.focusChangeOf(AudioManager.AUDIOFOCUS_NONE))
+        // #347 q18: a delayed request (a call holds focus) is a hold waiting for its GAIN.
+        assertEquals(FocusGrant.Granted, AudioFocusPort.focusGrantOf(AudioManager.AUDIOFOCUS_REQUEST_GRANTED))
+        assertEquals(FocusGrant.Delayed, AudioFocusPort.focusGrantOf(AudioManager.AUDIOFOCUS_REQUEST_DELAYED))
+        assertEquals(FocusGrant.Denied, AudioFocusPort.focusGrantOf(AudioManager.AUDIOFOCUS_REQUEST_FAILED))
     }
 }

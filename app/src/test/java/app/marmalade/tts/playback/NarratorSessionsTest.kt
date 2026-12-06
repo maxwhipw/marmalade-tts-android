@@ -263,6 +263,92 @@ class NarratorSessionsTest {
         h.done()
     }
 
+    /** #347 q18: Play while a call holds focus showed Playing with no sound. */
+    @Test
+    fun `8b2 - play during a transient loss stays paused, the regain plays it`() = runTest {
+        val h = harness()
+        h.open(article(2))
+        val id = h.narrator.articleId()!!
+        h.runUntil { h.firstHeard(id, 0) != null }
+        h.narrator.pause()
+        h.narrator.onFocusChange(FocusChange.LossTransient)
+        h.settle()
+        h.narrator.play()
+        h.settle()
+        assertEquals(Status.Paused(PausedBy.Focus), h.article.status)
+        val t = h.now()
+        h.run(3_000)
+        // The user's pause lands at the next slice.
+        assertEquals(0.0, h.audibleMs(Track.Main, from = t + 10), 0.0)
+        // A second tap changes nothing.
+        h.narrator.togglePlayPause()
+        h.settle()
+        assertEquals(Status.Paused(PausedBy.Focus), h.article.status)
+        h.narrator.onFocusChange(FocusChange.Gain)
+        h.runUntil { h.article.status == Status.Playing }
+        h.runUntil(what = "audio after the regain") { h.audibleMs(Track.Main, from = h.now() - 20) > 0 }
+        assertEquals(1, h.focus.requests)
+        h.done()
+    }
+
+    @Test
+    fun `8b3 - a transient loss before the first audio pauses the start, the regain plays it`() = runTest {
+        val h = harness()
+        h.open(article(2))
+        val id = h.narrator.articleId()!!
+        assertEquals(Status.Buffering, h.article.status)
+        h.narrator.onFocusChange(FocusChange.LossTransient)
+        h.settle()
+        assertEquals(Status.Paused(PausedBy.Focus), h.article.status)
+        h.run(3_000)
+        assertNull(h.firstHeard(id, 0))
+        h.narrator.onFocusChange(FocusChange.Gain)
+        h.runUntil(what = "the first audio") { h.firstHeard(id, 0) != null }
+        assertEquals(Status.Playing, h.article.status)
+        h.done()
+    }
+
+    /** #347 q18: a call ringing makes Android delay the request; GAIN comes when it ends. */
+    @Test
+    fun `8b4 - play while a call holds focus waits paused, then plays on the gain`() = runTest {
+        val h = harness()
+        h.focus.grant = FocusGrant.Delayed
+        h.open(article(2))
+        val id = h.narrator.articleId()!!
+        assertEquals(Status.Paused(PausedBy.Focus), h.article.status)
+        assertTrue(h.state.focusHeld)
+        h.run(5_000)
+        assertNull(h.firstHeard(id, 0))
+        // A share meanwhile waits too.
+        val handle = h.narrator.speakOneShot(share())
+        h.run(1_000)
+        assertEquals(Status.Paused(PausedBy.Focus), h.state.oneShot?.status)
+        assertEquals(0.0, h.audibleMs(Track.Interrupt), 0.0)
+        h.narrator.onFocusChange(FocusChange.Gain)
+        h.runUntil { handle.outcome.isCompleted }
+        assertEquals(Outcome.Played, handle.outcome.getCompleted())
+        h.runUntil(what = "the article after the share") { h.firstHeard(id, 0) != null }
+        assertEquals(Status.Playing, h.article.status)
+        assertEquals(1, h.focus.requests)
+        h.done()
+    }
+
+    @Test
+    fun `8b5 - a stop while focus is delayed abandons the request`() = runTest {
+        val h = harness()
+        h.focus.grant = FocusGrant.Delayed
+        h.open(article(2))
+        h.narrator.stop()
+        h.settle()
+        assertEquals(Status.Idle, h.article.status)
+        assertFalse(h.state.focusHeld)
+        assertEquals(1, h.focus.abandons)
+        h.focus.grant = FocusGrant.Granted
+        h.narrator.play()
+        h.runUntil { h.article.status == Status.Playing }
+        h.done()
+    }
+
     @Test
     fun `8c - a permanent loss pauses and keeps the place, play re-requests focus`() = runTest {
         val h = harness()
@@ -286,7 +372,7 @@ class NarratorSessionsTest {
     @Test
     fun `8d - focus denied at start fails the article and the one-shot`() = runTest {
         val h = harness()
-        h.focus.grant = false
+        h.focus.grant = FocusGrant.Denied
         h.open(article(2))
         assertEquals(Status.Failed(FailureKind.FOCUS_DENIED), h.article.status)
         val handle = h.narrator.speakOneShot(share())
@@ -313,7 +399,7 @@ class NarratorSessionsTest {
         h.narrator.onFocusChange(FocusChange.Loss)
         h.settle()
         assertEquals(Status.Paused(PausedBy.FocusLoss), h.article.status)
-        h.focus.grant = false
+        h.focus.grant = FocusGrant.Denied
         h.narrator.playArticle()
         h.settle()
         assertEquals(Status.Failed(FailureKind.FOCUS_DENIED), h.article.status)
@@ -325,7 +411,7 @@ class NarratorSessionsTest {
         assertTrue("the denied article still holds its engine", h.residency.held.isEmpty())
 
         h.run(5_000)
-        h.focus.grant = true
+        h.focus.grant = FocusGrant.Granted
         h.narrator.playArticle()
         val playAt = h.now()
         h.runUntil { h.firstHeard(id, 1, after = playAt) != null }
@@ -531,8 +617,9 @@ class NarratorSessionsTest {
 
     // -- §6 Q7: the paused notification clears after 30 min ---------------------------------------
 
+    /** #347 q19 (Max, 2026-12-05): the article's text goes with it. */
     @Test
-    fun `Q7 - a session paused for 30 minutes is stopped, reopening continues at its place`() = runTest {
+    fun `Q7 - an article paused for 30 minutes is stopped and forgotten, reopening starts it afresh`() = runTest {
         val h = harness()
         h.open(article(4))
         val id = h.narrator.articleId()!!
@@ -541,13 +628,59 @@ class NarratorSessionsTest {
         h.run(29 * 60_000L)
         assertEquals(Status.Paused(PausedBy.User), h.article.status)
         h.run(60_000L + 10)
-        assertEquals(Status.Idle, h.article.status)
+        assertNull(h.state.article)
+        assertNull(h.narrator.articleId())
         assertFalse(h.state.focusHeld)
         assertTrue(h.residency.held.isEmpty())
         h.checkInvariants()
-        val t = h.now()
+        h.open(article(4))
+        val again = h.narrator.articleId()!!
+        h.runUntil { h.firstHeard(again, 0) != null }
+        h.done()
+    }
+
+    @Test
+    fun `Q7c - a stopped article keeps its place for 30 minutes, then is forgotten`() = runTest {
+        val h = harness()
+        h.open(article(4))
+        val id = h.narrator.articleId()!!
+        h.runUntil { h.firstHeard(id, 1) != null }
+        h.narrator.stop()
+        h.run(29 * 60_000L)
+        assertEquals(Status.Idle, h.article.status)
+        assertEquals(1, h.article.index)
+        h.run(60_000L + 10)
+        assertNull(h.state.article)
+        h.done()
+    }
+
+    @Test
+    fun `Q7d - a finished article is forgotten 30 minutes after its end`() = runTest {
+        val h = harness()
+        h.open(article(1))
+        h.runUntil { h.article.status == Status.Finished }
+        h.run(29 * 60_000L)
+        assertEquals(Status.Finished, h.article.status)
+        h.run(60_000L + 10)
+        assertNull(h.state.article)
+        h.done()
+    }
+
+    @Test
+    fun `Q7e - reading again within the 30 minutes restarts the count`() = runTest {
+        val h = harness()
+        h.open(article(4, sentences = 12))
+        val id = h.narrator.articleId()!!
+        h.runUntil { h.firstHeard(id, 0) != null }
+        h.narrator.stop()
+        h.run(20 * 60_000L)
         h.narrator.play()
-        h.runUntil { h.firstHeard(id, 1, after = t) != null }
+        h.runUntil { h.article.status == Status.Playing }
+        h.narrator.pause()
+        h.run(11 * 60_000L)
+        assertEquals(Status.Paused(PausedBy.User), h.article.status)
+        h.run(19 * 60_000L + 10)
+        assertNull(h.state.article)
         h.done()
     }
 
