@@ -1,7 +1,5 @@
-package app.marmalade.tts.ui.screen
+package app.marmalade.tts.data
 
-import app.marmalade.tts.data.EmptyVoice
-import app.marmalade.tts.data.RetiredKitten
 import app.marmalade.tts.install.EngineCatalog
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

@@ -100,8 +100,8 @@ class CheckVoiceDataActivity : ComponentActivity() {
     }
 
     /**
-     * The languages the aliases apps see speak ([AppVoices.of]), with the
-     * voices system TTS may use ([advertised]); a failed read is none. Any
+     * The languages the aliases apps see make available ([AppVoices.languages]),
+     * with the voices system TTS may use ([advertised]); a failed read is none. Any
      * cloud key stored counts, as in the service on the main thread: this
      * exported activity answers on the main thread, where reading the keys
      * could wait on the Keystore (R4 Fa L16).
@@ -109,8 +109,7 @@ class CheckVoiceDataActivity : ComponentActivity() {
     private fun aliasLanguages(advertised: List<VoiceMeta>): List<String> = runCatching {
         val primaries = runBlocking { primaryAliases.now() }
         val any = settings.anyCloudApiKeyStored()
-        AppVoices.of(primaries.ordered, primaries.ids, primaryAliases::languageOf, advertised, { liveVoiceId(it, filesDir) }, { any })
-            .flatMap { it.languages }
+        AppVoices.languages(AppVoices.of(primaries.ordered, primaries.ids, primaryAliases::languageOf, advertised, { liveVoiceId(it, filesDir) }, { any }))
     }.getOrElse {
         Log.w(TAG, "couldn't read the aliases' languages", it)
         emptyList()

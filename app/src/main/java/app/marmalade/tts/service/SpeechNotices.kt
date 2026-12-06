@@ -12,7 +12,10 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import app.marmalade.tts.BuildConfig
 import app.marmalade.tts.R
+import app.marmalade.tts.data.EmptyVoice
 import app.marmalade.tts.data.db.VoiceAlias
+import app.marmalade.tts.data.downloadEngineFor
+import app.marmalade.tts.data.downloadName
 import app.marmalade.tts.data.emptyVoiceOf
 import app.marmalade.tts.install.AppUpgrade
 import app.marmalade.tts.install.EngineCatalog
@@ -157,8 +160,13 @@ object SpeechNotices {
         return Offer(language, engine.name, pack?.id, (pack?.archive ?: engine.archive).sizeBytes)
     }
 
-    /** A request's text the voice could read none of, and the languages (BCP-47) this install has a voice for, asked only when needed. */
-    class UnreadText(val text: String, val spokenLanguages: () -> Collection<String>)
+    /**
+     * A request's text the voice could read none of; [language], the one it
+     * is clearly in when its letters don't say ([SpeakerChoice.unreadLanguage],
+     * Latin text); and the languages (BCP-47) this install has an on-device
+     * voice for, asked only when needed.
+     */
+    class UnreadText(val text: String, val language: String? = null, val spokenLanguages: () -> Collection<String>)
 
     /** What the "couldn't read some text" notice says about the text (#295). */
     sealed interface UnreadAbout {
@@ -183,7 +191,8 @@ object SpeechNotices {
 
     /**
      * What the notice says about [text]: its language when the text settles
-     * it ([UnreadLanguage], never the request's label), and whether this
+     * it ([UnreadLanguage], else [clearLanguage], the resolver's for Latin
+     * text, #354 F1; never the request's label), and whether this
      * build's catalog ([EngineCatalog.visibleTo] without developer mode, so a
      * hidden language's engine is in neither flavour and an F-Droid-only one
      * not on Play) has a voice for it. [spokenLanguages]: see [UnreadText].
@@ -193,8 +202,9 @@ object SpeechNotices {
         spokenLanguages: () -> Collection<String>,
         mayOfferDownload: Boolean,
         flavor: String = BuildConfig.FLAVOR,
+        clearLanguage: String? = null,
     ): UnreadAbout {
-        val language = UnreadLanguage.of(text) ?: return UnreadAbout.Unclear
+        val language = UnreadLanguage.of(text) ?: clearLanguage ?: return UnreadAbout.Unclear
         if (spokenLanguages().any { UserLanguages.code(it) == language }) return UnreadAbout.Unclear
         val offer = offerFor(language, flavor) ?: return UnreadAbout.Unsupported(language)
         if (!mayOfferDownload) return UnreadAbout.Unclear
@@ -206,8 +216,9 @@ object SpeechNotices {
      * #302E): [to] is its name, an alias's (the primary, the user's alias of
      * the text's language, or [from]'s offline fallback alias) or a
      * voice's display name (an engine's default voice, a grace voice).
-     * Null [to]: a cloud [from] failed and nobody spoke for it (a screen
-     * reader heard #335's line instead, review F5): "[from] couldn't speak".
+     * Null [to]: [from]'s voice failed and nobody spoke for it (a screen
+     * reader heard #335's line instead, review F5; or nobody could, #354 F3):
+     * "[from] couldn't speak".
      */
     data class FellBack(
         val from: VoiceAlias,
@@ -339,7 +350,7 @@ object SpeechNotices {
         if (introPending && screenReaderOn) return false
         val shade = context.getSystemService(NotificationManager::class.java).activeNotifications
         val about = unread?.let {
-            unreadAbout(it.text, it.spokenLanguages, OFFER_DOWNLOAD_ON_FRESH_INSTALLS || AppUpgrade.wasUpgraded(context.filesDir))
+            unreadAbout(it.text, it.spokenLanguages, OFFER_DOWNLOAD_ON_FRESH_INSTALLS || AppUpgrade.wasUpgraded(context.filesDir), clearLanguage = it.language)
         }
         val attempt = Attempt(
             introPending = introPending,
@@ -379,7 +390,8 @@ object SpeechNotices {
             }
             is Notice.SpokeInstead -> postSpokeInstead(context, notice.fellBack).also { posted ->
                 if (posted) runCatching { File(context.filesDir, fellBackFile(notice.fellBack)).writeText(nowMs.toString()) }
-                Log.i(TAG, "speech attempt: ${notice.fellBack.to} spoke for ${notice.fellBack.from.id}, silent notice posted=$posted")
+                // Null "to": nobody spoke for a voice that failed ("couldn't speak").
+                Log.i(TAG, "speech attempt: ${notice.fellBack.to ?: "nobody"} spoke for ${notice.fellBack.from.id}, silent notice posted=$posted")
             }
             is Notice.Unread -> postUnread(context, notice.about, nowMs).also { posted ->
                 // Its kind and language only, never the text.
@@ -445,14 +457,41 @@ object SpeechNotices {
                 ?: context.getString(R.string.cloud_failed_notice_title, fellBack.from.name),
             if (fellBack.voiceFailed || fellBack.to == null) null else context.getString(R.string.alias_fell_back_notice_text, fellBack.from.name, fellBack.to),
             silent = true,
+            offerDownload = !fellBack.voiceFailed,
         )
 
     /**
      * Post notification [id] about [alias], whose tap opens it in the editor.
      * [silent]: no sound or vibration ever; otherwise it alerts when newly
      * shown and not when it changes while showing (only alert once).
+     *
+     * [offerDownload]: when the alias's voice isn't on the phone and Engines
+     * lists its engine, the notice offers what its card does (#354 U5, Max
+     * 2026-12-02 C): the card's reason in place of [text], and "Download",
+     * which, like the tap, opens Engines on that engine.
      */
-    private fun post(context: Context, id: Int, alias: VoiceAlias, title: String, text: String?, silent: Boolean): Boolean {
+    private fun post(
+        context: Context,
+        id: Int,
+        alias: VoiceAlias,
+        title: String,
+        text: String?,
+        silent: Boolean,
+        offerDownload: Boolean = true,
+    ): Boolean {
+        val extras = Bundle().apply {
+            putString(EXTRA_ALIAS_ID, alias.id)
+            putString(EXTRA_VOICE_ID, alias.voiceId)
+        }
+        val empty = if (offerDownload) emptyVoiceOf(alias.voiceId, context.filesDir) as? EmptyVoice.NotDownloaded else null
+        val engine = empty?.let { downloadEngineFor(it, EngineCatalog.visibleTo(showDeveloper = false).mapTo(HashSet()) { e -> e.name }) }
+        if (engine != null) {
+            // Its own request code: the other notices' taps keep their engine or alias.
+            val tap = FirstVoiceNotification.openEnginesTap(context, engine, id)
+            val download = NotificationCompat.Action(0, context.getString(R.string.alias_empty_download), tap)
+            val reason = context.getString(R.string.alias_empty_not_downloaded, empty.downloadName())
+            return post(context, id, title, reason, silent, tap, extras, download)
+        }
         val tap = PendingIntent.getActivity(
             context,
             // Its own request code: the other notice's tap keeps its alias.
@@ -462,10 +501,6 @@ object SpeechNotices {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val extras = Bundle().apply {
-            putString(EXTRA_ALIAS_ID, alias.id)
-            putString(EXTRA_VOICE_ID, alias.voiceId)
-        }
         return post(context, id, title, text, silent, tap, extras)
     }
 

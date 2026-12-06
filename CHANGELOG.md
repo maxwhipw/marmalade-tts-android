@@ -105,7 +105,9 @@ pack is held back too (#307).
   opens that alias to pick a voice. When nothing can stand in, the request
   fails as before and a notification with sound says the
   alias has no voice, once at a time (once per alias with a screen reader
-  on, until the alias works again); tapping it opens the alias. Both go
+  on, until the alias works again); tapping it opens the alias. When the
+  alias's engine just isn't downloaded, both offer "Download", as its card
+  does, which opens that engine on the Engines tab (#354). Both go
   away once the alias is given a working voice, deleted or loses the app's
   route.
 - **Pocket TTS speaks seven more languages** (GitHub #30, #172): seven new
@@ -263,8 +265,10 @@ pack is held back too (#307).
   and Chinese aren't supported.
 - **A silent notification when an app's text couldn't be read at all**
   (#295), at most once every six hours. It names the language when the text
-  settles it, and offers the download if Marmalade has a voice for it. It
-  doesn't contain the text.
+  makes it clear (a clear paragraph in Latin letters too, #354), and offers
+  the download if Marmalade has a voice for it. A cloud provider's voices
+  don't count as a voice for it unless an alias uses one. It doesn't contain
+  the text.
 - **A silent hint when you're reading a language you have no voice for**
   (#334, #339). A clear paragraph in a language Marmalade recognises (English,
   Spanish, French, German, Italian, Portuguese, Dutch or Japanese) is read by
@@ -673,7 +677,8 @@ pack is held back too (#307).
   language no on-device voice speaks, an on-device alias anyway. With no network the fallback
   speaks at once instead of after a timeout, and nothing is posted; when the
   provider refuses (key, credit, limits, its servers), the silent
-  notification says who is speaking for the alias. Choosing a cloud voice no
+  notification says who is speaking for the alias, and with nobody to speak
+  for it, "<alias> couldn't speak" (#354). Choosing a cloud voice no
   longer fills the field in by itself. In the app itself (Speak, the reader)
   there is no fallback yet.
 - **An alias's offline fallback voice reads text with its own engine's

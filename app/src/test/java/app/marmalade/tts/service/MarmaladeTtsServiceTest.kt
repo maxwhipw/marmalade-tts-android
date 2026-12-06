@@ -4121,6 +4121,136 @@ class MarmaladeTtsServiceTest {
         assertEquals(listOf("es-cloud couldn't speak"), shade())
     }
 
+    // -- #354: speech notices from the #326 battery (B3) -----------------------
+
+    /** The text of the notification on [id]. */
+    private fun noticeText(id: Int): String? {
+        val ctx: Context = ApplicationProvider.getApplicationContext()
+        val notice = org.robolectric.Shadows.shadowOf(ctx.getSystemService(android.app.NotificationManager::class.java)).getNotification(id)
+        return org.robolectric.Shadows.shadowOf(notice).contentText?.toString()
+    }
+
+    /** Only a cloud alias, English's primary, on a key its provider refuses: no voice on the phone to stand in. */
+    private fun installOnlyACloudAliasThatFails(): FakeCloudEngine {
+        uninstallEverything()
+        val cloud = installCloudVoices("bf_alice")
+        installPrimary(engine = CloudApiVoiceCatalog.ENGINE, voiceId = cloudAlice.id, phonemizationLanguage = "en")
+        fakeSettings.setPrimaries(mapOf("en" to "id-test"))
+        fakeSettings.keys.value = mapOf("venice" to "made-up-key")
+        cloud.synthesizeException = app.marmalade.tts.engine.api.CloudHttpException(401)
+        return cloud
+    }
+
+    /**
+     * #354 F3 (Max 2026-12-02: "any other cloud failure ... there should be a
+     * notification attached to it"): with nobody to speak for it, the request
+     * still fails, and now with the failure's notice, as when a line was said.
+     */
+    @Test
+    fun cloudFailure_withNoStandInAtAll_failsWithTheCouldntSpeakNotice() {
+        val cloud = installOnlyACloudAliasThatFails()
+        val callback = speak(SynthesisRequest("hello world", Bundle()))
+        assertEquals(1, cloud.calls)
+        assertTrue(callback.events.toString(), callback.events.any { it is FakeSynthesisCallback.Event.Error })
+        assertEquals(listOf(cloudFailedTitle), shade())
+    }
+
+    /** #354 F3, offline (Max 2026-12-02: "when it's just offline ... I don't think it needs notification"): no notice. */
+    @Test
+    fun cloudFailure_withNoStandInAtAll_offline_failsWithNoNotice() {
+        installOnlyACloudAliasThatFails().synthesizeException = java.net.UnknownHostException("offline")
+        org.robolectric.Shadows.shadowOf(connectivity).setDefaultNetworkActive(false)
+        val callback = speak(SynthesisRequest("hello world", Bundle()))
+        assertTrue(callback.events.toString(), callback.events.any { it is FakeSynthesisCallback.Event.Error })
+        assertEquals(emptyList<String>(), shade())
+    }
+
+    /** #354 F3: its stand-in failing too means nobody spoke: the same notice. */
+    @Test
+    fun cloudFailure_itsStandInFailsToo_failsWithTheCouldntSpeakNotice() {
+        val cloud = installCloudPrimaryWithPocketFallback()
+        cloud.synthesizeException = app.marmalade.tts.engine.api.CloudHttpException(401)
+        fakeEngine.synthesizeException = IllegalStateException("model failed to load")
+        val callback = speak(SynthesisRequest("hello world", Bundle()))
+        assertTrue(callback.events.toString(), callback.events.any { it is FakeSynthesisCallback.Event.Error })
+        assertEquals(listOf(cloudFailedTitle), shade())
+    }
+
+    /**
+     * #354 F2: B3's Hindi got the "letters" text because a Venice key lists
+     * Venice's Kokoro voices, Hindi ones among them, and those counted as a
+     * Hindi voice on the phone. Cloud voices speak only through an alias
+     * (#343): the notice says Hindi isn't supported.
+     */
+    @Test
+    fun unreadText_aCloudProvidersHindiVoicesDontMakeHindiSupported() {
+        installPocketPrimary()
+        val hindiCloud = VoiceMeta(
+            id = "${CloudApiVoiceCatalog.ENGINE}:venice:tts-kokoro:hf_alpha",
+            engine = CloudApiVoiceCatalog.ENGINE,
+            displayName = "hf_alpha",
+            languageCode = "hi-IN",
+            sampleRate = 24_000,
+            gender = "female",
+        )
+        register(FakeCloudEngine())
+        setField(service, "voiceDao", FakeVoiceMetaDao(listOf(hindiCloud) + PocketVoiceCatalog.voices + VitsVoiceCatalog.voices))
+        assertSilentSuccess(speak(SynthesisRequest(devanagari, Bundle())))
+        assertEquals(listOf(unreadTitle), shade())
+        assertEquals("Hindi isn't supported yet.", noticeText(SpeechNotices.UNREAD_ID))
+    }
+
+    /**
+     * #354 F1: an app routed to an English cloud alias sends clearly Italian
+     * text nobody here speaks: nobody reads it (Max 2026-12-04), and the
+     * notice offers Italian, as #334's hint would, not "letters this voice
+     * can't read".
+     */
+    @Test
+    fun unreadText_clearItalianNobodyMayRead_offersItalian() {
+        val nova = alias("nova", cloudAlice.id).copy(phonemizationLanguage = "en")
+        installCloudVoices("bf_alice")
+        installRoutes(nova, alias("alba", englishDefault))
+        assertSilentSuccess(speak(fromCaller(italianParagraph)))
+        assertEquals(listOf(unreadTitle), shade())
+        val text = noticeText(SpeechNotices.UNREAD_ID).orEmpty()
+        assertTrue(text, text.startsWith("Tap to download a Italian voice ("))
+    }
+
+    /**
+     * q23 (decided 2026-12-06): an alias an app picks by name works like a
+     * route. Clear other-language text goes to that language's voice, but
+     * from an on-device pick never to a cloud alias, not even the language's
+     * cloud primary (Max 2026-12-03 21:43): it stays with the pick. An
+     * unpicked request's does go to the cloud primary.
+     */
+    @Test
+    fun q23_anOnDevicePicksClearOtherLanguageTextNeverGoesToACloudPrimary() {
+        installCloudVoices("bf_alice")
+        val cloudGerman = alias("de-cloud", cloudAlice.id).copy(phonemizationLanguage = "de", createdAt = 1L)
+        val ramoneAlias = alias("ramone", ramone).copy(createdAt = 2L)
+        installPrimary(engine = PocketVoiceCatalog.ENGINE, voiceId = kathleen, phonemizationLanguage = null, others = listOf(cloudGerman, ramoneAlias))
+        fakeSettings.setPrimaries(mapOf("en" to "id-test", "de" to cloudGerman.id))
+        fakeSettings.keys.value = mapOf("venice" to "a-key")
+        val german = "Das Wetter ist heute sehr schön, deshalb gehen wir zu Fuß zum Markt und kaufen frisches Brot."
+        assertEquals(ramone, resolve(newRequestWithVoice(german, ramoneAlias.name)).voiceId)
+        assertEquals(cloudAlice.id, resolve(SynthesisRequest(german, Bundle())).voiceId)
+        // Its own language stays with it.
+        assertEquals(ramone, resolve(newRequestWithVoice("Your download has finished and the file is ready to use.", ramoneAlias.name)).voiceId)
+    }
+
+    /** q23: the user's route for an app beats the alias the app picked by name. */
+    @Test
+    fun q23_theUsersRouteBeatsTheAppsPick() {
+        val kath = alias("kath", kathleen)
+        val ramoneAlias = alias("ramone", ramone)
+        installRoutes(kath, alias("alba", englishDefault), others = listOf(ramoneAlias))
+        val request = fromCaller("hello").also { setVoiceName(it, ramoneAlias.name) }
+        assertEquals(kathleen, resolve(request).voiceId)
+        // Without the route, the pick holds.
+        assertEquals(ramone, resolve(newRequestWithVoice("hello", ramoneAlias.name)).voiceId)
+    }
+
     /**
      * Review F4: the line's sayer is a cloud voice that fails too (a German
      * phone, German and Japanese cloud primaries on one bad key, Alba the

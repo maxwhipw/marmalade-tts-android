@@ -874,7 +874,14 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     can't swap it for ever); not again after a dismissal until the voice
     speaks again (`cancelIfSpeaks` drops its line) or the alias is fixed or
     deleted (`files/empty-alias-notice-told.txt`, "<alias id> <voice id>"
-    lines). Not while the intro is due. It replaces engine-missing for that request
+    lines). Not while the intro is due. An alias whose voice is
+    `EmptyVoice.NotDownloaded` on an engine Engines lists (`downloadEngineFor`,
+    without developer mode) gets what its card offers instead (#354 U5): the
+    card's reason ("Pocket TTS French isn't on this phone",
+    `alias_empty_not_downloaded`) as its text, and a "Download" action; both
+    it and the tap open Engines on that engine (`openEnginesTap`). Its extras
+    still name the alias, so an install takes it down. #302C's "is speaking
+    for" does the same; a failed voice's "couldn't speak" never. It replaces engine-missing for that request
     (`engineMissingMayPost`), except with no voice installed at all, where
     engine-missing's Engines tab is the fix. Tap: `ACTION_OPEN_ALIAS` +
     `EXTRA_ALIAS_ID` through `FirstVoiceEntry` (`aliasToOpen`) →
@@ -902,7 +909,12 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     reading the text's language (#306 L10; Max 2026-11-30: grace accents are
     acceptable). With none, the request fails with "has no voice". A cloud
     alias whose provider failed before any audio gets the same notice, title
-    only, unless the phone was offline (`NetworkState.looksOffline`, #317). The warning on a Kitten voice reads its English text as English
+    only, unless the phone was offline (`NetworkState.looksOffline`, #317).
+    An alias whose voice failed (cloud, or an on-device engine that wouldn't
+    load, q11) with nobody to speak for it (no stand-in, or it failed too)
+    still fails, with "<alias> couldn't speak" (`speakInstead`'s not-closed
+    `Instead`, #354 F3), on the failed voice's clock; not offline, and not
+    for an alias whose "has no voice" posted (`emptyAlias`). The warning on a Kitten voice reads its English text as English
     whatever the request's reading (`warningReading`). A grace voice standing
     in is wrapped by `GraceWarning` like any of its speech, so the spoken
     ten-minute warning still plays first. A stand-in posts a silent
@@ -929,7 +941,12 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     in-app speech. A screen reader also hears #327's no-voice line (under "Who
     speaks"); the notice posts as for anyone. The language is the text's (`lang/UnreadLanguage.kt`, null
     unless the text settles it; not `LangDetector.script`, which answers "hi"
-    for Marathi), never the request's. `unreadAbout`: no voice in this
+    for Marathi), never the request's; Latin letters never settle it, so for
+    text nobody may read (`Speaker.Nobody`) the resolver's clear language
+    (`SpeakerChoice.unreadLanguage`: the 30-letter rule, Latin text only, #354
+    F1) is named instead. Spoken languages are the on-device voices' only:
+    a cloud provider's catalog voices (Venice's Kokoro lists Hindi ones)
+    speak only through an alias (#354 F2). `unreadAbout`: no voice in this
     flavour's `EngineCatalog.visibleTo` (hidden languages included) →
     "isn't supported yet"; one it lists → the download offer, whose tap shows
     that engine on the Engines tab; unclear, or a voice for it installed →
@@ -1322,9 +1339,10 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   ("Speech notices" under Install / download). Conflict C is settled (Max
   2026-12-02: "Download"): when the voice's engine isn't downloaded and
   Engines lists it, the note offers "Download" in place of "Pick a voice",
-  opening Engines on that engine (`downloadEngineFor`, AppRoot's
-  `enginesFocus`, as a notification tap does); a grace engine keeps "Pick a
-  voice". The note's look is still open for a lab.
+  opening Engines on that engine (`data/EmptyVoice.kt`'s `downloadEngineFor`,
+  AppRoot's `enginesFocus`, as a notification tap does); a grace engine keeps
+  "Pick a voice". The alias notices offer the same (#354 U5, "Speech
+  notices"). The note's look is still open for a lab.
 - **Shared Pocket voices** (#175, `data/SharedVoices.kt`): one set of
   consented voices for all the Pocket engines, each offered by its own
   language's engine (above): data-curator's `ready` voices, plus Alba
@@ -3531,8 +3549,11 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     plain speech still works).
 - `service/CheckVoiceDataActivity.kt` — Android invokes this to
   enumerate the available languages (BCP-47 → ISO-639-3 conversion): the
-  aliases' languages through `AppVoices`, the same rule the service's voice
-  list uses; other catalog voices' languages are reported unavailable
+  aliases' languages through `AppVoices.languages`, the same rule the
+  service's voice list uses, with English's baseline (any on-device alias
+  listed) as `TtsLocales.availability` has it, so the two agree (q24; a
+  French-only phone reported English unavailable while the service said
+  available); other catalog voices' languages are reported unavailable
 - `service/GetSampleTextActivity.kt` — the sample sentence for Settings'
   "Listen to an example", in the language Settings asks for (its
   `language` extra), read from that language's resources (#312 M9);

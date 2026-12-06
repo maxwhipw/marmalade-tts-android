@@ -341,6 +341,50 @@ class SpeechNoticesTest {
         assertEquals(listOf("Alba is speaking for Priya"), titles())
     }
 
+    /** An alias on Pocket French's default voice: no engine is on this test's phone. */
+    private val frida = emptyAlias("f1", "Frida", PocketLanguages.FRENCH.defaultVoiceId)
+
+    /**
+     * #354 U5: an alias whose engine isn't downloaded gets what its card
+     * offers (Max 2026-12-02 C): the card's reason and "Download", which,
+     * like the tap, opens Engines on that engine. Still the alias for the
+     * extras, so an install takes it down. A failed voice's notice and an
+     * alias whose voice no download fixes keep their text.
+     */
+    @Test
+    fun `an alias whose engine isn't downloaded - its notices offer the download, as its card does`() {
+        val engine = PocketLanguages.FRENCH.engine
+        val reason = "${EngineCatalog.byName(engine)!!.displayName} isn't on this phone"
+        fun assertOffers(id: Int, title: String) {
+            val notice = shadowOf(manager).getNotification(id)
+            assertEquals(title, shadowOf(notice).contentTitle)
+            assertEquals(reason, shadowOf(notice).contentText)
+            val action = notice.actions.single()
+            assertEquals("Download", action.title)
+            for (tap in listOf(notice.contentIntent, action.actionIntent)) {
+                val intent = shadowOf(tap).savedIntent
+                assertTrue(FirstVoiceNotification.opensEngines(context, intent))
+                assertEquals(engine, FirstVoiceNotification.engineToShow(context, intent))
+            }
+            assertEquals(frida.id, notice.extras.getString(SpeechNotices.EXTRA_ALIAS_ID))
+        }
+        assertTrue(SpeechNotices.onSpeechAttempt(context, emptyAlias = frida))
+        assertOffers(SpeechNotices.EMPTY_ALIAS_ID, "Frida has no voice")
+        assertTrue(SpeechNotices.onSpeechAttempt(context, fellBack = SpeechNotices.FellBack(frida, "Rosie")))
+        assertOffers(SpeechNotices.FELL_BACK_ID, "Rosie is speaking for Frida")
+
+        manager.cancelAll()
+        assertTrue(SpeechNotices.onSpeechAttempt(context, fellBack = SpeechNotices.FellBack(frida, to = null, voiceFailed = true)))
+        val failed = shadowOf(manager).getNotification(SpeechNotices.FELL_BACK_ID)
+        assertNull(shadowOf(failed).contentText)
+        assertNull(failed.actions)
+        // Hidden Hindi: no download fixes it, so the card's "Pick a voice" text stays.
+        assertTrue(SpeechNotices.onSpeechAttempt(context, emptyAlias = priya))
+        val hidden = shadowOf(manager).getNotification(SpeechNotices.EMPTY_ALIAS_ID)
+        assertEquals("An app asked Priya to speak. Tap to pick a voice for Priya.", shadowOf(hidden).contentText)
+        assertEquals(priya.id, SpeechNotices.aliasToOpen(context, shadowOf(hidden.contentIntent).savedIntent))
+    }
+
     /** Review L21: a cloud failure has its own six hours, so an alias's stand-in doesn't keep it unannounced. */
     @Test
     fun `a cloud failure keeps its own six hours apart from an alias's stand-in`() {
@@ -480,6 +524,26 @@ class SpeechNoticesTest {
         assertEquals(UnreadAbout.Unclear, about(japaneseText, spoken = listOf("en-US", "ja-JP")))
         assertEquals(UnreadAbout.Unclear, about("Привет"))
         assertEquals(UnreadAbout.Unclear, about(japaneseText, offer = false))
+    }
+
+    /**
+     * #354 F1: Latin letters never settle a language, so the resolver's clear
+     * one ([SpeakerChoice.unreadLanguage]) is named: Italian text gets the
+     * Italian offer, not the "letters" text. Letters that settle it win.
+     */
+    @Test
+    fun `unread text - Latin text names the language the resolver found it clearly in`() {
+        fun about(text: String, clear: String?, spoken: List<String> = listOf("de-DE")) =
+            SpeechNotices.unreadAbout(text, { spoken }, mayOfferDownload = true, flavor = "fdroid", clearLanguage = clear)
+        val italian = EngineCatalog.visibleTo(false, "fdroid").first { it.name == PocketLanguages.ITALIAN.engine }
+        assertEquals(UnreadAbout.Downloadable("it", italian.name, italian.archive.sizeBytes), about("oggi il tempo è molto bello", "it"))
+        val english = SpeechNotices.offerFor("en", "fdroid")!!
+        assertEquals(UnreadAbout.Downloadable("en", english.engine, english.sizeBytes), about("the weather is nice today", "en"))
+        assertEquals(UnreadAbout.Unclear, about("oggi il tempo è molto bello", null))
+        // A voice of it installed: the plain text, as before.
+        assertEquals(UnreadAbout.Unclear, about("the weather is nice today", "en", spoken = listOf("en-US")))
+        // The text's own letters come first.
+        assertEquals(UnreadAbout.Unsupported("hi"), about(hindiText, "en"))
     }
 
     @Test
