@@ -4130,6 +4130,52 @@ class MarmaladeTtsServiceTest {
         return org.robolectric.Shadows.shadowOf(notice).contentText?.toString()
     }
 
+    /** Only a cloud alias, English's primary, on a key its provider refuses: no voice on the phone to stand in. */
+    private fun installOnlyACloudAliasThatFails(): FakeCloudEngine {
+        uninstallEverything()
+        val cloud = installCloudVoices("bf_alice")
+        installPrimary(engine = CloudApiVoiceCatalog.ENGINE, voiceId = cloudAlice.id, phonemizationLanguage = "en")
+        fakeSettings.setPrimaries(mapOf("en" to "id-test"))
+        fakeSettings.keys.value = mapOf("venice" to "made-up-key")
+        cloud.synthesizeException = app.marmalade.tts.engine.api.CloudHttpException(401)
+        return cloud
+    }
+
+    /**
+     * #354 F3 (Max 2026-12-02: "any other cloud failure ... there should be a
+     * notification attached to it"): with nobody to speak for it, the request
+     * still fails, and now with the failure's notice, as when a line was said.
+     */
+    @Test
+    fun cloudFailure_withNoStandInAtAll_failsWithTheCouldntSpeakNotice() {
+        val cloud = installOnlyACloudAliasThatFails()
+        val callback = speak(SynthesisRequest("hello world", Bundle()))
+        assertEquals(1, cloud.calls)
+        assertTrue(callback.events.toString(), callback.events.any { it is FakeSynthesisCallback.Event.Error })
+        assertEquals(listOf(cloudFailedTitle), shade())
+    }
+
+    /** #354 F3, offline (Max 2026-12-02: "when it's just offline ... I don't think it needs notification"): no notice. */
+    @Test
+    fun cloudFailure_withNoStandInAtAll_offline_failsWithNoNotice() {
+        installOnlyACloudAliasThatFails().synthesizeException = java.net.UnknownHostException("offline")
+        org.robolectric.Shadows.shadowOf(connectivity).setDefaultNetworkActive(false)
+        val callback = speak(SynthesisRequest("hello world", Bundle()))
+        assertTrue(callback.events.toString(), callback.events.any { it is FakeSynthesisCallback.Event.Error })
+        assertEquals(emptyList<String>(), shade())
+    }
+
+    /** #354 F3: its stand-in failing too means nobody spoke: the same notice. */
+    @Test
+    fun cloudFailure_itsStandInFailsToo_failsWithTheCouldntSpeakNotice() {
+        val cloud = installCloudPrimaryWithPocketFallback()
+        cloud.synthesizeException = app.marmalade.tts.engine.api.CloudHttpException(401)
+        fakeEngine.synthesizeException = IllegalStateException("model failed to load")
+        val callback = speak(SynthesisRequest("hello world", Bundle()))
+        assertTrue(callback.events.toString(), callback.events.any { it is FakeSynthesisCallback.Event.Error })
+        assertEquals(listOf(cloudFailedTitle), shade())
+    }
+
     /**
      * #354 F2: B3's Hindi got the "letters" text because a Venice key lists
      * Venice's Kokoro voices, Hindi ones among them, and those counted as a

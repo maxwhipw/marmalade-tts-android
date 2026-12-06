@@ -907,7 +907,7 @@ class MarmaladeTtsService : TextToSpeechService() {
             val instead = speakInstead(request, callback, rawText, params, e, isLine)
             if (instead != null) {
                 if (!isLine) speechNotices(null, voiceInstalled, instead.fellBack, instead.unread)
-                return false
+                if (instead.closed) return false
             }
             Log.e(TAG, "Synthesis failed", e)
             // A voice whose engine isn't installed (an alias or a client's saved voice, #269).
@@ -977,16 +977,24 @@ class MarmaladeTtsService : TextToSpeechService() {
         return preprocessor.unfiltered(rawText, rules)
     }
 
-    /** What [speakInstead] closed the request with, for its notices: the text nobody read, and who spoke for whom. */
-    private class Instead(val unread: String?, val fellBack: SpeechNotices.FellBack?)
+    /**
+     * What [speakInstead] left for the notices: the text nobody read, and who
+     * spoke for whom. Not [closed]: nobody spoke, and the request still fails.
+     */
+    private class Instead(val unread: String?, val fellBack: SpeechNotices.FellBack?, val closed: Boolean = true)
 
     /**
      * The failed voice's utterance spoken by its alias's stand-in
      * ([SynthParams.ifFails]): a cloud voice's, or an on-device engine's
-     * that failed to load (q11). Returns what the notices need when the
-     * callback is closed, else null: it spoke (or could read none of the
-     * text: blank), or the client stopped it, by a cancellation or by the
-     * sink rejecting audio (#308 L6, #312: a stop is not a failure).
+     * that failed to load (q11). Returns what the notices need: closed when
+     * it spoke (or could read none of the text: blank), or the client
+     * stopped it, by a cancellation or by the sink rejecting audio (#308 L6,
+     * #312: a stop is not a failure); not closed when nobody could speak for
+     * it (no stand-in, or it failed too), which still gets the failure's
+     * notice, "<alias> couldn't speak" (#354 F3, Max 2026-12-02: "there
+     * should be a notification attached to it"), but not offline, nor for an
+     * alias whose own "has no voice" notice posted. Null for no alias, or a
+     * voice that failed mid-utterance.
      *
      * A screen reader hears #335 B2's line first when neither a voice of the
      * text's language nor a picked fallback reads it
@@ -1024,7 +1032,12 @@ class MarmaladeTtsService : TextToSpeechService() {
             Log.w(TAG, "synthesis failed (${cause.message}); a line instead of the text")
             return Instead(unread = null, fellBack = SpeechNotices.FellBack(alias, to = null, voiceFailed = true).takeUnless { offline })
         }
-        val params = failed.ifFails() ?: return null
+        val nobodySpoke = Instead(
+            unread = null,
+            fellBack = SpeechNotices.FellBack(alias, to = null, voiceFailed = true).takeUnless { offline || failed.emptyAlias != null },
+            closed = false,
+        )
+        val params = failed.ifFails() ?: return nobodySpoke
         val engine = engineNameFor(params.voiceId)
         val rate = sampleRateFor(params.voiceId, engine)
         Log.w(TAG, "synthesis failed (${cause.message}); ${params.voiceId} speaks instead at $rate Hz")
@@ -1067,7 +1080,7 @@ class MarmaladeTtsService : TextToSpeechService() {
             Log.e(TAG, "stand-in voice also failed", fallbackError)
             false
         }
-        if (!closed) return null
+        if (!closed) return nobodySpoke
         // Not one that was stopped, or read nothing, before a sound.
         val spoke = audioDelivered && prepared.text.isNotBlank() && !offline
         return Instead(prepared.unread, params.fellBack.takeIf { spoke })

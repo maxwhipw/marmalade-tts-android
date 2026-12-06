@@ -653,7 +653,8 @@ pack is held back too (#307).
   language no on-device voice speaks, an on-device alias anyway. With no network the fallback
   speaks at once instead of after a timeout, and nothing is posted; when the
   provider refuses (key, credit, limits, its servers), the silent
-  notification says who is speaking for the alias. Choosing a cloud voice no
+  notification says who is speaking for the alias, and with nobody to speak
+  for it, "<alias> couldn't speak" (#354). Choosing a cloud voice no
   longer fills the field in by itself. In the app itself (Speak, the reader)
   there is no fallback yet.
 - **An alias's offline fallback voice reads text with its own engine's

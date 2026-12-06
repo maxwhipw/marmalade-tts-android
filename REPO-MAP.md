@@ -888,7 +888,12 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     reading the text's language (#306 L10; Max 2026-11-30: grace accents are
     acceptable). With none, the request fails with "has no voice". A cloud
     alias whose provider failed before any audio gets the same notice, title
-    only, unless the phone was offline (`NetworkState.looksOffline`, #317). The warning on a Kitten voice reads its English text as English
+    only, unless the phone was offline (`NetworkState.looksOffline`, #317).
+    An alias whose voice failed (cloud, or an on-device engine that wouldn't
+    load, q11) with nobody to speak for it (no stand-in, or it failed too)
+    still fails, with "<alias> couldn't speak" (`speakInstead`'s not-closed
+    `Instead`, #354 F3), on the failed voice's clock; not offline, and not
+    for an alias whose "has no voice" posted (`emptyAlias`). The warning on a Kitten voice reads its English text as English
     whatever the request's reading (`warningReading`). A grace voice standing
     in is wrapped by `GraceWarning` like any of its speech, so the spoken
     ten-minute warning still plays first. A stand-in posts a silent
