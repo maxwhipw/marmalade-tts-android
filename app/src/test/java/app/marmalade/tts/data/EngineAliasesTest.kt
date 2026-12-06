@@ -42,7 +42,7 @@ class EngineAliasesTest {
     }
 
     @Test
-    fun `the only alias on an engine is protected; with two, neither is`() {
+    fun `the only alias on an engine is protected, with two neither is`() {
         val one = listOf(alias("a", alba), alias("j", estelle))
         assertEquals(setOf("a", "j"), EngineAliases.protectedIds(one, same, all))
         val two = one + alias("k", kathleen)
