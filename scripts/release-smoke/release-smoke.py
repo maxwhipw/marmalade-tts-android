@@ -5,12 +5,13 @@ Installs the build under test with `adb install -r`, then drives it through
 Android's public TextToSpeech API (the probe APK, see probe/). Nothing is
 played aloud. Two stages, both run by default:
 
-  smoke  one sentence per (engine, language) the build advertises, rendered to
-         a WAV. A row passes when audio came out (samples, plausible length,
-         not silence) and the app's process logged no exception. Pocket
-         French and Portuguese must also send the line's short opening
-         sentence as a piece of its own (#195).
-  speed  one voice per engine at 1.0x, 1.25x, 1.5x and 2.0x (speed.py): first
+  smoke  one sentence per alias the app lists (apps see aliases, not voices,
+         #343: the rc's phone has one per engine x language, README), rendered
+         to a WAV. A row passes when audio came out (samples, plausible length,
+         not silence) and the app's process logged no exception; every expected
+         engine must have spoken one. Pocket French and Portuguese must also
+         send the line's short opening sentence as a piece of its own (#195).
+  speed  one alias per engine at 1.0x, 1.25x, 1.5x and 2.0x (speed.py): first
          sound, and whether real-time playback would have waited between
          sentences or stalled inside one, judged against the app's chunk mode,
          its own speed warning and the last release's baseline.
@@ -26,6 +27,7 @@ import fcntl
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import time
@@ -55,14 +57,8 @@ PROBE_APK = HERE / "build" / "probe.apk"
 VITS_ENGINE = "vits-marmalade-v1"
 EXPECTED_ENGINES = ["pocket-tts-en-v2026_04", *speed.OFFERED_POCKET_LANGUAGES,
                     *([VITS_ENGINE] if speed.released_vits_packs(REPO) else [])]
-# Advertised but not spoken by the gate: needs a network and an API key.
+# Listed but not spoken by the gate: needs a network and an API key.
 SKIPPED_ENGINES = {"cloud-api-v1": "cloud voices need a network and a key"}
-# The voice the app advertises as its default (PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID,
-# Alba since #269; Mary from #235, Kitten's Bella before). A request for it is read as an auto-filled
-# echo and spoken by the primary alias instead (routing.py), so no row may ask for it.
-_POCKET_CATALOG = (REPO / "app/src/main/java/app/marmalade/tts/data/PocketVoiceCatalog.kt").read_text()
-DEFAULT_VOICE = (re.search(r'const val ENGINE = "([^"]+)"', _POCKET_CATALOG).group(1) + ":" +
-                 re.search(r'const val ENGLISH_DEFAULT_KEY = "([^"]+)"', _POCKET_CATALOG).group(1))
 # APK entries of espeak-ng (GPL-3.0-or-later) and Open JTalk/MeCab (#235 removed
 # them, so the APK was MIT). 2.0.0 carries them again for the screen-reader grace
 # period (#266, Max 2026-11-27: 2.0.0 is GPL-3.0-or-later), so APK_CARRIES_GPL is
@@ -112,9 +108,10 @@ def die(msg: str) -> None:
 
 @dataclass
 class Row:
-    engine: str
+    engine: str  # "?" until the alias has spoken: only the app knows its voice (#343)
     locale: str
-    voice: str
+    voice: str  # the alias's name, as the app lists it
+    spoken: str | None = None  # the voice that spoke it, from the app's log
     bundle: str = "?"
     result: str = "FAIL"
     reasons: list[str] = field(default_factory=list)
@@ -282,16 +279,18 @@ def install(phone: Phone, apk: Path, backup_root: Path) -> str:
     return pkg
 
 
+def instrument_command(extras: dict[str, str]) -> str:
+    """The phone-shell command running the probe with [extras], each value quoted: an alias name may hold spaces (#343)."""
+    return "am instrument -w " + " ".join(f"-e {k} {shlex.quote(v)}" for k, v in extras.items()) + f" {PROBE}"
+
+
 def probe(phone: Phone, watch: str | None = None, since: str = "", start_pids: frozenset[str] = frozenset(),
           **extras: str) -> dict[str, str]:
     """Run the probe once. With [watch], a crash of that package (its fatal
     exception logged since [since]) or a death or restart of its process ends
     the row at once instead of after the probe's own timeout. [start_pids] is
     the process seen before the row; without it the first one seen counts."""
-    args = []
-    for k, v in extras.items():
-        args += ["-e", k, v]
-    p = subprocess.Popen(["adb", "-s", phone.serial, "shell", "am instrument -w " + " ".join(args) + f" {PROBE}"],
+    p = subprocess.Popen(["adb", "-s", phone.serial, "shell", instrument_command(extras)],
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     deadline, pid = time.monotonic() + ROW_TIMEOUT_S, min(start_pids, default=None)
     while True:
@@ -358,27 +357,23 @@ def read_catalog(repo: Path = REPO) -> dict[str, str]:
     return out
 
 
-def pick_rows(voices: list[tuple[str, str]], all_voices: bool) -> list[Row]:
-    """One voice per (engine, locale) — per VITS pack, since each pack is its own model — or every
-    voice. Never the app's
-    default voice (DEFAULT_VOICE) unless every voice is asked for: the primary alias speaks it,
-    and that row then fails the routing check."""
-    rows, seen = [], set()
-    for name, locale in sorted(voices):
-        engine = name.split(":", 1)[0]
-        if engine in SKIPPED_ENGINES or (name == DEFAULT_VOICE and not all_voices):
-            continue
-        key = name if all_voices else (engine, locale, name.split(":", 1)[1].split("#")[0] if engine == VITS_ENGINE else "")
-        if key in seen:
-            continue
-        seen.add(key)
-        rows.append(Row(engine=engine, locale=locale, voice=name))
-    return rows
+def pick_rows(aliases: list[tuple[str, str]]) -> list[Row]:
+    """One row per alias the app lists (name, locale): apps see aliases, not voices (#343), so
+    which engine a row tests is known once it has spoken. The rc's phone has one alias per
+    engine x language (per VITS pack), at 1.0x with no effect (README, one-time phone setup)."""
+    return [Row(engine="?", locale=locale, voice=name) for name, locale in sorted(aliases)]
+
+
+def unspoken_engines(rows: list[Row], engines: list[str]) -> list[Row]:
+    """A FAIL row per engine under test that no alias spoke with."""
+    spoken = {r.engine for r in rows}
+    return [Row(engine=e, locale="-", voice="-", reasons=["no alias on the phone speaks with this engine"])
+            for e in engines if e not in spoken]
 
 
 def advertised_problems(voices: list[str], expected: list[str], skipped: set[str], hidden: set[str],
                         packs: dict[str, str], released_vits: list[str], withheld: set[str]) -> list[str]:
-    """Voices the app advertises to system TTS that no release may (#305 L18): an engine outside
+    """Voices the app's aliases spoke that no release may offer (#305 L18): an engine outside
     [expected] ∪ [skipped] (a developer engine, a hidden language's, a grace-period Kitten or Kokoro
     left on the phone), a [hidden] language's voice (hidden_languages.hides_voice), a VITS voice
     whose pack isn't released (#307: the Ukrainian pack), or a voice the app withholds ([withheld],
@@ -488,7 +483,6 @@ def wake_state(phone: Phone) -> str:
 def smoke_stage(phone: Phone, pkg: str, rows: list[Row], sentences: dict[str, str],
                 bundle_of, allow: list[re.Pattern], rate: float, out: Path) -> None:
     for i, row in enumerate(rows, 1):
-        row.bundle = bundle_of(row.engine, row.voice)
         key = row.locale.split("-")[0]
         text = sentences.get(key)
         if text is None:
@@ -502,8 +496,12 @@ def smoke_stage(phone: Phone, pkg: str, rows: list[Row], sentences: dict[str, st
                     text64=base64.b64encode(text.encode()).decode(), out=tag)
         time.sleep(0.5)  # let the app's last log lines land
         judge(row, res, text, rate)
+        seen = spoken_as(phone, since, pids | phone.pids(pkg))
+        if seen:  # which voice and engine the alias is (#343)
+            row.spoken, row.engine = seen[0].voice, seen[0].engine
+            row.bundle = bundle_of(row.engine, row.spoken)
         if res.get("status") == "ok":
-            why = routing.mismatch(row.voice, rate, spoken_as(phone, since, pids | phone.pids(pkg)))
+            why = routing.mismatch(row.voice, rate, seen, voice=row.spoken)
             if why:
                 row.reasons.append(why)
             if row.engine in speed.POCKET_SHORT_OPENINGS:
@@ -542,15 +540,17 @@ def bundle_names(engines: list[str]) -> list[str]:
     return names
 
 
-def speed_voices(advertised: set[str], engines: list[str]) -> list[tuple[str, str | None]]:
-    """(engine, voice) per speed-stage row group: SPEED_VOICES, plus the first
-    advertised voice of each released VITS pack. None = not advertised."""
-    picks = [(e, v if v in advertised else None) for e, v in speed.SPEED_VOICES.items()]
+def speed_voices(spoken: dict[str, str], engines: list[str]) -> list[tuple[str, str, str | None]]:
+    """(engine, voice, alias) per speed-stage row group: SPEED_VOICES, plus the first voice of
+    each released VITS pack, each spoken through an alias on it ([spoken]: alias name -> the
+    voice it spoke, from the smoke stage). None: no alias on the phone uses that voice."""
+    by_voice = {voice: alias for alias, voice in sorted(spoken.items(), reverse=True)}
+    picks = [(e, v, by_voice.get(v)) for e, v in speed.SPEED_VOICES.items()]
     for pack in speed.released_vits_packs(REPO):
-        voice = next((v for v in sorted(advertised)
+        voice = next((v for v in sorted(by_voice)
                       if v.startswith(VITS_ENGINE + ":") and v.split(":", 1)[1].split("#")[0] == pack), None)
-        picks.append((VITS_ENGINE, voice or f"{VITS_ENGINE}:{pack}?"))
-    return [(e, v) for e, v in picks if e in engines]
+        picks.append((VITS_ENGINE, voice or f"{VITS_ENGINE}:{pack}?", by_voice.get(voice)))
+    return [p for p in picks if p[0] in engines]
 
 
 def wait_cool(phone: Phone, max_skin_c: float, timeout_s: float) -> tuple[float, int, bool]:
@@ -576,7 +576,7 @@ def cold_after(res: dict[str, str]) -> float:
     return now + speed.cold_wait_ms(first, int(res["durationMs"]), waits, stalls, int(res["synthMs"])) / 1000
 
 
-def speed_stage(phone: Phone, pkg: str, picks: list[tuple[str, str | None]], texts: dict[str, str],
+def speed_stage(phone: Phone, pkg: str, picks: list[tuple[str, str, str | None]], texts: dict[str, str],
                 bundle_of, allow: list[re.Pattern], takes: int, out: Path,
                 max_skin_c: float, cool_timeout_s: float) -> list[speed.SpeedRow]:
     """Render every (voice, speed) [takes] times, interleaved (take 1 of every
@@ -586,13 +586,13 @@ def speed_stage(phone: Phone, pkg: str, picks: list[tuple[str, str | None]], tex
     one's audio would have finished playing (speed.COLD_MARGIN_MS)."""
     (out / "speed").mkdir(exist_ok=True)
     rows = []
-    for engine, voice in picks:
-        group = [speed.SpeedRow(engine=engine, voice=voice or speed.SPEED_VOICES.get(engine, engine), speed=s,
-                                bundle=bundle_of(engine, voice)) for s in speed.SPEEDS]
+    for engine, voice, alias in picks:
+        group = [speed.SpeedRow(engine=engine, voice=voice, speed=s, bundle=bundle_of(engine, voice))
+                 for s in speed.SPEEDS]
         rows += group
-        if voice is None or voice.endswith("?"):
+        if alias is None:
             for r in group:
-                r.reasons.append("voice not advertised (engine or pack not installed on the phone)")
+                r.reasons.append(f"no alias on the phone speaks {voice} (README, one-time phone setup)")
             continue
         skin, status, cool = wait_cool(phone, max_skin_c, cool_timeout_s)
         for r in group:
@@ -605,7 +605,7 @@ def speed_stage(phone: Phone, pkg: str, picks: list[tuple[str, str | None]], tex
         text = texts[speed.text_language(engine, voice)]
         text64 = base64.b64encode(text.encode()).decode()
         print(f"[speed] {voice}: skin {skin:.1f} °C, {group[0].mem_available_mb} MB free; warm-up", flush=True)
-        ready_at = cold_after(probe(phone, engine=pkg, mode="speak", voice=voice, rate="1.0", out="speed-warmup",
+        ready_at = cold_after(probe(phone, engine=pkg, mode="speak", voice=alias, rate="1.0", out="speed-warmup",
                                     text64=base64.b64encode(b"Hello there.").decode()))
         for take in range(takes):
             for r in group:
@@ -614,14 +614,14 @@ def speed_stage(phone: Phone, pkg: str, picks: list[tuple[str, str | None]], tex
                 since, pids = phone.now(), phone.pids(pkg)
                 tag = re.sub(r"[^\w.-]", "_", f"{voice}-{r.speed:g}x")
                 res = probe(phone, watch=pkg, since=since, start_pids=frozenset(pids), engine=pkg, mode="speak",
-                            voice=voice, rate=f"{r.speed:g}", text64=text64, out=f"speed-{tag}")
+                            voice=alias, rate=f"{r.speed:g}", text64=text64, out=f"speed-{tag}")
                 ready_at = cold_after(res)
                 time.sleep(0.5)
                 r.exceptions += app_exceptions(phone, pkg, since, pids | phone.pids(pkg), allow)
                 if res.get("status") != "ok" or int(res.get("samples", 0)) == 0 or not res.get("chunks"):
                     r.reasons.append(res.get("error", "no audio"))
                     continue
-                why = routing.mismatch(voice, r.speed, spoken_as(phone, since, pids | phone.pids(pkg)))
+                why = routing.mismatch(alias, r.speed, spoken_as(phone, since, pids | phone.pids(pkg)), voice=voice)
                 if why:
                     if why not in r.reasons:
                         r.reasons.append(why)
@@ -669,7 +669,6 @@ def main() -> int:
     ap.add_argument("--model", default="Pixel 6a", help="refuse any phone but this model (default: Pixel 6a)")
     ap.add_argument("--stage", choices=["all", "smoke", "speed"], default="all", help="which stages to run (default: all)")
     ap.add_argument("--engines", help="only these engines, comma-separated (e.g. pocket-tts-de-v2026_04 after a bundle swap)")
-    ap.add_argument("--all-voices", action="store_true", help="smoke: speak every advertised voice, not one per language")
     ap.add_argument("--takes", type=int, default=2, help="speed: renders per row; judged on the best (default: 2)")
     ap.add_argument("--cool-skin-c", type=float, default=33.0,
                     help="speed: wait until the phone's skin is this cool before each engine (default: 33)")
@@ -770,27 +769,32 @@ def main() -> int:
             return catalog_tags.get(engine, "?") + "?"
         return bundles.label(installed, bundles.key(engine, voice, VITS_ENGINE))
 
-    voices = [tuple(v.split(",", 1)) for v in listed.get("voices", "").split(";") if "," in v]
-    # #305 L18: what the app advertises at all, whatever --engines speaks. --allow-withheld waives withheld voices only.
-    offered_wrongly = advertised_problems([name for name, _ in voices], EXPECTED_ENGINES, set(SKIPPED_ENGINES),
+    listed_rows = [v.split(",") for v in listed.get("voices", "").split(";") if "," in v]
+    # Apps see aliases (#343): (name, locale) per alias; one that needs the network (a cloud alias) isn't spoken.
+    aliases = [(v[0], v[1]) for v in listed_rows if "net" not in v[2:]]
+    stamp = time.strftime("%Y-%m-%d %H:%M")
+    results: dict = {"build": build, "serial": serial, "speech_rate": rate,
+                     "bundles": {n: asdict(b) for n, b in installed.items()}, "not_catalog": outdated}
+    failed = 0
+
+    # Every alias speaks its language's line once: the smoke stage, and what tells the speed stage
+    # which alias is which voice. With --stage speed it only maps (not gated).
+    rows = pick_rows(aliases)
+    smoke_stage(phone, pkg, rows, sentences, bundle_of, allow, rate, out)
+    spoken = {r.voice: r.spoken for r in rows if r.spoken}
+    # #305 L18: a voice an alias spoke that no release may offer, whatever --engines speaks.
+    # --allow-withheld waives withheld voices only.
+    offered_wrongly = advertised_problems(sorted(set(spoken.values())), EXPECTED_ENGINES, set(SKIPPED_ENGINES),
                                           hidden_languages.codes(REPO), hidden_languages.pack_languages(REPO),
                                           speed.released_vits_packs(REPO),
                                           set() if a.allow_withheld else bundles.app_withheld(REPO))
     for line in offered_wrongly:
-        print(f"ADVERTISED, BUT NO RELEASE MAY: {line}", file=sys.stderr)
-    stamp = time.strftime("%Y-%m-%d %H:%M")
-    results: dict = {"build": build, "serial": serial, "speech_rate": rate,
-                     "bundles": {n: asdict(b) for n, b in installed.items()}, "not_catalog": outdated,
-                     "advertised_wrongly": offered_wrongly}
-    failed = len(offered_wrongly)
+        print(f"SPOKEN, BUT NO RELEASE MAY OFFER IT: {line}", file=sys.stderr)
+    results["offered_wrongly"] = offered_wrongly
+    failed += len(offered_wrongly)
 
     if a.stage in ("all", "smoke"):
-        rows = [r for r in pick_rows(voices, a.all_voices) if r.engine in engines]
-        advertised = {r.engine for r in rows}
-        missing = [Row(engine=e, locale="-", voice="-", reasons=["engine not installed on the phone"])
-                   for e in engines if e not in advertised]
-        smoke_stage(phone, pkg, rows, sentences, bundle_of, allow, rate, out)
-        rows += missing
+        rows = [r for r in rows if r.engine in engines or r.engine == "?"] + unspoken_engines(rows, engines)
         bad = [r for r in rows if r.result != "PASS"]
         failed += len(bad)
         header = f"release smoke — {build} — {stamp} — speech rate {rate:.2f}x — {len(rows) - len(bad)}/{len(rows)} pass"
@@ -806,7 +810,7 @@ def main() -> int:
             time.sleep(2)
             screen = f"{wake_state(phone)}, after sleep key"
         print(f"\nspeed stage: screen {screen}; {a.takes} take(s) per row", flush=True)
-        picks = speed_voices({name for name, _ in voices}, engines)
+        picks = speed_voices(spoken, engines)
         srows = speed_stage(phone, pkg, picks, texts, bundle_of, allow, a.takes, out,
                             a.cool_skin_c, a.cool_timeout * 60)
         if a.whisper_python:
@@ -837,7 +841,7 @@ def main() -> int:
     (out / "results.json").write_text(json.dumps(results, indent=2, ensure_ascii=False))
     print(f"\nresults: {out}")
     if failed:
-        print(f"GATE FAILED: {failed} row(s) or wrongly advertised voice(s)", file=sys.stderr)
+        print(f"GATE FAILED: {failed} row(s) or voice(s) no release may offer", file=sys.stderr)
         return 1
     print("GATE PASSED")
     return 0

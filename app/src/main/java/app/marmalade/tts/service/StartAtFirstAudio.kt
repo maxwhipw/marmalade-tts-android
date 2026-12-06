@@ -4,10 +4,11 @@ import android.speech.tts.SynthesisCallback
 import android.speech.tts.TextToSpeech
 
 /**
- * [inner], with its `start()` held back until the first audio: a cloud voice
- * that fails before then leaves its on-device stand-in free to start at its
- * own sample rate, which the framework can't change once started (#319).
- * Used for cloud voices only.
+ * [inner], with its `start()` held back until the first audio: an alias's
+ * voice that fails before then (a cloud provider, an on-device engine that
+ * won't load: q11) leaves its on-device stand-in free to start at its own
+ * sample rate, which the framework can't change once started (#319).
+ * Used whenever an alias speaks.
  *
  * A request that ends with no audio still closes as the framework expects:
  * [done] starts first, so it is a success with nothing to say; [error] before

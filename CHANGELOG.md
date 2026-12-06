@@ -463,6 +463,18 @@ pack is held back too (#307).
 - **The release build's GitHub Actions are pinned to exact commits** (#344),
   each with its version tag beside it, so a moved tag can't change what builds
   and signs a release.
+- **Other apps see your aliases, not voices** (#343). An app that lists
+  Marmalade's voices, such as a reader with a voice picker, shows your aliases
+  by their own names, and a language counts as available only through an
+  alias that speaks it. An app that picks an alias speaks with it (its speed
+  and effect too); a voice saved by an older version, or an alias since
+  renamed or deleted, falls back to the alias the app is set to, else the
+  language's primary alias.
+- **"Voice not installed" appears only when an app tries to speak** (#343),
+  not when it merely checks whether a language is available.
+- **A voice whose engine fails to load hands over to another voice** (#343),
+  as a failed online voice does: the alias the app is set to, else the
+  language's primary alias, with the same notice.
 
 ### Removed
 - **The greyed-out language field on English Pocket TTS aliases** (#346),

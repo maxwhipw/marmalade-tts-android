@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.speech.tts.SynthesisCallback
 import android.speech.tts.SynthesisRequest
 import android.speech.tts.TextToSpeech
+import android.speech.tts.Voice
 import androidx.test.core.app.ApplicationProvider
 import app.marmalade.tts.install.EngineFilesSignal
 import app.marmalade.tts.data.liveVoiceId
@@ -53,6 +54,7 @@ import java.util.concurrent.Executors
 import kotlin.math.sin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
@@ -192,9 +194,10 @@ class MarmaladeTtsServiceTest {
         // Robolectric's asset manager, which doesn't serve this module's
         // assets to unit tests.
         setField(service, "languageRoute", languageRoute)
-        // No alias and no app route, so the service speaks its default voice
-        // unless the request names one.
+        // No alias and no app route: an installed voice speaks (row 6).
         wireAliases(EmptyMappingDao, EmptyAliasDao)
+        // The binder's caller when a test asks for a default name: the app its requests come from.
+        service.callingUid = { CALLER_UID }
         // onLoadLanguage fires the background warm-up; the fakes' own
         // ensureModelLoaded loads nothing.
         // onSynthesizeText brackets every synthesis with residency
@@ -217,8 +220,13 @@ class MarmaladeTtsServiceTest {
     private val languageRoute =
         LanguageRoute(LangDetector(java.io.File("src/main/assets/langdetect.tab").readLines(), systemCjk = null)) { systemLocale }
 
+    private var wiredMappings: app.marmalade.tts.data.db.AppAliasMappingDao = EmptyMappingDao
+    private var wiredAliases: app.marmalade.tts.data.db.VoiceAliasDao = EmptyAliasDao
+
     /** The aliases and app routes the service sees; [fakeSettings] holds the primary pointers. */
     private fun wireAliases(mappingDao: app.marmalade.tts.data.db.AppAliasMappingDao, aliasDao: app.marmalade.tts.data.db.VoiceAliasDao) {
+        wiredMappings = mappingDao
+        wiredAliases = aliasDao
         val files = ApplicationProvider.getApplicationContext<Context>().filesDir
         val primaryAliases = PrimaryAliasRepository(
             fakeSettings, aliasDao, mappingDao, fakeDao, EngineFilesSignal(),
@@ -334,7 +342,7 @@ class MarmaladeTtsServiceTest {
         fakeEngine.nextPcm = ShortArray(sampleCount) { (it and 0xFF).toShort() }
 
         val callback = FakeSynthesisCallback()
-        val request = newRequestWithVoice("hello world", englishDefault)
+        val request = pickedAlias("hello world", englishDefault)
 
         service.onSynthesizeText(request, callback)
 
@@ -387,31 +395,28 @@ class MarmaladeTtsServiceTest {
 
     @Test
     fun onSynthesizeText_engineNotInstalled_callsErrorExactlyOnce() {
-        // Explicit VITS voice → VITS engine. Configure that fake to throw.
-        // (English Pocket stays installed, so the service has a voice and
-        // gets as far as the engine.)
+        // An app's alias on a VITS voice → VITS engine. Configure that fake to throw.
+        onlyAVitsVoiceCanSpeak()
         fakeVits.installedPacks = listOf(chaowenPack)
         fakeVits.synthesizeException = EngineNotInstalledException(VitsVoiceCatalog.ENGINE)
 
         val callback = FakeSynthesisCallback()
-        val request = newRequestWithVoice("hello world", chaowenVoiceId)
+        val request = pickedAlias("hello world", chaowenVoiceId)
 
         service.onSynthesizeText(request, callback)
 
         val events = callback.events
-        // The service calls callback.start() *before* invoking the engine,
-        // so a Start event IS expected on this path — but Done must not
-        // fire, and exactly one Error must.
+        // An alias's start() waits for its first audio (StartAtFirstAudio:
+        // a stand-in may speak at another rate, q11). Nobody stands in here,
+        // so exactly one Error, no Start, and the done() that tells the
+        // client when nothing started.
         assertEquals(
             "Expected exactly one Error event, got $events",
             1,
             events.count { it is FakeSynthesisCallback.Event.Error },
         )
-        assertEquals(
-            "Expected zero Done events on the error path, got $events",
-            0,
-            events.count { it == FakeSynthesisCallback.Event.Done },
-        )
+        assertTrue("no start, got $events", events.none { it is FakeSynthesisCallback.Event.Start })
+        assertEquals(FakeSynthesisCallback.Event.Done, events.last())
     }
 
     // -- 3. chunking respects maxBufferSize -------------------------------
@@ -425,7 +430,7 @@ class MarmaladeTtsServiceTest {
 
         val maxBuf = 8192
         val callback = FakeSynthesisCallback(maxBufferSize = maxBuf)
-        val request = newRequestWithVoice("a longer sentence to synthesize", englishDefault)
+        val request = pickedAlias("a longer sentence to synthesize", englishDefault)
 
         service.onSynthesizeText(request, callback)
 
@@ -456,7 +461,7 @@ class MarmaladeTtsServiceTest {
         fakeEngine.nextPcm = ShortArray(1024) { 0 }
 
         val callback = FakeSynthesisCallback()
-        val request = newRequestWithVoice("hello pocket", ramone)
+        val request = pickedAlias("hello pocket", ramone)
 
         service.onSynthesizeText(request, callback)
 
@@ -483,82 +488,83 @@ class MarmaladeTtsServiceTest {
         PocketVoiceLatents.keys = PocketVoiceLatentsData.voices.keys
     }
 
+    /**
+     * q10 (Max 2026-12-05): a voice an app saved that is no listed alias (a
+     * 1.3.x voice id, a voice id 2.0.0 test builds listed, #328's cloud
+     * `@language` name) doesn't load, and a request naming one gets normal
+     * routing: the app's routed alias, else the language's primary. No
+     * gender-matched stand-in.
+     */
     @Test
-    fun aRetiredKokoroVoiceIsNotListedButAClientThatSavedItStillLoadsIt() {
-        fakeDao.rows += PocketVoiceCatalog.voices.associateBy { it.id }
-        for (old in listOf(RetiredKokoro.voiceId("af_sky"), RetiredKokoro.voiceId("af_bella"))) {
-            assertTrue(service.onGetVoices().none { it.name == old })
-            assertEquals(TextToSpeech.SUCCESS, service.onLoadVoice(old))
-            assertEquals(TextToSpeech.SUCCESS, service.onIsValidVoiceName(old))
+    fun q10_aVoiceNameThatIsNoAliasDoesNotLoad_andARequestNamingOneIsRoutedAsNoName() {
+        installPocketPrimary()
+        val names = listOf(
+            RetiredKokoro.voiceId("af_sky"), RetiredKitten.voiceId("Bruno"), RetiredKitten.voiceId("Bella"),
+            englishDefault, ramone, "${CloudApiVoiceCatalog.ENGINE}:openai:gpt-4o-mini-tts:alloy@de",
+        )
+        for (name in names) {
+            assertEquals(name, TextToSpeech.ERROR, service.onLoadVoice(name))
+            assertEquals(name, TextToSpeech.ERROR, service.onIsValidVoiceName(name))
+            assertEquals(name, kathleen, resolve(newRequestWithVoice("hello", name)).voiceId)
         }
+        assertEquals(listOf("primary"), service.onGetVoices().map { it.name })
+        // An app routed to an alias: that alias.
+        installRoutes(alias("alba", englishDefault), alias("kath", kathleen))
+        for (name in names) assertEquals(name, englishDefault, resolve(fromCaller().also { setVoiceName(it, name) }).voiceId)
     }
 
+    /** #180: a retired voice still in Room (before start-up's migration deletes it) is no voice system TTS may use. */
     @Test
-    fun aRetiredVoiceStillInRoomIsNotListed() {
-        // #180: the first start after an upgrade lists voices before start-up's
-        // migrateRetiredVoices has deleted the retired rows. The stale rows sit
-        // on an installed engine that lists every row it has (the cloud one,
-        // with a saved key), so only their retired ids keep them off the list.
-        register(FakeCloudEngine())
-        val template = cloudAlice
+    fun aRetiredVoiceStillInRoomIsNotOnThePhone() {
         val stale = allRetirements.keys.filter {
             it.startsWith("${RetiredKokoro.ENGINE}:") || it.startsWith("${RetiredKitten.ENGINE}:")
         }
         assertTrue(stale.any { it.startsWith("${RetiredKitten.ENGINE}:") })
-        fakeDao.rows += (stale.associateWith { template.copy(id = it) } + (template.id to template))
-
-        val listed = service.onGetVoices().map { it.name }
-        assertEquals(emptyList<String>(), listed.filter { it in allRetirements })
-        assertTrue(template.id in listed)
+        val rows = stale.map { cloudAlice.copy(id = it) } + cloudAlice
+        val usable = MarmaladeTtsService.advertisableVoices(rows, { true }, { emptySet() }, { emptySet() }).map { it.id }
+        assertEquals(listOf(cloudAlice.id), usable)
     }
 
     @Test
-    fun aRequestNamingAKokoroVoiceIsSpokenByItsPickOnPocket() {
+    fun anAliasOnAKokoroVoiceIsSpokenByItsPickOnPocket() {
         fakeEngine.nextPcm = ShortArray(1024) { 0 }
         val names = listOf(RetiredKokoro.voiceId("af_bella"), RetiredKokoro.voiceId("am_echo"))
 
-        for (name in names) service.onSynthesizeText(newRequestWithVoice("hello", name), FakeSynthesisCallback())
+        for (name in names) service.onSynthesizeText(pickedAlias("hello", name), FakeSynthesisCallback())
 
         assertEquals(names.map { RetiredKokoro.retirements.getValue(it).target }, fakeEngine.calls.map { it.second })
         assertTrue(fakeEngine.calls.all { it.second.startsWith("${PocketVoiceCatalog.ENGINE}:") })
     }
 
     @Test
-    fun aRequestNamingAKokoroVoiceSpeaksEnglishsDefaultForItsGender() {
-        fun resolved(name: String) = service.resolveSpeaker(newRequestWithVoice("hello", name)).voiceId
+    fun anAliasOnAKokoroVoiceSpeaksEnglishsDefaultForItsGender() {
+        fun resolved(name: String) = service.resolveSpeaker(pickedAlias("hello", name)).voiceId
         // #269: English women Kathleen, men Alba (the app's default voice), American and British alike.
         assertEquals(kathleen, resolved(RetiredKokoro.voiceId("af_heart")))
         assertEquals(englishDefault, resolved(RetiredKokoro.voiceId("am_adam")))
         assertEquals(englishDefault, resolved(RetiredKokoro.voiceId("bm_lewis")))
-        // Without Kathleen's files her target stands (#198: never Alba), and
-        // the voices-changed card names its download. No last resort speaks
-        // in its place since Kitten went (#235).
-        dropLatent("kathleen")
-        assertEquals(kathleen, resolved(RetiredKokoro.voiceId("af_heart")))
     }
 
-    /** #235: a client that saved one of 1.3.x's Kitten voices keeps speaking, with the voice its retirement picked. */
+    /** #235: an alias still on one of 1.3.x's Kitten voices speaks the voice its retirement picked. */
     @Test
-    fun aRequestNamingARetiredKittenVoiceIsSpokenByItsReplacement() {
+    fun anAliasOnARetiredKittenVoiceIsSpokenByItsReplacement() {
         fakeEngine.nextPcm = ShortArray(1024) { 0 }
         val bruno = RetiredKitten.voiceId("Bruno")
-        assertTrue(service.onGetVoices().none { it.name.startsWith("${RetiredKitten.ENGINE}:") })
-        assertEquals(TextToSpeech.SUCCESS, service.onLoadVoice(bruno))
 
-        service.onSynthesizeText(newRequestWithVoice("hello", bruno), FakeSynthesisCallback())
+        service.onSynthesizeText(pickedAlias("hello", bruno), FakeSynthesisCallback())
 
         // #269: a Kitten man speaks Alba, a woman Kathleen.
         assertEquals(englishDefault, fakeEngine.calls.single().second)
-        assertEquals(kathleen, service.resolveSpeaker(newRequestWithVoice("hello", RetiredKitten.voiceId("Luna"))).voiceId)
+        assertEquals(kathleen, service.resolveSpeaker(pickedAlias("hello", RetiredKitten.voiceId("Luna"))).voiceId)
     }
 
     @Test
-    fun aRequestNamingAFrenchKokoroVoiceSpeaksItsPickOnPocketFrench() {
+    fun anAliasOnAFrenchKokoroVoiceSpeaksItsPickOnPocketFrench() {
         // #209: a French Kokoro voice and Kokoro German's Thorsten speak the
         // same speaker on Pocket French and German (RetiredKokoro's SAME_SPEAKER).
         installPocket(PocketLanguages.FRENCH.engine, PocketLanguages.GERMAN.engine)
 
-        fun resolved(name: String) = service.resolveSpeaker(newRequestWithVoice("hello", name)).voiceId
+        fun resolved(name: String) = service.resolveSpeaker(pickedAlias("hello", name)).voiceId
         fun pick(name: String) = RetiredKokoro.retirements.getValue(name).target
         val siwis = RetiredKokoro.voiceId("ff_siwis")
         val thorsten = "${RetiredKokoro.GERMAN_ENGINE}:thorsten"
@@ -566,7 +572,6 @@ class MarmaladeTtsServiceTest {
         assertEquals(pick(siwis), resolved(siwis))
         assertEquals(PocketLanguages.GERMAN.engine, pick(thorsten).substringBefore(':'))
         assertEquals(pick(thorsten), resolved(thorsten))
-        assertEquals(TextToSpeech.SUCCESS, service.onLoadVoice(RetiredKokoro.voiceId("ff_siwis")))
     }
 
     // -- voices retired for consent (#160): every engine, by name ------------
@@ -587,8 +592,9 @@ class MarmaladeTtsServiceTest {
         }
     }
 
+    /** q10: a voice an app saved that was retired for consent (#160), on any engine, is no alias: it doesn't load. */
     @Test
-    fun anAppThatSavedAVoiceRetiredForConsentStillLoadsItOnEveryEngine() {
+    fun anAppThatSavedAVoiceRetiredForConsentGetsError() {
         val all = systemTtsRetirements()
         // Both Kokoros (every voice, #209), Kitten (every voice, #235), English
         // Pocket, every Pocket language (#259: the voices of other languages) and VITS all have some.
@@ -597,46 +603,38 @@ class MarmaladeTtsServiceTest {
                 PocketLanguages.all.map { it.engine },
             all.keys.map { it.substringBefore(':') }.toSet(),
         )
-        // Every replacement downloaded, so each can speak.
         installPocket(*PocketLanguages.all.map { it.engine }.toTypedArray())
-        val ctx: Context = ApplicationProvider.getApplicationContext()
-        all.values.mapNotNull(VitsVoiceCatalog::packIdOf).forEach { java.io.File(ctx.filesDir, "engines/${VitsVoiceCatalog.ENGINE}/packs/$it").mkdirs() }
-        val offered = service.onGetVoices().map { it.name }.toSet()
-        // #294: one whose replacement is a hidden language's (Kokoro's Hindi and
-        // Mandarin voices) can't speak, so the client isn't told it loaded.
-        val (hidden, retired) = all.entries.partition { HiddenLanguages.hidesVoice(it.value) }
-        assertTrue(hidden.any { it.key == RetiredKokoro.voiceId("hf_alpha") })
-        for ((old, _) in retired) {
-            assertTrue(old, old !in offered)
-            assertEquals(old, TextToSpeech.SUCCESS, service.onLoadVoice(old))
-            assertEquals(old, TextToSpeech.SUCCESS, service.onIsValidVoiceName(old))
-        }
-        for ((old, _) in hidden) {
+        for (old in all.keys) {
             assertEquals(old, TextToSpeech.ERROR, service.onLoadVoice(old))
             assertEquals(old, TextToSpeech.ERROR, service.onIsValidVoiceName(old))
         }
     }
 
-    /** #294: a client that saved a voice which can't speak here gets ERROR, so its framework falls back. */
+    /**
+     * #294, #343: an alias that can't speak here isn't listed, so its name
+     * gets ERROR and the client's framework keeps the voice it had.
+     */
     @Test
-    fun onLoadVoice_refusesAVoiceThatCannotSpeakHere() {
-        // A 1.3.x Kokoro Hindi voice: it maps onto Pocket Hindi, hidden in 2.0.0 (#264).
+    fun onLoadVoice_refusesAnAliasThatCannotSpeakHere() {
         fakeDao.rows += PocketLanguages.all.flatMap { it.voices }.associateBy { it.id }
-        assertEquals(TextToSpeech.ERROR, service.onLoadVoice(RetiredKokoro.voiceId("hf_alpha")))
-        assertEquals(TextToSpeech.ERROR, service.onLoadVoice(RetiredKokoro.voiceId("zf_xiaobei")))
-        // A voice whose engine isn't downloaded: French Pocket's Estelle, French not installed.
-        assertEquals(TextToSpeech.ERROR, service.onLoadVoice(PocketLanguages.FRENCH.voiceId("estelle")))
-        // English is unaffected: installed, so its voices load.
-        assertEquals(TextToSpeech.SUCCESS, service.onLoadVoice(englishDefault))
-        assertEquals(TextToSpeech.SUCCESS, service.onLoadVoice(ramone))
+        aliasesOn(
+            // A 1.3.x Kokoro Hindi voice: it maps onto Pocket Hindi, hidden in 2.0.0 (#264).
+            alias("Asha", RetiredKokoro.voiceId("hf_alpha")),
+            // A voice whose engine isn't downloaded: French Pocket's Estelle, French not installed.
+            alias("Estelle", PocketLanguages.FRENCH.voiceId("estelle")),
+            alias("Alba", englishDefault),
+        )
+        assertEquals(TextToSpeech.ERROR, service.onLoadVoice("Asha"))
+        assertEquals(TextToSpeech.ERROR, service.onLoadVoice("Estelle"))
+        assertEquals(TextToSpeech.SUCCESS, service.onLoadVoice("Alba"))
+        assertEquals(listOf("Alba"), service.onGetVoices().map { it.name })
     }
 
     // -- #294: what's listed must load ------------------------------------------
     //
     // The framework's setLanguage asks onGetDefaultVoiceNameFor, then loads that
-    // voice, and reports LANG_NOT_SUPPORTED if the load fails. So since
-    // onLoadVoice refuses a voice that can't speak (emptyVoiceOf), every voice
-    // advertisableVoices lists, and every default answer, must pass it.
+    // voice, and reports LANG_NOT_SUPPORTED if the load fails. So every alias
+    // onGetVoices lists, and every default answer, must pass onLoadVoice.
 
     private fun assertEveryAdvertisedVoiceLoads(state: String) {
         val listed = service.onGetVoices()
@@ -656,15 +654,24 @@ class MarmaladeTtsServiceTest {
     fun everyListedVoiceLoads_withPocketLanguagesAndAVitsPack() {
         installPocket(PocketLanguages.FRENCH.engine, PocketLanguages.GERMAN.engine)
         val ctx: Context = ApplicationProvider.getApplicationContext()
-        java.io.File(ctx.filesDir, "engines/${VitsVoiceCatalog.ENGINE}/packs/$ukrainianPack").mkdirs()
-        fakeVits.installedPacks = listOf(ukrainianPack)
+        java.io.File(ctx.filesDir, "engines/${VitsVoiceCatalog.ENGINE}/packs/$chaowenPack").mkdirs()
+        fakeVits.installedPacks = listOf(chaowenPack)
+        aliasesOn(
+            alias("Alba", englishDefault), alias("Estelle", PocketLanguages.FRENCH.defaultVoiceId),
+            alias("Thorsten", PocketLanguages.GERMAN.defaultVoiceId), alias("Chaowen", chaowenVoiceId),
+        )
         assertEveryAdvertisedVoiceLoads("English, French, German Pocket + a VITS pack")
+        // Chaowen's pack is hidden with Chinese (#264), so its alias isn't listed.
+        assertEquals(setOf("Alba", "Estelle", "Thorsten"), service.onGetVoices().map { it.name }.toSet())
     }
 
     @Test
     fun everyListedVoiceLoads_withCloudVoices() {
         installCloudVoices("af_heart", "bf_alice")
+        fakeSettings.keys.value = mapOf("venice" to "k")
+        aliasesOn(alias("Alba", englishDefault), alias("Heart", "${CloudApiVoiceCatalog.ENGINE}:venice:tts-kokoro:af_heart").withLanguage("de"))
         assertEveryAdvertisedVoiceLoads("cloud key")
+        assertEquals(setOf("Alba", "Heart"), service.onGetVoices().map { it.name }.toSet())
     }
 
     @Test
@@ -681,12 +688,16 @@ class MarmaladeTtsServiceTest {
             }
             app.marmalade.tts.data.ScreenReaderGrace.write(ctx.filesDir, setOf(bella, siwis))
             fakeDao.rows += (KittenDirectVoiceCatalog.voices + KokoroDirectVoiceCatalog.voices).associateBy { it.id }
+            aliasesOn(alias("Bella", bella), alias("Siwis", siwis))
 
-            assertTrue(service.onGetVoices().any { it.name == bella })
+            assertEquals(setOf("Bella", "Siwis"), service.onGetVoices().map { it.name }.toSet())
             assertEveryAdvertisedVoiceLoads("grace: Kitten Bella and Siwis kept")
-            // A kept Kitten voice loads; one the user didn't keep follows its retirement, onto English Pocket, not downloaded here.
-            assertEquals(TextToSpeech.SUCCESS, service.onLoadVoice(bella))
+            // A kept Kitten voice loads by its alias's name; apps load aliases, never a voice id (#343).
+            assertEquals(TextToSpeech.SUCCESS, service.onLoadVoice("Bella"))
+            assertEquals(TextToSpeech.ERROR, service.onLoadVoice(bella))
             assertEquals(TextToSpeech.ERROR, service.onLoadVoice(KittenDirectVoiceCatalog.voiceId("Leo")))
+            // Siwis's alias counts for every language she reads (#267).
+            assertEquals("Siwis", service.onGetDefaultVoiceNameFor("ita", "", ""))
         } finally {
             java.io.File(ctx.filesDir, app.marmalade.tts.data.ScreenReaderGrace.STATE_FILE).delete()
             java.io.File(ctx.filesDir, app.marmalade.tts.data.ScreenReaderGrace.SIWIS_LANGUAGES_FILE).delete()
@@ -819,7 +830,7 @@ class MarmaladeTtsServiceTest {
         ))
         val callback = FakeSynthesisCallback()
 
-        service.onSynthesizeText(newRequestWithVoice("hello", ramone), callback)
+        service.onSynthesizeText(pickedAlias("hello", ramone), callback)
 
         assertTrue(stopped)
         assertTrue(fakeEngine.calls.isEmpty())
@@ -855,7 +866,7 @@ class MarmaladeTtsServiceTest {
         fakeEngine.nextPcm = ShortArray(1024) { 1 }
         service.onStop()
 
-        service.onSynthesizeText(newRequestWithVoice("hello", ramone), FakeSynthesisCallback())
+        service.onSynthesizeText(pickedAlias("hello", ramone), FakeSynthesisCallback())
 
         assertEquals(1, fakeEngine.calls.size)
     }
@@ -1207,13 +1218,13 @@ class MarmaladeTtsServiceTest {
         try {
             fakeEngine.nextPcm = ShortArray(1024)
             // A blank request isn't an attempt.
-            service.onSynthesizeText(newRequestWithVoice(" ", englishDefault), FakeSynthesisCallback())
+            service.onSynthesizeText(pickedAlias(" ", englishDefault), FakeSynthesisCallback())
             assertTrue(shade.allNotifications.isEmpty())
-            service.onSynthesizeText(newRequestWithVoice("hello", englishDefault), FakeSynthesisCallback())
+            service.onSynthesizeText(pickedAlias("hello", englishDefault), FakeSynthesisCallback())
             assertEquals(1, shade.allNotifications.size)
             // It still speaks.
             assertEquals(1, fakeEngine.calls.size)
-            service.onSynthesizeText(newRequestWithVoice("hello", englishDefault), FakeSynthesisCallback())
+            service.onSynthesizeText(pickedAlias("hello", englishDefault), FakeSynthesisCallback())
             assertEquals(1, shade.allNotifications.size)
         } finally {
             app.marmalade.tts.install.AppUpgrade.clearIntro(ctx.filesDir)
@@ -1238,12 +1249,12 @@ class MarmaladeTtsServiceTest {
         val german = "${PocketLanguages.GERMAN.engine}:${app.marmalade.tts.data.SharedVoices.forEngine(PocketLanguages.GERMAN.engine).first().key}"
         installPrimary(engine = PocketLanguages.GERMAN.engine, voiceId = german, phonemizationLanguage = null)
         assertEquals("id-test", service.resolveSpeaker(SynthesisRequest("hello", Bundle())).emptyAlias?.id)
-        // A deliberate pick of an installed voice doesn't reach the primary.
-        assertNull(service.resolveSpeaker(newRequestWithVoice("hello", ramone)).emptyAlias)
 
         service.onSynthesizeText(SynthesisRequest("hello", Bundle()), FakeSynthesisCallback())
         val posted = shade.allNotifications.single()
         assertEquals("primary has no voice", org.robolectric.Shadows.shadowOf(posted).contentTitle)
+        // An app's pick of an alias that speaks doesn't reach the primary.
+        assertNull(service.resolveSpeaker(pickedAlias("hello", ramone)).emptyAlias)
     }
 
     /**
@@ -1270,20 +1281,51 @@ class MarmaladeTtsServiceTest {
         assertEquals("offline is speaking for primary", org.robolectric.Shadows.shadowOf(posted).contentTitle)
     }
 
+    /**
+     * q11 (Max 2026-12-05): an on-device engine that fails to load is handled
+     * "in accordance with the other rules", as a failed cloud voice is: its
+     * alias's stand-in (here the primary's offline fallback) speaks the whole
+     * utterance, never on the engine that failed, with the title-only notice.
+     */
     @Test
-    fun aRequestNamingAVoiceRetiredForConsentResolvesToItsReplacementOnEveryEngine() {
-        for ((old, replacement) in systemTtsRetirements()) {
-            assertEquals(old, replacement, service.resolveSpeaker(newRequestWithVoice("hello", old)).voiceId)
+    fun q11_anOnDeviceEngineThatFailsToLoad_itsAliasesStandInSpeaks_withTheNotice() {
+        systemLocale = Locale.GERMANY // the alias is the phone language's primary
+        val ctx: Context = ApplicationProvider.getApplicationContext()
+        val shade = org.robolectric.Shadows.shadowOf(ctx.getSystemService(android.app.NotificationManager::class.java))
+        installPocket(PocketLanguages.GERMAN.engine)
+        val german = FakePocketEngine(ctx, fakeSettings, PocketLanguages.GERMAN.engine)
+            .apply { synthesizeException = IllegalStateException("the model failed to load") }
+        register(german)
+        installPrimary(engine = PocketLanguages.GERMAN.engine, voiceId = PocketLanguages.GERMAN.defaultVoiceId, phonemizationLanguage = null, fallbackTo = pocketFallback)
+        fakeEngine.nextPcm = ShortArray(1024)
+
+        val callback = FakeSynthesisCallback()
+        service.onSynthesizeText(SynthesisRequest("hello", Bundle()), callback)
+
+        assertEquals(PocketLanguages.GERMAN.defaultVoiceId, german.calls.single().second)
+        assertEquals(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, fakeEngine.calls.single().second)
+        assertEquals(0, callback.events.count { it is FakeSynthesisCallback.Event.Error })
+        // Started once, at the stand-in's first audio.
+        assertEquals(1, callback.events.count { it is FakeSynthesisCallback.Event.Start })
+        assertEquals(FakeSynthesisCallback.Event.Done, callback.events.last())
+        val posted = shade.allNotifications.single()
+        assertEquals("offline is speaking for primary", org.robolectric.Shadows.shadowOf(posted).contentTitle)
+        assertTrue(org.robolectric.Shadows.shadowOf(posted).contentText.isNullOrEmpty())
+    }
+
+    /** An alias still on a voice retired for consent (start-up's migration not run yet) speaks its replacement, on every engine. */
+    @Test
+    fun anAliasOnAVoiceRetiredForConsentSpeaksItsReplacementOnEveryEngine() {
+        // Nothing on disk, so nobody stands in: what's asked is each alias's own voice, as it is now.
+        uninstallEverything()
+        val all = systemTtsRetirements()
+        aliasesOn(*all.keys.map { alias("on $it", it) }.toTypedArray())
+        for ((old, replacement) in all) {
+            assertEquals(old, replacement, service.resolveSpeaker(newRequestWithVoice("hello", "on $old")).voiceId)
         }
         // Pocket's VCTK voices go to Kathleen, Kokoro English and Japanese (#160's four included) to Pocket.
-        assertEquals(
-            "pocket-tts-en-v2026_04:kathleen",
-            service.resolveSpeaker(newRequestWithVoice("hello", "pocket-tts-en-v2026_04:azelma")).voiceId,
-        )
-        assertEquals(
-            "pocket-tts-ja:matsukaze",   // Japanese's first man since #274 withheld FM44
-            service.resolveSpeaker(newRequestWithVoice("hello", RetiredKokoro.voiceId("jm_kumo"))).voiceId,
-        )
+        assertEquals("pocket-tts-en-v2026_04:kathleen", all["pocket-tts-en-v2026_04:azelma"])
+        assertEquals("pocket-tts-ja:matsukaze", all[RetiredKokoro.voiceId("jm_kumo")]) // Japanese's first man since #274 withheld FM44
     }
 
     @Test
@@ -1296,10 +1338,12 @@ class MarmaladeTtsServiceTest {
         fakeDao.rows += PocketLanguages.JAPANESE.voices.associateBy { it.id }
         fakeEngine.nextPcm = ShortArray(1024) { 0 }
         val kumo = RetiredKokoro.voiceId("jm_kumo")
-        assertEquals(RetiredKokoro.retirements.getValue(kumo).target, service.resolveSpeaker(newRequestWithVoice("hello", kumo)).voiceId)
+        // Japanese text: Latin letters its voice can't read go to the English primary, as for any app's alias.
+        val text = "こんにちは"
+        assertEquals(RetiredKokoro.retirements.getValue(kumo).target, service.resolveSpeaker(pickedAlias(text, kumo)).voiceId)
 
         val callback = FakeSynthesisCallback()
-        service.onSynthesizeText(newRequestWithVoice("hello", kumo), callback)
+        service.onSynthesizeText(pickedAlias(text, kumo), callback)
 
         assertTrue(fakeEngine.calls.isEmpty())
         assertEquals(1, callback.events.count { it is FakeSynthesisCallback.Event.Error })
@@ -1313,7 +1357,7 @@ class MarmaladeTtsServiceTest {
         fakeEngine.nextPcm = ShortArray(1024) { 0 }
 
         service.onSynthesizeText(
-            newRequestWithVoice("hello", "${VitsVoiceCatalog.ENGINE}:no-nvcc-medium#3"),
+            pickedAlias("hello", "${VitsVoiceCatalog.ENGINE}:no-nvcc-medium#3"),
             FakeSynthesisCallback(),
         )
 
@@ -1386,34 +1430,67 @@ class MarmaladeTtsServiceTest {
         wireAliases(EmptyMappingDao, aliasDao)
     }
 
+    /** A request of the app (uid [uid]) naming [name]. */
+    private fun named(name: String, text: String = "hello", uid: Int = CALLER_UID): SynthesisRequest =
+        newRequestWithVoice(text, name).also {
+            SynthesisRequest::class.java.getDeclaredField("mCallerUid").apply { isAccessible = true }.setInt(it, uid)
+        }
+
+    /**
+     * #343: Android stamps the default we name into an app's requests by
+     * itself (at connection, and on setLanguage). That name is our echo, not
+     * the app's pick: once the user makes another alias primary, the app's
+     * requests follow, even a long-lived one still carrying the old name.
+     * Another app that picked that alias itself keeps it.
+     */
     @Test
-    fun onSynthesizeText_autoFilledDefaultVoice_yieldsToPrimaryAlias() {
-        installPocketPrimary()
-        fakeEngine.nextPcm = ShortArray(1024) { 0 }
+    fun theDefaultNamedForAnAppIsAnEcho_anotherAppsPickOfItIsAPick() {
+        aliasesOn(alias("Kath", kathleen), alias("Alba", englishDefault))
+        fakeSettings.setPrimaries(mapOf("en" to "Kath"))
+        assertEquals("Kath", service.onGetDefaultVoiceNameFor("eng", "USA", ""))
+        assertEquals(setOf("$CALLER_UID:Kath"), fakeSettings.namedDefaultsOnDisk.value)
+        assertEquals(kathleen, resolve(named("Kath")).voiceId)
 
-        // The request carries the catalog default — the auto-fill echo, not
-        // a deliberate pick — so the primary must win.
-        val request = newRequestWithVoice("hello", PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
-        service.onSynthesizeText(request, FakeSynthesisCallback())
-
-        assertEquals(1, fakeEngine.calls.size)
-        val (_, voiceId, speed) = fakeEngine.calls.single()
-        assertEquals(kathleen, voiceId)
-        // The alias's 1.5x reaches the listener as a time-stretch, so the
-        // engine itself renders at 1.0x — asserted end-to-end in
-        // onSynthesizeText_requestedVoiceMatchingPrimary_appliesAliasBundle.
-        assertEquals(1.0f, speed)
+        fakeSettings.setPrimaries(mapOf("en" to "Alba"))
+        assertEquals(englishDefault, resolve(named("Kath")).voiceId)
+        assertEquals(kathleen, resolve(named("Kath", uid = CALLER_UID + 1)).voiceId)
     }
 
-    /** #235: 1.3.x advertised Kitten's Bella as the default, and a client that saved that auto-fill still sends it. */
+    /**
+     * #325 review M1, kept by #343: a cloud alias named as an app's default
+     * gets none of that app's text once it is no longer the primary of the
+     * text's language, though the app keeps sending its name.
+     */
     @Test
-    fun onSynthesizeText_autoFilledKittenDefaultFrom13x_yieldsToPrimaryAlias() {
-        installPocketPrimary()
-        fakeEngine.nextPcm = ShortArray(1024) { 0 }
+    fun aCloudAliasNamedAsADefaultGetsNoTextOnceItIsNoPrimary() {
+        val cloud = installCloudVoices("af_heart")
+        cloud.nextPcm = ShortArray(2_400) { 1_000 }
+        fakeSettings.keys.value = mapOf("venice" to "k")
+        val heart = alias("Heart", "${CloudApiVoiceCatalog.ENGINE}:venice:tts-kokoro:af_heart").withLanguage("en")
+        aliasesOn(alias("Alba", englishDefault), heart)
+        fakeSettings.setPrimaries(mapOf("en" to "Heart"))
+        assertEquals("Heart", service.onGetDefaultVoiceNameFor("eng", "USA", ""))
+        val text = "hello there, the weather is nice today and we are going out"
+        speak(named("Heart", text))
+        assertEquals(1, cloud.calls)
 
-        service.onSynthesizeText(newRequestWithVoice("hello", RetiredKitten.voiceId("Bella")), FakeSynthesisCallback())
+        fakeSettings.setPrimaries(mapOf("en" to "Alba")) // the switch turned off
+        fakeEngine.nextPcm = ShortArray(1024)
+        speak(named("Heart", text))
+        assertEquals("the provider isn't asked again", 1, cloud.calls)
+        assertEquals(englishDefault, fakeEngine.calls.single().second)
+        // An app that picked it itself still has it.
+        speak(named("Heart", text, uid = CALLER_UID + 1))
+        assertEquals(2, cloud.calls)
+    }
 
-        assertEquals(kathleen, fakeEngine.calls.single().second)
+    /** Review N1, kept: the defaults named before the service process died still count (a client keeps its name). */
+    @Test
+    fun aDefaultNamedBeforeTheProcessDiedIsStillAnEcho() {
+        aliasesOn(alias("Kath", kathleen), alias("Alba", englishDefault))
+        fakeSettings.setPrimaries(mapOf("en" to "Alba"))
+        fakeSettings.namedDefaultsOnDisk.value = setOf("$CALLER_UID:Kath")
+        assertEquals(englishDefault, resolve(named("Kath")).voiceId)
     }
 
     @Test
@@ -1427,7 +1504,7 @@ class MarmaladeTtsServiceTest {
 
         // Requesting exactly the primary's voice is treated as the alias:
         // its speed (and effects) ride along instead of the bare 1.0×.
-        val request = newRequestWithVoice("hello", kathleen)
+        val request = pickedAlias("hello", kathleen)
         val callback = FakeSynthesisCallback()
         service.onSynthesizeText(request, callback)
 
@@ -1437,44 +1514,36 @@ class MarmaladeTtsServiceTest {
     }
 
     @Test
-    fun onSynthesizeText_deliberateVoicePick_stillBeatsPrimaryAlias() {
+    fun onSynthesizeText_deliberateAliasPick_stillBeatsPrimaryAlias() {
         installPocketPrimary()
-        fakeVits.installedPacks = listOf(chaowenPack)
-        fakeVits.nextPcm = ShortArray(1024) { 0 }
+        fakeEngine.nextPcm = ShortArray(1024) { 0 }
 
-        // Chaowen is neither the advertised default nor the primary's
-        // voice — a deliberate caller pick, honored at 1.0× with no effect.
-        val request = newRequestWithVoice("hello", chaowenVoiceId)
-        service.onSynthesizeText(request, FakeSynthesisCallback())
+        // An alias on Ramone is not the primary (Kathleen at 1.5×): an app's
+        // pick of it speaks Ramone, at that alias's own 1.0×.
+        service.onSynthesizeText(pickedAlias("hello", ramone), FakeSynthesisCallback())
 
-        assertEquals(0, fakeEngine.calls.size)
-        val (_, voiceId, speed) = fakeVits.calls.single()
-        assertEquals(chaowenVoiceId, voiceId)
+        val (_, voiceId, speed) = fakeEngine.calls.single()
+        assertEquals(ramone, voiceId)
         assertEquals(1.0f, speed)
     }
 
     @Test
-    fun onGetDefaultVoiceNameFor_advertisesPrimaryAliasVoice() {
+    fun onGetDefaultVoiceNameFor_namesThePrimaryAlias() {
         installPocketPrimary()
-        assertEquals(
-            kathleen,
-            service.onGetDefaultVoiceNameFor("en", "US", ""),
-        )
+        assertEquals("primary", service.onGetDefaultVoiceNameFor("en", "US", ""))
     }
 
+    /** #343: the aliases load by their names; voice ids and junk don't. */
     @Test
-    fun onLoadVoice_acceptsBothEnginesAndRejectsUnknown() {
-        // Both engines' voices must round-trip — required for the system
-        // TTS picker to enumerate them through Settings → Languages → TTS.
+    fun onLoadVoice_acceptsTheAliasesNamesAndRejectsTheRest() {
         installPocket(PocketLanguages.FRENCH.engine)
-        assertEquals(TextToSpeech.SUCCESS, service.onLoadVoice(englishDefault))
-        assertEquals(TextToSpeech.SUCCESS, service.onLoadVoice(PocketLanguages.FRENCH.voiceId("estelle")))
-        // Unknown engines (or junk) are rejected so the system falls back
-        // to the language-level default rather than us silently swallowing
-        // a bad voice request.
-        assertEquals(TextToSpeech.ERROR, service.onLoadVoice("piper:Alan"))
-        assertEquals(TextToSpeech.ERROR, service.onLoadVoice(""))
-        assertEquals(TextToSpeech.ERROR, service.onLoadVoice(null))
+        aliasesOn(alias("Alba", englishDefault), alias("Estelle", PocketLanguages.FRENCH.voiceId("estelle")))
+        assertEquals(TextToSpeech.SUCCESS, service.onLoadVoice("Alba"))
+        assertEquals(TextToSpeech.SUCCESS, service.onLoadVoice("Estelle"))
+        assertEquals(TextToSpeech.SUCCESS, service.onIsValidVoiceName("Estelle"))
+        for (other in listOf(englishDefault, PocketLanguages.FRENCH.voiceId("estelle"), "alba", "piper:Alan", "", null)) {
+            assertEquals("$other", TextToSpeech.ERROR, service.onLoadVoice(other))
+        }
     }
 
     // -- client speech rate ---------------------------------------------------
@@ -1495,7 +1564,7 @@ class MarmaladeTtsServiceTest {
         fakeEngine.nextPcm = oneSecond
         val baseline = FakeSynthesisCallback()
         service.onSynthesizeText(
-            newRequestWithVoice("hello world", englishDefault),
+            pickedAlias("hello world", englishDefault),
             baseline,
         )
         assertEquals(1.0f, fakeEngine.calls.single().third)
@@ -1503,7 +1572,7 @@ class MarmaladeTtsServiceTest {
         assertTrue("baseline produced no audio", baselineBytes > 0)
 
         fakeEngine.calls.clear()
-        val fast = newRequestWithVoice("hello world", englishDefault)
+        val fast = pickedAlias("hello world", englishDefault)
         // 200 = 2.0x per the framework contract (100 = normal).
         val rateField = SynthesisRequest::class.java.getDeclaredField("mSpeechRate")
         rateField.isAccessible = true
@@ -1531,7 +1600,7 @@ class MarmaladeTtsServiceTest {
     fun onStop_cancelsInFlightSynthesisAndClosesCallbackCleanly() {
         fakeEngine.streamForever = true
         val callback = FakeSynthesisCallback()
-        val request = newRequestWithVoice("hello world", englishDefault)
+        val request = pickedAlias("hello world", englishDefault)
 
         val synthThread = Thread { service.onSynthesizeText(request, callback) }
         synthThread.start()
@@ -1563,6 +1632,7 @@ class MarmaladeTtsServiceTest {
     fun onSynthesizeText_voiceNegotiation_setsLanguageAvailable() {
         // onIsLanguageAvailable is the spec-prescribed entry point for
         // language negotiation; doesn't require any callback infra.
+        aliasesOn(alias("Alba", englishDefault))
         val locale = Locale("en", "US")
         val result = service.onIsLanguageAvailable(
             locale.language,
@@ -1582,15 +1652,24 @@ class MarmaladeTtsServiceTest {
         assertEquals(TextToSpeech.LANG_NOT_SUPPORTED, notSupported)
     }
 
-    // -- language negotiation follows what is installed ---------------------
+    // -- language negotiation follows the aliases (#343) ---------------------
     //
-    // A Pocket language installed makes its locale available. That is the
-    // whole point of atom F: the check activity advertised such locales
-    // through CHECK_TTS_DATA while the service rejected them.
+    // A language is available when an alias that can speak speaks it ("we
+    // expose aliases to apps", Max 2026-12-05), the same answer the check
+    // activity gives through CHECK_TTS_DATA (they disagreed once: atom F).
+
+    private val alba get() = alias("Alba", englishDefault)
+    private val paola get() = alias("Paola", PocketLanguages.ITALIAN.voiceId("paola"))
+    private val estelle get() = alias("Estelle", PocketLanguages.FRENCH.voiceId("estelle"))
 
     @Test
-    fun onIsLanguageAvailable_installedPocketLanguageLocalesAreAvailable() {
-        installPocket(PocketLanguages.FRENCH.engine, PocketLanguages.ITALIAN.engine)
+    fun onIsLanguageAvailable_aliasesLanguagesAreAvailable_anInstalledLanguageWithNoAliasIsNot() {
+        installPocket(PocketLanguages.FRENCH.engine, PocketLanguages.ITALIAN.engine, PocketLanguages.GERMAN.engine)
+        aliasesOn(alba, estelle, paola)
+        // Pocket German is installed, but no alias speaks German.
+        assertEquals(TextToSpeech.LANG_NOT_SUPPORTED, service.onIsLanguageAvailable("deu", "DEU", ""))
+        assertEquals(TextToSpeech.LANG_NOT_SUPPORTED, service.onLoadLanguage("deu", "DEU", ""))
+        assertEquals("", service.onGetDefaultVoiceNameFor("deu", "DEU", ""))
         assertEquals(
             TextToSpeech.LANG_COUNTRY_AVAILABLE,
             service.onIsLanguageAvailable("fr", "FR", ""),
@@ -1624,6 +1703,7 @@ class MarmaladeTtsServiceTest {
     @Test
     fun onIsLanguageAvailable_uninstalledEngineLocalesAreNotSupported() {
         // Only English Pocket is installed.
+        aliasesOn(alba)
         assertEquals(
             TextToSpeech.LANG_NOT_SUPPORTED,
             service.onIsLanguageAvailable("jpn", "JPN", ""),
@@ -1641,30 +1721,37 @@ class MarmaladeTtsServiceTest {
         )
     }
 
+    /** #343: apps see the aliases, each by its own name in its one language; no bare voice. */
     @Test
-    fun onGetVoices_listsEveryInstalledVoiceWithItsLocale() {
+    fun onGetVoices_listsTheAliasesByName() {
         installPocket(PocketLanguages.ITALIAN.engine)
+        aliasesOn(alba, paola)
         val voices = service.onGetVoices()
-        // A withheld voice has no latent in the APK, so no engine lists it.
-        assertEquals(
-            withLatent(PocketVoiceCatalog.voices) + withLatent(PocketLanguages.ITALIAN.voices),
-            voices.size,
-        )
-        val italian = voices.single { it.name == PocketLanguages.ITALIAN.voiceId("paola") }
+        assertEquals(listOf("Alba", "Paola"), voices.map { it.name })
+        val italian = voices.single { it.name == "Paola" }
         assertEquals("it", italian.locale.language)
         assertEquals("IT", italian.locale.country)
-        // On-device engines never need the network.
+        assertEquals(Voice.QUALITY_NORMAL, italian.quality)
+        // On-device aliases never need the network.
         assertTrue(voices.none { it.isNetworkConnectionRequired })
     }
 
+    /** No alias, no voice listed, however many are installed. */
     @Test
-    fun onGetVoices_skipsUninstalledEngines() {
+    fun onGetVoices_noAliasNoVoice() {
+        installPocket(PocketLanguages.ITALIAN.engine)
+        assertEquals(emptyList<String>(), service.onGetVoices().map { it.name })
+        assertEquals(TextToSpeech.LANG_MISSING_DATA, service.onIsLanguageAvailable("eng", "USA", ""))
+        assertEquals(TextToSpeech.LANG_NOT_SUPPORTED, service.onIsLanguageAvailable("ita", "ITA", ""))
+    }
+
+    @Test
+    fun onGetVoices_skipsAnAliasWhoseEngineIsntOnThePhone() {
         // Pocket Italian's rows are in Room, but the engine isn't on the phone.
         fakeDao.rows += PocketLanguages.ITALIAN.voices.associateBy { it.id }
-
-        val voices = service.onGetVoices()
-        assertEquals(withLatent(PocketVoiceCatalog.voices), voices.size)
-        assertTrue(voices.all { it.name.startsWith("${PocketVoiceCatalog.ENGINE}:") })
+        aliasesOn(alba, paola)
+        assertEquals(listOf("Alba"), service.onGetVoices().map { it.name })
+        assertEquals(TextToSpeech.LANG_NOT_SUPPORTED, service.onIsLanguageAvailable("ita", "ITA", ""))
     }
 
     @Test
@@ -1673,22 +1760,13 @@ class MarmaladeTtsServiceTest {
         // but a voice of that language: its default, since no Pocket voice is
         // offered in two languages (#259; up to then the primary's own voice
         // there, #68).
-        installPocketPrimary()
         installPocket(PocketLanguages.FRENCH.engine, PocketLanguages.ITALIAN.engine)
+        installPrimary(engine = PocketVoiceCatalog.ENGINE, voiceId = kathleen, phonemizationLanguage = null, others = listOf(paola, estelle))
 
-        assertEquals(
-            PocketLanguages.ITALIAN.defaultVoiceId,
-            service.onGetDefaultVoiceNameFor("ita", "ITA", ""),
-        )
-        assertEquals(
-            PocketLanguages.FRENCH.defaultVoiceId,
-            service.onGetDefaultVoiceNameFor("fr", "FR", ""),
-        )
+        assertEquals("Paola", service.onGetDefaultVoiceNameFor("ita", "ITA", ""))
+        assertEquals("Estelle", service.onGetDefaultVoiceNameFor("fr", "FR", ""))
         // English is unchanged: the user's primary alias.
-        assertEquals(
-            kathleen,
-            service.onGetDefaultVoiceNameFor("eng", "USA", ""),
-        )
+        assertEquals("primary", service.onGetDefaultVoiceNameFor("eng", "USA", ""))
         // Nothing installed speaks German.
         assertEquals("", service.onGetDefaultVoiceNameFor("deu", "DEU", ""))
     }
@@ -1701,15 +1779,12 @@ class MarmaladeTtsServiceTest {
     // 6a; the suspected cause of Samsung Routines' "Couldn't load voices").
 
     @Test
-    fun onGetDefaultVoiceNameFor_primaryOnAnUnlistedVoice_namesTheCatalogDefault() {
-        // Ramone's files aren't in this download, so onGetVoices doesn't list him.
+    fun onGetDefaultVoiceNameFor_primaryOnAnUnlistedVoice_namesAnotherAliasOfTheLanguage() {
+        // Ramone's files aren't in this download, so his alias isn't listed.
         dropLatent("ramone")
-        installPrimary(engine = PocketVoiceCatalog.ENGINE, voiceId = ramone, phonemizationLanguage = null)
-
-        assertEquals(
-            PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID,
-            service.onGetDefaultVoiceNameFor("eng", "USA", ""),
-        )
+        installPrimary(engine = PocketVoiceCatalog.ENGINE, voiceId = ramone, phonemizationLanguage = null, others = listOf(alba))
+        assertEquals(listOf("Alba"), service.onGetVoices().map { it.name })
+        assertEquals("Alba", service.onGetDefaultVoiceNameFor("eng", "USA", ""))
     }
 
     @Test
@@ -1768,7 +1843,7 @@ class MarmaladeTtsServiceTest {
         uninstallEverything()
         val callback = FakeSynthesisCallback()
 
-        service.onSynthesizeText(newRequestWithVoice("hello", PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID), callback)
+        service.onSynthesizeText(SynthesisRequest("hello", Bundle()), callback)
 
         // done() after error(): it is what dispatches the error to the client
         // when start() was never called (AOSP's SynthesisCallback implementations).
@@ -1781,28 +1856,25 @@ class MarmaladeTtsServiceTest {
 
     /**
      * #171, pinned for Max, on a phone with only a Pocket language (no
-     * English Pocket; it was a Kokoro-only phone until #209).
-     * English still reports available (any installed voice reads it), but
-     * there is no English voice to name as its default; with no alias yet,
-     * English is read by that language's first voice, in its accent; an
-     * alias start-up moved to Pocket's Kathleen fails until Pocket is
-     * downloaded. Spanish isn't supported at all.
+     * English Pocket; it was a Kokoro-only phone until #209) and its alias.
+     * English still reports available (the baseline: any alias reads it), and
+     * its default is that alias, which reads it in its accent; an alias
+     * start-up moved to Pocket's Kathleen fails until Pocket is downloaded.
+     * Spanish isn't supported at all.
      */
     @Test
     fun pocketLanguageOnly_englishHasNoVoiceOfItsOwnAndSpanishNone() {
         uninstallEverything()
         installPocket(PocketLanguages.FRENCH.engine)
+        aliasesOn(estelle)
 
         assertEquals(TextToSpeech.LANG_COUNTRY_AVAILABLE, service.onIsLanguageAvailable("eng", "USA", ""))
         assertEquals(TextToSpeech.LANG_AVAILABLE, service.onIsLanguageAvailable("en", "GB", ""))
         assertEquals(TextToSpeech.LANG_NOT_SUPPORTED, service.onIsLanguageAvailable("spa", "ESP", ""))
-        assertEquals("", service.onGetDefaultVoiceNameFor("eng", "USA", ""))
+        assertEquals("Estelle", service.onGetDefaultVoiceNameFor("eng", "USA", ""))
         assertEquals(TextToSpeech.LANG_COUNTRY_AVAILABLE, service.onIsLanguageAvailable("fra", "FRA", ""))
 
-        assertEquals(
-            PocketLanguages.FRENCH.voices.first().id,
-            resolve(newRequestWithLanguage("hello world", "eng", "USA")).voiceId,
-        )
+        assertEquals(estelle.voiceId, resolve(newRequestWithLanguage("hello world", "eng", "USA")).voiceId)
 
         installPrimary(engine = PocketVoiceCatalog.ENGINE, voiceId = kathleen, phonemizationLanguage = null)
         val callback = FakeSynthesisCallback()
@@ -1857,8 +1929,11 @@ class MarmaladeTtsServiceTest {
         fakeVits.installedPacks = listOf(chaowenPack)
         installPocket(PocketLanguages.FRENCH.engine, PocketLanguages.ITALIAN.engine)
         for (primary in listOf(null, chaowenVoiceId, PocketLanguages.FRENCH.voiceId("estelle"), SmallPocket.voiceId("alba"))) {
+            val others = listOf(alba, paola, alias("Jeanne", PocketLanguages.FRENCH.defaultVoiceId).copy(createdAt = 1L))
             if (primary != null) {
-                installPrimary(engine = primary.substringBefore(':'), voiceId = primary, phonemizationLanguage = null)
+                installPrimary(engine = primary.substringBefore(':'), voiceId = primary, phonemizationLanguage = null, others = others)
+            } else {
+                aliasesOn(*others.toTypedArray())
             }
             val voices = service.onGetVoices()
             val names = voices.map { it.name }
@@ -1878,6 +1953,7 @@ class MarmaladeTtsServiceTest {
     @Test
     fun onLoadLanguage_reportsTheLoadedLanguageBack() {
         installPocket(PocketLanguages.ITALIAN.engine)
+        aliasesOn(alba, paola)
         assertEquals(TextToSpeech.LANG_COUNTRY_AVAILABLE, service.onLoadLanguage("ita", "ITA", ""))
         assertEquals(listOf("ita", "ITA", ""), service.onGetLanguage().toList())
 
@@ -2072,18 +2148,15 @@ class MarmaladeTtsServiceTest {
         // #155: the user's languages decide only what setup and the Engines
         // tab list. Another app's German request, on a phone whose languages
         // are English only and whose primary alias is English Pocket, is
-        // still spoken by the installed Pocket German. The app calls
-        // setLanguage(GERMAN); Android asks onGetDefaultVoiceNameFor and
-        // puts the answer in the request's voiceName.
+        // still spoken by the installed Pocket German (row 4). With no German
+        // alias, German isn't available to apps (#343), so the app's
+        // setLanguage(GERMAN) fails and its request names no voice.
         systemLocale = Locale.ENGLISH
         installPocketPrimary()
         installPocket(PocketLanguages.GERMAN.engine)
-        val voiceName = service.onGetDefaultVoiceNameFor("deu", "DEU", "")
-        assertEquals(PocketLanguages.GERMAN.defaultVoiceId, voiceName)
+        assertEquals("", service.onGetDefaultVoiceNameFor("deu", "DEU", ""))
 
-        val request = newRequestWithVoice(germanText, voiceName).also { setLanguage(it, "deu", "DEU") }
-
-        assertEquals(voiceName, resolve(request).voiceId)
+        assertEquals(PocketLanguages.GERMAN.defaultVoiceId, resolve(newRequestWithLanguage(germanText, "deu", "DEU")).voiceId)
     }
 
     // -- #314: the user's own alias of a language before an engine's voice --
@@ -2282,13 +2355,13 @@ class MarmaladeTtsServiceTest {
      * request; it is now the user's Spanish alias's voice, and the request
      * speaks as that alias (speed, effect, pause), as does one stamped with
      * Pocket Spanish's default voice (the answer before #314) or with no
-     * voice name. A different Spanish voice picked by name stays deliberate.
+     * voice name. Another Spanish alias the app picked by name stays its pick.
      */
     @Test
     fun aSpanishRequestOnAnEnglishPrimaryReachesTheUsersSpanishAlias() {
         val (aliasVoice, otherVoice) = spanishOthers.take(2)
         val lucia = languageAlias("lucia", aliasVoice, createdAt = 1, speed = 1.2f).copy(effectId = "cave", sentencePauseMs = 300)
-        installPrimary(PocketVoiceCatalog.ENGINE, kathleen, null, others = listOf(lucia))
+        installPrimary(PocketVoiceCatalog.ENGINE, kathleen, null, others = listOf(lucia, languageAlias("otro", otherVoice, createdAt = 2)))
         installPocket(PocketLanguages.SPANISH.engine)
         val cave = listOf(EffectBlock.Reverb(50f))
         setField(service, "effectResolver", object : EffectResolver {
@@ -2296,12 +2369,12 @@ class MarmaladeTtsServiceTest {
         })
 
         val voiceName = service.onGetDefaultVoiceNameFor("spa", "ESP", "")
-        assertEquals(aliasVoice, voiceName)
+        assertEquals("lucia", voiceName)
         assertEquals(TextToSpeech.SUCCESS, service.onIsValidVoiceName(voiceName))
         assertEquals(TextToSpeech.SUCCESS, service.onLoadVoice(voiceName))
         assertTrue(service.onGetVoices().any { it.name == voiceName })
 
-        fun spanish(voice: String?) = (if (voice == null) SynthesisRequest(spanishText, Bundle()) else newRequestWithVoice(spanishText, voice))
+        fun spanish(voice: String?) = (if (voice == null) SynthesisRequest(spanishText, Bundle()) else named(voice, spanishText))
             .also { setLanguage(it, "spa", "ESP") }
         for (stamped in listOf(voiceName, PocketLanguages.SPANISH.defaultVoiceId, null)) {
             val params = resolve(spanish(stamped))
@@ -2311,13 +2384,13 @@ class MarmaladeTtsServiceTest {
             assertEquals(300, params.sentencePauseMs)
         }
 
-        val picked = resolve(spanish(otherVoice))
+        val picked = resolve(spanish("otro"))
         assertEquals(otherVoice, picked.voiceId)
         assertEquals(1.0f, picked.speed)
         assertEquals(emptyList<EffectBlock>(), picked.effectBlocks)
 
         // An English request still gets the English primary.
-        assertEquals(kathleen, service.onGetDefaultVoiceNameFor("eng", "USA", ""))
+        assertEquals("primary", service.onGetDefaultVoiceNameFor("eng", "USA", ""))
     }
 
     /** #314 review F1, German: Thorsten is Pocket German's default too, so only the alias's speed tells; it is the alias's. */
@@ -2327,20 +2400,18 @@ class MarmaladeTtsServiceTest {
         installPrimary(PocketVoiceCatalog.ENGINE, kathleen, null, others = listOf(thorsten))
         installPocket(PocketLanguages.GERMAN.engine)
         val voiceName = service.onGetDefaultVoiceNameFor("deu", "DEU", "")
-        assertEquals(germanDefault, voiceName)
+        assertEquals("thorsten", voiceName)
 
-        val params = resolve(newRequestWithVoice(germanText, voiceName).also { setLanguage(it, "deu", "DEU") })
+        val params = resolve(named(voiceName, germanText).also { setLanguage(it, "deu", "DEU") })
         assertEquals(germanDefault, params.voiceId)
         assertEquals(0.8f, params.speed)
     }
 
     /**
      * #314 review F1: a primary that speaks the request's language keeps it,
-     * with another alias of that language first in the list. A Spanish
-     * primary on a voice that isn't Pocket Spanish's default is advertised
-     * for Spanish, and a request stamped with the default voice (the answer
-     * before #314) is an echo of it: before, that spoke the default voice at
-     * 1.0x.
+     * with another alias of that language first in the list: it is the one
+     * named for Spanish, and a request stamped with it, or with Pocket
+     * Spanish's default voice (the answer before #314), gets it.
      */
     @Test
     fun aRequestInThePrimarysLanguageKeepsThePrimary() {
@@ -2348,9 +2419,9 @@ class MarmaladeTtsServiceTest {
         installPrimary(PocketLanguages.SPANISH.engine, own, null, others = listOf(languageAlias("other", other, createdAt = -1)))
         installPocket(PocketLanguages.SPANISH.engine)
         val voiceName = service.onGetDefaultVoiceNameFor("spa", "ESP", "")
-        assertEquals(own, voiceName)
+        assertEquals("primary", voiceName)
         for (stamped in listOf(voiceName, PocketLanguages.SPANISH.defaultVoiceId)) {
-            val params = resolve(newRequestWithVoice(spanishText, stamped).also { setLanguage(it, "spa", "ESP") })
+            val params = resolve(named(stamped, spanishText).also { setLanguage(it, "spa", "ESP") })
             assertEquals("stamped=$stamped", own, params.voiceId)
             assertEquals(1.5f, params.speed)
         }
@@ -2451,39 +2522,34 @@ class MarmaladeTtsServiceTest {
     }
 
     @Test
-    fun anEchoOfTheAliasVoiceIsStillRerouted() {
+    fun anEchoOfTheDefaultIsStillRerouted() {
         // Android fills voiceName in for any client that calls setLanguage,
-        // from onGetDefaultVoiceNameFor: the primary's own voice. That is
-        // the alias speaking, not a pick, so its "auto" still reroutes (#60;
+        // from onGetDefaultVoiceNameFor: the primary. That is our echo, not
+        // a pick, so clearly Portuguese text still goes to Portuguese (#60;
         // before, every ordinary app kept the Spanish on Kitten).
         installPocketPrimary(phonemizationLanguage = "auto")
         installPocket(PocketLanguages.PORTUGUESE.engine)
+        val name = service.onGetDefaultVoiceNameFor("eng", "USA", "")
 
-        val request = newRequestWithVoice(
-            "O download terminou e o arquivo está pronto para usar.",
-            kathleen,
-        )
+        val request = named(name, "O download terminou e o arquivo está pronto para usar.")
 
         assertEquals(PocketLanguages.PORTUGUESE.defaultVoiceId, resolve(request).voiceId)
     }
 
+    /**
+     * #343: an alias an app picked by name is the app's own, as a route is
+     * (row 1): it keeps short text, and clearly other-language text goes on
+     * to that language's voice. (A voice picked by name used to keep every
+     * text, row 2.)
+     */
     @Test
-    fun onSynthesizeText_aDeliberatelyPickedVoiceIsNeverRerouted() {
+    fun anAppsPickedAliasHandsClearlyOtherLanguageTextOn_likeARoute() {
         installPocketPrimary(phonemizationLanguage = "auto")
         installPocket(PocketLanguages.SPANISH.engine)
-        fakeEngine.nextPcm = ShortArray(1024)
 
-        // Another voice than the alias's: the caller chose it, so it speaks
-        // as itself, with no alias language, even though Pocket Spanish is
-        // installed.
-        val request = newRequestWithVoice(
-            "La descarga ha terminado y el archivo está listo para usar.",
-            ramone,
-        )
-        service.onSynthesizeText(request, FakeSynthesisCallback())
-
-        assertEquals(ramone, fakeEngine.calls.single().second)
-        assertNull(fakeEngine.languages.single())
+        val long = resolve(pickedAlias("La descarga ha terminado y el archivo está listo para usar.", ramone))
+        assertEquals(PocketLanguages.SPANISH.defaultVoiceId, long.voiceId)
+        assertEquals(ramone, resolve(pickedAlias("hola", ramone)).voiceId)
     }
 
     @Test
@@ -2874,25 +2940,24 @@ class MarmaladeTtsServiceTest {
     }
 
     /**
-     * Review M1: Android's start-up load of the phone's language (onCreate →
-     * onLoadLanguage) isn't an app asking, so it posts no "voice not
-     * installed"; a client's query still does, and its limit outlives the
-     * process (kept in filesDir).
+     * q9 (Max 2026-12-05): "voice not installed" only when an app tries to
+     * speak, or speech fails; never from a plain availability check: not
+     * Android's start-up load of the phone's language, not an app's
+     * isLanguageAvailable or setLanguage (which asks for the default name).
      */
     @Test
-    fun theStartUpLanguageLoadPostsNoEngineMissingNotice_aQueryDoes_andTheLimitIsKept() {
+    fun q9_noLanguageQueryPostsVoiceNotInstalled() {
         val ctx: Context = ApplicationProvider.getApplicationContext()
         app.marmalade.tts.install.AppUpgrade.recordStart(ctx.filesDir, 10040010, hadDatabase = true)
         app.marmalade.tts.install.AppUpgrade.clearIntro(ctx.filesDir)
         FirstVoiceNotification.resetRateLimit(ctx)
 
         assertEquals(TextToSpeech.LANG_NOT_SUPPORTED, service.onLoadLanguage("deu", "DEU", ""))
-        assertEquals(emptyList<String>(), shade())
-
         assertEquals(TextToSpeech.LANG_NOT_SUPPORTED, service.onIsLanguageAvailable("deu", "DEU", ""))
-        assertEquals(listOf("German voice not installed"), shade())
-        val kept = java.io.File(ctx.filesDir, FirstVoiceNotification.MISSING_FILE).readText()
-        assertTrue(kept, kept.startsWith(PocketLanguages.GERMAN.engine + "\t"))
+        assertEquals("", service.onGetDefaultVoiceNameFor("deu", "DEU", ""))
+        assertEquals(TextToSpeech.LANG_MISSING_DATA, service.onIsLanguageAvailable("eng", "USA", ""))
+        assertEquals(emptyList<String>(), shade())
+        assertFalse(java.io.File(ctx.filesDir, FirstVoiceNotification.MISSING_FILE).exists())
     }
 
     /** #317.3: a new install with setup done and no voice at all gets the "voice not installed" notice; not during setup. */
@@ -2933,16 +2998,27 @@ class MarmaladeTtsServiceTest {
     private val chaowenPack = VoicePackCatalog.ZH_CHAOWEN_MEDIUM.id
     private val chaowenVoiceId = VitsVoiceCatalog.voiceId(chaowenPack)
 
+    /**
+     * Every VITS pack is hidden in 2.0.0 (Chinese with Chaowen, #264), so an
+     * alias on one speaks only when nobody can stand in for it: no Pocket
+     * voice on disk, and a cloud catalog voice so system TTS has a voice at all.
+     */
+    private fun onlyAVitsVoiceCanSpeak() {
+        uninstallEverything()
+        installCloudVoices("af_heart")
+    }
+
     /** The Ukrainian pack: unreleased (developer-only), multi-speaker. */
     private val ukrainianPack = VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM.id
 
     @Test
     fun onSynthesizeText_vitsVoiceRoutesToVitsEngineNotTheDefault() {
+        onlyAVitsVoiceCanSpeak()
         fakeVits.installedPacks = listOf(chaowenPack)
         fakeVits.nextPcm = ShortArray(2048) { 0 }
 
         val callback = FakeSynthesisCallback()
-        service.onSynthesizeText(newRequestWithVoice("hello", chaowenVoiceId), callback)
+        service.onSynthesizeText(pickedAlias("hello", chaowenVoiceId), callback)
 
         // Routed to VITS, never the default engine (English Pocket).
         assertEquals("VITS voice must hit the vits engine exactly once", 1, fakeVits.calls.size)
@@ -2961,11 +3037,12 @@ class MarmaladeTtsServiceTest {
         // — so a Start of 22.05 kHz proves the per-pack VoiceMeta rate won,
         // exactly as it must in the system stream (streamPcm honours only the
         // committed rate).
+        onlyAVitsVoiceCanSpeak()
         fakeVits.engineRate = 16_000
         fakeVits.nextPcm = ShortArray(1024) { 0 }
 
         val callback = FakeSynthesisCallback()
-        service.onSynthesizeText(newRequestWithVoice("hi", chaowenVoiceId), callback)
+        service.onSynthesizeText(pickedAlias("hi", chaowenVoiceId), callback)
 
         assertEquals(1, fakeVits.calls.size)
         val start = callback.events.first() as FakeSynthesisCallback.Event.Start
@@ -3001,18 +3078,20 @@ class MarmaladeTtsServiceTest {
     }
 
     @Test
-    fun onLoadVoice_refusesAHiddenLanguagesVitsVoiceEvenOnDisk() {
-        // The system voice picker round-trips a VITS voice id once its pack is
-        // on disk (#294). Both packs are hidden in 2.0.0, Chaowen with Chinese
-        // (#264) and the Ukrainian one with Ukrainian (#307, Lada included), so
-        // each is refused even then.
+    fun onLoadVoice_refusesAnAliasOnAHiddenLanguagesVitsVoiceEvenOnDisk() {
+        // Both packs are hidden in 2.0.0, Chaowen with Chinese (#264) and the
+        // Ukrainian one with Ukrainian (#307, Lada included), so an alias on
+        // either isn't listed or loaded, even with its pack on disk (#294).
         val ctx: Context = ApplicationProvider.getApplicationContext()
         for (pack in listOf(ukrainianPack, chaowenPack)) {
             java.io.File(ctx.filesDir, "engines/${VitsVoiceCatalog.ENGINE}/packs/$pack").mkdirs()
         }
+        fakeVits.installedPacks = listOf(ukrainianPack, chaowenPack)
         val ukrainian = VitsVoiceCatalog.voiceId(VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM.voices.first().voiceKey)
-        assertEquals(TextToSpeech.ERROR, service.onLoadVoice(ukrainian))
-        assertEquals(TextToSpeech.ERROR, service.onLoadVoice(chaowenVoiceId))
+        aliasesOn(alias("Lada", ukrainian), alias("Chaowen", chaowenVoiceId))
+        assertEquals(TextToSpeech.ERROR, service.onLoadVoice("Lada"))
+        assertEquals(TextToSpeech.ERROR, service.onLoadVoice("Chaowen"))
+        assertEquals(emptyList<String>(), service.onGetVoices().map { it.name })
     }
 
     @Test
@@ -3021,8 +3100,9 @@ class MarmaladeTtsServiceTest {
         // (zh-CN); Chaowen, the one released pack, is hidden with Chinese for
         // now (#264), so not even its download on disk reaches the system.
         fakeVits.installedPacks = listOf(chaowenPack)
+        aliasesOn(alba, alias("Chaowen", chaowenVoiceId))
 
-        assertTrue(service.onGetVoices().none { it.name == chaowenVoiceId })
+        assertEquals(listOf("Alba"), service.onGetVoices().map { it.name })
         assertEquals(TextToSpeech.LANG_NOT_SUPPORTED, service.onIsLanguageAvailable("zho", "CHN", ""))
     }
 
@@ -3031,7 +3111,8 @@ class MarmaladeTtsServiceTest {
         // Engine absent (no pack on disk) → not one VITS voice reaches the
         // system, even though the DAO holds every catalog row.
         fakeVits.installedPacks = emptyList()
-        assertTrue(service.onGetVoices().none { it.name.startsWith("${VitsVoiceCatalog.ENGINE}:") })
+        aliasesOn(alba, alias("Chaowen", chaowenVoiceId))
+        assertEquals(listOf("Alba"), service.onGetVoices().map { it.name })
     }
 
     @Test
@@ -3041,14 +3122,13 @@ class MarmaladeTtsServiceTest {
         // ever exposes released voices. The staged Ukrainian voices don't show
         // (nor does Chaowen, released but hidden with Chinese for now, #264).
         fakeVits.installedPacks = listOf(chaowenPack, ukrainianPack)
+        val ukrainian = VitsVoiceCatalog.voiceId(VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM.voices.first().voiceKey)
+        aliasesOn(alba, alias("Lada", ukrainian), alias("Chaowen", chaowenVoiceId))
 
-        val vitsVoiceNames = service.onGetVoices()
-            .map { it.name }
-            .filter { it.startsWith("${VitsVoiceCatalog.ENGINE}:") }
-        assertEquals(emptyList<String>(), vitsVoiceNames)
+        assertEquals(listOf("Alba"), service.onGetVoices().map { it.name })
     }
 
-    // -- #117 SEC-1a: cloud voices are listed after on-device ones ----------
+    // -- #117 SEC-1a: cloud aliases are listed after on-device ones ----------
 
     /**
      * A saved cloud key: the cloud engine ([cloud], returned) counts as
@@ -3079,27 +3159,25 @@ class MarmaladeTtsServiceTest {
     }
 
     @Test
-    fun onGetVoices_listsCloudVoicesAfterOnDeviceOnes() {
+    fun onGetVoices_listsCloudAliasesAfterOnDeviceOnes() {
         installCloudVoices("af_heart", "bf_alice")
+        fakeSettings.keys.value = mapOf("venice" to "k")
+        aliasesOn(alias("Heart", "${CloudApiVoiceCatalog.ENGINE}:venice:tts-kokoro:af_heart").withLanguage("en"), alba)
 
         val voices = service.onGetVoices()
-        // A client taking the first US-English voice must get an on-device one.
-        assertFalse(voices.first().isNetworkConnectionRequired)
-        val firstCloud = voices.indexOfFirst { it.isNetworkConnectionRequired }
-        assertEquals(voices.size - 2, firstCloud)
-        assertTrue(voices.drop(firstCloud).all { it.isNetworkConnectionRequired })
+        // A client taking the first English voice must get an on-device one.
+        assertEquals(listOf(false, true), voices.map { it.isNetworkConnectionRequired })
     }
 
     @Test
-    fun onGetDefaultVoiceNameFor_prefersAnOnDeviceVoiceOverACloudOneOfTheRegion() {
-        // English Pocket is on device (all en-US) and no primary is set. A
-        // cloud en-GB voice used to win the English default by sorting first
-        // (the locale match itself: the next test).
+    fun onGetDefaultVoiceNameFor_prefersAnOnDeviceAliasOverACloudOne() {
+        // English Pocket is on device and no pointer is stored: the on-device
+        // alias is English's primary by itself, a cloud one never (#319).
         installCloudVoices("bf_alice")
+        fakeSettings.keys.value = mapOf("venice" to "k")
+        aliasesOn(alias("Alice", cloudAlice.id).withLanguage("en"), alba)
 
-        val default = service.onGetDefaultVoiceNameFor("eng", "GBR", "")
-        assertEquals(PocketVoiceCatalog.ENGINE, default.substringBefore(':'))
-        assertTrue(default in service.onGetVoices().map { it.name })
+        assertEquals("Alba", service.onGetDefaultVoiceNameFor("eng", "GBR", ""))
     }
 
     private val cloudAlice = VoiceMeta(
@@ -3167,21 +3245,35 @@ class MarmaladeTtsServiceTest {
     // ----------------------------------------------------------------------
 
     /**
-     * Build a SynthesisRequest that has [voiceName] set on it. The
-     * framework class only exposes a String/Bundle constructor; voiceName
-     * is set via the package-private mutator, so reflect into it. Used by
-     * the engine-routing tests to assert each voice-prefix dispatches to
-     * the right engine.
+     * Build a SynthesisRequest that has [voiceName] set on it, as Android
+     * does from what the client set (`setVoice`) or was given (our default).
+     * The framework class only exposes a String/Bundle constructor; voiceName
+     * is set via the package-private mutator, so reflect into it. Apps see
+     * aliases (#343): a name that is no alias's is routed as no name.
      */
     private fun newRequestWithVoice(text: String, voiceName: String): SynthesisRequest {
-        val req = SynthesisRequest(text, Bundle())
-        // SynthesisRequest hides the voiceName setter — reflect to set it.
-        // (The matching field name on the public API 28+ class is
-        // `mVoiceName`; if that ever changes the test will fail loudly.)
-        val field = SynthesisRequest::class.java.getDeclaredField("mVoiceName")
-        field.isAccessible = true
-        field.set(req, voiceName)
-        return req
+        // SynthesisRequest hides the voiceName setter (`mVoiceName` on the API 28+
+        // class; if that ever changes the test will fail loudly).
+        return SynthesisRequest(text, Bundle()).also { setVoiceName(it, voiceName) }
+    }
+
+    /**
+     * A request from an app that picked an alias on [voiceId] by name (#343:
+     * apps see aliases, not voices): the user's first alias on that voice,
+     * else one added here, named `picked <voice id>`, at 1.0x and dry.
+     */
+    private fun pickedAlias(text: String, voiceId: String): SynthesisRequest {
+        val rows = runBlocking { wiredAliases.getAll().first() }
+        val alias = rows.firstOrNull { it.voiceId == voiceId }
+            ?: alias("picked $voiceId", voiceId).also { added ->
+                wireAliases(wiredMappings, app.marmalade.tts.ui.screen.FakeAliasDao(rows + added))
+            }
+        return newRequestWithVoice(text, alias.name)
+    }
+
+    /** The user's aliases are [aliases] (in this order), with no app routed. */
+    private fun aliasesOn(vararg aliases: app.marmalade.tts.data.db.VoiceAlias) {
+        wireAliases(EmptyMappingDao, app.marmalade.tts.ui.screen.FakeAliasDao(aliases.toList()))
     }
 
     /**
@@ -3195,6 +3287,11 @@ class MarmaladeTtsServiceTest {
         country: String,
     ): SynthesisRequest = SynthesisRequest(text, Bundle()).also {
         setLanguage(it, language, country)
+    }
+
+    /** Set [request]'s voice name, as Android does from the client's params. */
+    private fun setVoiceName(request: SynthesisRequest, voiceName: String) {
+        SynthesisRequest::class.java.getDeclaredField("mVoiceName").apply { isAccessible = true }.set(request, voiceName)
     }
 
     /**
@@ -3228,7 +3325,7 @@ class MarmaladeTtsServiceTest {
         fakeEngine.nextPcm = ShortArray(30_000) { (it % 200).toShort() }
         setField(service, "watermark", watermarkAdding(0.01f))
         val callback = FakeSynthesisCallback()
-        service.onSynthesizeText(newRequestWithVoice("hello world", englishDefault), callback)
+        service.onSynthesizeText(pickedAlias("hello world", englishDefault), callback)
         val out = pcmOf(callback)
         assertEquals(30_000, out.size)
         // 0.01 of full scale on every sample; the resampler rings a little at
@@ -3244,7 +3341,7 @@ class MarmaladeTtsServiceTest {
             fakeEngine.nextPcm = ShortArray(30_000) { (it % 200).toShort() }
             setField(service, "watermark", watermarkAdding(0.01f, exec))
             val callback = FakeSynthesisCallback()
-            service.onSynthesizeText(newRequestWithVoice("hello world", englishDefault), callback)
+            service.onSynthesizeText(pickedAlias("hello world", englishDefault), callback)
             val out = pcmOf(callback)
             assertEquals(30_000, out.size)
             for (i in 100 until 29_900) if (i % 24_000 !in 100..23_900) continue else assertEquals("sample $i", (i % 200 + 328).toDouble(), out[i].toDouble(), 2.0)
@@ -3257,10 +3354,10 @@ class MarmaladeTtsServiceTest {
     fun onSynthesizeText_batchedEmotion_isWatermarked() {
         fakeEngine.nextPcm = ShortArray(30_000) { (it % 200).toShort() }
         val plain = FakeSynthesisCallback()
-        service.onSynthesizeText(newRequestWithVoice("hello world 😭", englishDefault), plain)
+        service.onSynthesizeText(pickedAlias("hello world 😭", englishDefault), plain)
         setField(service, "watermark", watermarkAdding(0.01f))
         val marked = FakeSynthesisCallback()
-        service.onSynthesizeText(newRequestWithVoice("hello world 😭", englishDefault), marked)
+        service.onSynthesizeText(pickedAlias("hello world 😭", englishDefault), marked)
         val a = pcmOf(plain)
         val b = pcmOf(marked)
         assertEquals(a.size, b.size)
@@ -3271,7 +3368,7 @@ class MarmaladeTtsServiceTest {
     @Test
     fun onSynthesizeText_streaming_engineAllowsForTheMarkingDelay() {
         fakeEngine.nextPcm = ShortArray(2_400)
-        service.onSynthesizeText(newRequestWithVoice("hello world", englishDefault), FakeSynthesisCallback())
+        service.onSynthesizeText(pickedAlias("hello world", englishDefault), FakeSynthesisCallback())
         assertEquals(listOf<Long?>(MarkingLatency.START_MS), fakeEngine.markingDelays)
     }
 
@@ -3279,7 +3376,7 @@ class MarmaladeTtsServiceTest {
     fun onSynthesizeText_markingOff_engineSeesNoDelay() {
         setField(service, "watermark", Watermark({ WatermarkModel { FloatArray(it.size) } }, { false }, { it.run() }, {}))
         fakeEngine.nextPcm = ShortArray(2_400)
-        service.onSynthesizeText(newRequestWithVoice("hello world", englishDefault), FakeSynthesisCallback())
+        service.onSynthesizeText(pickedAlias("hello world", englishDefault), FakeSynthesisCallback())
         assertEquals(listOf<Long?>(null), fakeEngine.markingDelays)
     }
 
@@ -3288,7 +3385,7 @@ class MarmaladeTtsServiceTest {
         val cloud = installCloudVoices("bf_alice").apply { nextPcm = ShortArray(30_000) { (it % 200).toShort() } }
         setField(service, "watermark", watermarkAdding(0.01f))
         val callback = FakeSynthesisCallback()
-        service.onSynthesizeText(newRequestWithVoice("hello world", "${CloudApiVoiceCatalog.ENGINE}:venice:tts-kokoro:bf_alice"), callback)
+        service.onSynthesizeText(pickedAlias("hello world", "${CloudApiVoiceCatalog.ENGINE}:venice:tts-kokoro:bf_alice"), callback)
         // Exactly the provider's audio: no mark added.
         assertArrayEquals(cloud.nextPcm, pcmOf(callback))
     }
@@ -3364,7 +3461,7 @@ class MarmaladeTtsServiceTest {
     @Test
     fun unreadText_mixedTextIsSpokenWithoutIt_andPostsNothing() {
         fakeEngine.nextPcm = ShortArray(1024) { 1 }
-        val callback = speak(newRequestWithVoice("Play 東京 for me.", englishDefault))
+        val callback = speak(pickedAlias("Play 東京 for me.", englishDefault))
         assertEquals("Play for me.", fakeEngine.calls.single().first)
         assertTrue(audioBytes(callback) > 0)
         assertEquals(emptyList<String>(), shade())
@@ -3376,20 +3473,20 @@ class MarmaladeTtsServiceTest {
     fun unreadText_noneReadableIsASilentSuccess_whateverTheRequestsLanguage_andPostsOnce() {
         fakeEngine.nextPcm = ShortArray(1024) { 1 }
         for (language in listOf("eng", "hin")) {
-            val request = newRequestWithVoice(devanagari, englishDefault).also { setLanguage(it, language, "") }
+            val request = pickedAlias(devanagari, englishDefault).also { setLanguage(it, language, "") }
             assertSilentSuccess(speak(request))
         }
         assertTrue(fakeEngine.calls.isEmpty())
         assertEquals(listOf(unreadTitle), shade())
         // English text labelled Hindi is read as ever.
-        speak(newRequestWithVoice("Hello there.", englishDefault).also { setLanguage(it, "hin", "IND") })
+        speak(pickedAlias("Hello there.", englishDefault).also { setLanguage(it, "hin", "IND") })
         assertEquals("Hello there.", fakeEngine.calls.single().first)
     }
 
     @Test
     fun unreadText_punctuationAndEmojiAloneAreSilent_withNoNotice() {
         fakeEngine.nextPcm = ShortArray(1024) { 1 }
-        for (text in listOf("…", "—", "?!", "😭", "😭 …")) assertSilentSuccess(speak(newRequestWithVoice(text, englishDefault)))
+        for (text in listOf("…", "—", "?!", "😭", "😭 …")) assertSilentSuccess(speak(pickedAlias(text, englishDefault)))
         assertTrue(fakeEngine.calls.isEmpty())
         assertEquals(emptyList<String>(), shade())
     }
@@ -3398,9 +3495,9 @@ class MarmaladeTtsServiceTest {
     @Test
     fun unreadText_theBatchedPathSkipsItToo() {
         fakeEngine.nextPcm = ShortArray(1024) { 1 }
-        speak(newRequestWithVoice("So sad 東京 today 😭", englishDefault))
+        speak(pickedAlias("So sad 東京 today 😭", englishDefault))
         assertEquals("So sad today", fakeEngine.calls.single().first.trimEnd('.'))
-        assertSilentSuccess(speak(newRequestWithVoice("$devanagari 😭", englishDefault)))
+        assertSilentSuccess(speak(pickedAlias("$devanagari 😭", englishDefault)))
         assertEquals(1, fakeEngine.calls.size)
     }
 
@@ -3499,93 +3596,18 @@ class MarmaladeTtsServiceTest {
         val heart = "${CloudApiVoiceCatalog.ENGINE}:venice:tts-kokoro:af_heart"
         installPrimary(engine = CloudApiVoiceCatalog.ENGINE, voiceId = heart, phonemizationLanguage = "en")
         fakeSettings.setPrimaries(emptyMap())
-        assertFalse(service.onGetDefaultVoiceNameFor("eng", "USA", "").startsWith(CloudApiVoiceCatalog.ENGINE))
+        fakeSettings.keys.value = mapOf("venice" to "k")
+        // Listed, as apps may pick it, but it counts for no language: it is no primary.
+        assertEquals(listOf("primary"), service.onGetVoices().map { it.name })
+        assertEquals(TextToSpeech.LANG_MISSING_DATA, service.onIsLanguageAvailable("eng", "USA", ""))
+        assertEquals("", service.onGetDefaultVoiceNameFor("eng", "USA", ""))
         cloud.nextPcm = ShortArray(1024) { 1 }
         assertSilentSuccess(speak(SynthesisRequest("hello there, the weather is nice today and we are going out", Bundle())))
         assertEquals(0, cloud.calls)
         assertEquals(listOf(unreadTitle), shade())
     }
 
-    /**
-     * Review M1 (#325): a cloud primary of English is named as English's
-     * default, so a client's requests carry its voice. Once it is no longer
-     * the primary, that stamped name is a stale echo, not the app's pick:
-     * quiet here, with no on-device voice. A cloud voice we never named as a
-     * default is the user's choice in that app, and speaks.
-     */
-    @Test
-    fun cloudNeverFallsBack_aStaleCloudDefaultIsAnEcho_aCloudVoiceNeverAdvertisedIsAPick() {
-        uninstallEverything()
-        val cloud = installCloudVoices("af_heart", "af_bella")
-        val heart = "${CloudApiVoiceCatalog.ENGINE}:venice:tts-kokoro:af_heart"
-        installPrimary(engine = CloudApiVoiceCatalog.ENGINE, voiceId = heart, phonemizationLanguage = "en")
-        fakeSettings.setPrimaries(mapOf("en" to "id-test"))
-        assertEquals(heart, service.onGetDefaultVoiceNameFor("eng", "USA", ""))
-        cloud.nextPcm = ShortArray(1024) { 1 }
-        val text = "hello there, the weather is nice today and we are going out"
-        assertTrue(audioBytes(speak(newRequestWithVoice(text, heart))) > 0)
-        assertEquals(1, cloud.calls)
-
-        fakeSettings.setPrimaries(emptyMap())
-        assertSilentSuccess(speak(newRequestWithVoice(text, heart)))
-        assertEquals(1, cloud.calls)
-
-        assertTrue(audioBytes(speak(newRequestWithVoice(text, "${CloudApiVoiceCatalog.ENGINE}:venice:tts-kokoro:af_bella"))) > 0)
-        assertEquals(2, cloud.calls)
-    }
-
-    /**
-     * #325 review N1: a cloud default named before the service process died
-     * (kept on disk) is still an echo: a client that reconnects may keep
-     * its old voice name. No on-device voice here, so it's quiet.
-     */
-    @Test
-    fun cloudNeverFallsBack_aCloudDefaultNamedBeforeTheProcessDiedIsStillAnEcho() {
-        uninstallEverything()
-        val cloud = installCloudVoices("af_heart")
-        val heart = "${CloudApiVoiceCatalog.ENGINE}:venice:tts-kokoro:af_heart"
-        installPrimary(engine = CloudApiVoiceCatalog.ENGINE, voiceId = heart, phonemizationLanguage = "en")
-        fakeSettings.setPrimaries(emptyMap())
-        fakeSettings.cloudDefaults.value = setOf(heart) // written by the process before
-        cloud.nextPcm = ShortArray(1024) { 1 }
-        assertSilentSuccess(speak(newRequestWithVoice("hello there, the weather is nice today and we are going out", heart)))
-        assertEquals(0, cloud.calls)
-    }
-
-    /** #325 review N1: what the default answer names is written down. */
-    @Test
-    fun aCloudDefaultIsWrittenDown() {
-        uninstallEverything()
-        installCloudVoices("af_heart")
-        val heart = "${CloudApiVoiceCatalog.ENGINE}:venice:tts-kokoro:af_heart"
-        installPrimary(engine = CloudApiVoiceCatalog.ENGINE, voiceId = heart, phonemizationLanguage = "en")
-        fakeSettings.setPrimaries(mapOf("en" to "id-test"))
-        assertEquals(heart, service.onGetDefaultVoiceNameFor("eng", "USA", ""))
-        assertEquals(setOf(heart), fakeSettings.cloudDefaults.value)
-    }
-
-    /**
-     * #325 review N2: before answering "", the default names the phone
-     * language's primary, a cloud one too. Its name is then an echo: French
-     * text, which nobody here is primary for, never reaches it.
-     */
-    @Test
-    fun defaultVoiceName_lastNamesThePhoneLanguagesPrimary_asAnEcho() {
-        uninstallEverything()
-        val cloud = FakeCloudEngine()
-        register(cloud)
-        val heart = VoiceMeta("${CloudApiVoiceCatalog.ENGINE}:venice:tts-kokoro:af_heart", CloudApiVoiceCatalog.ENGINE, "af_heart", "en-US", 24_000, null)
-        setField(service, "voiceDao", FakeVoiceMetaDao(listOf(heart, cloudFrench) + PocketVoiceCatalog.voices + VitsVoiceCatalog.voices))
-        installPrimary(engine = CloudApiVoiceCatalog.ENGINE, voiceId = heart.id, phonemizationLanguage = "en")
-        fakeSettings.setPrimaries(mapOf("en" to "id-test"))
-        val name = service.onGetDefaultVoiceNameFor("fra", "FRA", "")
-        assertEquals(heart.id, name)
-        cloud.nextPcm = ShortArray(1024) { 1 }
-        assertSilentSuccess(speak(newRequestWithVoice(frenchText, name).also { setLanguage(it, "fra", "FRA") }))
-        assertEquals(0, cloud.calls)
-    }
-
-    // -- #328: a cloud alias's language counts as available -------------------------
+    // -- #328: a cloud primary's language counts as available -------------------------
 
     /** [block] on another thread than the test's, which Robolectric runs as the main one. */
     private fun <T> offMain(block: () -> T): T {
@@ -3623,38 +3645,40 @@ class MarmaladeTtsServiceTest {
             // A language the provider could speak, with no alias of it: not counted.
             assertEquals(TextToSpeech.LANG_NOT_SUPPORTED, service.onIsLanguageAvailable("jpn", "JPN", ""))
         }
-        // No longer a primary: Hindi isn't available.
+        // No longer a primary: Hindi isn't available, though apps may still pick the alias.
         fakeSettings.setPrimaries(emptyMap())
-        offMain { assertEquals(TextToSpeech.LANG_NOT_SUPPORTED, service.onIsLanguageAvailable("hin", "IND", "")) }
+        offMain {
+            assertEquals(TextToSpeech.LANG_NOT_SUPPORTED, service.onIsLanguageAvailable("hin", "IND", ""))
+            assertEquals(listOf("primary"), service.onGetVoices().map { it.name })
+        }
     }
 
     /**
-     * #328 review M1: Android stamps a client's requests with the locale of
-     * the voice the default names. A German cloud primary on a voice listed
-     * en-GB gets a voice of its own for German, named German's default, so
-     * after setLanguage(GERMAN) short German text ("Guten Tag": no 30 letters
-     * of evidence) still reaches it, as the language the app asked for (row
-     * 3), with an on-device English primary beside it.
+     * #328 review M1, #343: Android stamps a client's requests with the locale
+     * of the voice the default names. A cloud alias is listed in its own
+     * language (German, though its catalog voice is en-GB), so after
+     * setLanguage(GERMAN) short German text ("Guten Tag": no 30 letters of
+     * evidence) still reaches it, as the language the app asked for (row 3),
+     * with an on-device English primary beside it.
      */
     @Test
     fun cloudPrimaryLanguage_keepsTheAskedLanguageThroughSetLanguage() {
         val narrator = alias("narrator", kathleen)
         val cloud = installCloudPrimaryOf("de", others = mapOf("en" to narrator))
-        val name = "${cloudAlice.id}@de"
-        offMain {
+        val name = offMain {
             assertEquals(TextToSpeech.LANG_AVAILABLE, service.onIsLanguageAvailable("deu", "", ""))
-            assertEquals(name, service.onGetDefaultVoiceNameFor("deu", "", ""))
+            val name = service.onGetDefaultVoiceNameFor("deu", "", "")
+            assertEquals("primary", name)
             val voice = service.onGetVoices().single { it.name == name }
             assertEquals("de", voice.locale.language)
             assertTrue(voice.isNetworkConnectionRequired)
+            assertEquals(Voice.LATENCY_HIGH, voice.latency)
             assertEquals(TextToSpeech.SUCCESS, service.onLoadVoice(name))
-            // Not an on-device voice, and no German one is offered.
-            assertTrue(service.onGetVoices().none { it.locale.language == "de" && it.name != name })
+            assertEquals(listOf("narrator", "primary"), service.onGetVoices().map { it.name })
+            name
         }
-        // It's never kept as a cloud default (a pick it can't be).
-        assertTrue(fakeSettings.cloudDefaults.value.none { it.contains('@') })
         fakeEngine.nextPcm = ShortArray(1024) { 1 }
-        val request = newRequestWithVoice("Guten Tag", name).also { setLanguage(it, "deu", "") }
+        val request = named(name, "Guten Tag").also { setLanguage(it, "deu", "") }
         assertTrue(audioBytes(speak(request)) > 0)
         assertEquals(1, cloud.calls)
         assertTrue(fakeEngine.calls.isEmpty())
@@ -3666,7 +3690,7 @@ class MarmaladeTtsServiceTest {
         installCloudPrimaryOf("de", key = false)
         offMain {
             assertEquals(TextToSpeech.LANG_NOT_SUPPORTED, service.onIsLanguageAvailable("deu", "", ""))
-            assertTrue(service.onGetVoices().none { it.name.contains('@') })
+            assertTrue(service.onGetVoices().none { it.name == "primary" })
         }
         // A key for another provider doesn't count either.
         fakeSettings.keys.value = mapOf("openai" to "made-up-key")
@@ -3695,13 +3719,13 @@ class MarmaladeTtsServiceTest {
         assertEquals(TextToSpeech.LANG_NOT_SUPPORTED, service.onIsLanguageAvailable("deu", "", ""))
     }
 
-    /** #328 re-check F2: a cloud primary already listed in its language (Alice, en-GB, for English) gets no twin. */
+    /** #343: a cloud alias is listed once, by its own name, in its own language; no catalog voice is. */
     @Test
-    fun cloudPrimaryInItsOwnLanguage_getsNoSecondVoice() {
+    fun aCloudAliasIsListedByItsName_noCloudCatalogVoice() {
         installCloudPrimaryOf("en")
-        val names = offMain { service.onGetVoices().map { it.name } }
-        assertTrue(cloudAlice.id in names)
-        assertTrue(names.none { CloudLanguageVoices.isOne(it) })
+        val voices = offMain { service.onGetVoices() }
+        assertEquals(listOf("primary"), voices.map { it.name })
+        assertEquals("en", voices.single().locale.language)
     }
 
     // -- #327: a screen reader whose text nothing reads hears a line ------------------
@@ -4190,7 +4214,8 @@ internal class FakeSynthesisCallback(
 internal class FakePocketEngine(
     ctx: Context,
     settings: SettingsRepository,
-) : PocketEngine(ctx, settings, PocketVoiceCatalog.ENGINE) {
+    engine: String = PocketVoiceCatalog.ENGINE,
+) : PocketEngine(ctx, settings, engine) {
 
     /** PCM to return from synthesize(); ignored if synthesizeException is set. */
     var nextPcm: ShortArray = ShortArray(0)
@@ -4401,11 +4426,11 @@ internal class FakePreprocessSettings(
     /** Rule reads throw while set: a DataStore failure. */
     var rulesFail = false
 
-    /** The cloud default names on "disk" (#325 review N1). */
-    val cloudDefaults = MutableStateFlow(emptySet<String>())
-    override val cloudDefaultVoices: Flow<Set<String>> = cloudDefaults
-    override suspend fun addCloudDefaultVoice(voiceId: String) {
-        cloudDefaults.value = cloudDefaults.value + voiceId
+    /** The defaults named per app, on "disk" (#343). */
+    val namedDefaultsOnDisk = MutableStateFlow(emptySet<String>())
+    override val namedDefaults: Flow<Set<String>> = namedDefaultsOnDisk
+    override suspend fun addNamedDefault(entry: String) {
+        namedDefaultsOnDisk.value = namedDefaultsOnDisk.value + entry
     }
 
     // In memory: the parent's flow is on the no-op DataStore, which never emits.

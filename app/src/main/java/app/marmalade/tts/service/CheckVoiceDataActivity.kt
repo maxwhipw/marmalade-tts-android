@@ -15,6 +15,7 @@ import app.marmalade.tts.data.allRetirements
 import app.marmalade.tts.data.db.VoiceMeta
 import app.marmalade.tts.data.db.VoiceMetaDao
 import app.marmalade.tts.data.isRetiredOnDisk
+import app.marmalade.tts.data.liveVoiceId
 import app.marmalade.tts.engine.EngineRegistry
 import app.marmalade.tts.engine.PocketEngine
 import app.marmalade.tts.engine.PocketLanguageEngines
@@ -32,22 +33,20 @@ import kotlinx.coroutines.runBlocking
  * `voice data integrity check failed` and hides the engine.
  *
  * No UI — themed `@android:style/Theme.NoDisplay` and finished from
- * [onCreate]. We report each catalog voice's language in the engine's
+ * [onCreate]. We report languages in the engine's
  * `lang-COUNTRY-VARIANT` ISO-639-3 form (Android's
  * `Locale.getISO3Language()` shape, the same convention every published
- * TTS engine uses). A voice is available exactly when
- * [MarmaladeTtsService.advertisableVoices] says so — the filter the
- * service's own negotiation callbacks use, so this report and
- * `onGetVoices` can't disagree (they did: VITS was missing here, so a
- * device whose only engine was a VITS pack reported nothing available).
- * Settings gates its Play-example button
+ * TTS engine uses). A language is available exactly when an alias apps see
+ * speaks it ([AppVoices.of], #343), the list the service's own negotiation
+ * callbacks use, so this report and `onGetVoices` can't disagree (they did
+ * once: VITS was missing here, so a device whose only engine was a VITS pack
+ * reported nothing available). The other catalog voices' languages are
+ * reported unavailable. Settings gates its Play-example button
  * and Language picker on the default locale appearing in
  * `EXTRA_AVAILABLE_VOICES`, so an empty available list greys both out.
  * When no engine is installed we still return `CHECK_VOICE_DATA_PASS`
  * with an empty available list — that's enough for the framework to
  * enumerate us; the user can then install engines through Marmalade.
- * A keyed cloud primary's language counts as available too, as in
- * `onIsLanguageAvailable` ([CloudLanguageVoices.of], #328 re-check F3).
  */
 @AndroidEntryPoint
 class CheckVoiceDataActivity : ComponentActivity() {
@@ -77,7 +76,7 @@ class CheckVoiceDataActivity : ComponentActivity() {
             classifyVoices(
                 voices, ::isEngineInstalled, ::installedPocketVoices, { vits.installedPackIds() },
                 isRetired = { isRetiredOnDisk(it, filesDir) },
-                cloudLanguages = ::cloudLanguages,
+                aliasLanguages = ::aliasLanguages,
             )
 
         val data = Intent().apply {
@@ -101,18 +100,19 @@ class CheckVoiceDataActivity : ComponentActivity() {
     }
 
     /**
-     * The languages keyed cloud primaries add to [advertised]
-     * ([CloudLanguageVoices.of]); a failed read is none. Any key stored
-     * counts, as in the service on the main thread: this exported activity
-     * answers on the main thread, where reading the keys could wait on the
-     * Keystore (R4 Fa L16).
+     * The languages the aliases apps see speak ([AppVoices.of]), with the
+     * voices system TTS may use ([advertised]); a failed read is none. Any
+     * cloud key stored counts, as in the service on the main thread: this
+     * exported activity answers on the main thread, where reading the keys
+     * could wait on the Keystore (R4 Fa L16).
      */
-    private fun cloudLanguages(advertised: List<VoiceMeta>): List<String> = runCatching {
+    private fun aliasLanguages(advertised: List<VoiceMeta>): List<String> = runCatching {
         val primaries = runBlocking { primaryAliases.now() }
         val any = settings.anyCloudApiKeyStored()
-        CloudLanguageVoices.of(primaries, { any }, advertised).map { it.languageCode }
+        AppVoices.of(primaries.ordered, primaries.ids, primaryAliases::languageOf, advertised, { liveVoiceId(it, filesDir) }, { any })
+            .flatMap { it.languages }
     }.getOrElse {
-        Log.w(TAG, "couldn't read the cloud primaries' languages", it)
+        Log.w(TAG, "couldn't read the aliases' languages", it)
         emptyList()
     }
 
@@ -140,15 +140,13 @@ class CheckVoiceDataActivity : ComponentActivity() {
         private const val TAG = "MarmaladeTts.CheckData"
 
         /**
-         * Split the catalog into available/unavailable language tags by
-         * whether [MarmaladeTtsService.advertisableVoices] lets each voice
-         * through; everything else (engine or pack not installed, an
-         * unreleased pack, developer-only rows) counts as unavailable, except a
-         * [HiddenLanguages] voice, which is in neither list (#264: Android
-         * would offer an unavailable language as installable). A language
-         * [cloudLanguages] adds to the advertised voices is available too
-         * (#328). Pure so the classification is unit-testable without
-         * Robolectric.
+         * The available language tags, those [aliasLanguages] names (the
+         * aliases apps see, given the voices
+         * [MarmaladeTtsService.advertisableVoices] lets through), and the
+         * unavailable ones: every other catalog voice's language, except a
+         * [HiddenLanguages] voice's, which is in neither list (#264: Android
+         * would offer an unavailable language as installable). Pure so the
+         * classification is unit-testable without Robolectric.
          */
         internal fun classifyVoices(
             voices: List<VoiceMeta>,
@@ -156,37 +154,24 @@ class CheckVoiceDataActivity : ComponentActivity() {
             installedPocketVoices: (engine: String) -> Collection<String>,
             installedVitsPacks: () -> Collection<String>,
             isRetired: (voiceId: String) -> Boolean = { it in allRetirements },
-            cloudLanguages: (advertised: List<VoiceMeta>) -> Collection<String> = { emptyList() },
+            aliasLanguages: (advertised: List<VoiceMeta>) -> Collection<String>,
         ): Pair<ArrayList<String>, ArrayList<String>> {
             val advertisedVoices = MarmaladeTtsService
                 .advertisableVoices(voices, isEngineInstalled, installedPocketVoices, installedVitsPacks, isRetired)
             val advertised = advertisedVoices.mapTo(HashSet()) { it.id }
             val available = ArrayList<String>()
+            for (language in aliasLanguages(advertisedVoices)) {
+                TtsLocales.bcp47ToTtsTag(language)?.let { if (!available.contains(it)) available.add(it) }
+            }
             val unavailable = ArrayList<String>()
             for (v in voices) {
                 val tag = TtsLocales.bcp47ToTtsTag(v.languageCode) ?: continue
                 if (v.id !in advertised && HiddenLanguages.hides(v.languageCode)) continue
-                if (v.id in advertised) {
-                    // A grace user's Siwis counts for every language she reads (#267).
-                    for (language in ScreenReaderGrace.languagesOf(v)) {
-                        TtsLocales.bcp47ToTtsTag(language)?.let { if (!available.contains(it)) available.add(it) }
-                    }
-                } else {
-                    if (!unavailable.contains(tag) && !available.contains(tag)) {
-                        unavailable.add(tag)
-                    }
-                }
+                if (!unavailable.contains(tag) && !available.contains(tag)) unavailable.add(tag)
             }
-            for (language in cloudLanguages(advertisedVoices)) {
-                TtsLocales.bcp47ToTtsTag(language)?.let { if (!available.contains(it)) available.add(it) }
-            }
-            // A language can be reported by both an installed and an
-            // uninstalled engine — available wins, drop the duplicate.
-            unavailable.removeAll(available)
 
             // English is the engine's baseline language even when nothing
-            // is installed — declare it so the picker can list us
-            // pre-install.
+            // is available: declare it so the picker can list us pre-install.
             if (available.isEmpty() && !unavailable.contains("eng-USA")) {
                 unavailable.add("eng-USA")
             }

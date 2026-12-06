@@ -29,12 +29,13 @@ import java.util.concurrent.TimeUnit;
  * am instrument -w -e engine app.marmalade.tts.rc -e mode list \
  *     app.marmalade.tts.smokeprobe/.SmokeProbe
  * am instrument -w -e engine app.marmalade.tts.rc -e mode speak \
- *     -e voice pocket-tts-fr:siwis -e text64 &lt;base64 utf-8&gt; -e out row1 \
+ *     -e voice Estelle -e text64 &lt;base64 utf-8&gt; -e out row1 \
  *     app.marmalade.tts.smokeprobe/.SmokeProbe
  * </pre>
  *
- * "list" reports every advertised voice as {@code name,languageTag} joined by
- * ';'. "voices" binds the way a voice picker does (Samsung Routines, #108):
+ * "list" reports every listed voice (the app's aliases, #343) as
+ * {@code name,languageTag}, plus {@code ,net} for one that needs the network,
+ * joined by ';' (alias names hold no ',' or ';'). "voices" binds the way a voice picker does (Samsung Routines, #108):
  * construct, wait for onInit, then getVoices at once, timed ("initMs",
  * "getVoicesMs", a warm "getVoicesAgainMs"), and reports every field of every
  * Voice, including the ISO 639-2 / 3166 alpha-3 codes a picker derives from the
@@ -47,6 +48,9 @@ import java.util.concurrent.TimeUnit;
  * voice, as a client reading German with a multilingual voice would: the
  * voice's own locale otherwise. {@code -e rate 1.5} asks for that speech rate
  * with {@code setSpeechRate}, as a client app's speed setting would.
+ * {@code -e staleName <name>} sends that voice name with the request, listed
+ * or not, as a long-lived client still carrying a voice id or a renamed
+ * alias's name does (#343 q10: it is routed as naming nothing).
  * {@code -e burst 20 -e burstStopMs 200} first starts that many requests of
  * the same text and stops each after that long, as fast TalkBack swiping
  * does; the timed request follows at once.
@@ -116,7 +120,9 @@ public class SmokeProbe extends Instrumentation {
         Set<Voice> voices = tts.getVoices();
         List<String> rows = new ArrayList<>();
         if (voices != null) {
-            for (Voice v : voices) rows.add(v.getName() + "," + v.getLocale().toLanguageTag());
+            for (Voice v : voices) {
+                rows.add(v.getName() + "," + v.getLocale().toLanguageTag() + (v.isNetworkConnectionRequired() ? ",net" : ""));
+            }
         }
         Collections.sort(rows);
         out.putString("voices", String.join(";", rows));
@@ -213,6 +219,8 @@ public class SmokeProbe extends Instrumentation {
             params.putString("country", "");
             params.putString("variant", "");
         }
+        String staleName = args.getString("staleName");
+        if (staleName != null) params.putString("voiceName", staleName);
 
         burst(tts, text, params, new File(dir, required("out") + "-burst.wav"));
 

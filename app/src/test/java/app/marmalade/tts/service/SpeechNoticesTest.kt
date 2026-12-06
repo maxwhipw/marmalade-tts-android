@@ -348,9 +348,9 @@ class SpeechNoticesTest {
         val cloudAlias = priya.copy(engine = CloudApiVoiceCatalog.ENGINE, voiceId = cloudVoice)
         assertTrue(SpeechNotices.onSpeechAttempt(context, fellBack = SpeechNotices.FellBack(ravi, alba.name), nowMs = t0))
         // An hour later a provider fails: announced, though the stand-in's six hours aren't over.
-        assertTrue(SpeechNotices.onSpeechAttempt(context, fellBack = SpeechNotices.FellBack(cloudAlias, alba.name, cloudFailed = true), nowMs = t0 + 60 * 60_000L))
+        assertTrue(SpeechNotices.onSpeechAttempt(context, fellBack = SpeechNotices.FellBack(cloudAlias, alba.name, voiceFailed = true), nowMs = t0 + 60 * 60_000L))
         // Its own six hours hold: not again within them, and the stand-in's still hold too.
-        assertFalse(SpeechNotices.onSpeechAttempt(context, fellBack = SpeechNotices.FellBack(cloudAlias, alba.name, cloudFailed = true), nowMs = t0 + 2 * 60 * 60_000L))
+        assertFalse(SpeechNotices.onSpeechAttempt(context, fellBack = SpeechNotices.FellBack(cloudAlias, alba.name, voiceFailed = true), nowMs = t0 + 2 * 60 * 60_000L))
         assertFalse(SpeechNotices.onSpeechAttempt(context, fellBack = SpeechNotices.FellBack(priya, alba.name), nowMs = t0 + 2 * 60 * 60_000L))
     }
 

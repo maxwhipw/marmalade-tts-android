@@ -11,13 +11,15 @@ against the clip; "ends loud" above -30 dB).
 Hold the phone lock for the whole run (one scenario): flock ~/.cache/pixel8a-bench.lock python3 device_endings.py ...
 Lines: device_endings_lines.tsv (one German line per row; # comments).
 
-usage: device_endings.py --pkg app.marmalade.tts.c261 --voice pocket-tts-de:thorsten --out DIR --tag T
+usage: device_endings.py --pkg app.marmalade.tts.c261 --voice Thorsten --out DIR --tag T
+       (--voice: an alias on the phone, by name: apps see aliases, not voices, #343)
        [--reps 2] [--rate 1.0] [--serial S]   (numpy for the measure; --serial defaults to $ANDROID_SERIAL)
 """
 import argparse
 import base64
 import json
 import os
+import shlex
 import subprocess
 import sys
 import time
@@ -56,7 +58,7 @@ def main():
         for n, text in enumerate(lines()):
             name = f"c261_{a.tag}_{n:02d}_r{rep}"
             t0 = time.time()
-            out = subprocess.run(adb + ["shell", f"am instrument -w -e engine {a.pkg} -e mode speak -e voice {a.voice} "
+            out = subprocess.run(adb + ["shell", f"am instrument -w -e engine {a.pkg} -e mode speak -e voice {shlex.quote(a.voice)} "
                                  f"-e rate {a.rate} -e text64 {base64.b64encode(text.encode()).decode()} -e out {name} {PROBE}"],
                                  capture_output=True, text=True).stdout
             res = dict(line[len("INSTRUMENTATION_RESULT: "):].split("=", 1) for line in out.splitlines()
