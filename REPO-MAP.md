@@ -595,6 +595,10 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     same French woman, writing the card's `RetiredVoiceMove` and, French not
     downloaded, the `RetiredVoiceOrigin` behind "No voice · was Siwis"
     (#299). Moving it in `endSiwisStandIns` first had lost both.
+    An alias leaving her there still named after her ("Siwis", "Siwis 2":
+    the name #357's per-language alias gets) is named after its new voice
+    (`nameOffSiwis`, #362: "Mahiro", "Mahiro 2" when taken); a name the user
+    gave stays.
   - **Warning**: `GraceWarning.wrap` prepends `R.string.grace_warning`
     (`strings_grace.xml`, approved, all 8 locales, #287) + 500 ms of silence, same
     engine and voice, through the normal pipeline, when due (≥10 min since
