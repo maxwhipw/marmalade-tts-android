@@ -1,5 +1,6 @@
 package app.marmalade.tts.install
 
+import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import app.marmalade.tts.BuildConfig
 import app.marmalade.tts.data.HiddenLanguages
@@ -17,11 +18,14 @@ sealed interface EngineIntro {
     data class Pitch(@StringRes val taglineRes: Int, @StringRes val descriptionRes: Int) : EngineIntro
 
     /**
-     * One credit line, followed by the engine's voice count ([EngineVoiceCount]),
-     * in all four places (#301, Max 2026-12-05: the Pocket engines make no
-     * claim about what they speak or how well, just who made the model).
+     * Who made the model, with the engine's voice count ([EngineVoiceCount])
+     * (#301, Max 2026-12-05: the Pocket engines make no claim about what they
+     * speak or how well). Two plurals of the count (q21, lab option C): the
+     * card's [cardRes], under its family line, without the family name ("by
+     * Kyutai with 10 voices"), and [fullRes] for the dialogs and the engine
+     * page ("Pocket TTS by Kyutai with 10 voices").
      */
-    data class Credit(@StringRes val creditRes: Int) : EngineIntro
+    data class Credit(@PluralsRes val cardRes: Int, @PluralsRes val fullRes: Int) : EngineIntro
 }
 
 /**

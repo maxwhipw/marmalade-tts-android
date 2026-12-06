@@ -206,13 +206,35 @@
 
     <!-- #301 (Max 2026-12-05): each Pocket engine shows one credit line with its voice count, in place of a tagline and a description.
          German has its own string, the same text for now. Names stay as they are. -->
-    <string name="engine_pocket_credit">Pocket TTS de Kyutai</string>
-    <string name="engine_pocket_de_credit">Pocket TTS de Kyutai</string>
-    <string name="engine_pocket_ja_credit">Pocket TTS de Kyutai, ajustado para japonés por takuma104 y Marmalade</string>
-    <plurals name="engine_credit_voice_count">
-        <item quantity="one">%1$s · %2$d voz</item>
-        <item quantity="many">%1$s · %2$d de voces</item>
-        <item quantity="other">%1$s · %2$d voces</item>
+    <plurals name="engine_pocket_card_line">
+        <item quantity="one">de Kyutai con %1$d voz</item>
+        <item quantity="many">de Kyutai con %1$d de voces</item>
+        <item quantity="other">de Kyutai con %1$d voces</item>
+    </plurals>
+    <plurals name="engine_pocket_line">
+        <item quantity="one">Pocket TTS de Kyutai con %1$d voz</item>
+        <item quantity="many">Pocket TTS de Kyutai con %1$d de voces</item>
+        <item quantity="other">Pocket TTS de Kyutai con %1$d voces</item>
+    </plurals>
+    <plurals name="engine_pocket_de_card_line">
+        <item quantity="one">de Kyutai con %1$d voz</item>
+        <item quantity="many">de Kyutai con %1$d de voces</item>
+        <item quantity="other">de Kyutai con %1$d voces</item>
+    </plurals>
+    <plurals name="engine_pocket_de_line">
+        <item quantity="one">Pocket TTS de Kyutai con %1$d voz</item>
+        <item quantity="many">Pocket TTS de Kyutai con %1$d de voces</item>
+        <item quantity="other">Pocket TTS de Kyutai con %1$d voces</item>
+    </plurals>
+    <plurals name="engine_pocket_ja_card_line">
+        <item quantity="one">de Kyutai, ajustado para japonés por takuma104 y Marmalade, con %1$d voz</item>
+        <item quantity="many">de Kyutai, ajustado para japonés por takuma104 y Marmalade, con %1$d de voces</item>
+        <item quantity="other">de Kyutai, ajustado para japonés por takuma104 y Marmalade, con %1$d voces</item>
+    </plurals>
+    <plurals name="engine_pocket_ja_line">
+        <item quantity="one">Pocket TTS de Kyutai, ajustado para japonés por takuma104 y Marmalade, con %1$d voz</item>
+        <item quantity="many">Pocket TTS de Kyutai, ajustado para japonés por takuma104 y Marmalade, con %1$d de voces</item>
+        <item quantity="other">Pocket TTS de Kyutai, ajustado para japonés por takuma104 y Marmalade, con %1$d voces</item>
     </plurals>
     <string name="engine_pocket_license">Pesos del modelo CC-BY-4.0, código del modelo MIT + entorno de ejecución MIT (onnxruntime-android); voces CC0 / CC-BY-4.0.</string>
     <string name="engine_pocket_language_license">Pesos del modelo CC-BY-4.0, código del modelo MIT + entorno de ejecución MIT (onnxruntime-android); voces CC0.</string>

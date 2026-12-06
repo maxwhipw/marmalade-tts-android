@@ -1,8 +1,13 @@
 package app.marmalade.tts.data
 
+import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.engine.pocket.PocketVoiceFiles
 import app.marmalade.tts.install.VoicePackCatalog
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 
 /**
  * Why a voice id can't speak on this install: the **empty** state of an alias
@@ -94,3 +99,13 @@ fun interface EmptyVoiceCheck {
         val NONE = EmptyVoiceCheck { null }
     }
 }
+
+/**
+ * The ids of the aliases in [aliases] whose voice can't speak ([check]),
+ * re-read on IO with every alias change and every [ticks] emission: the
+ * alias pickers' "no voice" rows (#346 q14), which can't be picked.
+ */
+fun emptyAliasIds(aliases: Flow<List<VoiceAlias>>, check: EmptyVoiceCheck, ticks: Flow<*>): Flow<Set<String>> =
+    combine(aliases, ticks) { rows, _ ->
+        rows.filter { check.of(it.voiceId) != null }.mapTo(HashSet()) { it.id }
+    }.flowOn(Dispatchers.IO)

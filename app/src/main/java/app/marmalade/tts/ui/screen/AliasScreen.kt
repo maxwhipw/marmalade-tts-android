@@ -33,7 +33,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
@@ -47,7 +46,6 @@ import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.ModalBottomSheetProperties
@@ -102,9 +100,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.marmalade.tts.R
 import app.marmalade.tts.data.EmptyVoice
-import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.SentencePause
-import app.marmalade.tts.data.SmallPocket
 import app.marmalade.tts.data.VoicePath
 import app.marmalade.tts.data.aliasCardOrder
 import app.marmalade.tts.data.db.AppAliasMapping
@@ -1130,20 +1126,6 @@ private fun AliasEditorSheet(
                 }
             }
 
-            // Pocket speaks the language of its engine, and English Pocket
-            // English, so its language field is shown disabled at English
-            // rather than removed: the fact that the language is fixed is
-            // itself worth showing, and a control that vanishes between
-            // voices reads as a missing feature. (Kitten could also read
-            // other languages through espeak, with an accent; it left in
-            // #235.)
-            //
-            // Cloud voices have no field at all: the provider does its own
-            // text processing server-side, so there is no language of ours
-            // to state. VITS Marmalade likewise: each voice pack fixes its
-            // own language, so an "English only" note would be wrong.
-            if (state.engine in ENGLISH_ONLY_ENGINES) EnglishOnlyLanguageField()
-
             // No Cancel: the sheet already dismisses on swipe, scrim tap and
             // back, so it was a fourth control earning nothing.
             Row(
@@ -1438,40 +1420,6 @@ private fun EffectPickerRow(label: String, onClick: () -> Unit) {
             .padding(vertical = 14.dp),
     )
 }
-
-/**
- * The language field of an English-only engine: the standard disabled
- * field (greyed, no focus, its menu icon disabled), pinned to English (US),
- * with a note saying so.
- */
-@Composable
-private fun EnglishOnlyLanguageField() {
-    OutlinedTextField(
-        value = stringResource(R.string.alias_lang_en_us),
-        onValueChange = { /* read-only */ },
-        readOnly = true,
-        enabled = false,
-        label = { Text(stringResource(R.string.alias_phonemization_language)) },
-        supportingText = { Text(stringResource(R.string.alias_lang_engine_english_only)) },
-        trailingIcon = {
-            // The text field's `enabled` does not reach its slots, so the
-            // icon is disabled in its own right.
-            IconButton(onClick = {}, enabled = false) {
-                Icon(
-                    Icons.Filled.ArrowDropDown,
-                    contentDescription = stringResource(R.string.alias_pick_phonemization_language),
-                )
-            }
-        },
-        modifier = Modifier.fillMaxWidth(),
-    )
-}
-
-/** Engines whose alias editor shows [EnglishOnlyLanguageField]: English Pocket and small Pocket. */
-private val ENGLISH_ONLY_ENGINES: Set<String> = setOf(
-    PocketVoiceCatalog.ENGINE,
-    SmallPocket.ENGINE,
-)
 
 @StringRes
 private fun errorTextFor(error: SaveError?): Int? = when (error) {

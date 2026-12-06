@@ -67,12 +67,6 @@
     <string name="alias_offline_fallback">离线回退</string>
     <string name="alias_fallback_automatic">自动</string>
 
-    <!-- Phonemization language -->
-    <string name="alias_phonemization_language">音素化语言</string>
-    <string name="alias_pick_phonemization_language">选择音素化语言</string>
-    <string name="alias_lang_en_us">英语（美国）</string>
-    <string name="alias_lang_engine_english_only">该引擎仅支持英语。</string>
-
     <!-- Per-alias app routing sheet -->
     <string name="alias_routing_title">使用 %1$s 的应用</string>
     <string name="alias_routing_subtitle">未勾选的应用都会回退到你的主别名。</string>

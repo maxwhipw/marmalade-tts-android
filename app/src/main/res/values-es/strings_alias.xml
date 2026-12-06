@@ -68,11 +68,6 @@
     <string name="alias_offline_fallback">Alternativa sin conexión</string>
     <string name="alias_fallback_automatic">Automática</string>
 
-    <!-- Idioma de fonemización -->
-    <string name="alias_phonemization_language">Idioma de fonemización</string>
-    <string name="alias_pick_phonemization_language">Elegir idioma de fonemización</string>
-    <string name="alias_lang_en_us">Inglés (EE. UU.)</string>
-    <string name="alias_lang_engine_english_only">Este motor solo habla inglés.</string>
 
     <!-- Hoja de enrutamiento de apps por alias -->
     <string name="alias_routing_title">Apps que usan %1$s</string>

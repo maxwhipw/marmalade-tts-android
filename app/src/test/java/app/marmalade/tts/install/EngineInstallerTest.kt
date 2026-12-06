@@ -1133,7 +1133,7 @@ class EngineInstallerTest {
     ): EngineDescriptor = EngineDescriptor(
         name = name,
         displayName = name,
-        intro = EngineIntro.Credit(R.string.engine_pocket_credit),
+        intro = EngineIntro.Credit(R.plurals.engine_pocket_card_line, R.plurals.engine_pocket_line),
         downloadSizeBytes = archiveBytes.size.toLong().coerceAtLeast(1L),
         installedSizeBytes = (archiveBytes.size.toLong() * 2L).coerceAtLeast(2L),
         isRecommended = false,

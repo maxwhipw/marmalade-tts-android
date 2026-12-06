@@ -201,12 +201,29 @@
 
     <!-- #301 (Max 2026-12-05): each Pocket engine shows one credit line with its voice count, in place of a tagline and a description.
          German has its own string, the same text for now. Names stay as they are. -->
-    <string name="engine_pocket_credit">Kyutai का Pocket TTS</string>
-    <string name="engine_pocket_de_credit">Kyutai का Pocket TTS</string>
-    <string name="engine_pocket_ja_credit">Kyutai का Pocket TTS, takuma104 और Marmalade द्वारा जापानी के लिए फ़ाइन-ट्यून किया गया</string>
-    <plurals name="engine_credit_voice_count">
-        <item quantity="one">%1$s · %2$d वॉइस</item>
-        <item quantity="other">%1$s · %2$d वॉइस</item>
+    <plurals name="engine_pocket_card_line">
+        <item quantity="one">Kyutai द्वारा, %1$d वॉइस के साथ</item>
+        <item quantity="other">Kyutai द्वारा, %1$d वॉइस के साथ</item>
+    </plurals>
+    <plurals name="engine_pocket_line">
+        <item quantity="one">Kyutai का Pocket TTS, %1$d वॉइस के साथ</item>
+        <item quantity="other">Kyutai का Pocket TTS, %1$d वॉइस के साथ</item>
+    </plurals>
+    <plurals name="engine_pocket_de_card_line">
+        <item quantity="one">Kyutai द्वारा, %1$d वॉइस के साथ</item>
+        <item quantity="other">Kyutai द्वारा, %1$d वॉइस के साथ</item>
+    </plurals>
+    <plurals name="engine_pocket_de_line">
+        <item quantity="one">Kyutai का Pocket TTS, %1$d वॉइस के साथ</item>
+        <item quantity="other">Kyutai का Pocket TTS, %1$d वॉइस के साथ</item>
+    </plurals>
+    <plurals name="engine_pocket_ja_card_line">
+        <item quantity="one">Kyutai द्वारा, takuma104 और Marmalade द्वारा जापानी के लिए फ़ाइन-ट्यून किया गया, %1$d वॉइस के साथ</item>
+        <item quantity="other">Kyutai द्वारा, takuma104 और Marmalade द्वारा जापानी के लिए फ़ाइन-ट्यून किया गया, %1$d वॉइस के साथ</item>
+    </plurals>
+    <plurals name="engine_pocket_ja_line">
+        <item quantity="one">Kyutai का Pocket TTS, takuma104 और Marmalade द्वारा जापानी के लिए फ़ाइन-ट्यून किया गया, %1$d वॉइस के साथ</item>
+        <item quantity="other">Kyutai का Pocket TTS, takuma104 और Marmalade द्वारा जापानी के लिए फ़ाइन-ट्यून किया गया, %1$d वॉइस के साथ</item>
     </plurals>
     <string name="engine_pocket_license">CC-BY-4.0 मॉडल वेट्स, MIT मॉडल कोड + MIT रनटाइम (onnxruntime-android); वॉइस CC0 / CC-BY-4.0।</string>
     <string name="engine_pocket_language_license">CC-BY-4.0 मॉडल वेट्स, MIT मॉडल कोड + MIT रनटाइम (onnxruntime-android); वॉइस CC0।</string>

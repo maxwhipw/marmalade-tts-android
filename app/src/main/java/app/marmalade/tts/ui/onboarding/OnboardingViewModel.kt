@@ -89,7 +89,7 @@ import kotlinx.coroutines.launch
 //     ├── previewState   ◄────── VoicePreviewer (the row speakers)
 //     │
 //     └── actions ──► next() / back() / toggle(name) / installSelected()
-//                  retry(name) / removeDownload(name)
+//                  retry(name) / removeDownload(name) / cancelInstall(name)
 //                  pickVoice(id) / togglePreview(voice) / useVoice() / finish()
 //
 //   installSelected()
@@ -98,6 +98,9 @@ import kotlinx.coroutines.launch
 //     │     ├── installStates.update { it + (name -> Downloading(0,…)) }
 //     │     ├── installer.install(name) { progress -> updateState(name, progress) }
 //     │     └── installStates.update { it + (name -> Installed | Failed) }  (latest run only, #150)
+//     │
+//     ├── cancelInstall(name) (#346): installer.cancelInstall, the engine
+//     │     unpicked; none left → EnginePick
 //     │
 //     └── (UI calls next() once all-done to advance to ChooseVoice; an
 //          upgrader goes on to the missing permission steps instead, and
@@ -670,7 +673,7 @@ class OnboardingViewModel internal constructor(
         _step.value = when (_step.value) {
             OnboardingStep.Welcome -> OnboardingStep.Welcome
             OnboardingStep.EnginePick -> OnboardingStep.Welcome
-            OnboardingStep.Installing -> if (_installStates.value.values.any { it.inFlight }) {
+            OnboardingStep.Installing -> if (_selectedEngineIds.value.any { _installStates.value[it]?.inFlight == true }) {
                 OnboardingStep.Installing
             } else {
                 OnboardingStep.EnginePick
@@ -804,6 +807,27 @@ class OnboardingViewModel internal constructor(
     }
 
     /**
+     * Cancel on a row of the progress step (#346 q15, Max 2026-12-05): the
+     * Engines tab's cancel ([EngineInstaller.cancelInstall], which deletes the
+     * partial download), and the engine leaves the selection as if it had
+     * never been picked. With no row left the step goes back to the engine
+     * picker, to pick again or Skip.
+     */
+    fun cancelInstall(engineName: String) {
+        // Ends the run here and now: a run still checking the disk never
+        // starts its download (the installer only sees a cancel made after
+        // its install began), and a running one writes no more rows.
+        installRuns[engineName] = (installRuns[engineName] ?: 0) + 1
+        viewModelScope.launch {
+            installer.cancelInstall(engineName)
+            _selectedEngineIds.update { it - engineName }
+            if (_step.value == OnboardingStep.Installing && _selectedEngineIds.value.isEmpty()) {
+                _step.value = OnboardingStep.EnginePick
+            }
+        }
+    }
+
+    /**
      * Retry an install that failed on the progress screen. Reuses the
      * existing [installSelected] machinery but for a single engine.
      */
@@ -846,6 +870,8 @@ class OnboardingViewModel internal constructor(
             show(InstallState.Installed)
             return
         }
+        // Cancelled while the disk was checked (#346 q15).
+        if (installRuns[engineName] != run) return
         // Not the value it holds now: that's from before this install (a
         // retried row's old Failed stays in the installer until a new install
         // replaces it, #144), and would put Retry back under the user's finger.

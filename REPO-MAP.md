@@ -1249,7 +1249,21 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   `strings_empty_voice.xml`, English only until Max signs them off; read on
   IO, re-read on screen entry and on every install via `EngineFilesSignal`,
   which `engineFilesChanged` ticks), `AliasTabViewModel` (the Aliases tab's
-  dot, same triggers plus every tab change), the routing strip (an empty
+  dot, same triggers plus every tab change), **the alias pickers** (#346
+  q14, Max 2026-12-05: "You shouldn't be able to pick an alias that doesn't
+  have a voice"): `emptyAliasIds` feeds `Persona.hasVoice` in Speak's sheet
+  and the reader's dial, where `PersonaRow` shows such a row dimmed, saying
+  "No voice" as the card does, disabled (TalkBack: "disabled"); Speak's
+  active alias that loses its voice hands over to the alias Speak opens with
+  (`openingAlias`: `PrimaryAliases.main`, or when that has no voice the first
+  primary that has one; the same correction catches a voiceless main opened
+  at start) when that one can speak, else is dropped (the row names the voice, the install
+  banner explains), re-checked on screen entry since deleting an engine ticks
+  no signal; `TtsRouter.resolveAlias` reads past a named alias with no voice
+  as past a deleted one, and the reader's chip follows it (never naming a
+  cloud primary the router won't use); the cloud
+  editor's offline-fallback list (`fallbackCandidates`) leaves such an alias
+  out unless it is the fallback in use, the routing strip (an empty
   alias shows no "Route apps to …" invitation, and its sheet opens
   `removeOnly`: routed apps can go, none can be added), every path that sets
   a primary (`PrimaryAliases.of`: an empty alias is only a language's primary
@@ -2970,23 +2984,25 @@ and `MarmaladeSynthService` is its foreground host. System TTS
 - **Engine intro: a tagline and description, or a credit line** (#301, Max
   2026-12-05): `EngineDescriptor.intro` (`install/EngineIntro.kt`) is an
   `EngineIntro.Pitch` (tagline on the card, description in the install and
-  details dialogs and on the engine page) or an `EngineIntro.Credit`: one line,
-  "Pocket TTS by Kyutai · 4 voices", in all four places. Every Pocket engine
-  has a credit (Small Pocket borrows English's); only hidden Hindi (its #172
-  draft, `engine_pocket_language_tagline` + `engine_pocket_hi_desc`) and VITS
-  keep a pitch. German has its own `engine_pocket_de_credit`, the same text as
-  `engine_pocket_credit` until Max decides whether it credits the Thorsten
-  fine-tune; Japanese's `engine_pocket_ja_credit` names takuma104 and
-  Marmalade. The count is `EngineVoiceCount.of(engine)`:
+  details dialogs and on the engine page) or an `EngineIntro.Credit` of two
+  plurals of the voice count (q21, Max 2026-12-05, lab option C): the card's
+  `cardRes`, under its "Pocket TTS" family line, "by Kyutai with 10 voices",
+  and `fullRes` for the dialogs and the page, "Pocket TTS by Kyutai with 10
+  voices". After the fine-tune credit a comma goes before "with" ("…by
+  takuma104 and Marmalade, with 4 voices"). Each is a whole sentence per
+  locale (`engine_pocket[_de|_ja]_card_line` / `_line`), so each language
+  orders it and applies its plural rules; no " · " for a speech engine to
+  name, so TalkBack reads the Text as is. Every Pocket engine has a credit
+  (Small Pocket borrows English's, `POCKET_CREDIT`); only hidden Hindi (its
+  #172 draft, `engine_pocket_language_tagline` + `engine_pocket_hi_desc`) and
+  VITS keep a pitch. German has its own pair, the same text as English's
+  until Max decides whether it credits the Thorsten fine-tune; Japanese's
+  names takuma104 and Marmalade. The count is `EngineVoiceCount.of(engine)`:
   `PocketVoiceFiles.offeredKeys` (the pickers' own set, so withheld and
   held-back voices are already out), 0 for an `fdroidOnly` engine on Play or a
-  hidden language; never hand-typed. The text is the
-  `engine_credit_voice_count` plural ("%1$s · %2$d voices", so each locale
-  orders it and applies its plural rules), rendered by
+  hidden language; never hand-typed. Rendered by
   `ui/components/EngineIntroText.kt` (`engineTagline` / `engineDescription`).
-  Its screen-reader text (`engineIntroSemantics`) reads the " · " as a comma,
-  so no speech engine names the symbol (TalkBack's own speech can't be
-  captured on the 6a: it doesn't log it). Tested by `EngineCreditLineTest`.
+  Tested by `EngineCreditLineTest`.
 - `install/QualityGrade.kt` — the voice packs' ranked scale, shown by
   `ui/components/QualityMeter.kt` (#78). Max's listening grades, pinned by
   QualityGradeTest; agents never change them.
@@ -3250,8 +3266,8 @@ and `MarmaladeSynthService` is its foreground host. System TTS
 - `data/db/VoiceAlias.kt` + DAO — user "personas" (name + engine +
   voiceId + speed + effectId + phonemizationLanguage + expressiveness).
   `phonemizationLanguage` is **vestigial since #235** (only Kitten acted on
-  it): the editor saves null and shows a disabled "English (US)" field for
-  English-only engines. In 2.0.0 the screen-reader grace period's Kitten
+  it): the editor saves null and shows no language field for an on-device
+  voice (#346 removed English Pocket's disabled one). In 2.0.0 the screen-reader grace period's Kitten
   acts on it again (#266): `UtteranceLanguage.espeakFor` and
   `renderLanguage` have their 1.3.4 Kitten branch back (#306 L10), so a kept
   Kitten alias on auto reads the detected language, accented, and
@@ -3951,7 +3967,12 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   (#281), so TalkBack announces its arrival and how it ended. Every setup step
   does the same (#308 M7): its root carries `semantics { paneTitle = title }`
   and its title Text `heading()`, the title string reused, so `AnimatedContent`
-  swapping steps under a TalkBack user's finger is announced. **System Back (#148)** is one `BackHandler`
+  swapping steps under a TalkBack user's finger is announced. **A
+  downloading row has the Engines tab's Cancel** (#346 q15, the same ✕ and
+  `engines_cancel_download`): `vm.cancelInstall` runs
+  `EngineInstaller.cancelInstall` (partial download deleted), then unpicks
+  the engine; with no row left the step goes back to EnginePick, to pick
+  again or Skip. **System Back (#148)** is one `BackHandler`
   in `OnboardingScreen` calling `vm.back()`, the on-screen Back's path, off
   on Welcome so Back leaves the app there. So `back()` must be right from
   every step, including those with no Back button: Installing stays put

@@ -359,7 +359,7 @@ class EngineCatalogTest {
             EngineDescriptor(
                 name = "empty",
                 displayName = "Empty",
-                intro = EngineIntro.Credit(R.string.engine_pocket_credit),
+                intro = EngineIntro.Credit(R.plurals.engine_pocket_card_line, R.plurals.engine_pocket_line),
                 downloadSizeBytes = 1L,
                 installedSizeBytes = 1L,
                 isRecommended = false,
@@ -384,7 +384,7 @@ class EngineCatalogTest {
             EngineDescriptor(
                 name = "tiny",
                 displayName = "Tiny",
-                intro = EngineIntro.Credit(R.string.engine_pocket_credit),
+                intro = EngineIntro.Credit(R.plurals.engine_pocket_card_line, R.plurals.engine_pocket_line),
                 downloadSizeBytes = 0L,
                 installedSizeBytes = 0L,
                 isRecommended = false,

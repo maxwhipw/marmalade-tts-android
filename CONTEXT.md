@@ -20,7 +20,8 @@ its entry here in the same change.
 - **Credit line** (#301, Max 2026-12-05). What a Pocket engine says about
   itself on its card, in its install and details dialogs and on its page, in
   place of a tagline and a description: who made the model and how many
-  voices this build offers on it, "Pocket TTS by Kyutai · 4 voices". It
+  voices this build offers on it: "by Kyutai with 4 voices" on the card,
+  under its "Pocket TTS" line, "Pocket TTS by Kyutai with 4 voices" elsewhere. It
   claims nothing about which languages the engine speaks or how well. Code:
   `EngineIntro.Credit`, the count `EngineVoiceCount`.
 - **Pocket language.** One of Kyutai's per-language Pocket models (German,
@@ -234,7 +235,8 @@ its entry here in the same change.
   speak as Siwis, are not empty. An empty alias is marked (a note on its
   card and in its editor, with "Pick a voice", or "Download" when its
   engine isn't downloaded; a dot on the Aliases tab), is never made primary,
-  and system TTS won't load its voice for another app. #288's "voice
+  can't be picked to speak with (Speak's sheet, the reader's dial: "No
+  voice", disabled, #346), and system TTS won't load its voice for another app. #288's "voice
   missing" after an import is the same state. A system-TTS request routed
   to one is spoken by a *stand-in* (#302C, #302E, a *fall-back*, with a silent
   notice at most every 6 h), always on-device: `SpeakerResolver`'s rows a to

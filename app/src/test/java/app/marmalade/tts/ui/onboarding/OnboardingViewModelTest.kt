@@ -1091,6 +1091,64 @@ class OnboardingViewModelTest {
         assertFalse(vm.withoutVoice.value)
     }
 
+    // -- Cancel on a download (#346 q15) --------------------------------------
+
+    @Test
+    fun cancellingTheOnlyDownload_cancelsIt_andGoesBackToTheEnginePicker() = runTest {
+        val download = CompletableDeferred<Result<Unit>>()
+        val installer = RecordingInstaller(behaviour = { Result.success(Unit) }, waitFor = download)
+        val vm = newViewModel(installer = installer)
+        vm.next()
+        vm.installSelected()
+
+        vm.cancelInstall(POCKET)
+        advanceUntilIdle()
+
+        assertEquals(listOf(POCKET), installer.cancelCalls)
+        assertFalse("the cancelled engine is no longer picked", POCKET in vm.selectedEngineIds.value)
+        assertEquals("pick again or Skip", OnboardingStep.EnginePick, vm.step.value)
+    }
+
+    /** Review of #346: a Cancel while the disk is still checked was lost, and the download ran on. */
+    @Test
+    fun cancellingWhileTheDiskIsChecked_neverStartsTheDownload() = runTest {
+        val disk = CompletableDeferred<Unit>()
+        val installer = RecordingInstaller(behaviour = { Result.success(Unit) }, verifyWaits = disk)
+        val vm = newViewModel(installer = installer)
+        vm.next()
+        vm.installSelected()
+
+        vm.cancelInstall(POCKET)
+        disk.complete(Unit)
+        advanceUntilIdle()
+
+        assertTrue("no download after a cancel", installer.installCalls.isEmpty())
+        assertEquals(OnboardingStep.EnginePick, vm.step.value)
+    }
+
+    @Test
+    fun cancellingOneOfTwoDownloads_keepsTheOtherOnTheProgressStep() = runTest {
+        val download = CompletableDeferred<Result<Unit>>()
+        val installer = RecordingInstaller(
+            behaviour = { Result.success(Unit) },
+            waits = mapOf(POCKET to download, POCKET_DE to CompletableDeferred()),
+        )
+        val vm = newViewModel(installer = installer)
+        vm.next()
+        vm.toggle(POCKET_DE)
+        vm.installSelected()
+
+        vm.cancelInstall(POCKET_DE)
+        advanceUntilIdle()
+
+        assertEquals(OnboardingStep.Installing, vm.step.value)
+        assertEquals(setOf(POCKET), vm.selectedEngineIds.value)
+        download.complete(Result.success(Unit))
+        advanceUntilIdle()
+        val rows = vm.selectedEngineIds.value.map { vm.installStates.value[it] }
+        assertTrue("Continue goes on once the one left is done", installingCanContinue(rows, needsAnInstall = false))
+    }
+
     // -- system Back mirrors vm.back() (#148) --------------------------------
 
     @Test
@@ -1592,6 +1650,10 @@ private class RecordingInstaller(
     private val behaviour: () -> Result<Unit>,
     /** When set, every install waits for it and returns its result. */
     private val waitFor: CompletableDeferred<Result<Unit>>? = null,
+    /** Per engine, in place of [waitFor]. */
+    private val waits: Map<String, CompletableDeferred<Result<Unit>>> = emptyMap(),
+    /** When set, the disk check waits for it. */
+    private val verifyWaits: CompletableDeferred<Unit>? = null,
 ) : EngineInstaller(
     filesDir = { java.io.File("/tmp/onboarding-test-unused") },
     engineHandle = { /* no-op release */ },
@@ -1602,6 +1664,13 @@ private class RecordingInstaller(
     /** The language each engine was installed for (null: none, the default pack). */
     val installLanguages = mutableMapOf<String, String?>()
     val discardCalls = mutableListOf<String>()
+    val cancelCalls = mutableListOf<String>()
+
+    /** As the real one: the cancelled install returns [InstallCancelledException]. */
+    override suspend fun cancelInstall(engineName: String) {
+        cancelCalls += engineName
+        (waits[engineName] ?: waitFor)?.complete(Result.failure(InstallCancelledException()))
+    }
 
     override suspend fun discardDownload(engineName: String): Result<Unit> {
         discardCalls += engineName
@@ -1612,8 +1681,10 @@ private class RecordingInstaller(
     // than inheriting the base disk check) so it resolves synchronously on the
     // test dispatcher instead of hopping to Dispatchers.IO, which runInstall's
     // "skip if already installed" guard now calls before installing.
-    override suspend fun verify(engineName: String): InstallState =
-        InstallState.NotInstalled
+    override suspend fun verify(engineName: String): InstallState {
+        verifyWaits?.await()
+        return InstallState.NotInstalled
+    }
 
     override suspend fun install(
         engineName: String,
@@ -1622,7 +1693,7 @@ private class RecordingInstaller(
     ): Result<Unit> {
         installCalls += engineName
         installLanguages[engineName] = language
-        return waitFor?.await() ?: behaviour()
+        return (waits[engineName] ?: waitFor)?.await() ?: behaviour()
     }
 }
 

@@ -654,7 +654,8 @@ class AliasViewModel @Inject constructor(
      * Aliases eligible as a fallback: on-device only (a cloud alias can't
      * rescue another cloud alias from a dead network, and a cloud voice is
      * never a fallback, Max 2026-12-03), in the alias's language (kept as the
-     * default, Max 2026-12-04 on #325 L6), and never the alias being edited. Plus [keep], the fallback the alias has now,
+     * default, Max 2026-12-04 on #325 L6), never the alias being edited, and
+     * never one whose voice can't speak ([emptyVoices], #346 q14). Plus [keep], the fallback the alias has now,
      * even of another language (an update's original keeps its own): the
      * picker never says "Automatic" while another alias is used (#325
      * review L3).
@@ -664,8 +665,10 @@ class AliasViewModel @Inject constructor(
         keep: String? = _editorState.value.fallbackAliasId,
     ): List<VoiceAlias> {
         val editing = _editorState.value.editingId
+        val noVoice = emptyVoices.value
         return aliases.value.filter {
             it.id != editing && !voicePaths.resolve(it.voiceId, it.engine).isCloud &&
+                (it.id == keep || it.id !in noVoice) &&
                 (language == null || it.id == keep || primaryAliases.languageOf(it) == language)
         }
     }

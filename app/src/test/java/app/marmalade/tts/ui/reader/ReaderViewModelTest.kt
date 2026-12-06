@@ -1,5 +1,8 @@
 package app.marmalade.tts.ui.reader
 
+import app.marmalade.tts.data.EmptyVoice
+import app.marmalade.tts.data.EmptyVoiceCheck
+import app.marmalade.tts.install.EngineFilesSignal
 import androidx.lifecycle.SavedStateHandle
 import app.marmalade.tts.reader.ArticleBlock
 import app.marmalade.tts.reader.ArticleExtractor
@@ -180,6 +183,8 @@ class ReaderViewModelTest {
             savedStateHandle = SavedStateHandle(),
             loadHold = ArticleLoadHold({ true }, backgroundScope),
             voicePaths = voicePaths,
+            emptyVoiceCheck = EmptyVoiceCheck.NONE,
+            engineFiles = EngineFilesSignal(),
         )
 
         assertEquals(
@@ -1093,6 +1098,29 @@ class ReaderViewModelTest {
         assertEquals(ReadingVoice("jenny", "jenny"), vm.readingVoice.first { it?.aliasId == "jenny" })
     }
 
+    /** #346 q14: an alias with no voice can't be picked in the dial, and the chip names the primary for it. */
+    @Test
+    fun `an alias with no voice is not pickable and the primary reads for it`() = runTest {
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
+        settings.setOldPrimary("adam")
+        val jenny = alias(id = "jenny", speed = 1f).copy(voiceId = "${PocketVoiceCatalog.ENGINE}:gone")
+        val aliasDao = FakeAliasDao(initial = listOf(alias(id = "adam", speed = 1f), jenny))
+        val vm = newViewModel(
+            extraction = threeBlocks(),
+            settings = settings,
+            aliasDao = aliasDao,
+            voicePicker = FakeVoicePicker(VoiceChoice.Alias("jenny", jenny.voiceId, jenny.engine, 1f)),
+            noVoice = setOf(jenny.voiceId),
+        )
+        vm.state.first { it is ReaderUiState.Ready }
+
+        assertEquals(
+            mapOf("adam" to true, "jenny" to false),
+            vm.aliases.first { rows -> rows.any { !it.hasVoice } }.associate { it.id to it.hasVoice },
+        )
+        assertEquals(ReadingVoice("adam", "adam"), vm.readingVoice.first { it?.aliasId == "adam" })
+    }
+
     private fun alias(id: String, speed: Float, engine: String = PocketVoiceCatalog.ENGINE) = VoiceAlias(
         id = id,
         name = id,
@@ -1148,19 +1176,22 @@ class ReaderViewModelTest {
         savedState: Map<String, Any> = emptyMap(),
         handle: SavedStateHandle = savedStateHandle(sharedText, savedState),
         loadHold: ArticleLoadHold = ArticleLoadHold({ true }, backgroundScope),
+        noVoice: Set<String> = emptySet(),
     ) = ReaderViewModel(
         fetcher = fetcher,
         extractor = extractor,
         playbackController = controller,
         settings = settings,
         aliasDao = aliasDao,
-        primaryAliases = fakePrimaryAliases(settings, aliasDao),
+        primaryAliases = fakePrimaryAliases(settings, aliasDao, works = { it !in noVoice }),
         deviceProbe = deviceProbe,
         voicePicker = voicePicker,
         parseDispatcher = parseDispatcher,
         savedStateHandle = handle,
         loadHold = loadHold,
         voicePaths = voicePaths,
+        emptyVoiceCheck = { voiceId -> EmptyVoice.NoVoice.takeIf { voiceId in noVoice } },
+        engineFiles = EngineFilesSignal(),
     )
 
     /** The nav args, plus whatever a restored ViewModel would find saved. */

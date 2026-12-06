@@ -21,8 +21,9 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 // -----------------------------------------------------------------------------
-// #301 (Max 2026-12-05): each Pocket engine shows one credit line plus a voice
-// count computed from the catalog, in place of its tagline and description.
+// #301 (Max 2026-12-05): each Pocket engine shows its credit plus a voice count
+// computed from the catalog, in place of its tagline and description; q21
+// (option C): "by Kyutai with 10 voices" on the card, the full line elsewhere.
 // Robolectric for the merged resources and each locale's plural rules.
 // -----------------------------------------------------------------------------
 
@@ -44,14 +45,14 @@ class EngineCreditLineTest {
 
     private fun keys(n: Int): (String) -> Set<String> = { (1..n).mapTo(HashSet()) { "v$it" } }
 
-    private fun credit(engine: String): Int = (EngineCatalog.byName(engine)!!.intro as EngineIntro.Credit).creditRes
+    private fun credit(engine: String): EngineIntro.Credit = EngineCatalog.byName(engine)!!.intro as EngineIntro.Credit
 
     @Test
     fun `the count is however many voices the engine offers, 1, 4 or 12`() {
         for (n in listOf(1, 4, 12)) assertEquals(n, EngineVoiceCount.of(english, "fdroid", keys(n)))
-        assertEquals("Pocket TTS by Kyutai · 1 voice", creditLine(resources, R.string.engine_pocket_credit, 1))
-        assertEquals("Pocket TTS by Kyutai · 4 voices", creditLine(resources, R.string.engine_pocket_credit, 4))
-        assertEquals("Pocket TTS by Kyutai · 12 voices", creditLine(resources, R.string.engine_pocket_credit, 12))
+        assertEquals("Pocket TTS by Kyutai with 1 voice", creditLine(resources, R.plurals.engine_pocket_line, 1))
+        assertEquals("Pocket TTS by Kyutai with 4 voices", creditLine(resources, R.plurals.engine_pocket_line, 4))
+        assertEquals("Pocket TTS by Kyutai with 12 voices", creditLine(resources, R.plurals.engine_pocket_line, 12))
     }
 
     @Test
@@ -100,14 +101,16 @@ class EngineCreditLineTest {
         for (engine in pocketEngines + SmallPocket.ENGINE) {
             assertTrue(engine, EngineCatalog.byName(engine)!!.intro is EngineIntro.Credit)
         }
-        assertEquals(R.string.engine_pocket_credit, credit(PocketVoiceCatalog.ENGINE))
-        assertEquals(R.string.engine_pocket_de_credit, credit(PocketLanguages.GERMAN.engine))
-        assertEquals(R.string.engine_pocket_ja_credit, credit(PocketLanguages.JAPANESE.engine))
+        val kyutai = EngineIntro.Credit(R.plurals.engine_pocket_card_line, R.plurals.engine_pocket_line)
+        assertEquals(kyutai, credit(PocketVoiceCatalog.ENGINE))
+        assertEquals(kyutai, credit(SmallPocket.ENGINE))
+        assertEquals(EngineIntro.Credit(R.plurals.engine_pocket_de_card_line, R.plurals.engine_pocket_de_line), credit(PocketLanguages.GERMAN.engine))
+        assertEquals(EngineIntro.Credit(R.plurals.engine_pocket_ja_card_line, R.plurals.engine_pocket_ja_line), credit(PocketLanguages.JAPANESE.engine))
         for (language in listOf(PocketLanguages.FRENCH, PocketLanguages.SPANISH, PocketLanguages.PORTUGUESE, PocketLanguages.ITALIAN, PocketLanguages.DUTCH)) {
-            assertEquals(language.code, R.string.engine_pocket_credit, credit(language.engine))
+            assertEquals(language.code, kyutai, credit(language.engine))
         }
         for (engine in pocketEngines) {
-            val line = resources.getString(credit(engine))
+            val line = creditLine(resources, credit(engine).fullRes, 4)
             assertTrue(line, line.startsWith("Pocket TTS by Kyutai"))
             // The old card taglines ("The most expressive, characterful English voices.", "Expressive voices,
             // trained on this language.") and descriptions all claimed expressiveness or a language.
@@ -119,56 +122,72 @@ class EngineCreditLineTest {
     }
 
     @Test
-    fun `the signed-off English texts`() {
-        assertEquals("Pocket TTS by Kyutai", resources.getString(R.string.engine_pocket_credit))
-        assertEquals("Pocket TTS by Kyutai", resources.getString(R.string.engine_pocket_de_credit))
+    fun `the card says who made it with the count, the dialogs add the family name (q21, option C)`() {
+        assertEquals("by Kyutai with 10 voices", creditLine(resources, R.plurals.engine_pocket_card_line, 10))
+        assertEquals("by Kyutai with 1 voice", creditLine(resources, R.plurals.engine_pocket_de_card_line, 1))
         assertEquals(
-            "Pocket TTS by Kyutai, fine-tuned for Japanese by takuma104 and Marmalade",
-            resources.getString(R.string.engine_pocket_ja_credit),
+            "by Kyutai, fine-tuned for Japanese by takuma104 and Marmalade, with 4 voices",
+            creditLine(resources, R.plurals.engine_pocket_ja_card_line, 4),
+        )
+        assertEquals("Pocket TTS by Kyutai with 10 voices", creditLine(resources, R.plurals.engine_pocket_line, 10))
+        assertEquals("Pocket TTS by Kyutai with 1 voice", creditLine(resources, R.plurals.engine_pocket_de_line, 1))
+        assertEquals(
+            "Pocket TTS by Kyutai, fine-tuned for Japanese by takuma104 and Marmalade, with 4 voices",
+            creditLine(resources, R.plurals.engine_pocket_ja_line, 4),
         )
     }
 
     @Test
     @Config(qualifiers = "fr")
     fun `French counts one voice as singular`() {
-        assertEquals("Pocket TTS par Kyutai · 1 voix", creditLine(resources, R.string.engine_pocket_credit, 1))
-        assertEquals("Pocket TTS par Kyutai · 12 voix", creditLine(resources, R.string.engine_pocket_credit, 12))
+        assertEquals("par Kyutai avec 1 voix", creditLine(resources, R.plurals.engine_pocket_card_line, 1))
+        assertEquals("Pocket TTS par Kyutai avec 12 voix", creditLine(resources, R.plurals.engine_pocket_line, 12))
     }
 
     @Test
     @Config(qualifiers = "es")
     fun `Spanish agrees in number`() {
-        assertEquals("Pocket TTS de Kyutai · 1 voz", creditLine(resources, R.string.engine_pocket_credit, 1))
-        assertEquals("Pocket TTS de Kyutai · 4 voces", creditLine(resources, R.string.engine_pocket_credit, 4))
+        assertEquals("de Kyutai con 1 voz", creditLine(resources, R.plurals.engine_pocket_card_line, 1))
+        assertEquals("Pocket TTS de Kyutai con 4 voces", creditLine(resources, R.plurals.engine_pocket_line, 4))
     }
 
     @Test
     @Config(qualifiers = "ja")
     fun `Japanese has one form`() {
-        assertEquals("Kyutai の Pocket TTS · 1 ボイス", creditLine(resources, R.string.engine_pocket_credit, 1))
-        assertEquals("Kyutai の Pocket TTS · 12 ボイス", creditLine(resources, R.string.engine_pocket_credit, 12))
+        assertEquals("Kyutai 製、1 ボイス搭載", creditLine(resources, R.plurals.engine_pocket_card_line, 1))
+        assertEquals("Kyutai の Pocket TTS、12 ボイス搭載", creditLine(resources, R.plurals.engine_pocket_line, 12))
     }
 
     @Test
-    fun `a screen reader hears a comma, not the middle dot, in every locale`() {
-        // A word only that locale's line has, so a locale that fell back to English fails.
+    fun `every locale has its own lines, with no middle dot for a screen reader to name`() {
+        // A word only that locale's lines have, so a locale that fell back to English fails.
         val words = mapOf(
-            "en" to "by", "es" to "de Kyutai", "fr" to "par", "hi" to "का", "it" to "di Kyutai",
-            "ja" to "ボイス", "pt-rBR" to "da Kyutai", "zh-rCN" to "语音",
+            "en" to "with", "es" to "con", "fr" to "avec", "hi" to "साथ", "it" to "con",
+            "ja" to "ボイス", "pt-rBR" to "com", "zh-rCN" to "语音",
+        )
+        val all = listOf(
+            R.plurals.engine_pocket_card_line, R.plurals.engine_pocket_line,
+            R.plurals.engine_pocket_de_card_line, R.plurals.engine_pocket_de_line,
+            R.plurals.engine_pocket_ja_card_line, R.plurals.engine_pocket_ja_line,
         )
         for ((locale, word) in words) {
             RuntimeEnvironment.setQualifiers(locale)
-            for (res in listOf(R.string.engine_pocket_credit, R.string.engine_pocket_de_credit, R.string.engine_pocket_ja_credit)) {
-                for (n in listOf(1, 4, 12)) {
-                    val line = creditLine(resources, res, n)
-                    assertTrue("$locale: $line", line.contains(" · ") && line.contains(word))
-                    val spoken = spokenCreditLine(line)
-                    assertFalse("$locale: $spoken", spoken.contains("·"))
-                    assertTrue("$locale: $spoken", spoken.contains("$n"))
-                }
+            for (res in all) for (n in listOf(1, 4, 12)) {
+                val line = creditLine(resources, res, n)
+                assertTrue("$locale: $line", line.contains(word) && line.contains("$n") && line.contains("Kyutai"))
+                assertFalse("$locale: $line", line.contains("·"))
+            }
+            // The card leaves the family name to the line above it; the full line has it.
+            for (res in listOf(R.plurals.engine_pocket_card_line, R.plurals.engine_pocket_ja_card_line)) {
+                assertFalse("$locale", creditLine(resources, res, 4).contains("Pocket TTS"))
+            }
+            for (res in listOf(R.plurals.engine_pocket_line, R.plurals.engine_pocket_ja_line)) {
+                assertTrue("$locale", creditLine(resources, res, 4).contains("Pocket TTS"))
+            }
+            for (res in listOf(R.plurals.engine_pocket_ja_card_line, R.plurals.engine_pocket_ja_line)) {
+                assertTrue("$locale", creditLine(resources, res, 4).contains("takuma104"))
             }
         }
         RuntimeEnvironment.setQualifiers("en")
-        assertEquals("Pocket TTS by Kyutai, 4 voices", spokenCreditLine(creditLine(resources, R.string.engine_pocket_credit, 4)))
     }
 }

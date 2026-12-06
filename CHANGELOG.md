@@ -18,6 +18,9 @@ research into consented Chinese voices. The developer-mode Ukrainian voice
 pack is held back too (#307).
 
 ### Added
+- **Setup's downloads can be cancelled** (#346), as on the Engines tab.
+  Cancelling deletes what was downloaded; with nothing left downloading,
+  setup goes back to the engine choice, to pick again or skip.
 - **A grace period for screen-reader users on Kitten or Kokoro** (#266, #342). If a
   screen reader (TalkBack or another that explores by touch, not Select to
   Speak) is on when this version starts while Kitten or Kokoro is still on the
@@ -213,6 +216,11 @@ pack is held back too (#307).
   install with no prompt; it reads nothing else about the network.
 
 ### Changed
+- **An alias with no voice can't be picked to speak with** (#346). On the
+  Speak screen and in the reader, an alias whose engine isn't downloaded, or
+  whose voice is gone, shows "No voice" and can't be tapped, and a cloud
+  alias's offline fallback list leaves it out. If the alias Speak was using
+  loses its voice, Speak goes back to your main alias.
 - **A number from 1000 to 1899 is read as a year only after "in", "since",
   "year" or "years", or as a decade** (#347): "1234" is "one thousand two
   hundred thirty-four", "in 1850" is "in eighteen fifty", "the 1890s" is "the
@@ -231,11 +239,12 @@ pack is held back too (#307).
   shows Failed. When it still can't connect, the card and setup say "Couldn't
   reach the download server. Check your connection and try again." instead of
   "Install failed".
-- **Each Pocket TTS engine shows one credit line with its voice count** (#301),
-  such as "Pocket TTS by Kyutai · 4 voices", on its card, in its install and
-  details dialogs and on its page, in place of its tagline and description.
-  Japanese reads "Pocket TTS by Kyutai, fine-tuned for Japanese by takuma104
-  and Marmalade". The count is the number of voices the engine offers.
+- **Each Pocket TTS engine credits who made it, with its voice count** (#301),
+  in place of its tagline and description: "by Kyutai with 4 voices" on its
+  card, under "Pocket TTS", and "Pocket TTS by Kyutai with 4 voices" in its
+  install and details dialogs and on its page. Japanese reads "Pocket TTS by
+  Kyutai, fine-tuned for Japanese by takuma104 and Marmalade, with 4 voices".
+  The count is the number of voices the engine offers.
 - **A voice skips the letters it can't read** (#295). An English voice used
   to make noise out of Hindi, Russian or Japanese letters. Now a voice on the
   phone leaves out letters of a script it doesn't read and speaks the rest;
@@ -456,6 +465,8 @@ pack is held back too (#307).
   and signs a release.
 
 ### Removed
+- **The greyed-out language field on English Pocket TTS aliases** (#346),
+  which only said the engine speaks English.
 - **Voices whose consent is still being reviewed aren't in this version**
   (#274), nor are voices whose copy didn't sound enough like their speaker
   in listening tests (#276). An alias, default voice or app request on one moves to another

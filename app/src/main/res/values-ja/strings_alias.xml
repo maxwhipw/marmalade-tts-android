@@ -67,12 +67,6 @@
     <string name="alias_offline_fallback">オフライン時の代替</string>
     <string name="alias_fallback_automatic">自動</string>
 
-    <!-- Phonemization language -->
-    <string name="alias_phonemization_language">音素化する言語</string>
-    <string name="alias_pick_phonemization_language">音素化する言語を選択</string>
-    <string name="alias_lang_en_us">英語（米国）</string>
-    <string name="alias_lang_engine_english_only">このエンジンは英語のみに対応しています。</string>
-
     <!-- Per-alias app routing sheet -->
     <string name="alias_routing_title">%1$s を使うアプリ</string>
     <string name="alias_routing_subtitle">ここでチェックしなかったアプリは、メインのエイリアスを使います。</string>
