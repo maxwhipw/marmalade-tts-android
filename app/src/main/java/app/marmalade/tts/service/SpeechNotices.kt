@@ -216,8 +216,9 @@ object SpeechNotices {
      * #302E): [to] is its name, an alias's (the primary, the user's alias of
      * the text's language, or [from]'s offline fallback alias) or a
      * voice's display name (an engine's default voice, a grace voice).
-     * Null [to]: a cloud [from] failed and nobody spoke for it (a screen
-     * reader heard #335's line instead, review F5): "[from] couldn't speak".
+     * Null [to]: [from]'s voice failed and nobody spoke for it (a screen
+     * reader heard #335's line instead, review F5; or nobody could, #354 F3):
+     * "[from] couldn't speak".
      */
     data class FellBack(
         val from: VoiceAlias,
@@ -389,7 +390,8 @@ object SpeechNotices {
             }
             is Notice.SpokeInstead -> postSpokeInstead(context, notice.fellBack).also { posted ->
                 if (posted) runCatching { File(context.filesDir, fellBackFile(notice.fellBack)).writeText(nowMs.toString()) }
-                Log.i(TAG, "speech attempt: ${notice.fellBack.to} spoke for ${notice.fellBack.from.id}, silent notice posted=$posted")
+                // Null "to": nobody spoke for a voice that failed ("couldn't speak").
+                Log.i(TAG, "speech attempt: ${notice.fellBack.to ?: "nobody"} spoke for ${notice.fellBack.from.id}, silent notice posted=$posted")
             }
             is Notice.Unread -> postUnread(context, notice.about, nowMs).also { posted ->
                 // Its kind and language only, never the text.
