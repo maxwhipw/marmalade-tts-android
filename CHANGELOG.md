@@ -561,7 +561,8 @@ pack is held back too (#307).
   effect editor's sliders and the alias cards' app line are read once, not
   twice. Settings rows that open a page or a link are read as buttons, and
   each effect card is one stop plus its buttons. The reader's contents
-  entries are no longer read as tabs.
+  entries are no longer read as tabs. The Effects tab's help text no longer
+  mentions an Edit button that built-in effects don't have.
 - **Play during a phone call shows paused instead of playing with no sound**
   (#347). The read waits, paused, and starts when the call ends, as a read
   interrupted by a call already did.
