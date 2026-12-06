@@ -568,7 +568,7 @@ class ReaderViewModelTest {
     fun `the user's own share of a private address is refused, nothing sent`() = runTest {
         LoopbackHttpServer { LoopbackHttpServer.Response(status = 200, body = "<p>router</p>".toByteArray()) }.use { server ->
             val vm = newViewModel(
-                fetcher = ArticleFetcher(secureHop = { it }),
+                fetcher = ArticleFetcher(secureHop = { it }, locales = { listOf(java.util.Locale.US) }),
                 savedState = mapOf(ReaderViewModel.ARG_URL to server.url("/admin")),
             )
 
