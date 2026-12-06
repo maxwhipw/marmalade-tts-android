@@ -71,7 +71,7 @@ fun VoiceChangeCard(
     modifier: Modifier = Modifier,
     viewModel: VoiceChangeViewModel = hiltViewModel(),
 ) {
-    val ui by viewModel.ui.collectAsStateWithLifecycle()
+    val ui by viewModel.shown.collectAsStateWithLifecycle()
     // Keeps the last content on screen while the card folds away after OK.
     val shown = remember { LastShown() }
     ui?.let { shown.ui = it }

@@ -226,7 +226,7 @@ fun AliasScreen(
     val aliasNames by routingViewModel.aliasNames.collectAsStateWithLifecycle()
     val routingSheet by routingViewModel.sheetState.collectAsStateWithLifecycle()
 
-    val voiceChange by voiceChangeViewModel.ui.collectAsStateWithLifecycle()
+    val voiceChange by voiceChangeViewModel.shown.collectAsStateWithLifecycle()
     // The card lands above the first alias after the list has laid out, and a
     // lazy list keeps its first item in place, which hid the card above the
     // top edge. Show it when the list was at its top.
