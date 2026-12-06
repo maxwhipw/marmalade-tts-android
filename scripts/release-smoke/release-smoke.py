@@ -670,8 +670,8 @@ def main() -> int:
     ap.add_argument("--stage", choices=["all", "smoke", "speed"], default="all", help="which stages to run (default: all)")
     ap.add_argument("--engines", help="only these engines, comma-separated (e.g. pocket-tts-de-v2026_04 after a bundle swap)")
     ap.add_argument("--takes", type=int, default=2, help="speed: renders per row; judged on the best (default: 2)")
-    ap.add_argument("--cool-skin-c", type=float, default=33.0,
-                    help="speed: wait until the phone's skin is this cool before each engine (default: 33)")
+    ap.add_argument("--cool-skin-c", type=float, default=35.5,
+                    help="speed: wait until the phone's skin is this cool before each engine (default: 35.5, which the charging 6a reaches; it idles at 33-34)")
     ap.add_argument("--cool-timeout", type=float, default=15,
                     help="speed: minutes to wait for that; an engine still too warm fails (default: 15)")
     ap.add_argument("--allow-withheld", action="store_true",
