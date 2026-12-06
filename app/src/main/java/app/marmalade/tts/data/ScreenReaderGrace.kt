@@ -579,6 +579,16 @@ object ScreenReaderGrace {
     }
 
     /**
+     * [SIWIS_ORIGINS_FILE] plus [records] (alias id → Kokoro voice): the
+     * aliases [EngineAliasRepository.ensure] makes on her for a language she
+     * still answers for (#357), written before the aliases are saved.
+     */
+    fun addSiwisOrigins(filesDir: File, records: Map<String, String>) {
+        if (records.isEmpty()) return
+        synchronized(originsLock) { writeSiwisOrigins(filesDir, siwisOrigins(filesDir) + records) }
+    }
+
+    /**
      * [SIWIS_ORIGINS_FILE] without the records [keep] refuses (by alias id, or
      * [DEFAULT_ORIGIN]); the whole file once Kokoro's files are gone, when no
      * alias can be on her any more (#360 L1, L2).

@@ -51,8 +51,8 @@ class EngineAliasRepository internal constructor(
     private val siwisLanguages: () -> List<String> = { emptyList() },
     /** The Kokoro voices the aliases on Siwis stand in for ([ScreenReaderGrace.siwisOrigins]). */
     private val siwisOrigins: () -> Map<String, String> = { emptyMap() },
-    /** Store [ScreenReaderGrace.SIWIS_ORIGINS_FILE] ([ScreenReaderGrace.writeSiwisOrigins]). */
-    private val writeSiwisOrigins: (Map<String, String>) -> Unit = {},
+    /** Add records to [ScreenReaderGrace.SIWIS_ORIGINS_FILE] ([ScreenReaderGrace.addSiwisOrigins]). */
+    private val addSiwisOrigins: (Map<String, String>) -> Unit = {},
     private val now: () -> Long = System::currentTimeMillis,
 ) {
 
@@ -82,7 +82,7 @@ class EngineAliasRepository internal constructor(
         languages = languages,
         siwisLanguages = { ScreenReaderGrace.siwisOpenLanguages(files.get()) },
         siwisOrigins = { ScreenReaderGrace.siwisOrigins(files.get()) },
-        writeSiwisOrigins = { ScreenReaderGrace.writeSiwisOrigins(files.get(), it) },
+        addSiwisOrigins = { ScreenReaderGrace.addSiwisOrigins(files.get(), it) },
     )
 
     private val lock = Mutex()
@@ -109,7 +109,7 @@ class EngineAliasRepository internal constructor(
         val made = missing.map { voice -> newAlias(voice, EngineAliases.uniqueName(voice, taken).also { taken += it }) }
         // Recorded before the aliases are saved, as start-up records its moves (recordSiwisOrigins).
         val standIns = made.zip(missing).mapNotNull { (alias, voice) -> siwisOriginOf(voice)?.let { alias.id to it } }
-        if (standIns.isNotEmpty()) writeSiwisOrigins(origins + standIns)
+        addSiwisOrigins(standIns.toMap())
         made.zip(missing).forEach { (alias, voice) ->
             aliasDao.upsert(alias)
             Log.i(TAG, "made the alias of ${voiceSlot(voice)}: voice=${voice.id}")
