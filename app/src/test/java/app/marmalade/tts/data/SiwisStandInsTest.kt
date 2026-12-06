@@ -155,7 +155,7 @@ class SiwisStandInsTest {
     }
 
     @Test
-    fun `an alias the user moved off Siwis keeps the voice they chose; its record goes with the alias, or with Kokoro`() = runTest {
+    fun `an alias the user moved off Siwis keeps the voice they chose, and its record goes with the alias or with Kokoro`() = runTest {
         val aliases = FakeAliasDao(listOf(alias("Heart", heart), alias("Sakura", alpha)))
         val settings = FakeSettings(initialId = alba)
         start(aliases, settings)
