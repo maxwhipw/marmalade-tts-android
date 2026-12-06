@@ -56,12 +56,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
@@ -86,6 +89,8 @@ import app.marmalade.tts.ui.components.engineCardTitle
 import app.marmalade.tts.ui.components.engineDescription
 import app.marmalade.tts.ui.components.recommendedLabel
 import app.marmalade.tts.ui.formatBytes
+import app.marmalade.tts.ui.moveAccessibilityFocusTo
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 
 // -----------------------------------------------------------------------------
@@ -153,6 +158,9 @@ fun EnginesScreen(
 
     var pendingInstall by remember { mutableStateOf<EngineDescriptor?>(null) }
     var pendingUninstall by remember { mutableStateOf<EngineDescriptor?>(null) }
+    // The engine whose Uninstall button gets TalkBack's focus back once its
+    // dialog is cancelled (#352); without it focus landed on the On-device tab.
+    var refocusUninstall by remember { mutableStateOf<String?>(null) }
 
     // On-device / Cloud split. On-device (the default) lists the installable
     // engines; Cloud shows the cloud-voices configure surface inline
@@ -185,7 +193,7 @@ fun EnginesScreen(
         topBar = {
             CenterAlignedTopAppBar(
                 // Top-level tab — no back arrow; the bottom bar is the way out.
-                title = { Text(stringResource(R.string.engines_title)) },
+                title = { Text(stringResource(R.string.engines_title), modifier = Modifier.semantics { heading() }) },
                 windowInsets = WindowInsets(0),
             )
         },
@@ -282,6 +290,8 @@ fun EnginesScreen(
                             packSummary = packSummaries[engine.name],
                             onInstallRequested = { pendingInstall = engine },
                             onUninstallRequested = { pendingUninstall = engine },
+                            refocusUninstall = refocusUninstall == engine.name,
+                            onUninstallRefocused = { refocusUninstall = null },
                             onRetry = { viewModel.install(engine.name) },
                             onRemoveDownload = { viewModel.removeDownload(engine.name) },
                             onCancel = { viewModel.cancelInstall(engine.name) },
@@ -326,7 +336,10 @@ fun EnginesScreen(
                 viewModel.uninstall(engine.name)
                 pendingUninstall = null
             },
-            onDismiss = { pendingUninstall = null },
+            onDismiss = {
+                refocusUninstall = engine.name
+                pendingUninstall = null
+            },
         )
     }
 }
@@ -414,6 +427,9 @@ internal fun EngineCard(
     onCancel: () -> Unit,
     onEngineSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Move focus back to the Uninstall button now (its dialog was cancelled). */
+    refocusUninstall: Boolean = false,
+    onUninstallRefocused: () -> Unit = {},
 ) {
     // "Show more" reveals the full description and the license: the license
     // has to stay reachable for install consent, but it's too verbose to sit in
@@ -560,6 +576,8 @@ internal fun EngineCard(
                     state = state,
                     onInstall = onInstallRequested,
                     onUninstall = onUninstallRequested,
+                    refocusUninstall = refocusUninstall,
+                    onUninstallRefocused = onUninstallRefocused,
                     onRetry = onRetry,
                     onRemoveDownload = onRemoveDownload,
                     onCancel = onCancel,
@@ -640,6 +658,8 @@ private fun EngineActions(
     state: InstallState,
     onInstall: () -> Unit,
     onUninstall: () -> Unit,
+    refocusUninstall: Boolean,
+    onUninstallRefocused: () -> Unit,
     onRetry: () -> Unit,
     onRemoveDownload: () -> Unit,
     onCancel: () -> Unit,
@@ -664,7 +684,26 @@ private fun EngineActions(
             is InstallState.Downloading, is InstallState.Extracting ->
                 ActionIcon(Icons.Filled.Close, stringResource(R.string.engines_cancel_download), quiet, onCancel)
             InstallState.Installed -> {
-                ActionIcon(Icons.Filled.Delete, stringResource(R.string.engines_uninstall_named, title), quiet, onUninstall)
+                // Cancelling the uninstall dialog hands TalkBack's focus back
+                // to this button (#352): it landed at the top of the screen.
+                val view = LocalView.current
+                val tag = "uninstall:$title"
+                LaunchedEffect(refocusUninstall) {
+                    if (refocusUninstall) {
+                        // Let the dialog's window go first, or TalkBack's own
+                        // pick for the returning window wins.
+                        delay(REFOCUS_DELAY_MS)
+                        view.moveAccessibilityFocusTo(tag)
+                        onUninstallRefocused()
+                    }
+                }
+                ActionIcon(
+                    Icons.Filled.Delete,
+                    stringResource(R.string.engines_uninstall_named, title),
+                    quiet,
+                    onUninstall,
+                    Modifier.testTag(tag),
+                )
                 ActionIcon(Icons.Filled.Settings, stringResource(R.string.engines_configure_named, title), main, onEngineSettings)
             }
             is InstallState.Failed -> {
@@ -692,9 +731,11 @@ private fun EngineActions(
 }
 
 @Composable
-private fun ActionIcon(icon: ImageVector, label: String, tint: Color, onClick: () -> Unit) {
-    IconButton(onClick = onClick) { Icon(icon, contentDescription = label, tint = tint) }
+private fun ActionIcon(icon: ImageVector, label: String, tint: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    IconButton(onClick = onClick, modifier = modifier) { Icon(icon, contentDescription = label, tint = tint) }
 }
+
+private const val REFOCUS_DELAY_MS = 500L
 
 @Composable
 private fun ActionWord(@StringRes word: Int, label: String, onClick: () -> Unit) {
@@ -752,7 +793,7 @@ private fun InstallConfirmDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.engines_install_confirm_title, engine.displayName)) },
+        title = { Text(stringResource(R.string.engines_install_confirm_title, engineCardTitle(engine))) },
         text = {
             Column {
                 Text(engineDescription(engine))
@@ -779,14 +820,16 @@ private fun InstallConfirmDialog(
 }
 
 @Composable
-private fun UninstallConfirmDialog(
+internal fun UninstallConfirmDialog(
     engine: EngineDescriptor,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.engines_uninstall_confirm_title, engine.displayName)) },
+        // Named like the button that opens it ("Uninstall English"), #352: two
+        // languages' engines can share a display name.
+        title = { Text(stringResource(R.string.engines_uninstall_confirm_title, engineCardTitle(engine))) },
         text = {
             Text(stringResource(R.string.engines_uninstall_confirm_body))
         },

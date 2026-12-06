@@ -3,7 +3,7 @@
     <!-- Effects catalog -->
     <string name="effects_title">音效</string>
     <string name="effects_create">新建音效</string>
-    <string name="effects_intro">把音效挂到别名上即可应用于语音（“别名”标签页 → 音效）。点按 + 自己搭建一个，或编辑内置音效来派生一份自己的副本。</string>
+    <string name="effects_intro">新建音效或使用内置音效，然后把它们添加到别名上即可应用。</string>
     <string name="effects_builtin">内置</string>
     <string name="effects_delete_title">删除“%1$s”？</string>
     <string name="effects_delete_message">这会删除该音效。仍在使用它的别名将回退为无音效。</string>

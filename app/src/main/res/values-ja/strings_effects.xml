@@ -3,7 +3,7 @@
     <!-- Effects catalog -->
     <string name="effects_title">エフェクト</string>
     <string name="effects_create">エフェクトを作成</string>
-    <string name="effects_intro">エフェクトはエイリアスに紐づけてボイスに適用します（エイリアスタブ →「エフェクト」）。＋をタップして自作するか、組み込みエフェクトを編集して自分用のコピーを作成できます。</string>
+    <string name="effects_intro">エフェクトを作成するか組み込みエフェクトを使い、エイリアスに追加して適用します。</string>
     <string name="effects_builtin">組み込み</string>
     <string name="effects_delete_title">「%1$s」を削除しますか？</string>
     <string name="effects_delete_message">エフェクトを削除します。これを使っているエイリアスはエフェクトなしに戻ります。</string>

@@ -5,8 +5,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -49,7 +47,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.marmalade.tts.BuildConfig
 import app.marmalade.tts.R
 import app.marmalade.tts.service.KeepaliveMode
-import app.marmalade.tts.ui.MarmaladeFilterChip
+import app.marmalade.tts.ui.MarmaladeChoiceChips
 import app.marmalade.tts.ui.MarmaladeIcons
 import app.marmalade.tts.ui.components.MarmaladeListItem
 import app.marmalade.tts.ui.theme.ThemePreset
@@ -147,7 +145,7 @@ fun SettingsScreen(
             // under the bar, and no other screen does that — Settings was the
             // only one whose title background changed colour as you scrolled.
             CenterAlignedTopAppBar(
-                title = { Text(stringResource(R.string.settings_title)) },
+                title = { Text(stringResource(R.string.settings_title), modifier = Modifier.semantics { heading() }) },
                 windowInsets = WindowInsets(0),
             )
         },
@@ -208,7 +206,6 @@ fun SettingsScreen(
 
 // -- Sections -----------------------------------------------------------------
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AppearanceSection(
     currentPreset: ThemePreset,
@@ -226,25 +223,18 @@ private fun AppearanceSection(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp),
     )
-    // FlowRow like the preset chips below: three chips overflow one line at
+    // Wrapping like the preset chips below: three chips overflow one line at
     // a large font scale (or Japanese's long "System" label).
-    FlowRow(
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        val modes = listOf(
+    MarmaladeChoiceChips(
+        options = listOf(
             "system" to stringResource(R.string.settings_mode_system),
             "light" to stringResource(R.string.settings_mode_light),
             "dark" to stringResource(R.string.settings_mode_dark),
-        )
-        modes.forEach { (key, label) ->
-            MarmaladeFilterChip(
-                selected = key == currentMode,
-                onClick = { onModeSelected(key) },
-                label = { Text(label) },
-            )
-        }
-    }
+        ),
+        selected = currentMode,
+        onSelect = onModeSelected,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+    )
 
     Text(
         text = stringResource(R.string.settings_color),
@@ -252,22 +242,14 @@ private fun AppearanceSection(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
     )
-    // FlowRow so the five preset chips wrap on narrow screens / large
-    // font scale instead of pushing the last chip off the edge — same
-    // primitive PerformanceSection and KeepaliveSection already use.
-    FlowRow(
-        modifier = Modifier
-            .padding(horizontal = 16.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        ThemePreset.entries.forEach { preset ->
-            MarmaladeFilterChip(
-                selected = preset == currentPreset,
-                onClick = { onPresetSelected(preset) },
-                label = { Text(stringResource(preset.labelRes)) },
-            )
-        }
-    }
+    // The five preset chips wrap on narrow screens / large font scale instead
+    // of pushing the last chip off the edge.
+    MarmaladeChoiceChips(
+        options = ThemePreset.entries.map { it to stringResource(it.labelRes) },
+        selected = currentPreset,
+        onSelect = onPresetSelected,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+    )
 }
 
 @Composable
@@ -275,7 +257,7 @@ private fun SystemDefaultSection() {
     SectionHeader(stringResource(R.string.settings_system_integration))
     val context = androidx.compose.ui.platform.LocalContext.current
     MarmaladeListItem(
-        modifier = Modifier.clickable {
+        modifier = Modifier.clickable(role = Role.Button) {
             app.marmalade.tts.ui.openSystemTtsSettings(context)
         },
         headlineContent = { Text(stringResource(R.string.settings_set_system_engine)) },
@@ -311,7 +293,6 @@ private fun SystemDefaultSection() {
  * cost depends on which voices are loaded and any state buffers
  * allocated by P-V.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun KeepaliveSection(
     current: KeepaliveMode,
@@ -324,19 +305,13 @@ private fun KeepaliveSection(
         KeepaliveMode.Smart to stringResource(R.string.settings_keepalive_smart),
         KeepaliveMode.Persistent to stringResource(R.string.settings_keepalive_always),
     )
-    FlowRow(
+    MarmaladeChoiceChips(
+        options = options,
+        selected = current,
+        onSelect = onSelect,
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        options.forEach { (mode, label) ->
-            MarmaladeFilterChip(
-                selected = mode == current,
-                onClick = { onSelect(mode) },
-                label = { Text(label) },
-            )
-        }
-    }
+    )
     val helper = stringResource(
         when (current) {
             KeepaliveMode.Off -> R.string.settings_keepalive_off_desc
@@ -386,7 +361,7 @@ private fun AdvancedRow(onClick: () -> Unit) {
     SectionHeader(stringResource(R.string.settings_advanced))
 
     MarmaladeListItem(
-        modifier = Modifier.clickable(onClick = onClick),
+        modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
         headlineContent = { Text(stringResource(R.string.settings_advanced_row)) },
         supportingContent = {
             Text(stringResource(R.string.settings_advanced_row_desc))
@@ -483,7 +458,7 @@ private fun AboutSection(
             leading = {
                 Icon(imageVector = Icons.Filled.Star, contentDescription = null, tint = MaterialTheme.depth.faint)
             },
-            modifier = Modifier.clickable { showWhatsNew = true },
+            modifier = Modifier.clickable(role = Role.Button) { showWhatsNew = true },
         )
         if (showWhatsNew) {
             WhatsNewDialog(notes = notes, onDismiss = { showWhatsNew = false })
@@ -496,7 +471,7 @@ private fun AboutSection(
         leading = {
             Icon(imageVector = MarmaladeIcons.Privacy, contentDescription = null, tint = MaterialTheme.depth.faint)
         },
-        modifier = Modifier.clickable(onClick = onNavigateToPrivacy),
+        modifier = Modifier.clickable(role = Role.Button, onClick = onNavigateToPrivacy),
     )
 
     AboutRow(
@@ -505,7 +480,7 @@ private fun AboutSection(
         leading = {
             Icon(imageVector = MarmaladeIcons.LicenseDoc, contentDescription = null, tint = MaterialTheme.depth.faint)
         },
-        modifier = Modifier.clickable(onClick = onNavigateToLicenses),
+        modifier = Modifier.clickable(role = Role.Button, onClick = onNavigateToLicenses),
     )
 
     // Version last — it's identity, not an action, and there's nothing to tap.
@@ -532,7 +507,7 @@ internal fun AboutLinkRow(
         supporting = supporting,
         leading = leading,
         // No browser installed: nothing happens rather than a crash (#312 L10).
-        modifier = Modifier.clickable { app.marmalade.tts.ui.openInBrowser(ctx, url) },
+        modifier = Modifier.clickable(role = Role.Button) { app.marmalade.tts.ui.openInBrowser(ctx, url) },
     )
 }
 

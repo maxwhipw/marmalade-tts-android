@@ -3,7 +3,7 @@
     <!-- Catálogo de efeitos -->
     <string name="effects_title">Efeitos</string>
     <string name="effects_create">Criar efeito</string>
-    <string name="effects_intro">Aplique um efeito a uma voz anexando-o a um apelido (aba Apelidos → Efeito). Toque em + para criar o seu, ou toque em Editar em um efeito integrado para bifurcar uma cópia sua.</string>
+    <string name="effects_intro">Crie efeitos ou use um integrado e depois aplique-os adicionando-os a um apelido.</string>
     <string name="effects_builtin">Integrado</string>
     <string name="effects_delete_title">Excluir \"%1$s\"?</string>
     <string name="effects_delete_message">Isso remove o efeito. Qualquer apelido que ainda o use passa a ficar sem efeito.</string>

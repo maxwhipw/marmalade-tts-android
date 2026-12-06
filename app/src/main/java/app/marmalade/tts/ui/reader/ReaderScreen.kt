@@ -144,7 +144,7 @@ private const val BODY_LINE_HEIGHT_SP = 28
  * plus the user's font and size. Threaded through the article composables as
  * one value so each of them doesn't grow two parameters.
  */
-private data class ReaderSurface(
+internal data class ReaderSurface(
     val palette: ReaderPalette,
     val prefs: ReaderDisplayPrefs,
 )
@@ -938,10 +938,12 @@ internal fun speedBadgeShown(speed: Float): Boolean = formatSpeed(speed) != form
  * wrapper: playback marks its current block by index, and the row it lands on
  * has to read as "this is what you're hearing" without moving the text. The
  * highlight is visual only, so `selected` carries the same fact to TalkBack,
- * and the click label says what a double-tap does.
+ * and the click label says what a double-tap does. A heading block's row is
+ * the heading for TalkBack: the clickable row merges its text, and only the
+ * row's own `heading()` reaches the merged node (#352).
  */
 @Composable
-private fun BlockRow(
+internal fun BlockRow(
     block: ArticleBlock,
     isCurrent: Boolean,
     surface: ReaderSurface,
@@ -970,7 +972,10 @@ private fun BlockRow(
                 onClickLabel = stringResource(R.string.reader_read_from_here),
                 onClick = onClick,
             )
-            .semantics { selected = isCurrent }
+            .semantics {
+                selected = isCurrent
+                if (block is ArticleBlock.Heading) heading()
+            }
             .padding(horizontal = 8.dp, vertical = 6.dp),
     ) {
         when (block) {
@@ -1000,9 +1005,8 @@ private fun HeadingText(heading: ArticleBlock.Heading, surface: ReaderSurface) {
         style = style.forReader(surface.prefs),
         fontWeight = FontWeight.SemiBold,
         color = surface.palette.text,
-        modifier = Modifier
-            .padding(top = 12.dp, bottom = 2.dp)
-            .semantics { heading() },
+        // The heading semantics are on BlockRow, which merges this text.
+        modifier = Modifier.padding(top = 12.dp, bottom = 2.dp),
     )
 }
 
