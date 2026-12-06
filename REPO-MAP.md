@@ -4352,7 +4352,10 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     (card fill, hairline, soft shadow, animated toast wash when `selected`;
     never an accent border), `MarmaladeSheet` (use for every bottom sheet; a
     list row inside needs a transparent container or it paints the page
-    colour over the sheet), `MarmaladeMenu` (an `ExposedDropdownMenu` can't
+    colour over the sheet; it pads its content by the navigation bar, so a
+    sheet adds no `navigationBarsPadding()` of its own; a sheet whose rows
+    can pass half the screen takes `skipPartiallyExpanded = true`, or its
+    last rows open below the fold: #366), `MarmaladeMenu` (an `ExposedDropdownMenu` can't
     use it: dress it the same by hand), `chevronAngle`, `WorkingDots` (Max
     rejected spinning rings; it carries the old indicator's "in progress"
     semantics) and `LiveDot`.

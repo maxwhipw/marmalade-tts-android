@@ -572,6 +572,8 @@ pack is held back too (#307).
   test build speaks with its engine's default voice.
 
 ### Fixed
+- **Speak's voice sheet opens all the way** (#366): with four or more aliases
+  it opened half way, and "New alias" was hidden under the navigation bar.
 - **TalkBack reads the app more clearly** (#352). Screen titles, the cloud
   terms' sections, cloud provider names and an article's section titles are
   headings. Mode, Color, Keep engine loaded and the reader's font are read
