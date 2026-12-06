@@ -2902,25 +2902,24 @@ class MarmaladeTtsServiceTest {
     }
 
     /**
-     * Review M1: Android's start-up load of the phone's language (onCreate →
-     * onLoadLanguage) isn't an app asking, so it posts no "voice not
-     * installed"; a client's query still does, and its limit outlives the
-     * process (kept in filesDir).
+     * q9 (Max 2026-12-05): "voice not installed" only when an app tries to
+     * speak, or speech fails; never from a plain availability check: not
+     * Android's start-up load of the phone's language, not an app's
+     * isLanguageAvailable or setLanguage (which asks for the default name).
      */
     @Test
-    fun theStartUpLanguageLoadPostsNoEngineMissingNotice_aQueryDoes_andTheLimitIsKept() {
+    fun q9_noLanguageQueryPostsVoiceNotInstalled() {
         val ctx: Context = ApplicationProvider.getApplicationContext()
         app.marmalade.tts.install.AppUpgrade.recordStart(ctx.filesDir, 10040010, hadDatabase = true)
         app.marmalade.tts.install.AppUpgrade.clearIntro(ctx.filesDir)
         FirstVoiceNotification.resetRateLimit(ctx)
 
         assertEquals(TextToSpeech.LANG_NOT_SUPPORTED, service.onLoadLanguage("deu", "DEU", ""))
-        assertEquals(emptyList<String>(), shade())
-
         assertEquals(TextToSpeech.LANG_NOT_SUPPORTED, service.onIsLanguageAvailable("deu", "DEU", ""))
-        assertEquals(listOf("German voice not installed"), shade())
-        val kept = java.io.File(ctx.filesDir, FirstVoiceNotification.MISSING_FILE).readText()
-        assertTrue(kept, kept.startsWith(PocketLanguages.GERMAN.engine + "\t"))
+        assertEquals("", service.onGetDefaultVoiceNameFor("deu", "DEU", ""))
+        assertEquals(TextToSpeech.LANG_MISSING_DATA, service.onIsLanguageAvailable("eng", "USA", ""))
+        assertEquals(emptyList<String>(), shade())
+        assertFalse(java.io.File(ctx.filesDir, FirstVoiceNotification.MISSING_FILE).exists())
     }
 
     /** #317.3: a new install with setup done and no voice at all gets the "voice not installed" notice; not during setup. */

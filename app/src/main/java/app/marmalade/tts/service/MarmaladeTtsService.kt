@@ -326,16 +326,18 @@ class MarmaladeTtsService : TextToSpeechService() {
     }
 
     /**
-     * Language negotiation, answered from what is actually installed.
+     * Language negotiation, answered from the aliases apps see ([appVoices],
+     * #343: languages count only through aliases).
      *
-     * English is available once any voice is installed, and
+     * English is available once any alias is listed, and
      * `LANG_MISSING_DATA` before that ([TtsLocales.BASELINE_LANGUAGE]: a
      * fresh install has no voice until setup downloads one, #112). Every
-     * other language is available exactly when an installed engine ships a
-     * voice for it (the Pocket languages, in practice), so
-     * this can no longer contradict what [CheckVoiceDataActivity]
-     * advertises through CHECK_TTS_DATA. A screen-reader grace user's Siwis
-     * counts for every language she reads (#267, [ScreenReaderGrace.languagesOf]).
+     * other language is available exactly when a listed alias speaks it, so
+     * this can't contradict what [CheckVoiceDataActivity] advertises through
+     * CHECK_TTS_DATA. A screen-reader grace user's Siwis alias counts for
+     * every language she reads (#267, [ScreenReaderGrace.languagesOf]).
+     * A plain availability check posts no notice (q9, Max 2026-12-05: "voice
+     * not installed" only when an app tries to speak, or speech fails).
      *
      * Both ISO-639-1 ("es") and -3 ("spa") arrive here depending on the
      * caller; [TtsLocales] handles both.
@@ -347,12 +349,7 @@ class MarmaladeTtsService : TextToSpeechService() {
         lang: String?,
         country: String?,
         variant: String?,
-    ): Int = availability(lang, country).also {
-        // A client asking for a language no installed voice speaks (#267, #269):
-        // setLanguage asks this (through onGetDefaultVoiceNameFor) and never
-        // loads such a language. A plain isLanguageAvailable probe lands here too.
-        if (it == TextToSpeech.LANG_NOT_SUPPORTED || it == TextToSpeech.LANG_MISSING_DATA) engineMissing(lang)
-    }
+    ): Int = availability(lang, country)
 
     /**
      * Called by the framework when the user selects this engine in
