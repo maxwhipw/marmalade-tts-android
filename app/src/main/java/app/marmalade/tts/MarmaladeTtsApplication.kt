@@ -31,6 +31,7 @@ import app.marmalade.tts.data.pruneWithdrawnPocketVoices
 import app.marmalade.tts.data.canSpeakOnDisk
 import app.marmalade.tts.data.promoteRetiredVoiceFallbacks
 import app.marmalade.tts.data.pruneRetiredVoiceOrigins
+import app.marmalade.tts.data.EngineAliasRepository
 import app.marmalade.tts.data.PrimaryAliasRepository
 import app.marmalade.tts.data.resolveRetirements
 import app.marmalade.tts.data.db.EffectDao
@@ -125,6 +126,9 @@ class MarmaladeTtsApplication : Application() {
 
     @Inject
     lateinit var primaryAliases: Provider<PrimaryAliasRepository>
+
+    @Inject
+    lateinit var engineAliases: Provider<EngineAliasRepository>
 
     @Inject
     lateinit var effectDao: Provider<EffectDao>
@@ -318,8 +322,14 @@ class MarmaladeTtsApplication : Application() {
             )
             promoteRetiredVoiceFallbacks(canSpeak, aliasDao.get(), prefs)
             pruneRetiredVoiceOrigins(canSpeak, aliasDao.get(), prefs)
+            // Each engine on the phone has an alias (#357), whether or not the
+            // walkthrough ran: after the grace decision and the moves above, so
+            // a grace engine counts only while kept and a moved alias is judged
+            // by its new voice. Readers of the aliases wait for this (bounded).
+            engineAliases.get().ensure()
             // Each language's primary alias, the single one of older versions included (#319).
             primaryAliases.get().settle()
+            engineAliases.get().startupDone()
             deleteRetiredPacks()
             // After the moves above, nothing points at a removed engine's
             // voices any more: its download goes (#209: Kokoro, Kokoro German;
@@ -348,6 +358,9 @@ class MarmaladeTtsApplication : Application() {
             FirstVoiceNotification.postAfterUpgrade(this@MarmaladeTtsApplication) { FirstVoice.usableEngines(installer.get()) }
             // The upgrade notice again every 12 hours until the upgrade is set up (#342).
             UpgradeReminder.check(this@MarmaladeTtsApplication)
+        }.invokeOnCompletion {
+            // A start-up that failed before its engine aliases mustn't keep readers waiting.
+            engineAliases.get().startupDone()
         }
     }
 

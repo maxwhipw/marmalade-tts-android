@@ -214,6 +214,14 @@ its entry here in the same change.
   in another language is another alias, a **copy** ("Nova · German"), made
   by the editor's "Copy for another language" or by the one-language update
   (REPO-MAP, "Who speaks").
+- **Engine alias** (#357, Max 2026-12-06). The alias each downloaded engine
+  (a Pocket engine, a VITS pack, a grace engine while kept; a kept Siwis one per
+  language she still answers for) always has: made
+  at its install, and at start-up for engines already on the phone, named
+  after its first voice; setup's voice step edits it. No alias is locked:
+  when a delete or a new voice leaves a downloaded engine with none, a fresh
+  one is made at once. Not a stored label, just the rule (REPO-MAP, "One
+  alias per downloaded engine").
 - **Primary alias** (#319, Max 2026-12-02). Each language's own: the alias that
   speaks text in that language when the app has none of its own. An alias
   alone in its language is its primary by itself. A cloud alias is one only

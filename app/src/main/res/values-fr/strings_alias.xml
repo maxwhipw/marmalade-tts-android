@@ -27,6 +27,7 @@
     <!-- Delete confirmation -->
     <string name="alias_delete_title">Supprimer %1$s&#160;?</string>
     <string name="alias_delete_message">Cela supprime l\'alias. La voix sous-jacente reste installée.</string>
+    <string name="alias_delete_last_on_engine">C\'est le dernier alias de %1$s, donc un nouveau sera créé à sa place. Pour le supprimer définitivement, désinstallez le moteur dans l\'onglet Moteurs.</string>
     <string name="alias_delete">Supprimer</string>
     <string name="alias_cancel">Annuler</string>
 

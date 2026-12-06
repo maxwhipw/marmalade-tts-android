@@ -1,6 +1,7 @@
 package app.marmalade.tts.data
 
 import android.content.Context
+import android.os.Looper
 import android.util.Log
 import app.marmalade.tts.R
 import app.marmalade.tts.data.db.AppAliasMapping
@@ -65,6 +66,13 @@ class PrimaryAliasRepository internal constructor(
      * doesn't run it again; null: none (tests).
      */
     private val oneLanguageMarker: File? = null,
+    /**
+     * Waits for start-up's automatic engine aliases ([EngineAliasRepository.awaitStartup],
+     * #357), so [stored]'s first answer has them; nothing to wait for in tests.
+     */
+    private val engineAliasesReady: suspend () -> Unit = {},
+    /** Whether this is the main thread, where [stored] never waits for [engineAliasesReady]. */
+    private val onMainThread: () -> Boolean = { false },
 ) {
 
     @Inject
@@ -77,6 +85,7 @@ class PrimaryAliasRepository internal constructor(
         files: EngineFilesDir,
         route: LanguageRoute,
         languages: UserLanguageRepository,
+        engineAliases: EngineAliasRepository,
         @ApplicationContext context: Context,
     ) : this(
         settings = settings,
@@ -91,15 +100,24 @@ class PrimaryAliasRepository internal constructor(
         spokenByUser = { languages.languages.first().mapTo(LinkedHashSet(), UserLanguages::code) },
         copyPattern = { context.getString(R.string.alias_copy_name) },
         oneLanguageMarker = File(context.filesDir, ONE_LANGUAGE_MARKER),
+        engineAliasesReady = { engineAliases.awaitStartup() },
+        onMainThread = { Looper.myLooper() == Looper.getMainLooper() },
     )
 
     /**
      * The stored state, followed. Opening it costs about 60 ms on a Pixel 6a,
      * so system TTS keeps it open and asks [of] per request. Nothing is read
-     * before every cloud alias has one language ([ensureOneLanguage]).
+     * before every cloud alias has one language ([ensureOneLanguage]), nor,
+     * off the main thread and for a few seconds at most, before start-up has
+     * given each downloaded engine its alias ([engineAliasesReady], #357): a
+     * screen reader's first binder calls after an update then see them. The
+     * main thread never waits (system TTS's `onLoadLanguage` from the
+     * service's `onCreate`, `CheckVoiceDataActivity`, the screens, whose flows
+     * show the aliases as they are written).
      */
     val stored: Flow<StoredPrimaries> = flow {
         ensureOneLanguage()
+        if (!onMainThread()) engineAliasesReady()
         emitAll(combine(settings.primaryPointers, aliasDao.getAll(), mappingDao.getAll(), ::StoredPrimaries))
     }
 

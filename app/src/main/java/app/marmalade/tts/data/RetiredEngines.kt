@@ -333,13 +333,14 @@ internal suspend fun endSiwisStandIns(filesDir: File, aliases: VoiceAliasDao, se
  * The name of an alias leaving Siwis for [to] (#362): one the app named after
  * her ("Siwis", or "Siwis 2" beside another: the alias it makes for each
  * language she answers for, #357) is named after its new voice, "Mahiro", or
- * "Mahiro 2" when an alias of [taken] has that; one the user named keeps it.
+ * "Mahiro 2" when an alias of [taken] has that ([EngineAliases.uniqueName]);
+ * one the user named keeps it.
  */
 internal fun nameOffSiwis(name: String, to: String, taken: Set<String>): String {
     if (name.replace(NUMBERED_NAME, "") != SIWIS_NAME) return name
     val voice = (PocketVoiceCatalog.voices + PocketLanguages.all.flatMap { it.voices } + KokoroDirectVoiceCatalog.voices)
-        .firstOrNull { it.id == to }?.spokenName ?: return name
-    return generateSequence(1) { it + 1 }.map { if (it == 1) voice else "$voice $it" }.first { it !in taken }
+        .firstOrNull { it.id == to } ?: return name
+    return EngineAliases.uniqueName(voice, taken)
 }
 
 private val SIWIS_NAME: String = KokoroDirectVoiceCatalog.voices.single { it.id == ScreenReaderGrace.SIWIS }.spokenName

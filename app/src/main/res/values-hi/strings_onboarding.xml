@@ -44,8 +44,6 @@
         <item quantity="other">%1$d और दिखाएँ</item>
     </plurals>
 
-    <string name="onboarding_alias_finish_setup">सेटअप पूरा करें</string>
-
     <string name="onboarding_alias_no_voices">कोई वॉइस उपलब्ध नहीं — पहले कोई इंजन इंस्टॉल करें।</string>
 
     <string name="onboarding_background_title_allowed">बैकग्राउंड में चलने की अनुमति है</string>

@@ -45,8 +45,6 @@
         <item quantity="other">Mostra altre %1$d</item>
     </plurals>
 
-    <string name="onboarding_alias_finish_setup">Completa la configurazione</string>
-
     <string name="onboarding_alias_no_voices">Nessuna voce disponibile — installa prima un motore.</string>
 
     <string name="onboarding_background_title_allowed">Attività in background consentita</string>

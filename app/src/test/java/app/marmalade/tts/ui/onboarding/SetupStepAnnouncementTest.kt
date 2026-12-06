@@ -71,13 +71,11 @@ class SetupStepAnnouncementTest {
             groups = null,
             selected = null,
             previewState = PreviewState.Idle,
-            aliasOnEntry = false,
             onPrepare = {},
             onPick = {},
             onTogglePreview = {},
             onStopPreview = {},
             onUse = {},
-            onFinish = {},
             onSkip = {},
             onBack = {},
         )

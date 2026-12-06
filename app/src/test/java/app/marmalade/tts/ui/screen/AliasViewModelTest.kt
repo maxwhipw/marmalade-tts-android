@@ -4,6 +4,7 @@ import app.marmalade.tts.data.BuiltinEffects
 import app.marmalade.tts.data.CloudApiVoiceCatalog
 import app.marmalade.tts.data.EmptyVoice
 import app.marmalade.tts.data.EmptyVoiceCheck
+import app.marmalade.tts.data.EngineAliasUpkeep
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.PrimaryPointers
@@ -547,22 +548,87 @@ class AliasViewModelTest {
         )
     }
 
+    /**
+     * #357, Max 2026-12-06 (revised q22): no alias is locked; "whenever an
+     * installed engine ends up with no alias (its last alias deleted, or
+     * switched to another engine's or a cloud voice), the app automatically
+     * recreates a default alias for that engine".
+     */
     @Test
-    fun deletingLastAlias_isRefused() = runTest {
-        // Cannot delete the final alias — every install with at least one
-        // alias must always keep at least one.
-        val only = alias("narrator")
-        val aliasDao = FakeAliasDao(initial = listOf(only))
+    fun deletingAnEnginesLastAlias_makesItAFreshOneAtOnce_theLanguagesPrimary() = runTest {
+        val aliasDao = FakeAliasDao(initial = listOf(alias("narrator", voiceId = PocketVoiceCatalog.voiceId("kathleen"), speed = 1.5f)))
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, initialOnboarded = true)
+        settings.setOldPrimary("id-narrator")
+        val engine = fakeEngineAliases(aliasDao, FakeDao(PocketVoiceCatalog.voices))
+        val vm = newViewModel(aliasDao = aliasDao, settings = settings, engineAliasUpkeep = engine.upkeep)
+        vm.aliases.first { it.isNotEmpty() }
+        // The delete confirmation says a new one will be made, naming the engine.
+        assertEquals(mapOf("id-narrator" to "Pocket TTS"), vm.lastOnEngine.first { it.isNotEmpty() })
+
+        vm.delete("id-narrator")
+
+        assertEquals(listOf("id-narrator"), aliasDao.deletedIds)
+        val fresh = aliasDao.getAll().first().single()
+        assertEquals(
+            listOf(PocketVoiceCatalog.voices.sortedWith(app.marmalade.tts.data.EngineAliases.voiceOrder(listOf(java.util.Locale.US))).first().id, 1.0f),
+            listOf(fresh.voiceId, fresh.speed),
+        )
+        assertEquals(mapOf("en" to fresh.id), settings.pointers.value.byLanguage)
+    }
+
+    @Test
+    fun anAliasBesideAnotherOnItsEngine_isntItsLast() = runTest {
+        val aliasDao = FakeAliasDao(initial = listOf(alias("narrator"), alias("storyteller"), alias("nova", engine = CloudApiVoiceCatalog.ENGINE, voiceId = CloudApiVoiceCatalog.voiceId("openai", "tts-1", "nova"))))
+        val engine = fakeEngineAliases(aliasDao, FakeDao(PocketVoiceCatalog.voices))
+        val vm = newViewModel(aliasDao = aliasDao, engineAliasUpkeep = engine.upkeep)
+        vm.aliases.first { it.size == 3 }
+        assertEquals(emptyMap<String, String>(), vm.lastOnEngine.value)
+        aliasDao.delete("id-storyteller")
+        assertEquals(mapOf("id-narrator" to "Pocket TTS"), vm.lastOnEngine.first { it.isNotEmpty() })
+    }
+
+    @Test
+    fun movingAnEnginesLastAlias_toACloudVoice_givesTheEngineAFreshOne() = runTest {
+        val aliasDao = FakeAliasDao(initial = listOf(alias("narrator")))
+        val engine = fakeEngineAliases(aliasDao, FakeDao(PocketVoiceCatalog.voices))
+        val vm = newViewModel(aliasDao = aliasDao, engineAliasUpkeep = engine.upkeep)
+        vm.aliases.first { it.isNotEmpty() }
+
+        vm.openEditor(vm.aliases.value.single())
+        vm.onEditorEngineChange(CloudApiVoiceCatalog.ENGINE)
+        vm.onEditorVoiceChange(CloudApiVoiceCatalog.voiceId("openai", "tts-1", "nova"))
+        assertTrue(vm.save())
+
+        val all = aliasDao.getAll().first { it.size == 2 }
+        assertEquals(CloudApiVoiceCatalog.ENGINE, all.single { it.id == "id-narrator" }.engine)
+        assertEquals(PocketVoiceCatalog.ENGINE, all.single { it.id != "id-narrator" }.engine)
+    }
+
+    /**
+     * #357, Max 2026-12-06: "aliases that have their engine removed are left
+     * with no voice, and users can delete the alias", the app's last one too.
+     */
+    @Test
+    fun anAliasWhoseEngineWasRemoved_canBeDeleted_evenTheAppsLastAlias() = runTest {
+        val aliasDao = FakeAliasDao(initial = listOf(alias("narrator")))
+        val vm = newViewModel(aliasDao = aliasDao, emptyVoiceCheck = { EmptyVoice.NotDownloaded(PocketVoiceCatalog.ENGINE) })
+        vm.aliases.first { it.isNotEmpty() }
+
+        vm.delete("id-narrator")
+
+        assertEquals(listOf("id-narrator"), aliasDao.deletedIds)
+    }
+
+    @Test
+    fun theAppsLastCloudAlias_canBeDeleted() = runTest {
+        val nova = alias("nova", engine = CloudApiVoiceCatalog.ENGINE, voiceId = CloudApiVoiceCatalog.voiceId("openai", "tts-1", "nova"))
+        val aliasDao = FakeAliasDao(initial = listOf(nova))
         val vm = newViewModel(aliasDao = aliasDao)
         vm.aliases.first { it.isNotEmpty() }
 
-        val deleted = vm.delete("narrator")
+        vm.delete("id-nova")
 
-        assertFalse("delete() should refuse the last alias", deleted)
-        assertTrue(
-            "the last alias must not reach the DAO's delete",
-            aliasDao.deletedIds.isEmpty(),
-        )
+        assertEquals(listOf("id-nova"), aliasDao.deletedIds)
     }
 
     @Test
@@ -912,9 +978,9 @@ class AliasViewModelTest {
     @Test
     fun deleteTellsTheNotices() = runTest {
         val notices = RecordingAliasNotices()
-        val vm = newViewModel(aliases = listOf(alias("alba"), alias("priya", voiceId = hindi)), aliasNotices = notices)
+        val vm = newViewModel(aliases = listOf(alias("alba"), alias("priya", voiceId = hindi)), aliasNotices = notices, emptyVoiceCheck = hiddenHindi)
         vm.aliases.first { it.size == 2 }
-        assertTrue(vm.delete("id-priya"))
+        vm.delete("id-priya")
         assertEquals(listOf("id-priya"), notices.fixed)
     }
 
@@ -1053,8 +1119,6 @@ class AliasViewModelTest {
 
     @Test
     fun delete_removesByName() = runTest {
-        // Two aliases so the delete is permitted (the last alias can't be
-        // deleted — see deletingLastAlias_isRefused).
         val aliasDao = FakeAliasDao(initial = listOf(alias("narrator"), alias("storyteller")))
         val vm = newViewModel(aliasDao = aliasDao)
         vm.aliases.first { it.size == 2 }
@@ -1743,6 +1807,8 @@ class AliasViewModelTest {
         emptyVoiceCheck: EmptyVoiceCheck = EmptyVoiceCheck.NONE,
         engineFiles: EngineFilesSignal = EngineFilesSignal(),
         aliasNotices: AliasNotices = AliasNotices.NONE,
+        /** #357's fresh alias for an engine left with none: none by default. */
+        engineAliasUpkeep: EngineAliasUpkeep = EngineAliasUpkeep.NONE,
     ): AliasViewModel {
         require(aliasDao == null || aliases.isEmpty()) {
             "Pass either aliasDao or aliases, not both"
@@ -1766,6 +1832,7 @@ class AliasViewModelTest {
             effectDao = FakeEffectDao(),
             synthesizer = player,
             emptyVoiceCheck = emptyVoiceCheck,
+            engineAliasUpkeep = engineAliasUpkeep,
             engineFiles = engineFiles,
             aliasNotices = aliasNotices,
             // The test dispatcher, not the real IO: emptyVoices' and editorVoice's

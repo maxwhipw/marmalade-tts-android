@@ -43,8 +43,6 @@
         <item quantity="other">さらに %1$d 件表示</item>
     </plurals>
 
-    <string name="onboarding_alias_finish_setup">セットアップを完了</string>
-
     <string name="onboarding_alias_no_voices">利用できるボイスがありません。先にエンジンをインストールしてください。</string>
 
     <string name="onboarding_background_title_allowed">バックグラウンド動作は許可済み</string>

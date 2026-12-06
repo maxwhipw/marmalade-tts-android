@@ -1392,6 +1392,12 @@ class MarmaladeTtsService : TextToSpeechService() {
             }
     }.also { following = it }
 
+    /**
+     * The snapshot, else one read. Off the main thread the read waits (a few
+     * seconds at most) for start-up to give each downloaded engine its alias
+     * (#357), so a screen reader binding right after an update sees them; on
+     * it (`onLoadLanguage` from `onCreate`) it doesn't ([PrimaryAliasRepository.stored]).
+     */
     private suspend fun storedPrimaries(): StoredPrimaries {
         primariesSnapshot?.let { return it }
         if (following?.isActive == false) followPrimaries() // it failed: try again

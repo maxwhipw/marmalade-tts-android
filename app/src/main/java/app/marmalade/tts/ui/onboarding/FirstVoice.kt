@@ -1,6 +1,6 @@
 package app.marmalade.tts.ui.onboarding
 
-import app.marmalade.tts.data.db.VoiceAlias
+import app.marmalade.tts.data.EngineAliases
 import app.marmalade.tts.data.db.VoiceMeta
 import app.marmalade.tts.install.EngineCatalog
 import app.marmalade.tts.install.EngineDescriptor
@@ -45,51 +45,22 @@ internal fun firstVoiceGroups(
     languages: List<Locale>,
     recommendedEngines: Set<String>,
 ): List<VoiceGroup> {
-    val rank = { v: VoiceMeta -> languages.indexOfFirst { speaksLanguageOf(v, it) }.let { if (it < 0) languages.size else it } }
+    val order = EngineAliases.voiceOrder(languages)
     val groups = engineOrder.distinct().mapNotNull { name ->
         val descriptor = EngineCatalog.byName(name) ?: return@mapNotNull null
         val own = voices.filter { it.engine == name }
         if (own.isEmpty()) return@mapNotNull null
         VoiceGroup(
             engine = descriptor,
-            voices = own.sortedWith(
-                compareBy(rank)
-                    .thenByDescending { v -> languages.getOrNull(rank(v))?.let { sameRegionAs(v, it) } == true }
-                    .thenBy { it.sortOrder }
-                    .thenBy { it.displayName },
-            ),
+            voices = own.sortedWith(order),
             isRecommended = name in recommendedEngines,
         )
     }
     val lead = languages.firstNotNullOfOrNull { language ->
-        groups.firstOrNull { g -> g.voices.any { speaksLanguageOf(it, language) } }
+        groups.firstOrNull { g -> g.voices.any { EngineAliases.speaksLanguageOf(it, language) } }
     } ?: groups.firstOrNull()
     return listOfNotNull(lead) + groups.filter { it !== lead }
 }
 
 /** The voice the step picks before the user does: the first of the first group. */
 internal fun List<VoiceGroup>.defaultVoice(): VoiceMeta? = firstOrNull()?.voices?.firstOrNull()
-
-/**
- * The first alias is named after its voice (Max, #87 lab): "Alba", not
- * "default". Alias names allow letters, digits, spaces, `-`, `_` and `'`
- * ([VoiceAlias.isValidName]), so anything else is dropped: "Jenny (Dioco)"
- * becomes "Jenny Dioco". spokenName already drops a leading flag emoji.
- */
-internal fun aliasNameFor(voice: VoiceMeta): String {
-    val kept = voice.spokenName
-        .filter { it.isLetterOrDigit() || it == ' ' || it == '-' || it == '_' || it == '\'' }
-        .replace(Regex(" +"), " ")
-        .trim()
-        .take(VoiceAlias.MAX_NAME_LENGTH)
-        .trim()
-    return kept.ifEmpty { "default" }
-}
-
-private fun speaksLanguageOf(voice: VoiceMeta, phone: Locale): Boolean =
-    Locale.forLanguageTag(voice.languageCode).language.equals(phone.language, ignoreCase = true)
-
-private fun sameRegionAs(voice: VoiceMeta, phone: Locale): Boolean =
-    phone.country.isNotEmpty() &&
-        speaksLanguageOf(voice, phone) &&
-        Locale.forLanguageTag(voice.languageCode).country.equals(phone.country, ignoreCase = true)

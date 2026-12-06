@@ -22,6 +22,8 @@ import app.marmalade.tts.data.SettingsCorruptionHandler
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.canSpeakOnDisk
 import app.marmalade.tts.data.EmptyVoiceCheck
+import app.marmalade.tts.data.EngineAliasRepository
+import app.marmalade.tts.data.EngineAliasUpkeep
 import app.marmalade.tts.data.emptyVoiceOf
 import app.marmalade.tts.data.endSiwisStandIns
 import app.marmalade.tts.data.PrimaryAliasRepository
@@ -205,6 +207,10 @@ object AppModule {
     fun provideEmptyVoiceCheck(files: EngineFilesDir): EmptyVoiceCheck =
         EmptyVoiceCheck { emptyVoiceOf(it, files.get()) }
 
+    /** A fresh alias for each downloaded engine left with none, and which alias is an engine's last (#357). */
+    @Provides
+    fun provideEngineAliasUpkeep(engineAliases: EngineAliasRepository): EngineAliasUpkeep = engineAliases.upkeep
+
     /** Takes an alias's notices down when the user fixes it in the app (#302 review F10). */
     @Provides
     fun provideAliasNotices(@ApplicationContext ctx: Context): AliasNotices = SpeechNotices.aliasNotices(ctx)
@@ -219,7 +225,8 @@ object AppModule {
         files: EngineFilesDir,
         signal: EngineFilesSignal,
         primaryAliases: PrimaryAliasRepository,
-    ): EngineFilesChanged = engineFilesChanged(settings, aliases, files, signal, primaryAliases::settle) {
+        engineAliases: EngineAliasRepository,
+    ): EngineFilesChanged = engineFilesChanged(settings, aliases, files, signal, primaryAliases::settle, { engineAliases.ensure() }) {
         FirstVoiceNotification.cancelForInstalled(ctx, it)
         // So does an offer of this engine in "couldn't read some text" (#295).
         SpeechNotices.cancelOfferOf(ctx, it)
@@ -332,8 +339,9 @@ object AppModule {
  * grace user's alias on Siwis whose own language's Pocket this is (#359,
  * [endSiwisStandIns]). And a Pocket engine takes the
  * update's install-Pocket notification down ([installed], #267). And
- * [signal] tells the screens showing what can speak to re-read it, and a
- * language whose alias speaks now gets its primary ([settlePrimaries], #319).
+ * an engine with no alias gets one ([ensureAliases], #357), [signal] tells
+ * the screens showing what can speak to re-read it, and a language whose
+ * alias speaks now gets its primary ([settlePrimaries], #319).
  */
 internal fun engineFilesChanged(
     settings: SettingsRepository,
@@ -341,12 +349,15 @@ internal fun engineFilesChanged(
     files: EngineFilesDir,
     signal: EngineFilesSignal = EngineFilesSignal(),
     settlePrimaries: suspend () -> Unit = {},
+    ensureAliases: suspend () -> Unit = {},
     installed: (engine: String) -> Unit = {},
 ): EngineFilesChanged = EngineFilesChanged { engine ->
     settings.clearEngineRtf(engine)
     promoteRetiredVoiceFallbacks({ canSpeakOnDisk(files.get(), it) }, aliases, settings)
     // A grace user's alias on Siwis whose own language's Pocket this was speaks it now (#359).
     endSiwisStandIns(files.get(), aliases, settings)
+    // After those moves, so an engine is judged by what speaks now (#357).
+    ensureAliases()
     signal.changed()
     settlePrimaries()
     installed(engine)

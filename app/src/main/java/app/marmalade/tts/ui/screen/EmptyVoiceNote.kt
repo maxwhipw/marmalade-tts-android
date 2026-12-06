@@ -69,7 +69,7 @@ fun emptyVoiceReason(empty: EmptyVoice): String = when (empty) {
 /**
  * The note: [reason] and its actions. [onDownload], when set, replaces
  * "Pick a voice" with "Download" ([app.marmalade.tts.data.downloadEngineFor]). [onRemove] null leaves "Remove" out
- * (the editor, which has Delete; the last alias, which can't go). TalkBack
+ * (the editor, which has Delete). TalkBack
  * reads the reason with whatever holds the note (the card or the editor's
  * column) and each action as its own button; on a card, where several notes
  * may show, [aliasName] makes them "Pick a voice for Priya", "Remove Priya".

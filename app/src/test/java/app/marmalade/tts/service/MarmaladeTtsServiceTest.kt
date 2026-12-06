@@ -1745,6 +1745,29 @@ class MarmaladeTtsServiceTest {
         assertEquals(TextToSpeech.LANG_NOT_SUPPORTED, service.onIsLanguageAvailable("ita", "ITA", ""))
     }
 
+    /**
+     * #357 (q24): the same phone after start-up's [app.marmalade.tts.data.EngineAliasRepository.ensure]:
+     * the engine on it has an alias, so apps see Italian, and English through it.
+     */
+    @Test
+    fun onGetVoices_anEngineWithNoAlias_getsOneAtStartUp_andAppsSeeIt() {
+        installPocket(PocketLanguages.ITALIAN.engine)
+        val aliases = app.marmalade.tts.ui.screen.FakeAliasDao()
+        wireAliases(EmptyMappingDao, aliases)
+        val files = ApplicationProvider.getApplicationContext<Context>().filesDir
+        val made = kotlinx.coroutines.runBlocking {
+            app.marmalade.tts.ui.screen.fakeEngineAliases(
+                aliases, fakeDao, works = { emptyVoiceOf(it, files) == null }, live = { liveVoiceId(it, files) },
+            ).ensure()
+        }
+        val italian = made.single { it.engine == PocketLanguages.ITALIAN.engine }
+
+        assertEquals(made.map { it.name }.toSet(), service.onGetVoices().map { it.name }.toSet())
+        assertEquals(TextToSpeech.LANG_COUNTRY_AVAILABLE, service.onIsLanguageAvailable("ita", "ITA", ""))
+        assertEquals(TextToSpeech.LANG_COUNTRY_AVAILABLE, service.onIsLanguageAvailable("eng", "USA", ""))
+        assertEquals(italian.name, service.onGetDefaultVoiceNameFor("ita", "ITA", ""))
+    }
+
     @Test
     fun onGetVoices_skipsAnAliasWhoseEngineIsntOnThePhone() {
         // Pocket Italian's rows are in Room, but the engine isn't on the phone.

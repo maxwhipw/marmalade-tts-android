@@ -26,6 +26,7 @@
     <!-- Delete confirmation -->
     <string name="alias_delete_title">删除 %1$s？</string>
     <string name="alias_delete_message">这只会删除别名，对应的语音仍保留在设备上。</string>
+    <string name="alias_delete_last_on_engine">这是 %1$s 的最后一个别名，因此会新建一个别名来替代它。如需彻底移除，请在“引擎”标签页中卸载该引擎。</string>
     <string name="alias_delete">删除</string>
     <string name="alias_cancel">取消</string>
 

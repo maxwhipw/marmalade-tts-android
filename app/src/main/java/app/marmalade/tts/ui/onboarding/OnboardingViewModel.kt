@@ -6,16 +6,15 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import app.marmalade.tts.audio.EffectPreset
 import app.marmalade.tts.audio.SpeechPlayer
 import app.marmalade.tts.data.InstalledVoiceAssets
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.PreviewLines
+import app.marmalade.tts.data.EngineAliasRepository
 import app.marmalade.tts.data.PrimaryAliasRepository
 import app.marmalade.tts.data.ScreenReaderGrace
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.pickableVoices
-import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.data.db.VoiceAliasDao
 import app.marmalade.tts.data.db.VoiceMeta
 import app.marmalade.tts.data.db.VoiceMetaDao
@@ -111,7 +110,9 @@ import kotlinx.coroutines.launch
 //
 //   useVoice()
 //     │
-//     ├── voiceAliasDao.upsert(alias named after the voice, 1.0×, no effect)
+//     ├── engineAliases.pick(voice): the alias the download made for that
+//     │     engine (#357) takes the voice, and its name while it has its
+//     │     old voice's; made now if missing
 //     ├── primaryAliases.make(id, its language)
 //     └── step = BackgroundUnrestricted
 //
@@ -168,14 +169,10 @@ enum class OnboardingStep {
 
     /**
      * Pick a voice (#87, Max's concept A): the installed voices grouped by
-     * engine, each with a sample button, one already picked. "Use <voice>"
-     * saves it as the first alias, named after the voice, and makes it
-     * primary; [finish] refuses until an alias exists. Speed and effects
-     * are left for the Aliases tab.
-     *
-     * When the alias table already has rows on entry (sideloaded data, or
-     * setup restarted after an alias was saved) a quiet "Finish setup" moves
-     * on without saving another.
+     * engine, each with a sample button, one already picked. Each download
+     * already made its engine's alias (#357, [EngineAliasRepository]);
+     * "Use <voice>" gives it the voice (and its name) and makes it its
+     * language's primary. Speed and effects are left for the Aliases tab.
      */
     ChooseVoice,
 
@@ -274,6 +271,8 @@ class OnboardingViewModel internal constructor(
     /** The user's languages, first first ([UserLanguageRepository.languages]); tests hand in their own. */
     private val userLanguageFlow: Flow<List<Locale>>,
     private val primaryAliases: PrimaryAliasRepository,
+    /** Each downloaded engine's alias, which the voice step edits (#357). */
+    private val engineAliases: EngineAliasRepository,
     /** A screen reader is on ([ScreenReaderGrace.screenReaderOn]), asked when the system-engine step would show (q27). */
     private val screenReaderOn: () -> Boolean = { false },
 ) : ViewModel() {
@@ -287,21 +286,16 @@ class OnboardingViewModel internal constructor(
         player: SpeechPlayer,
         languages: UserLanguageRepository,
         primaryAliases: PrimaryAliasRepository,
+        engineAliases: EngineAliasRepository,
         @ApplicationContext context: Context,
     ) : this(
         installer, settings, aliasDao, voiceDao, deviceProbe, player,
         asksNotifications = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
         userLanguageFlow = languages.languages,
         primaryAliases = primaryAliases,
+        engineAliases = engineAliases,
         screenReaderOn = { ScreenReaderGrace.screenReaderOn(context) },
     )
-
-    /**
-     * Clock indirection for tests, mirroring [AliasViewModel.now]. Hilt's
-     * `@Inject` constructor uses the default (wall clock); tests stamp a
-     * fixed value via direct construction.
-     */
-    internal var now: () -> Long = { System.currentTimeMillis() }
 
     /**
      * Where the Room subscriptions only setup needs run ([aliasCreated],
@@ -984,9 +978,8 @@ class OnboardingViewModel internal constructor(
     // -- ChooseVoice step state (#87) -------------------------------------------
 
     /**
-     * True once at least one alias exists in the DB. Checked inside [finish]
-     * and [skipVoiceStep], so the gate can't be bypassed by a stale UI
-     * snapshot.
+     * True once at least one alias exists in the DB. Checked inside [finish],
+     * so the gate can't be bypassed by a stale UI snapshot.
      */
     val aliasCreated: StateFlow<Boolean> = aliasDao.getAll()
         .map { it.isNotEmpty() }
@@ -1049,23 +1042,12 @@ class OnboardingViewModel internal constructor(
         )
 
     /**
-     * An alias already existed when the voice step opened (sideloaded data,
-     * or setup restarted after an alias was saved, e.g. the app was closed
-     * mid-setup), so it offers "Finish setup". Fixed at
-     * opening, not live: the alias [useVoice] saves would otherwise flash the
-     * button in while the step leaves.
-     */
-    private val _aliasOnEntry = MutableStateFlow(false)
-    val aliasOnEntry: StateFlow<Boolean> = _aliasOnEntry.asStateFlow()
-
-    /**
      * Probe the disk for [voiceGroups]. Called by the voice step each time it
      * opens (again after Back to the downloads and Continue, keeping the
      * user's pick while it is still listed).
      */
     fun prepareVoiceStep() {
         viewModelScope.launch {
-            _aliasOnEntry.value = aliasDao.getAll().first().isNotEmpty()
             // Cloud stays out: onboarding offers catalog engines only, and a
             // new user has no provider key anyway.
             _installedAssets.value =
@@ -1098,10 +1080,12 @@ class OnboardingViewModel internal constructor(
     private var savingVoice = false
 
     /**
-     * Save the selected voice as the first alias and make it its language's primary: named
-     * after the voice ([aliasNameFor], Max's pick in the #87 lab), at 1.0×
-     * with no effect. Speed and effect stay at their
-     * defaults; the Aliases tab has them.
+     * Give the selected voice to its engine's alias and make that its
+     * language's primary. The download made the alias (#357), named after
+     * the engine's first voice; it takes this voice's name too while it
+     * still has its old voice's ([EngineAliasRepository.pick]). Back, then
+     * Use again, edits the same alias. Speed and effect stay as they are;
+     * the Aliases tab has them.
      *
      * Then the battery step, on every path. Before #87, "Use defaults"
      * skipped it and "Save and continue" didn't; with one path left, everyone
@@ -1115,23 +1099,9 @@ class OnboardingViewModel internal constructor(
         stopPreview()
         viewModelScope.launch {
             try {
-                val name = aliasNameFor(voice)
-                // Reuse the id if an alias by this name already exists (Back,
-                // then Use again), so it is edited rather than duplicated.
-                // Names are unique; ids are what routing points at.
-                val aliasId = aliasDao.findByName(name)?.id ?: VoiceAlias.newId()
-                val alias = VoiceAlias(
-                    name = name,
-                    engine = voice.engine,
-                    voiceId = voice.id,
-                    speed = 1.0f,
-                    effectPreset = EffectPreset.NONE.name,
-                    createdAt = now(),
-                    id = aliasId,
-                )
-                aliasDao.upsert(alias)
+                val alias = engineAliases.pick(voice)
                 // Primary of its own language; another language's stays (#319).
-                primaryAliases.make(aliasId, primaryAliases.languageOf(alias))
+                primaryAliases.make(alias.id, primaryAliases.languageOf(alias))
                 _withoutVoice.value = false
                 goPast(OnboardingStep.ChooseVoice)
             } finally {
@@ -1157,20 +1127,6 @@ class OnboardingViewModel internal constructor(
      */
     fun advancePastNotifications() {
         if (_step.value == OnboardingStep.NotificationPermission) goPast(OnboardingStep.NotificationPermission)
-    }
-
-    /**
-     * "Finish setup" on the voice step: an alias already existed as it opened
-     * ([aliasOnEntry]), so move on without saving another.
-     * Self-heal the primary if it's unset, then go to the battery step: the
-     * battery, notification and system-TTS steps still lie ahead.
-     */
-    fun skipVoiceStep(): Boolean {
-        if (!aliasCreated.value) return false
-        stopPreview()
-        viewModelScope.launch { primaryAliases.settle() }
-        goPast(OnboardingStep.ChooseVoice)
-        return true
     }
 
     /**

@@ -238,6 +238,7 @@ fun AliasScreen(
     }
 
     var pendingDelete by remember { mutableStateOf<VoiceAlias?>(null) }
+    val lastOnEngine by viewModel.lastOnEngine.collectAsStateWithLifecycle()
 
     // "Choose another voice" on the voices-changed card (#170): that alias's
     // editor with its voice picker open, as if the user had tapped through.
@@ -398,8 +399,7 @@ fun AliasScreen(
                             },
                             onDownload = downloadEngineFor(emptyVoices[alias.id], visibleEngines)
                                 ?.let { engine -> { onOpenEngine(engine) } },
-                            // The last alias can't be deleted (see the editor's canDelete).
-                            onRemove = if (aliases.size > 1) ({ pendingDelete = alias }) else null,
+                            onRemove = { pendingDelete = alias },
                         )
                     }
                 }
@@ -416,11 +416,9 @@ fun AliasScreen(
             voicePath = editorState.voiceId.takeIf { it.isNotBlank() }
                 ?.let { viewModel.voicePathFor(it, editorState.engine) },
             effects = effects,
-            // Cannot delete the last remaining alias — the app's data model
-            // assumes at least one alias (with one designated primary) exists
-            // once any have been created. AliasViewModel.delete also defends
-            // this invariant; hiding the button is the primary UX cue.
-            canDelete = !editorState.isNew && aliases.size > 1,
+            // Any alias can go (#357, Max 2026-12-06): a downloaded engine
+            // left with none gets a fresh one at once (AliasViewModel.delete).
+            canDelete = !editorState.isNew,
             primarySwitches = editorVoice.primarySwitches,
             showSpeedWarning = showSpeedWarning,
             fallbackCandidates = viewModel.fallbackCandidates(),
@@ -479,7 +477,12 @@ fun AliasScreen(
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
             title = { Text(stringResource(R.string.alias_delete_title, alias.name)) },
-            text = { Text(stringResource(R.string.alias_delete_message)) },
+            text = {
+                val message = stringResource(R.string.alias_delete_message)
+                // An engine's last alias is made again in its place (#357).
+                val engine = lastOnEngine[alias.id]
+                Text(if (engine == null) message else message + "\n\n" + stringResource(R.string.alias_delete_last_on_engine, engine))
+            },
             confirmButton = {
                 Button(
                     onClick = {
