@@ -1253,6 +1253,11 @@ internal class TestInstaller(
 
     suspend fun verifyPackAgainst(pack: VoicePack): InstallState = verifyPackInternal(pack)
 
+    /** The pauses before each retry of a dropped download: none, so tests don't wait. */
+    var retryPausesMs: List<Long> = listOf(0L, 0L, 0L)
+
+    override val downloadRetryPausesMs: List<Long> get() = retryPausesMs
+
     /** When set, what the free-space check sees instead of the real volume. */
     var usableSpaceOverride: Long? = null
 

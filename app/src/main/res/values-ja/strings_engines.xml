@@ -50,6 +50,7 @@
     <string name="engines_install_failed">インストールに失敗しました</string>
     <string name="install_error_not_available">このダウンロードはまだ利用できません。しばらくしてからもう一度お試しください。</string>
     <string name="install_error_no_space">このダウンロードに必要な空き容量がありません。空き容量を増やしてから、もう一度お試しください。</string>
+    <string name="install_error_connection">ダウンロードサーバーに接続できませんでした。接続を確認して、もう一度お試しください。</string>
     <string name="engines_uninstall_failed">アンインストールに失敗しました</string>
 
     <!-- Cloud API engine card (EnginesScreen) -->

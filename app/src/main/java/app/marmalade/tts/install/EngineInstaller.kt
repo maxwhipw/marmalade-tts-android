@@ -102,6 +102,12 @@ enum class InstallFailure {
 
     /** The phone doesn't have room for the download plus its unpacked files. */
     NO_SPACE,
+
+    /**
+     * The connection dropped, timed out, or never came up (no DNS, a TLS
+     * handshake a filtering network broke), on every try ([Throwable.isConnectionLoss]).
+     */
+    CONNECTION,
 }
 
 /**
@@ -326,6 +332,8 @@ object UrlHttpFetcher : HttpFetcher {
 //     │      ├── HTTP GET via HttpFetcher → ${engineDir}.archive.tmp
 //     │      ├── update sha256 incrementally
 //     │      ├── emit Downloading progress every ~1% / ~256 KB
+//     │      ├── connection dropped: a user's download retries up to 3 times
+//     │      │   (2 s, 5 s, 10 s pauses), resuming via Range each time (#349)
 //     │      └── reject on sha256 mismatch with archive.sha256
 //     │
 //     ├── _state[name].value = Extracting
@@ -1098,7 +1106,7 @@ open class EngineInstaller @Inject constructor(
             Log.d(TAG, "Downloading ${archive.url} → ${archiveTmp.absolutePath}")
             val startedAt = System.nanoTime()
             downloading = true
-            val fetchedSha = downloadArchive(stateKey, ticket, archive.url, archiveTmp, totalBytes) { fetched ->
+            val fetchedSha = downloadRetrying(label, stateKey, ticket, archive.url, archiveTmp, totalBytes) { fetched ->
                 val update = InstallState.Downloading(
                     bytesFetched = fetched,
                     totalBytes = totalBytes,
@@ -1233,6 +1241,7 @@ open class EngineInstaller @Inject constructor(
             val error: IOException = when {
                 t is InstallException -> t
                 outOfSpace -> InstallException(InstallFailure.NO_SPACE, NO_SPACE_MESSAGE, t)
+                t.isConnectionLoss() -> InstallException(InstallFailure.CONNECTION, CONNECTION_MESSAGE, t)
                 t is IOException -> t
                 else -> IOException(t)
             }
@@ -1696,6 +1705,51 @@ open class EngineInstaller @Inject constructor(
      * collide with an engine name in the shared [states] map.
      */
     private fun packStateKey(packId: String): String = "$PACK_STATE_PREFIX$packId"
+
+    /**
+     * [downloadArchive], tried again after a pause when the connection drops
+     * (#349): up to [downloadRetryPausesMs]' size more times, each resuming
+     * from the partial the last try left. Only a user's download retries; an
+     * automatic update (a [InstallTicket.stop]) has [AutoUpdates]' own retry.
+     * A Cancel, an HTTP error, a full disk or a wrong download never retries.
+     * The target's state stays on its download progress meanwhile.
+     */
+    private fun downloadRetrying(
+        label: String,
+        stateKey: String,
+        ticket: InstallTicket,
+        url: String,
+        target: File,
+        totalBytes: Long,
+        onProgress: (Long) -> Unit,
+    ): String {
+        var retries = 0
+        while (true) {
+            try {
+                return downloadArchive(stateKey, ticket, url, target, totalBytes, onProgress)
+            } catch (e: IOException) {
+                val pause = downloadRetryPausesMs.getOrNull(retries)
+                if (pause == null || ticket.stop != null || ticket.cancelled || !e.isConnectionLoss()) throw e
+                retries++
+                Log.i(TAG, "Download of $label dropped (${e.javaClass.simpleName}); retry $retries in $pause ms")
+                pauseBeforeRetry(pause, ticket)
+            }
+        }
+    }
+
+    /** The pauses before each automatic retry of a dropped download; a seam for tests. */
+    internal open val downloadRetryPausesMs: List<Long> get() = DOWNLOAD_RETRY_PAUSES_MS
+
+    /** Wait [ms], stopping at once for a Cancel. */
+    private fun pauseBeforeRetry(ms: Long, ticket: InstallTicket) {
+        val end = System.nanoTime() + ms * 1_000_000L
+        while (true) {
+            ticket.throwIfCancelled()
+            val left = (end - System.nanoTime()) / 1_000_000L
+            if (left <= 0L) return
+            Thread.sleep(minOf(left, RETRY_POLL_MS))
+        }
+    }
 
     /**
      * Stream the archive at [url] to [target] via [httpFetcher], computing
@@ -2168,6 +2222,12 @@ open class EngineInstaller @Inject constructor(
          * its own settings and database.
          */
         internal const val FREE_SPACE_MARGIN_BYTES: Long = 16L * 1024L * 1024L
+
+        /** [downloadRetrying]'s pauses: three retries, 17 s in all (#349). */
+        internal val DOWNLOAD_RETRY_PAUSES_MS: List<Long> = listOf(2_000L, 5_000L, 10_000L)
+
+        /** How often a retry's pause checks for a Cancel. */
+        private const val RETRY_POLL_MS: Long = 100L
     }
 }
 
@@ -2179,6 +2239,7 @@ open class EngineInstaller @Inject constructor(
 private const val NOT_AVAILABLE_MESSAGE = "This download isn't available yet. Try again later."
 private const val NO_SPACE_MESSAGE =
     "Not enough free storage for this download. Free up some space and try again."
+private const val CONNECTION_MESSAGE = "Couldn't reach the download server. Check your connection and try again."
 
 /**
  * One install's view of its target's cancel generation, taken when the install
@@ -2219,12 +2280,15 @@ private fun Throwable.isOutOfSpace(): Boolean =
 
 /**
  * True when [this] or a cause is the connection timing out or dropping, as a
- * frozen process's does when it thaws (#313 M7b). An HTTP error status, a
- * full disk or a wrong download is not.
+ * frozen process's does when it thaws (#313 M7b), or not coming up at all: no
+ * DNS, or a TLS failure (#349: a filtering network or captive portal breaks
+ * the handshake, and Android reports some mid-download resets as an
+ * SSLException). An HTTP error status, a full disk or a wrong download is not.
  */
 internal fun Throwable.isConnectionLoss(): Boolean =
     generateSequence(this) { it.cause }.any {
-        it is java.io.InterruptedIOException || it is java.net.SocketException || it is java.net.UnknownHostException
+        it is java.io.InterruptedIOException || it is java.net.SocketException ||
+            it is java.net.UnknownHostException || it is javax.net.ssl.SSLException
     }
 
 /** Lowercase hex encoding for SHA-256 output. */

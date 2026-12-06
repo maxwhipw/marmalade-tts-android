@@ -207,6 +207,11 @@ pack is held back too (#307).
   install with no prompt; it reads nothing else about the network.
 
 ### Changed
+- **A download whose connection drops tries again by itself** (#349): up to
+  three more times, a few seconds apart, picking up where it stopped, before it
+  shows Failed. When it still can't connect, the card and setup say "Couldn't
+  reach the download server. Check your connection and try again." instead of
+  "Install failed".
 - **Each Pocket TTS engine shows one credit line with its voice count** (#301),
   such as "Pocket TTS by Kyutai · 4 voices", on its card, in its install and
   details dialogs and on its page, in place of its tagline and description.
