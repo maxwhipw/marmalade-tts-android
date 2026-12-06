@@ -131,15 +131,21 @@ class SettingsRepositoryTest {
         assertEquals(setOf("en=nova", "#one-language"), store.data.first()[stringSetPreferencesKey("primary_alias_ids")])
     }
 
-    /** #325 review N1: the cloud voices named as a default are kept on disk, so they outlive the process. */
+    /**
+     * #343: the aliases named as each app's default are kept on disk, so they outlive the process;
+     * the cloud voice ids 2.0.0 test builds kept (#325 review N1) go with the first write.
+     */
     @Test
-    fun cloudDefaultVoices_areKept() = runTest {
+    fun namedDefaults_areKept_andReplaceTheOldCloudDefaults() = runTest {
         val store = newDataStore()
+        val old = stringSetPreferencesKey("cloud_default_voices")
+        store.edit { it[old] = setOf("cloud-api-v1:openai:gpt-4o-mini-tts:nova") }
         val repo = SettingsRepository(store)
-        assertEquals(emptySet<String>(), repo.cloudDefaultVoices.first())
-        repo.addCloudDefaultVoice("cloud-api-v1:openai:gpt-4o-mini-tts:nova")
-        repo.addCloudDefaultVoice("cloud-api-v1:openai:gpt-4o-mini-tts:nova")
-        assertEquals(setOf("cloud-api-v1:openai:gpt-4o-mini-tts:nova"), SettingsRepository(store).cloudDefaultVoices.first())
+        assertEquals(emptySet<String>(), repo.namedDefaults.first())
+        repo.addNamedDefault("10999:alias-1")
+        repo.addNamedDefault("10999:alias-1")
+        assertEquals(setOf("10999:alias-1"), SettingsRepository(store).namedDefaults.first())
+        assertEquals(null, store.data.first()[old])
     }
 
     /** #334: "Don't remind me for <language>" is kept per language, across restarts (a new repository on the same file). */

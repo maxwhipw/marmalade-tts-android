@@ -154,16 +154,20 @@ open class SettingsRepository internal constructor(
     }
 
     /**
-     * The cloud voices system TTS has named as a default (#325 review N1): a
-     * request carrying one is an echo, never an app's pick. Kept on disk,
-     * because a client keeps the name it was given across the service
-     * process's death. Only grows, by a voice id at a time.
+     * The aliases system TTS named as each app's default (#343), as
+     * `<app uid>:<alias id>`: a request of that app naming one is Android's
+     * echo of it, never the app's pick. Kept on disk, because a client keeps
+     * the name it was given across the service process's death. Only grows,
+     * by one entry at a time.
      */
-    open val cloudDefaultVoices: Flow<Set<String>> = dataStore.data.map { it[KEY_CLOUD_DEFAULT_VOICES].orEmpty() }
+    open val namedDefaults: Flow<Set<String>> = dataStore.data.map { it[KEY_NAMED_DEFAULTS].orEmpty() }
 
-    /** Add [voiceId] to [cloudDefaultVoices]. */
-    open suspend fun addCloudDefaultVoice(voiceId: String) {
-        dataStore.edit { it[KEY_CLOUD_DEFAULT_VOICES] = it[KEY_CLOUD_DEFAULT_VOICES].orEmpty() + voiceId }
+    /** Add [entry] to [namedDefaults]; drops what 2.0.0 test builds kept before it (#325's cloud voice ids). */
+    open suspend fun addNamedDefault(entry: String) {
+        dataStore.edit {
+            it[KEY_NAMED_DEFAULTS] = it[KEY_NAMED_DEFAULTS].orEmpty() + entry
+            it.remove(KEY_CLOUD_DEFAULT_VOICES)
+        }
     }
 
     /**
@@ -881,6 +885,9 @@ open class SettingsRepository internal constructor(
 
         // One primary alias per language (#319), as "<language>=<alias id>".
         private val KEY_PRIMARY_ALIAS_IDS = stringSetPreferencesKey("primary_alias_ids")
+        private val KEY_NAMED_DEFAULTS = stringSetPreferencesKey("named_default_aliases")
+
+        /** Test builds of 2.0.0 only: replaced by [KEY_NAMED_DEFAULTS], removed on its first write. */
         private val KEY_CLOUD_DEFAULT_VOICES = stringSetPreferencesKey("cloud_default_voices")
         private val KEY_DOWNLOAD_HINT_MUTED = stringSetPreferencesKey("download_hint_muted_languages")
 

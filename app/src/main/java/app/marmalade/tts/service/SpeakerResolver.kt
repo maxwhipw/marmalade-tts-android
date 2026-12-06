@@ -3,7 +3,6 @@ package app.marmalade.tts.service
 import app.marmalade.tts.data.CloudApiVoiceCatalog
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.PrimaryAliases
-import app.marmalade.tts.data.RetiredKitten
 import app.marmalade.tts.data.ScreenReaderGrace
 import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.data.db.VoiceMeta
@@ -36,10 +35,8 @@ internal sealed interface Speaker {
 /** One system-TTS request, as far as choosing who speaks needs it. */
 internal data class SpeechAsk(
     val text: String,
-    /** The alias the calling app is routed to. */
+    /** The app's own alias: the one the user routed it to, else the one it picked by name (#343). */
     val appAlias: VoiceAlias? = null,
-    /** The voice the request names, as its live id, when the app has it. */
-    val voiceName: String? = null,
     /** The request's language and country as Android sends them (ISO-639-1 or -3). */
     val language: String? = null,
     val country: String? = null,
@@ -87,7 +84,9 @@ private val DUTCH_NOT_ENGLISH = setOf("de", "van", "en", "te", "je")
  * built per request from what is on the phone now.
  *
  * **Who is asked** ([choose]; the first that applies):
- *  1. The app's own alias. Unclear or short text (a name) always stays with
+ *  1. The app's own alias: the one the user routed it to, else the one it
+ *     named (#343: apps see aliases; the service drops a name Android
+ *     stamped on as our default, and any name that is no alias). Unclear or short text (a name) always stays with
  *     it, ahead of the request's language, which Android stamps on by itself.
  *     Text with no letters of its language's scripts, and no Latin ones, is
  *     clearly not its language however short ([ruledOut], Max 2026-12-05):
@@ -101,8 +100,8 @@ private val DUTCH_NOT_ENGLISH = setOf("de", "van", "en", "te", "je")
  *     ([mayReachCloud]): the first on-device alias of the language takes it
  *     instead of a cloud primary. Letters its voice can't read go to an on-device primary
  *     whose voice reads them.
- *  2. A voice the app picked by name, at 1.0x ([pickedByName]: not an echo of
- *     a default we advertise).
+ *  (2, a voice the app picked by name, went with #343: apps pick aliases now,
+ *  which row 1 takes. The numbers are kept, as code and tests cite them.)
  *  3. The primary of the text's language ([languageOfText]: the one it is
  *     clearly in, else the request's, else the phone's).
  *  4. With no alias in it: an installed on-device voice of it, then a grace
@@ -139,7 +138,6 @@ private val DUTCH_NOT_ENGLISH = setOf("de", "van", "en", "te", "je")
  * @param live  a voice id's live one ([app.marmalade.tts.data.liveVoiceId]).
  * @param installed what system TTS lists; a file scan, so asked at most once and only off the common path.
  * @param offline whether Android reports no network.
- * @param handedOut whether the service named this cloud voice as a default ([pickedByName]).
  */
 internal class SpeakerResolver(
     private val primaries: PrimaryAliases,
@@ -149,7 +147,6 @@ internal class SpeakerResolver(
     installed: () -> List<VoiceMeta>,
     private val route: LanguageRoute,
     private val offline: () -> Boolean,
-    private val handedOut: (voiceId: String) -> Boolean = { false },
 ) {
     private val advertised by lazy(LazyThreadSafetyMode.NONE, installed)
     private val home get() = primaries.home
@@ -157,11 +154,6 @@ internal class SpeakerResolver(
     fun choose(ask: SpeechAsk): SpeakerChoice {
         // 1
         ask.appAlias?.let { return routed(it, ask) }
-        // 2
-        if (pickedByName(ask)) {
-            val id = ask.voiceName!!
-            return SpeakerChoice(Speaker.OfVoice(id, id, like = null), home)
-        }
         // 3 and 4
         val inText = languageOfText(ask)
         val language = inText.code
@@ -590,45 +582,6 @@ internal class SpeakerResolver(
     private fun languageIsForeign(ask: SpeechAsk): Boolean =
         !ask.language.isNullOrBlank() && TtsLocales.toIso2Language(ask.language) == null &&
             mainScripts(ask.text).let { it.isEmpty() || it == LATIN }
-
-    /**
-     * Whether the app chose the request's voice itself. Not when it echoes
-     * what we advertise as a default, because Android fills that in for every
-     * client that calls setLanguage ([MarmaladeTtsService.onGetDefaultVoiceNameFor]):
-     * a primary's voice, the request language's default voice, the catalog's
-     * English default, or 1.3.x's (a client may have saved it, #235). With no
-     * primary at all there is nothing to echo, but a cloud voice we handed out.
-     *
-     * **A cloud voice we once named as a default is an echo** ([handedOut],
-     * #325 review M1). Android stamps the default per connection and per
-     * setLanguage, so a long-lived client (TalkBack keeps one for days) keeps
-     * sending a cloud primary's voice after the user turned the switch off,
-     * moved the alias to another language or deleted it. Taken as the app's
-     * pick, its text would keep reaching the provider, a cloud voice standing
-     * in where Max's rule (2026-12-03 21:53) says it never does. So it
-     * resolves as if no voice was named: the primary of the text's language
-     * speaks, the cloud alias itself if it still is that. The service keeps
-     * these names on disk (review N1): a client whose service process died
-     * may reconnect keeping its old name. A cloud voice we never named as a
-     * default was chosen by the user in that app: a real pick. One record
-     * serves every client, so an app whose user picked that very voice loses
-     * the pick once it is no primary (review N5, a question for Max).
-     */
-    private fun pickedByName(ask: SpeechAsk): Boolean {
-        val name = ask.voiceName ?: return false
-        if (handedOut(name)) return false
-        if (primaries.byLanguage.isEmpty()) return true
-        if (name == PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID || name == RetiredKitten.voiceId("Bella")) return false
-        if (primaries.byLanguage.values.any { live(it.voiceId) == name }) return false
-        // What the service names a default from: never a cloud voice but a
-        // primary's, checked above (review M5: a language's first cloud voice,
-        // never named, was taken for an echo and dropped).
-        val named = advertised.filter { it.engine != CloudApiVoiceCatalog.ENGINE }
-        return name != MarmaladeTtsService.englishDefaultVoiceId(primaries.byLanguage["en"]?.voiceId, ask.country, named) &&
-            name != MarmaladeTtsService.localeDefaultVoice(
-                ask.language, ask.country, named, TtsLocales.pocketVoiceKeyOf(primaries.main?.voiceId),
-            )?.id
-    }
 
     private fun isCloud(alias: VoiceAlias) = PrimaryAliases.isCloud(alias)
 
