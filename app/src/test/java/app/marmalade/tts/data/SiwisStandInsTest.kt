@@ -40,6 +40,8 @@ class SiwisStandInsTest {
     private val alba = PocketVoiceCatalog.voiceId("alba")
     private val japaneseWoman =
         PocketLanguages.JAPANESE.voiceId(PocketLanguages.fallbackKeysFor(PocketLanguages.JAPANESE.engine, "female").first())
+    private val frenchWoman =
+        PocketLanguages.FRENCH.voiceId(PocketLanguages.fallbackKeysFor(PocketLanguages.FRENCH.engine, "female").first())
 
     private fun alias(id: String, voiceId: String) = VoiceAlias(
         id = id, name = id, engine = voiceId.substringBefore(':'), voiceId = voiceId,
@@ -105,7 +107,8 @@ class SiwisStandInsTest {
         // The next start keeps her (and Kokoro's files) for Sakura.
         assertEquals(setOf(siwis), start(aliases, settings).kept)
         assertEquals(siwis, aliases.voiceOf("Sakura"))
-        assertEquals(mapOf("Sakura" to alpha), ScreenReaderGrace.siwisOrigins(files))
+        // Records stay while their aliases do (#360 L2).
+        assertEquals(mapOf("Heart" to heart, "Sakura" to alpha, ScreenReaderGrace.DEFAULT_ORIGIN to heart), ScreenReaderGrace.siwisOrigins(files))
 
         // Japanese Pocket: Sakura goes to its first woman, not to French.
         install(PocketLanguages.JAPANESE.engine)
@@ -114,6 +117,10 @@ class SiwisStandInsTest {
         val last = start(aliases, settings)
         assertEquals(emptySet<String>(), last.kept)
         assertEquals(listOf(kathleen, japaneseWoman), aliases.getAll().first().map { it.voiceId })
+        // Kokoro's files go after this start; the next one forgets the records.
+        assertTrue(KokoroDirectVoiceCatalog.ENGINE in RetiredEngineFiles.deletable(ScreenReaderGrace.protectedEngines(last.kept)))
+        RetiredEngineFiles.delete(files, RetiredEngineFiles.deletable(ScreenReaderGrace.protectedEngines(last.kept)))
+        start(aliases, settings)
         assertEquals(emptyMap<String, String>(), ScreenReaderGrace.siwisOrigins(files))
         // The voices-changed card has nothing of these moves.
         assertTrue(settings.voiceMoves.value.none { it.from == siwis })
@@ -148,15 +155,146 @@ class SiwisStandInsTest {
     }
 
     @Test
-    fun `an alias the user moved off Siwis keeps the voice they chose, and its record goes`() = runTest {
-        val aliases = FakeAliasDao(listOf(alias("Heart", heart)))
+    fun `an alias the user moved off Siwis keeps the voice they chose; its record goes with the alias, or with Kokoro`() = runTest {
+        val aliases = FakeAliasDao(listOf(alias("Heart", heart), alias("Sakura", alpha)))
         val settings = FakeSettings(initialId = alba)
         start(aliases, settings)
         aliases.upsert(alias("Heart", alba))
         install(PocketVoiceCatalog.ENGINE)
         start(aliases, settings)
         assertEquals(alba, aliases.voiceOf("Heart"))
+        // #360 L2: the record stays while the alias does.
+        assertEquals(mapOf("Heart" to heart, "Sakura" to alpha), ScreenReaderGrace.siwisOrigins(files))
+        aliases.delete("Heart")
+        start(aliases, settings)
+        assertEquals(mapOf("Sakura" to alpha), ScreenReaderGrace.siwisOrigins(files))
+        File(files, "engines/${KokoroDirectVoiceCatalog.ENGINE}").deleteRecursively()
+        endSiwisStandIns(files, aliases, settings)
         assertEquals(emptyMap<String, String>(), ScreenReaderGrace.siwisOrigins(files))
+    }
+
+    /**
+     * #360 M1: Siwis on as herself (a 1.3.x alias on Kokoro's Siwis) serves
+     * her own French, so English Pocket alone doesn't end her: the English
+     * alias goes to Kathleen, the French one keeps Siwis, and Kokoro stays
+     * until French Pocket speaks.
+     */
+    @Test
+    fun `a French alias on Siwis herself keeps her until French Pocket speaks, whatever English Pocket does`() = runTest {
+        val aliases = FakeAliasDao(listOf(alias("F", siwis), alias("X", heart)))
+        val settings = FakeSettings(initialId = alba)
+        val hook = engineFilesChanged(settings, aliases, EngineFilesDir { files })
+        assertEquals(setOf(siwis), start(aliases, settings).kept)
+        assertEquals(listOf(siwis, siwis), aliases.getAll().first().map { it.voiceId })
+        assertEquals(setOf("en", "fr"), ScreenReaderGrace.siwisLanguagesKept(files))
+
+        install(PocketVoiceCatalog.ENGINE)
+        hook.onChanged(PocketVoiceCatalog.ENGINE)
+        assertEquals(kathleen, aliases.voiceOf("X"))
+        assertEquals(siwis, aliases.voiceOf("F"))
+        assertTrue(ScreenReaderGrace.isKept(files, siwis))
+        assertEquals(siwis, liveVoiceId(siwis, files))
+        val next = start(aliases, settings)
+        assertEquals(setOf(siwis), next.kept)
+        assertEquals(siwis, aliases.voiceOf("F"))
+        assertFalse(KokoroDirectVoiceCatalog.ENGINE in RetiredEngineFiles.deletable(ScreenReaderGrace.protectedEngines(next.kept)))
+
+        install(PocketLanguages.FRENCH.engine)
+        hook.onChanged(PocketLanguages.FRENCH.engine)
+        assertEquals(frenchWoman, aliases.voiceOf("F"))
+        assertEquals(kathleen, aliases.voiceOf("X"))
+        val last = start(aliases, settings)
+        assertEquals(emptySet<String>(), last.kept)
+        assertTrue(KokoroDirectVoiceCatalog.ENGINE in RetiredEngineFiles.deletable(ScreenReaderGrace.protectedEngines(last.kept)))
+        assertEquals(listOf(frenchWoman, kathleen), aliases.getAll().first().map { it.voiceId })
+    }
+
+    /** #360 M1: with French Pocket first, the French alias leaves her at once and the English one keeps her. */
+    @Test
+    fun `French Pocket first moves the French alias and keeps Siwis for the English one`() = runTest {
+        val aliases = FakeAliasDao(listOf(alias("F", siwis), alias("X", heart)))
+        val settings = FakeSettings(initialId = alba)
+        val hook = engineFilesChanged(settings, aliases, EngineFilesDir { files })
+        start(aliases, settings)
+        install(PocketLanguages.FRENCH.engine)
+        hook.onChanged(PocketLanguages.FRENCH.engine)
+        assertEquals(frenchWoman, aliases.voiceOf("F"))
+        assertEquals(siwis, aliases.voiceOf("X"))
+        assertEquals(setOf(siwis), start(aliases, settings).kept)
+        install(PocketVoiceCatalog.ENGINE)
+        hook.onChanged(PocketVoiceCatalog.ENGINE)
+        assertEquals(kathleen, aliases.voiceOf("X"))
+        assertEquals(emptySet<String>(), start(aliases, settings).kept)
+    }
+
+    /** #360 L1: an install finishing between start-up's record and its move doesn't lose the record. */
+    @Test
+    fun `an install between the record and the move keeps the record`() = runTest {
+        val aliases = FakeAliasDao(listOf(alias("X", heart)))
+        val settings = FakeSettings(initialId = alba)
+        val hook = engineFilesChanged(settings, aliases, EngineFilesDir { files })
+        val grace = ScreenReaderGrace.updateAtStart(files, setOf(heart, alba), { true })
+        ScreenReaderGrace.recordSiwisOrigins(files, mapOf("X" to heart), alba, grace.moves)
+        hook.onChanged(PocketLanguages.JAPANESE.engine)
+        migrateRetiredVoices(grace.moves, aliases, FakeDao(emptyList()), settings)
+        endSiwisStandIns(files, aliases, settings)
+        assertEquals(siwis, aliases.voiceOf("X"))
+        assertEquals(mapOf("X" to heart), ScreenReaderGrace.siwisOrigins(files))
+        install(PocketVoiceCatalog.ENGINE)
+        hook.onChanged(PocketVoiceCatalog.ENGINE)
+        assertEquals(kathleen, aliases.voiceOf("X"))
+    }
+
+    /** #360 L2: an editor opened before the move and saved after it puts the alias back on Siwis; it moves again. */
+    @Test
+    fun `an alias put back on Siwis after its move moves again from the same record`() = runTest {
+        val aliases = FakeAliasDao(listOf(alias("X", heart), alias("Sakura", alpha)))
+        val settings = FakeSettings(initialId = alba)
+        val hook = engineFilesChanged(settings, aliases, EngineFilesDir { files })
+        start(aliases, settings)
+        install(PocketVoiceCatalog.ENGINE)
+        hook.onChanged(PocketVoiceCatalog.ENGINE)
+        assertEquals(kathleen, aliases.voiceOf("X"))
+        // The stale editor saves.
+        aliases.upsert(alias("X", siwis))
+        assertEquals(setOf(siwis), start(aliases, settings).kept)
+        assertEquals(kathleen, aliases.voiceOf("X"))
+        aliases.upsert(alias("X", siwis))
+        hook.onChanged(PocketVoiceCatalog.ENGINE)
+        assertEquals(kathleen, aliases.voiceOf("X"))
+        assertEquals(siwis, aliases.voiceOf("Sakura"))
+    }
+
+    /**
+     * #360 L3: a phone that ran an RC before #359 has its aliases on Siwis
+     * unrecorded; while her languages are other than French they go to the
+     * first one's Pocket woman when she ends, as before #359, not to French.
+     */
+    @Test
+    fun `an unrecorded alias on Siwis serving English goes to Kathleen when she ends`() = runTest {
+        val aliases = FakeAliasDao(listOf(alias("X", siwis)))
+        val settings = FakeSettings(initialId = siwis)
+        val hook = engineFilesChanged(settings, aliases, EngineFilesDir { files })
+        ScreenReaderGrace.write(files, setOf(siwis))
+        File(files, ScreenReaderGrace.SIWIS_LANGUAGES_FILE).writeText("en")
+        assertEquals(setOf(siwis), start(aliases, settings).kept)
+        assertEquals(siwis, aliases.voiceOf("X"))
+        install(PocketVoiceCatalog.ENGINE)
+        hook.onChanged(PocketVoiceCatalog.ENGINE)
+        assertEquals(kathleen, aliases.voiceOf("X"))
+        assertEquals(kathleen, settings.defaultVoiceId.first())
+    }
+
+    /** #360 L3: the same with the install hook missed: the next start moves them, not the retirements to French. */
+    @Test
+    fun `an unrecorded alias on Siwis serving English goes to Kathleen at the next start too`() = runTest {
+        val aliases = FakeAliasDao(listOf(alias("X", siwis)))
+        val settings = FakeSettings(initialId = alba)
+        ScreenReaderGrace.write(files, setOf(siwis))
+        File(files, ScreenReaderGrace.SIWIS_LANGUAGES_FILE).writeText("en")
+        install(PocketVoiceCatalog.ENGINE)
+        assertEquals(emptySet<String>(), start(aliases, settings).kept)
+        assertEquals(kathleen, aliases.voiceOf("X"))
     }
 
     /** U1: an alias on Siwis is in its old voice's language, so apps see it there and it stays that language's primary. */

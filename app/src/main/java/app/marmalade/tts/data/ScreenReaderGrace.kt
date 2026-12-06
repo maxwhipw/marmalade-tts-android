@@ -486,9 +486,13 @@ object ScreenReaderGrace {
      */
     fun siwisLanguagesKept(filesDir: File, siwisCleared: Boolean = SIWIS_CLEARED): Set<String> {
         if (!siwisCleared || read(filesDir)?.contains(SIWIS) != true) return emptySet()
-        return runCatching { File(filesDir, SIWIS_LANGUAGES_FILE).readLines().map { it.trim() }.filterTo(HashSet()) { it.isNotEmpty() } }
-            .getOrElse { emptySet() }
+        return siwisLanguagesStored(filesDir)
     }
+
+    /** [SIWIS_LANGUAGES_FILE] as it is, in its order, whether or not she is still kept; empty when none. */
+    private fun siwisLanguagesStored(filesDir: File): Set<String> =
+        runCatching { File(filesDir, SIWIS_LANGUAGES_FILE).readLines().map { it.trim() }.filterTo(LinkedHashSet()) { it.isNotEmpty() } }
+            .getOrElse { emptySet() }
 
     /**
      * The Kokoro voice each alias [SIWIS] stands in for had (#359), in
@@ -496,7 +500,10 @@ object ScreenReaderGrace {
      * for the default voice. Start-up moves those onto her ([Start.moves]),
      * and the record keeps what they were: the alias's language
      * ([siwisOriginOf]) and where it goes when its grace ends
-     * ([siwisStandInEnds]).
+     * ([siwisStandInEnds]). A record stays until its alias is deleted or
+     * Kokoro's files are gone ([pruneSiwisOrigins], #360 L1, L2), not when the
+     * alias leaves her: one put back on her (an alias editor opened before it
+     * moved, then saved) moves again from the same record.
      */
     const val SIWIS_ORIGINS_FILE = "screen-reader-grace-siwis-origins.txt"
 
@@ -514,8 +521,15 @@ object ScreenReaderGrace {
     /** The Kokoro voice alias [aliasId] had before it moved onto [SIWIS], or null. */
     fun siwisOriginOf(filesDir: File, aliasId: String): String? = siwisOrigins(filesDir)[aliasId]
 
+    /**
+     * Held while [SIWIS_ORIGINS_FILE] is read and written back: start-up
+     * ([recordSiwisOrigins]) and the install hook ([pruneSiwisOrigins]) can
+     * run at once, and neither may lose what the other just wrote.
+     */
+    private val originsLock = Any()
+
     /** Store [origins] as [SIWIS_ORIGINS_FILE] (deleted when empty). */
-    fun writeSiwisOrigins(filesDir: File, origins: Map<String, String>) {
+    private fun writeSiwisOrigins(filesDir: File, origins: Map<String, String>) {
         val file = File(filesDir, SIWIS_ORIGINS_FILE)
         if (origins.isEmpty()) {
             file.delete()
@@ -537,29 +551,68 @@ object ScreenReaderGrace {
         val onHer = (aliases + listOfNotNull(defaultVoice?.let { DEFAULT_ORIGIN to it }))
             .filterValues { moves[it] == SIWIS }
         if (onHer.isEmpty()) return
-        val stored = siwisOrigins(filesDir)
-        writeSiwisOrigins(filesDir, onHer + stored)
+        synchronized(originsLock) { writeSiwisOrigins(filesDir, onHer + siwisOrigins(filesDir)) }
     }
 
     /**
-     * Where each alias (by id, or [DEFAULT_ORIGIN]) [SIWIS] stands in for goes
-     * now (#359, Max 2026-12-05 q1): its own grace ends when the Pocket of its
-     * own voice's language speaks ([retiresToSpeakingVoice]), whatever other
+     * [SIWIS_ORIGINS_FILE] without the records [keep] refuses (by alias id, or
+     * [DEFAULT_ORIGIN]); the whole file once Kokoro's files are gone, when no
+     * alias can be on her any more (#360 L1, L2).
+     */
+    fun pruneSiwisOrigins(filesDir: File, keep: (String) -> Boolean) {
+        val kokoroGone = !File(filesDir, "engines/${KokoroDirectVoiceCatalog.ENGINE}").isDirectory
+        synchronized(originsLock) {
+            val stored = siwisOrigins(filesDir)
+            val kept = if (kokoroGone) emptyMap() else stored.filterKeys(keep)
+            if (kept != stored) writeSiwisOrigins(filesDir, kept)
+        }
+    }
+
+    /**
+     * Where each alias (by id, or [DEFAULT_ORIGIN]) on [SIWIS] goes now (#359,
+     * Max 2026-12-05 q1): its own grace ends when the Pocket of its own
+     * voice's language speaks ([retiresToSpeakingVoice]), whatever other
      * language Siwis still answers for, or when she is kept no more
      * ([isKept]). It goes where that voice retires for everyone
      * ([movableRetirements]: its language's Pocket, by gender, so English
      * women Kathleen and men Alba), or back to that voice when the retirement
      * is held (a hidden language's, #264), as a non-grace user's alias stays.
-     * [onSiwis]: which of them are on her now (one the user has since moved
-     * elsewhere isn't). Empty while none ends.
+     * The voice is the one [SIWIS_ORIGINS_FILE] records; one with no record is
+     * on her as herself, French (#360 M1), except while her languages
+     * ([SIWIS_LANGUAGES_FILE]) are other than French ([unrecordedSiwisEnd]).
+     * [onSiwis]: which are on her now (one the user has since moved elsewhere
+     * isn't). Empty while none ends.
      */
     fun siwisStandInEnds(filesDir: File, onSiwis: Set<String>, siwisCleared: Boolean = SIWIS_CLEARED): Map<String, String> {
-        val origins = siwisOrigins(filesDir).filterKeys { it in onSiwis }
-        if (origins.isEmpty()) return emptyMap()
+        if (onSiwis.isEmpty()) return emptyMap()
+        val origins = siwisOrigins(filesDir)
         val siwisOver = !isKept(filesDir, SIWIS, siwisCleared)
         val canSpeak = { voiceId: String -> canSpeakOnDisk(filesDir, voiceId) }
-        return origins.filterValues { siwisOver || retiresToSpeakingVoice(filesDir, it) }
-            .mapValues { (_, origin) -> movableRetirements[origin]?.resolve(canSpeak) ?: origin }
+        val unrecorded = unrecordedSiwisEnd(filesDir)
+        return onSiwis.mapNotNull { id ->
+            val origin = origins[id] ?: SIWIS.takeIf { unrecorded == null }
+            when {
+                origin != null && (siwisOver || retiresToSpeakingVoice(filesDir, origin)) ->
+                    id to (movableRetirements[origin]?.resolve(canSpeak) ?: origin)
+                origin == null && siwisOver -> id to unrecorded!!
+                else -> null
+            }
+        }.filter { it.second != SIWIS }.toMap()
+    }
+
+    /**
+     * Where an alias on [SIWIS] with no record ([SIWIS_ORIGINS_FILE]) goes when
+     * she ends, while the languages she served ([SIWIS_LANGUAGES_FILE]) are
+     * other than French: the first one's Pocket woman, as before #359 (#360
+     * L3). A phone that ran a build from before #359 has its aliases on her
+     * unrecorded, and so does one whose record can't be read. Null otherwise:
+     * such an alias is on her as herself, French ([siwisStandInEnds]), as is
+     * one whose first language has no Pocket to go to.
+     */
+    private fun unrecordedSiwisEnd(filesDir: File): String? {
+        val languages = siwisLanguagesStored(filesDir)
+        if (languages.isEmpty() || "fr" in languages) return null
+        return pocketEngineFor(languages.first())?.let { genderRetirement(it, "female").target }
     }
 
     /**
@@ -625,7 +678,12 @@ object ScreenReaderGrace {
         val keptAs = { voiceId: String -> graceVoiceFor(voiceId, siwisCleared) }
         val named = referenced.mapTo(HashSet(), keptAs)
         val standsInFor = decided.filter { keptAs(it) == SIWIS && it != SIWIS }
-        val siwisLanguages = siwisLanguagesKept(filesDir, siwisCleared) + standsInFor.mapNotNull(::languageOf)
+        // Named as herself at the first decision, before anything moved onto
+        // her (an alias, the default voice or system TTS on ff_siwis), she
+        // serves her own French too, not only the languages of the voices she
+        // stands in for (#360 M1).
+        val herself = listOfNotNull(languageOf(SIWIS).takeIf { stored == null && SIWIS in newlyKept })
+        val siwisLanguages = siwisLanguagesKept(filesDir, siwisCleared) + standsInFor.mapNotNull(::languageOf) + herself
         val kept = decided.mapTo(LinkedHashSet(), keptAs).filterTo(LinkedHashSet()) {
             it in named && isGraceEngineVoice(it, siwisCleared) && !replaced(servedLanguages(it, siwisLanguages), pocketInstalled)
         }
