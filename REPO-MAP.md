@@ -3508,9 +3508,10 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     empty, `onGetDefaultVoiceNameFor` is "", and `onSynthesizeText` calls
     `error(ERROR_NOT_INSTALLED_YET)` then `done()`, no `start()` (AOSP dispatches
     the error to the client from `done()`; without it the client hears nothing). With no primary
-    alias (setup unfinished) the absolute fallback is an installed voice:
-    speech still routes (rows 4 and 6), though no alias means nothing is
-    listed: English answers `LANG_MISSING_DATA`, every other language
+    alias the absolute fallback is an installed voice: speech still routes
+    (rows 4 and 6). Since #357 every downloaded engine has an alias from
+    start-up or its install on, so this is only the moment in between; while
+    it lasts, no alias means nothing is listed: English answers `LANG_MISSING_DATA`, every other language
     `LANG_NOT_SUPPORTED`, and the default name is "" (setLanguage fails;
     plain speech still works).
 - `service/CheckVoiceDataActivity.kt` — Android invokes this to
@@ -3611,6 +3612,44 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
 - A screen-reader grace user's Kokoro alias is a primary in its own voice's
   language, not in French, Siwis's. Start-up settles before `grace.moves`
   rewrites the alias to Siwis, as the row no longer tells its language after.
+- **One alias per downloaded engine** (#357, Max 2026-12-06 q22: "force the
+  app to have one alias per engine, can't be deleted"; answers: "first one
+  created is protected, but if a second is added it can be deleted; then that
+  second would be protected", and "aliases that have their engine removed are
+  left with no voice, and users can delete the alias or update the voice").
+  `data/EngineAliases.kt` (pure) + `data/EngineAliasRepository.kt`. Nothing is
+  stored: a **slot** is a download unit (a Pocket engine, Small Pocket, a grace
+  engine, or a VITS pack: `slotOf`), counting while a voice of it works
+  (`emptyVoiceOf` null: downloaded, not hidden, a grace voice while kept). An
+  alias is on the slot of its *live* voice (`liveVoiceId`), so a retired
+  Kitten alias already speaking as Kathleen counts as English Pocket's and no
+  duplicate is made. `ensure()` gives each counting slot with no working alias
+  one, on the stored default voice if it is that engine's, else the first in
+  `voiceOrder` for the user's languages, named after it (" 2" on a clash), 1.0×,
+  no effect; `settle()` then makes it primary only where its language had none.
+  It runs (1) at every start in `MarmaladeTtsApplication`, after the grace
+  decision and the retirements' moves and before `settle()` (before the
+  decision every Kitten/Siwis voice on disk counts as kept, so `ensure` does
+  nothing while `ScreenReaderGrace.read` is null), and (2) after every engine or
+  pack install, in `engineFilesChanged` (`ensureAliases`, before
+  `settlePrimaries`). A grace user's Kokoro gets one alias on Siwis, which
+  `AppVoices` lists for all her languages (#343 review H1's Italian phone).
+  **Protected** (`protectedIds`): the only working alias left on its slot. The
+  editor hides Delete and the card's empty note hides Remove for it, and
+  `AliasViewModel.delete` refuses it. Every other alias can go: one whose
+  engine was uninstalled (its card keeps 12-02's "No voice" note with
+  Download), a cloud alias, the app's last alias (1.x's "the last alias can't
+  be deleted" is gone; zero aliases is the no-voice state setup already has).
+  The voice picker is unchanged for a protected alias (Max's question 3 open);
+  moving it to another engine's voice leaves its engine to the next `ensure`.
+  **Readers wait for start-up's run**, so a screen reader binding right after
+  an update sees the aliases (q24): `PrimaryAliasRepository.stored` awaits
+  `EngineAliasRepository.awaitStartup` (at most `STARTUP_WAIT_MS`) after
+  `ensureOneLanguage`; start-up calls `startupDone()` after its `settle()`,
+  and the launch's `invokeOnCompletion` calls it too, so a failed start-up
+  releases them. The main thread never waits (`onMainThread`): the service's
+  `onLoadLanguage` from `onCreate`, `CheckVoiceDataActivity`'s `now()`, and the
+  screens' flows, which show the aliases once they are written.
 - `PrimaryAliases.main` is for what carries no language: Speak's opening
   alias, an in-app read with no text language.
 - `service/SpeakerResolver.kt` decides who speaks a system-TTS request, and is
@@ -3953,12 +3992,18 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   each with #86's speaker sample (`VoicePreviewer` in the VM, so it plays
   through `MarmaladeSynthService`); the lead section shows 6, the others 3,
   then "Show N more". One voice is picked on arrival and "Use <voice>"
-  (`useVoice`) saves it as the first, primary alias, named after the voice
-  (`aliasNameFor`: "Jenny (Dioco)" → "Jenny Dioco"), 1.0×, no effect. The
-  order is `ui/onboarding/FirstVoice.kt` (`firstVoiceGroups`, unit-tested):
-  the engine with a voice in the phone's language leads, taking the phone
-  check's engine first; within an engine, phone language (and its region)
-  first, then `sortOrder`, then name. Pocket has no best-first order yet
+  (`useVoice` → `EngineAliasRepository.pick`) gives it to the alias the
+  engine's download already made (#357, "One alias per downloaded engine"
+  below), renamed after the voice while it still has its old voice's name
+  (`aliasNameFor`: "Jenny (Dioco)" → "Jenny Dioco"), and makes it its
+  language's primary; with none (a hook that failed) it makes one, 1.0×, no
+  effect. There is no "Finish setup" button any more: an alias always
+  exists by then. The order is `ui/onboarding/FirstVoice.kt`
+  (`firstVoiceGroups`, unit-tested): the engine with a voice in the phone's
+  language leads, taking the phone check's engine first; within an engine,
+  `EngineAliases.voiceOrder` (phone language and its region first, then
+  `sortOrder`, then name), the same order an engine's automatic alias takes
+  its voice by. Pocket has no best-first order yet
   (Max's ear). The defaults no longer
   come from the catalogs' `DEFAULT_VOICE_ID`s. EnginePick lists the card wearing the Recommended pill
   first (`EngineCardState.showsRecommended`: the probe's fit, else the

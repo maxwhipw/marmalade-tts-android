@@ -216,6 +216,15 @@ pack is held back too (#307).
   install with no prompt; it reads nothing else about the network.
 
 ### Changed
+- **Every downloaded engine has an alias of its own** (#357). Downloading an
+  engine, in setup or on the Engines tab, makes an alias for it, named after
+  its first voice, unless one of your aliases already uses it, and it becomes
+  that language's primary if the language had none. Engines already on the
+  phone get theirs when the app first starts after the update, before it is
+  opened, so other apps see their languages. An engine's last alias can't be
+  deleted; any other alias can, including one whose engine you uninstalled
+  and the very last alias. Setup's "Pick a voice" now sets the voice of the
+  alias the download made, and its "Finish setup" button is gone.
 - **An alias with no voice can't be picked to speak with** (#346). On the
   Speak screen and in the reader, an alias whose engine isn't downloaded, or
   whose voice is gone, shows "No voice" and can't be tapped, and a cloud
