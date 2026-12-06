@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="pocket_missing_title">%1$sのボイスがインストールされていません</string>
-    <string name="pocket_missing_text">アプリが Marmalade TTS に%1$sで話させようとしました。タップして%1$sのボイス（%2$s）をダウンロードしてください。</string>
+    <string name="pocket_missing_text">アプリが Marmalade TTS に%1$sで話させようとしました。タップして%1$s用のボイス（%2$s）をダウンロードしてください。</string>
 </resources>

@@ -79,7 +79,10 @@ class SiwisStandInsTest {
         migrateRetiredVoices(grace.moves, aliases, voices, settings)
         endSiwisStandIns(files, aliases, settings)
         val canSpeak = { voiceId: String -> canSpeakOnDisk(files, voiceId) }
-        migrateRetiredVoices(resolveRetirements(movableRetirements - grace.kept, canSpeak), aliases, voices, settings)
+        migrateRetiredVoices(
+            resolveRetirements(movableRetirements - grace.kept, canSpeak), aliases, voices, settings,
+            intended = movableRetiredVoices - grace.kept, canSpeak = canSpeak,
+        )
         return grace
     }
 
@@ -311,5 +314,74 @@ class SiwisStandInsTest {
         val onSiwis = aliases.getAll().first()
         assertEquals(listOf("en", "ja"), onSiwis.map(primaries::languageOf))
         assertEquals(mapOf("en" to "Heart", "ja" to "Sakura"), primaries.now().byLanguage.mapValues { it.value.id })
+    }
+
+    /**
+     * #362 M1: a 1.3.x user with no screen reader and an alias, and the
+     * default voice, on Kokoro's Siwis has no grace period: the retirements
+     * move them, so the alias keeps the record of what it had ("was Siwis",
+     * #299) and the moves are recorded, not a quiet move to Estelle first.
+     */
+    @Test
+    fun `with no grace period an alias on Siwis retires the normal way, with its records`() = runTest {
+        val aliases = FakeAliasDao(listOf(alias("F", siwis)))
+        val settings = FakeSettings(initialId = siwis)
+        assertEquals(emptySet<String>(), start(aliases, settings, screenReader = false).kept)
+        assertEquals(frenchWoman, aliases.voiceOf("F"))
+        assertEquals(frenchWoman, settings.defaultVoiceId.first())
+        val origins = settings.retiredVoiceOrigins.first()
+        assertEquals(RetiredVoiceOrigin("F", siwis, frenchWoman), origins["F"])
+        assertEquals(siwis, voiceTheAliasHad("F", frenchWoman, origins))
+        assertEquals(
+            listOf(RetiredVoiceMove("F", siwis, frenchWoman), RetiredVoiceMove(null, siwis, frenchWoman)),
+            settings.retiredVoiceMoves.first().map { it.copy(intended = null) },
+        )
+    }
+
+    /** #362 M1: the same with French Pocket installed: the moves are recorded, and the alias needs no "was" line. */
+    @Test
+    fun `with no grace period and French Pocket an alias on Siwis still records its move`() = runTest {
+        install(PocketLanguages.FRENCH.engine)
+        val aliases = FakeAliasDao(listOf(alias("F", siwis)))
+        val settings = FakeSettings(initialId = alba)
+        val hook = engineFilesChanged(settings, aliases, EngineFilesDir { files })
+        // The install hook before the first start (a process that installs before start-up got there) leaves her to it.
+        hook.onChanged(PocketLanguages.FRENCH.engine)
+        assertEquals(siwis, aliases.voiceOf("F"))
+        start(aliases, settings, screenReader = false)
+        assertEquals(frenchWoman, aliases.voiceOf("F"))
+        assertEquals(listOf(RetiredVoiceMove("F", siwis, frenchWoman)), settings.retiredVoiceMoves.first())
+        assertEquals(emptyMap<String, RetiredVoiceOrigin>(), settings.retiredVoiceOrigins.first())
+        hook.onChanged(PocketLanguages.FRENCH.engine)
+        assertEquals(frenchWoman, aliases.voiceOf("F"))
+    }
+
+    /**
+     * #362 (head's decision): an alias the app named after Siwis (#357's per
+     * language alias, "Siwis", "Siwis 2") takes its new voice's name when it
+     * leaves her, numbered when taken; one the user named keeps its name.
+     */
+    @Test
+    fun `an alias named after Siwis is named after its new voice when it leaves her`() = runTest {
+        val mahiro = PocketLanguages.JAPANESE.voices.single { it.id == japaneseWoman }.spokenName
+        val aliases = FakeAliasDao(
+            listOf(
+                alias("a", alpha).copy(name = "Siwis"),
+                alias("b", alpha).copy(name = "Siwis 2"),
+                alias("c", alpha).copy(name = "Sakura"),
+                alias("d", kathleen).copy(name = mahiro),
+            ),
+        )
+        val settings = FakeSettings(initialId = alba)
+        val hook = engineFilesChanged(settings, aliases, EngineFilesDir { files })
+        start(aliases, settings)
+        assertEquals(listOf(siwis, siwis, siwis), listOf("a", "b", "c").map { aliases.voiceOf(it) })
+        install(PocketLanguages.JAPANESE.engine)
+        hook.onChanged(PocketLanguages.JAPANESE.engine)
+        val after = aliases.getAll().first().associate { it.id to (it.name to it.voiceId) }
+        assertEquals("$mahiro 2" to japaneseWoman, after["a"])
+        assertEquals("$mahiro 3" to japaneseWoman, after["b"])
+        assertEquals("Sakura" to japaneseWoman, after["c"])
+        assertEquals(mahiro to kathleen, after["d"])
     }
 }
