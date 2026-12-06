@@ -142,7 +142,7 @@ private const val BODY_LINE_HEIGHT_SP = 28
  * plus the user's font and size. Threaded through the article composables as
  * one value so each of them doesn't grow two parameters.
  */
-private data class ReaderSurface(
+internal data class ReaderSurface(
     val palette: ReaderPalette,
     val prefs: ReaderDisplayPrefs,
 )

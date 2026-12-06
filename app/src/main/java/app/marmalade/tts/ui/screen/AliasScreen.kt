@@ -1286,7 +1286,7 @@ private fun VoiceRowField(
  * you obviously meant to press does nothing.
  */
 @Composable
-private fun PickerField(
+internal fun PickerField(
     label: String,
     value: String,
     onClick: () -> Unit,

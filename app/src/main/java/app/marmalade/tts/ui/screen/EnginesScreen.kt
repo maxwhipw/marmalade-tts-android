@@ -822,7 +822,7 @@ private fun InstallConfirmDialog(
 }
 
 @Composable
-private fun UninstallConfirmDialog(
+internal fun UninstallConfirmDialog(
     engine: EngineDescriptor,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
