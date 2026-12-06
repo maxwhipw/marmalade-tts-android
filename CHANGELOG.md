@@ -207,6 +207,19 @@ pack is held back too (#307).
   install with no prompt; it reads nothing else about the network.
 
 ### Changed
+- **A number from 1000 to 1899 is read as a year only after "in", "since",
+  "year" or "years", or as a decade** (#347): "1234" is "one thousand two
+  hundred thirty-four", "in 1850" is "in eighteen fifty", "the 1890s" is "the
+  eighteen nineties". It was read as a year after more words ("by", "of",
+  "from" …) and alone on its line. Dates with a month name and years marked
+  AD or BC still read as years, and so does every 1900-2099 that did.
+- **The reader asks websites for the phone's languages** (#347), in the order
+  set in Android's language settings, as a browser does, instead of always
+  asking for English.
+- **The reader forgets an article 30 minutes after reading stops, finishes or
+  pauses** (#347). Its text was kept in memory until another article
+  replaced it. Reopening the reader within the 30 minutes carries on where
+  it was; after that the page loads again.
 - **Each Pocket TTS engine shows one credit line with its voice count** (#301),
   such as "Pocket TTS by Kyutai · 4 voices", on its card, in its install and
   details dialogs and on its page, in place of its tagline and description.
@@ -504,6 +517,9 @@ pack is held back too (#307).
   test build speaks with its engine's default voice.
 
 ### Fixed
+- **Play during a phone call shows paused instead of playing with no sound**
+  (#347). The read waits, paused, and starts when the call ends, as a read
+  interrupted by a call already did.
 - **Error messages are in the app's language** (#340). Speak, the effect
   previews, the cloud provider cards and the engine cards showed an English
   technical message whenever there was one.

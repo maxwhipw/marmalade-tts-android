@@ -445,6 +445,11 @@ its entry here in the same change.
   enter through the non-exported `ReaderEntry` alias). It asks "Read this
   page?" first (#128). The opposite is **the user's own share**, which loads
   at once. Both may only fetch public hosts (#144).
+- **Resting article.** An article session loaded but not being read: paused
+  by the user, a permanent focus loss or navigation, stopped, finished or
+  failed. One left resting for 30 minutes is forgotten, its text with it
+  (#347 q19); reopening the reader fetches the page again. Paused by a
+  transient focus loss (a call) isn't resting: it resumes when audio returns.
 - **One-shot.** A single utterance, e.g. a "Speak" or share-sheet request, as
   opposed to an **article session** in the reader. Both run through the
   `Narrator`, and all audio plays through `MarmaladeSynthService`.
