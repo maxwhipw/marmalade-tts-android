@@ -577,7 +577,7 @@ class SpeechNoticesTest {
         assertTrue(SpeechNotices.OFFER_DOWNLOAD_ON_FRESH_INSTALLS)
         assertTrue(SpeechNotices.onSpeechAttempt(context, unread = unread(japaneseText)))
         val notice = unreadNotice()
-        assertTrue(shadowOf(notice).contentText.toString(), shadowOf(notice).contentText.startsWith("Tap to download a Japanese voice ("))
+        assertTrue(shadowOf(notice).contentText.toString(), shadowOf(notice).contentText.startsWith("Tap to download a voice for Japanese ("))
         val tap = shadowOf(notice.contentIntent).savedIntent
         assertTrue(FirstVoiceNotification.opensEngines(context, tap))
         assertEquals(PocketLanguages.JAPANESE.engine, FirstVoiceNotification.engineToShow(context, tap))

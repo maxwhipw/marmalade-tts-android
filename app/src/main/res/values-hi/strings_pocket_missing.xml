@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="pocket_missing_title">%1$s आवाज़ इंस्टॉल नहीं है</string>
-    <string name="pocket_missing_text">एक ऐप चाहता था कि Marmalade TTS %1$s में बोले। %1$s आवाज़ (%2$s) डाउनलोड करने के लिए टैप करें।</string>
+    <string name="pocket_missing_text">एक ऐप चाहता था कि Marmalade TTS %1$s में बोले। टैप करके %1$s के लिए आवाज़ (%2$s) डाउनलोड करें।</string>
 </resources>
