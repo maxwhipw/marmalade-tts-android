@@ -12,6 +12,7 @@ import app.marmalade.tts.data.LatencyBucket
 import app.marmalade.tts.data.PreviewLines
 import app.marmalade.tts.data.PrimaryAliasRepository
 import app.marmalade.tts.data.PrimaryAliases
+import app.marmalade.tts.data.ProtectedAliases
 import app.marmalade.tts.data.RetiredVoiceOrigin
 import app.marmalade.tts.data.VoiceLatencySource
 import app.marmalade.tts.data.VoicePath
@@ -46,6 +47,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -179,6 +181,7 @@ class AliasViewModel @Inject constructor(
     effectDao: EffectDao,
     synthesizer: SpeechPlayer,
     private val emptyVoiceCheck: EmptyVoiceCheck,
+    private val protectedAliases: ProtectedAliases,
     engineFiles: EngineFilesSignal,
     private val aliasNotices: AliasNotices,
     @IoDispatcher io: CoroutineDispatcher,
@@ -303,6 +306,19 @@ class AliasViewModel @Inject constructor(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = emptyMap(),
+        )
+
+    /**
+     * The aliases that can't be deleted: each downloaded engine's last
+     * working one (#357, [app.marmalade.tts.data.EngineAliases]). Every other
+     * alias can go, the last one in the app included.
+     */
+    val protectedIds: StateFlow<Set<String>> = combine(aliases, diskTicks) { all, _ -> protectedAliases.of(all) }
+        .flowOn(io)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptySet(),
         )
 
     /** The engines Engines lists ([EngineCatalog.visibleTo]): where an empty alias's "Download" can go. */
@@ -906,9 +922,10 @@ class AliasViewModel @Inject constructor(
      * Remove the alias with [id]. No-op if it doesn't exist.
      *
      * Invariants enforced here:
-     *  - The last remaining alias cannot be deleted — every install with
-     *    at least one alias must always have at least one. UI gates the
-     *    button too; this is a defense-in-depth check.
+     *  - A downloaded engine's last working alias can't be deleted (#357,
+     *    Max 2026-12-06): checked on the rows as they are now, as the screen
+     *    hides the button by [protectedIds]. Any other alias can go, an
+     *    alias whose engine was removed and the app's last alias included.
      *  - If the deleted alias was a language's primary, the next alias in the
      *    list that speaks the language and works takes its place
      *    ([PrimaryAliases.of]).
@@ -917,16 +934,15 @@ class AliasViewModel @Inject constructor(
      *    routing sheet showed them owned by the deleted alias's raw id and
      *    wouldn't let them be ticked (GitHub #32).
      */
-    fun delete(id: String): Boolean {
-        if (aliases.value.size <= 1) return false
+    fun delete(id: String) {
         viewModelScope.launch {
+            if (id in protectedAliases.of(aliasDao.getAll().first())) return@launch
             primaryAliases.settle()
             aliasDao.delete(id)
             mappingDao.releaseAppsRoutedTo(id)
             aliasNotices.fixedOrDeleted(id)
             primaryAliases.settle()
         }
-        return true
     }
 
     /**

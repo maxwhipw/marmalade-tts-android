@@ -217,6 +217,7 @@ fun AliasScreen(
     val showSpeedWarning by viewModel.showSpeedWarning.collectAsStateWithLifecycle()
     val previewState by viewModel.previewState.collectAsStateWithLifecycle()
     val emptyVoices by viewModel.emptyVoices.collectAsStateWithLifecycle()
+    val protectedIds by viewModel.protectedIds.collectAsStateWithLifecycle()
     val editorVoice by viewModel.editorVoice.collectAsStateWithLifecycle()
     val aliasLanguages by viewModel.aliasLanguages.collectAsStateWithLifecycle()
     val retiredVoiceOrigins by viewModel.retiredVoiceOrigins.collectAsStateWithLifecycle()
@@ -397,8 +398,8 @@ fun AliasScreen(
                             },
                             onDownload = downloadEngineFor(emptyVoices[alias.id], visibleEngines)
                                 ?.let { engine -> { onOpenEngine(engine) } },
-                            // The last alias can't be deleted (see the editor's canDelete).
-                            onRemove = if (aliases.size > 1) ({ pendingDelete = alias }) else null,
+                            // A downloaded engine's last alias can't be deleted (#357).
+                            onRemove = if (alias.id !in protectedIds) ({ pendingDelete = alias }) else null,
                         )
                     }
                 }
@@ -415,11 +416,10 @@ fun AliasScreen(
             voicePath = editorState.voiceId.takeIf { it.isNotBlank() }
                 ?.let { viewModel.voicePathFor(it, editorState.engine) },
             effects = effects,
-            // Cannot delete the last remaining alias — the app's data model
-            // assumes at least one alias (with one designated primary) exists
-            // once any have been created. AliasViewModel.delete also defends
-            // this invariant; hiding the button is the primary UX cue.
-            canDelete = !editorState.isNew && aliases.size > 1,
+            // A downloaded engine's last working alias can't be deleted (#357,
+            // Max 2026-12-06); any other can, the app's last one included.
+            // AliasViewModel.delete checks it too.
+            canDelete = !editorState.isNew && editorState.editingId !in protectedIds,
             primarySwitches = editorVoice.primarySwitches,
             showSpeedWarning = showSpeedWarning,
             fallbackCandidates = viewModel.fallbackCandidates(),

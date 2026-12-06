@@ -4,9 +4,11 @@ import app.marmalade.tts.data.BuiltinEffects
 import app.marmalade.tts.data.CloudApiVoiceCatalog
 import app.marmalade.tts.data.EmptyVoice
 import app.marmalade.tts.data.EmptyVoiceCheck
+import app.marmalade.tts.data.EngineAliases
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.PrimaryPointers
+import app.marmalade.tts.data.ProtectedAliases
 import app.marmalade.tts.data.RetiredKokoro
 import app.marmalade.tts.data.RetiredVoiceOrigin
 import app.marmalade.tts.data.SentencePause
@@ -491,22 +493,52 @@ class AliasViewModelTest {
         )
     }
 
+    /**
+     * #357, Max 2026-12-06: "first one created is protected, but if a second
+     * is added it can be deleted; then that second would be protected".
+     */
     @Test
-    fun deletingLastAlias_isRefused() = runTest {
-        // Cannot delete the final alias — every install with at least one
-        // alias must always keep at least one.
-        val only = alias("narrator")
-        val aliasDao = FakeAliasDao(initial = listOf(only))
+    fun anEnginesLastAlias_isProtected_aSecondMakesItDeletable_thenTheSecondIsProtected() = runTest {
+        val aliasDao = FakeAliasDao(initial = listOf(alias("narrator")))
+        val vm = newViewModel(aliasDao = aliasDao)
+        vm.aliases.first { it.isNotEmpty() }
+        assertEquals(setOf("id-narrator"), vm.protectedIds.first { it.isNotEmpty() })
+
+        vm.delete("id-narrator")
+        assertTrue("an engine's last alias must not reach the DAO's delete", aliasDao.deletedIds.isEmpty())
+
+        aliasDao.upsert(alias("storyteller", voiceId = PocketVoiceCatalog.voiceId("kathleen")))
+        assertEquals(emptySet<String>(), vm.protectedIds.first { it.isEmpty() })
+        vm.delete("id-narrator")
+        assertEquals(listOf("id-narrator"), aliasDao.deletedIds)
+        assertEquals(setOf("id-storyteller"), vm.protectedIds.first { it.isNotEmpty() })
+    }
+
+    /**
+     * #357, Max 2026-12-06: "aliases that have their engine removed are left
+     * with no voice, and users can delete the alias", the app's last one too.
+     */
+    @Test
+    fun anAliasWhoseEngineWasRemoved_canBeDeleted_evenTheAppsLastAlias() = runTest {
+        val aliasDao = FakeAliasDao(initial = listOf(alias("narrator")))
+        val vm = newViewModel(aliasDao = aliasDao, emptyVoiceCheck = { EmptyVoice.NotDownloaded(PocketVoiceCatalog.ENGINE) })
+        vm.aliases.first { it.isNotEmpty() }
+
+        vm.delete("id-narrator")
+
+        assertEquals(listOf("id-narrator"), aliasDao.deletedIds)
+    }
+
+    @Test
+    fun theAppsLastCloudAlias_canBeDeleted() = runTest {
+        val nova = alias("nova", engine = CloudApiVoiceCatalog.ENGINE, voiceId = CloudApiVoiceCatalog.voiceId("openai", "tts-1", "nova"))
+        val aliasDao = FakeAliasDao(initial = listOf(nova))
         val vm = newViewModel(aliasDao = aliasDao)
         vm.aliases.first { it.isNotEmpty() }
 
-        val deleted = vm.delete("narrator")
+        vm.delete("id-nova")
 
-        assertFalse("delete() should refuse the last alias", deleted)
-        assertTrue(
-            "the last alias must not reach the DAO's delete",
-            aliasDao.deletedIds.isEmpty(),
-        )
+        assertEquals(listOf("id-nova"), aliasDao.deletedIds)
     }
 
     @Test
@@ -856,9 +888,9 @@ class AliasViewModelTest {
     @Test
     fun deleteTellsTheNotices() = runTest {
         val notices = RecordingAliasNotices()
-        val vm = newViewModel(aliases = listOf(alias("alba"), alias("priya", voiceId = hindi)), aliasNotices = notices)
+        val vm = newViewModel(aliases = listOf(alias("alba"), alias("priya", voiceId = hindi)), aliasNotices = notices, emptyVoiceCheck = hiddenHindi)
         vm.aliases.first { it.size == 2 }
-        assertTrue(vm.delete("id-priya"))
+        vm.delete("id-priya")
         assertEquals(listOf("id-priya"), notices.fixed)
     }
 
@@ -920,8 +952,9 @@ class AliasViewModelTest {
         assertEquals(mapOf("en" to "id-reading"), settings.pointers.value.byLanguage)
     }
 
+    /** #357: an alias that can't speak doesn't count, so the last one that can is protected. */
     @Test
-    fun deletingThePrimary_withOnlyAliasesThatCannotSpeakLeft_leavesNoPrimary() = runTest {
+    fun theEnginesLastSpeakingAlias_cantBeDeleted_besideAliasesThatCannotSpeak() = runTest {
         val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, initialOnboarded = true)
         settings.setOldPrimary("id-alba")
         val vm = newViewModel(
@@ -933,7 +966,8 @@ class AliasViewModelTest {
 
         vm.delete("id-alba")
 
-        assertEquals(emptyMap<String, String>(), settings.pointers.value.byLanguage)
+        assertEquals(listOf("id-alba", "id-priya"), vm.aliases.value.map { it.id })
+        assertEquals(mapOf("en" to "id-alba"), settings.pointers.value.byLanguage)
     }
 
     @Test
@@ -997,8 +1031,7 @@ class AliasViewModelTest {
 
     @Test
     fun delete_removesByName() = runTest {
-        // Two aliases so the delete is permitted (the last alias can't be
-        // deleted — see deletingLastAlias_isRefused).
+        // Two aliases on one engine, so neither is protected (#357).
         val aliasDao = FakeAliasDao(initial = listOf(alias("narrator"), alias("storyteller")))
         val vm = newViewModel(aliasDao = aliasDao)
         vm.aliases.first { it.size == 2 }
@@ -1687,6 +1720,8 @@ class AliasViewModelTest {
         emptyVoiceCheck: EmptyVoiceCheck = EmptyVoiceCheck.NONE,
         engineFiles: EngineFilesSignal = EngineFilesSignal(),
         aliasNotices: AliasNotices = AliasNotices.NONE,
+        /** #357's rule over [emptyVoiceCheck], every voice as itself. */
+        protectedAliases: ProtectedAliases = ProtectedAliases { EngineAliases.protectedIds(it, { v -> v }) { v -> emptyVoiceCheck.of(v) == null } },
     ): AliasViewModel {
         require(aliasDao == null || aliases.isEmpty()) {
             "Pass either aliasDao or aliases, not both"
@@ -1710,6 +1745,7 @@ class AliasViewModelTest {
             effectDao = FakeEffectDao(),
             synthesizer = player,
             emptyVoiceCheck = emptyVoiceCheck,
+            protectedAliases = protectedAliases,
             engineFiles = engineFiles,
             aliasNotices = aliasNotices,
             // The test dispatcher, not the real IO: emptyVoices' and editorVoice's
