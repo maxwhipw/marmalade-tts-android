@@ -48,6 +48,9 @@ import java.util.concurrent.TimeUnit;
  * voice, as a client reading German with a multilingual voice would: the
  * voice's own locale otherwise. {@code -e rate 1.5} asks for that speech rate
  * with {@code setSpeechRate}, as a client app's speed setting would.
+ * {@code -e staleName <name>} sends that voice name with the request, listed
+ * or not, as a long-lived client still carrying a voice id or a renamed
+ * alias's name does (#343 q10: it is routed as naming nothing).
  * {@code -e burst 20 -e burstStopMs 200} first starts that many requests of
  * the same text and stops each after that long, as fast TalkBack swiping
  * does; the timed request follows at once.
@@ -216,6 +219,8 @@ public class SmokeProbe extends Instrumentation {
             params.putString("country", "");
             params.putString("variant", "");
         }
+        String staleName = args.getString("staleName");
+        if (staleName != null) params.putString("voiceName", staleName);
 
         burst(tts, text, params, new File(dir, required("out") + "-burst.wav"));
 
