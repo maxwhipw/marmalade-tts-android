@@ -4261,6 +4261,19 @@ flip their `isInstalled` flag.
   (`PocketVoiceCatalog.ENGINE`, `VitsVoiceCatalog.ENGINE`,
   `PocketLanguages.engineNames`, …); `EngineRegistry` is the one dispatch
   table. Never a string literal or another `when (engineName)`.
+- **TalkBack semantics** (#352): a screen's title Text is a `heading()`
+  (Speak, whose bar shows the wordmark, names itself with a `paneTitle`
+  on its Scaffold instead). A single choice among chips is
+  `MarmaladeChoiceChips` (`ui/MarmaladeChips.kt`: a `selectableGroup` of
+  chips with `Role.RadioButton`), never a row of bare FilterChips, which
+  TalkBack reads as check boxes. A row that opens a page or link is
+  `clickable(role = Role.Button)`. A control that speaks its own name and
+  value (a slider with contentDescription + stateDescription, a
+  `PickerField`) hides the visible caption beside it with
+  `clearAndSetSemantics {}`, or TalkBack reads both.
+  `rememberTouchExplorationEnabled()` (`ui/TouchExploration.kt`) is the
+  live "TalkBack is on" flag. Tests read semantics through
+  `withSemantics` (test `ui/ComposeSemanticsHarness.kt`).
 - **`@string/app_name` is "Marmalade TTS"** (proper case since
   v0.1.17). Package names and applicationId stay lowercase
   (`app.marmalade.tts`).
@@ -4311,6 +4324,20 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   at a fixed width, so `Modifier.width(0.dp)` is stretched to it; use
   `requiredWidth`.
 
+- **Compose semantics on one node: the outermost modifier wins** (#352).
+  Semantics modifiers on the same layout node apply innermost first, so a
+  `Modifier.semantics { role = … }` passed into a Material component
+  overrides the component's own (how `MarmaladeChoiceChips` turns
+  FilterChip's Checkbox into RadioButton), and a `clearAndSetSemantics`
+  passed in wipes the component's own semantics too (its role, selected
+  state and click action; re-add `onClick` if the node must stay
+  actionable, as the reader's contents entries do). A `clickable` row
+  merges its children's text, but TalkBack only sees `heading()` set on
+  the row itself, not on a merged child Text (the reader's section rows).
+  TalkBack moves its focus to a node that takes input focus, but a
+  clickable takes input focus only in non-touch mode: the Engines
+  Uninstall button is `focusable(enabled = TalkBack on)` so cancelling
+  its dialog can hand focus back with a `FocusRequester`.
 - **Testing with TalkBack on: no `uiautomator`, real gestures only** (#281).
   Every `uiautomator dump` (adb-nav's `dump`, `tap-text`, `wait-for`)
   connects a UiAutomation, which suspends TalkBack for its length: it says

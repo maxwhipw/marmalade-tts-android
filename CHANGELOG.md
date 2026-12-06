@@ -551,6 +551,17 @@ pack is held back too (#307).
   test build speaks with its engine's default voice.
 
 ### Fixed
+- **TalkBack reads the app more clearly** (#352). Screen titles, the cloud
+  terms' sections, cloud provider names and an article's section titles are
+  headings. Mode, Color, Keep engine loaded and the reader's font are read
+  as radio buttons ("1 of 3"), not check boxes. The uninstall and install
+  dialogs name the language, like the button that opens them ("Uninstall
+  English?"), and cancelling the uninstall dialog puts focus back on its
+  button. The alias editor's voice and effect fields and its sliders, the
+  effect editor's sliders and the alias cards' app line are read once, not
+  twice. Settings rows that open a page or a link are read as buttons, and
+  each effect card is one stop plus its buttons. The reader's contents
+  entries are no longer read as tabs.
 - **Play during a phone call shows paused instead of playing with no sound**
   (#347). The read waits, paused, and starts when the call ends, as a read
   interrupted by a call already did.
