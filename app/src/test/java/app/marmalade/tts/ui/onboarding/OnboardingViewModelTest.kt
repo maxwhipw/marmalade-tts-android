@@ -1109,6 +1109,23 @@ class OnboardingViewModelTest {
         assertEquals("pick again or Skip", OnboardingStep.EnginePick, vm.step.value)
     }
 
+    /** Review of #346: a Cancel while the disk is still checked was lost, and the download ran on. */
+    @Test
+    fun cancellingWhileTheDiskIsChecked_neverStartsTheDownload() = runTest {
+        val disk = CompletableDeferred<Unit>()
+        val installer = RecordingInstaller(behaviour = { Result.success(Unit) }, verifyWaits = disk)
+        val vm = newViewModel(installer = installer)
+        vm.next()
+        vm.installSelected()
+
+        vm.cancelInstall(POCKET)
+        disk.complete(Unit)
+        advanceUntilIdle()
+
+        assertTrue("no download after a cancel", installer.installCalls.isEmpty())
+        assertEquals(OnboardingStep.EnginePick, vm.step.value)
+    }
+
     @Test
     fun cancellingOneOfTwoDownloads_keepsTheOtherOnTheProgressStep() = runTest {
         val download = CompletableDeferred<Result<Unit>>()
@@ -1635,6 +1652,8 @@ private class RecordingInstaller(
     private val waitFor: CompletableDeferred<Result<Unit>>? = null,
     /** Per engine, in place of [waitFor]. */
     private val waits: Map<String, CompletableDeferred<Result<Unit>>> = emptyMap(),
+    /** When set, the disk check waits for it. */
+    private val verifyWaits: CompletableDeferred<Unit>? = null,
 ) : EngineInstaller(
     filesDir = { java.io.File("/tmp/onboarding-test-unused") },
     engineHandle = { /* no-op release */ },
@@ -1662,8 +1681,10 @@ private class RecordingInstaller(
     // than inheriting the base disk check) so it resolves synchronously on the
     // test dispatcher instead of hopping to Dispatchers.IO, which runInstall's
     // "skip if already installed" guard now calls before installing.
-    override suspend fun verify(engineName: String): InstallState =
-        InstallState.NotInstalled
+    override suspend fun verify(engineName: String): InstallState {
+        verifyWaits?.await()
+        return InstallState.NotInstalled
+    }
 
     override suspend fun install(
         engineName: String,

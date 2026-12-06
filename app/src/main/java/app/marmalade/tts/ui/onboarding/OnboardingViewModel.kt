@@ -673,7 +673,7 @@ class OnboardingViewModel internal constructor(
         _step.value = when (_step.value) {
             OnboardingStep.Welcome -> OnboardingStep.Welcome
             OnboardingStep.EnginePick -> OnboardingStep.Welcome
-            OnboardingStep.Installing -> if (_installStates.value.values.any { it.inFlight }) {
+            OnboardingStep.Installing -> if (_selectedEngineIds.value.any { _installStates.value[it]?.inFlight == true }) {
                 OnboardingStep.Installing
             } else {
                 OnboardingStep.EnginePick
@@ -814,6 +814,10 @@ class OnboardingViewModel internal constructor(
      * picker, to pick again or Skip.
      */
     fun cancelInstall(engineName: String) {
+        // Ends the run here and now: a run still checking the disk never
+        // starts its download (the installer only sees a cancel made after
+        // its install began), and a running one writes no more rows.
+        installRuns[engineName] = (installRuns[engineName] ?: 0) + 1
         viewModelScope.launch {
             installer.cancelInstall(engineName)
             _selectedEngineIds.update { it - engineName }
@@ -866,6 +870,8 @@ class OnboardingViewModel internal constructor(
             show(InstallState.Installed)
             return
         }
+        // Cancelled while the disk was checked (#346 q15).
+        if (installRuns[engineName] != run) return
         // Not the value it holds now: that's from before this install (a
         // retried row's old Failed stays in the installer until a new install
         // replaces it, #144), and would put Retry back under the user's finger.
