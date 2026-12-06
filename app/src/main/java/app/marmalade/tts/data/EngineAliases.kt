@@ -5,12 +5,12 @@ import app.marmalade.tts.data.db.VoiceMeta
 import java.util.Locale
 
 /**
- * One alias per downloaded engine (#357, Max 2026-12-06, q22): "force the app
- * to have one alias per engine, can't be deleted", and on its two answers:
- * "first one created is protected, but if a second is added it can be
- * deleted; then that second would be protected", and "aliases that have
- * their engine removed are left with no voice, and users can delete the
- * alias or update the voice".
+ * One alias per downloaded engine (#357, Max 2026-12-06, q22, as revised the
+ * same day): no alias is locked; "whenever an installed engine ends up with
+ * no alias (its last alias deleted, or switched to another engine's or a
+ * cloud voice), the app automatically recreates a default alias for that
+ * engine", and "aliases that have their engine removed are left with no
+ * voice, and users can delete the alias or update the voice".
  *
  * The rule, computed from what is on the phone now, with nothing stored:
  *  - An engine's **slot** is what is downloaded as one unit: a Pocket engine
@@ -26,11 +26,11 @@ import java.util.Locale
  *    languages, has a slot per language she still answers for
  *    ([ScreenReaderGrace.siwisOpenLanguages]), as each alias has one
  *    language.
- *  - The **protected** alias is the only working alias left on its slot
- *    ([protectedIds]): it can't be deleted. Any other alias can, an alias
- *    whose engine was uninstalled (no voice now) and a cloud alias included,
- *    so the app may end up with none. This replaced 1.x's "the last alias
- *    can't be deleted".
+ *  - Any alias can be deleted or given any voice; a slot left with none gets
+ *    a fresh one at once ([EnsureEngineAliases]). A slot that stops counting
+ *    (its engine uninstalled) gets none, and its aliases stay, with no voice.
+ *    This replaced 1.x's "the last alias can't be deleted", so a cloud-only
+ *    app may end up with none.
  */
 object EngineAliases {
 
@@ -55,13 +55,6 @@ object EngineAliases {
         if (works(alias.voiceId)) slotOf(live(alias.voiceId)) else null
 
     /**
-     * The ids of the protected aliases of [aliases]: on each slot, the only
-     * alias that counts there ([slotOf], [aliasSlot]).
-     */
-    fun protectedIds(aliases: List<VoiceAlias>, slotOf: (VoiceAlias) -> String?): Set<String> =
-        bySlot(aliases, slotOf).values.filter { it.size == 1 }.mapTo(HashSet()) { it.single().id }
-
-    /**
      * The voices to make an alias of: of [voices] (on-device voices that
      * speak here, best first, each on slot [voiceSlot]), the first of each
      * slot that no alias of [aliases] counts on ([aliasSlot]).
@@ -72,15 +65,12 @@ object EngineAliases {
         aliases: List<VoiceAlias>,
         aliasSlot: (VoiceAlias) -> String?,
     ): List<VoiceMeta> {
-        val covered = bySlot(aliases, aliasSlot).keys
+        val covered = aliases.mapNotNullTo(HashSet(), aliasSlot)
         return voices.mapNotNull { voice -> voiceSlot(voice)?.let { it to voice } }
             .distinctBy { it.first }
             .filter { it.first !in covered }
             .map { it.second }
     }
-
-    private fun bySlot(aliases: List<VoiceAlias>, slotOf: (VoiceAlias) -> String?) =
-        aliases.mapNotNull { alias -> slotOf(alias)?.let { it to alias } }.groupBy({ it.first }, { it.second })
 
     /**
      * The order voices are offered in, best first, for [languages] (the
@@ -136,7 +126,11 @@ internal fun aliasNameFor(voice: VoiceMeta): String {
     return kept.ifEmpty { "default" }
 }
 
-/** Which of some aliases can't be deleted now ([EngineAliases.protectedIds] on this install). */
-fun interface ProtectedAliases {
-    fun of(aliases: List<VoiceAlias>): Set<String>
+/**
+ * Give each downloaded engine left with no alias a fresh one
+ * ([EngineAliasRepository.ensure]): the Aliases page runs it after a delete
+ * and a save.
+ */
+fun interface EnsureEngineAliases {
+    suspend fun ensure()
 }

@@ -3628,11 +3628,12 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
 - A screen-reader grace user's Kokoro alias is a primary in its own voice's
   language, not in French, Siwis's. Start-up settles before `grace.moves`
   rewrites the alias to Siwis, as the row no longer tells its language after.
-- **One alias per downloaded engine** (#357, Max 2026-12-06 q22: "force the
-  app to have one alias per engine, can't be deleted"; answers: "first one
-  created is protected, but if a second is added it can be deleted; then that
-  second would be protected", and "aliases that have their engine removed are
-  left with no voice, and users can delete the alias or update the voice").
+- **One alias per downloaded engine** (#357, Max 2026-12-06 q22, revised the
+  same day: no alias is locked; "whenever an installed engine ends up with no
+  alias (its last alias deleted, or switched to another engine's or a cloud
+  voice), the app automatically recreates a default alias for that engine",
+  and "aliases that have their engine removed are left with no voice, and
+  users can delete the alias or update the voice").
   `data/EngineAliases.kt` (pure) + `data/EngineAliasRepository.kt`. Nothing is
   stored: a **slot** is a download unit (a Pocket engine, Small Pocket, a grace
   engine, or a VITS pack: `slotOf`), counting while a voice of it works
@@ -3658,14 +3659,14 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   moves it to that language's Pocket woman at its install (#359's case: an
   en+ja phone whose 1.3.4 Japanese system voice, kept as Siwis, had no alias;
   `SiwisStandInsTest`).
-  **Protected** (`protectedIds`): the only working alias left on its slot. The
-  editor hides Delete and the card's empty note hides Remove for it, and
-  `AliasViewModel.delete` refuses it. Every other alias can go: one whose
-  engine was uninstalled (its card keeps 12-02's "No voice" note with
-  Download), a cloud alias, the app's last alias (1.x's "the last alias can't
-  be deleted" is gone; zero aliases is the no-voice state setup already has).
-  The voice picker is unchanged for a protected alias (Max's question 3 open);
-  moving it to another engine's voice leaves its engine to the next `ensure`.
+  It also runs (3) in `AliasViewModel.delete` and `save` (`EnsureEngineAliases`,
+  before their `settle()`): any alias can be deleted or given any voice, and a
+  slot left with none gets a fresh alias at once (the deleted alias's app
+  routes are released as before, so those apps follow the primary, which the
+  fresh alias is when its language has no other). An uninstalled engine's
+  aliases stay, voiceless (12-02's "No voice" note with Download), and no
+  alias is made for it. 1.x's "the last alias can't be deleted" is gone; zero
+  aliases happens only with no engine on the phone.
   **Readers wait for start-up's run**, so a screen reader binding right after
   an update sees the aliases (q24): `PrimaryAliasRepository.stored` awaits
   `EngineAliasRepository.awaitStartup` (at most `STARTUP_WAIT_MS`) after

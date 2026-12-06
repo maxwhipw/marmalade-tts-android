@@ -105,7 +105,6 @@ class EngineAliasRepositoryTest {
         val dao = FakeAliasDao(listOf(alias("b", "Bella", bella)))
         val repo = fakeEngineAliases(dao, FakeDao(rows), works = { it.startsWith(en) || it == bella }, live = { if (it == bella) kathleen else it })
         assertEquals(emptyList<VoiceAlias>(), repo.ensure())
-        assertEquals(setOf("b"), repo.protectedIds(dao.getAll().first()))
     }
 
     @Test

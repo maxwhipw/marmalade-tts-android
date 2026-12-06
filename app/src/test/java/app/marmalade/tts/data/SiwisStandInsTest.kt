@@ -206,25 +206,28 @@ class SiwisStandInsTest {
         assertEquals("Siwis" to siwis, japanese.name to japanese.voiceId)
         assertEquals(alpha, ScreenReaderGrace.siwisOriginOf(files, japanese.id))
         assertEquals(listOf("en", "ja"), aliases.getAll().first().map(primaries::languageOf))
-        // Each is the only alias of its language on her: neither can be deleted.
-        assertEquals(setOf("Heart", japanese.id), engineAliases.protectedIds(aliases.getAll().first()))
         // A second start makes no other.
         start(aliases, settings, systemVoices = system, engineAliases = engineAliases)
         assertEquals(2, aliases.getAll().first().size)
+        // Deleted, it is made again at once (as the Aliases page runs ensure), for Japanese.
+        aliases.delete(japanese.id)
+        val again = engineAliases.ensure().single()
+        assertEquals(alpha, ScreenReaderGrace.siwisOriginOf(files, again.id))
+        val japaneseNow = again
 
         // English Pocket: Heart goes to Kathleen; Japanese still reaches Siwis.
         install(PocketVoiceCatalog.ENGINE)
         hook.onChanged(PocketVoiceCatalog.ENGINE)
         assertEquals(kathleen, aliases.voiceOf("Heart"))
-        assertEquals(siwis, aliases.voiceOf(japanese.id))
-        assertEquals(mapOf("en" to "Heart", "ja" to japanese.id), primaries.now().byLanguage.mapValues { it.value.id })
+        assertEquals(siwis, aliases.voiceOf(japaneseNow.id))
+        assertEquals(mapOf("en" to "Heart", "ja" to japaneseNow.id), primaries.now().byLanguage.mapValues { it.value.id })
         start(aliases, settings, systemVoices = system, engineAliases = engineAliases)
         assertEquals(2, aliases.getAll().first().size)
 
         // Japanese Pocket: it goes to the Japanese woman, and nothing new is made for Siwis.
         install(PocketLanguages.JAPANESE.engine)
         hook.onChanged(PocketLanguages.JAPANESE.engine)
-        assertEquals(japaneseWoman, aliases.voiceOf(japanese.id))
+        assertEquals(japaneseWoman, aliases.voiceOf(japaneseNow.id))
         assertEquals(emptySet<String>(), start(aliases, settings, systemVoices = system, engineAliases = engineAliases).kept)
         assertEquals(listOf(kathleen, japaneseWoman), aliases.getAll().first().map { it.voiceId })
         assertEquals(emptyMap<String, String>(), ScreenReaderGrace.siwisOrigins(files))

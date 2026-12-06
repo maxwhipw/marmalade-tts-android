@@ -223,9 +223,10 @@ pack is held back too (#307).
   its first voice, unless one of your aliases already uses it, and it becomes
   that language's primary if the language had none. Engines already on the
   phone get theirs when the app first starts after the update, before it is
-  opened, so other apps see their languages. An engine's last alias can't be
-  deleted; any other alias can, including one whose engine you uninstalled
-  and the very last alias. Setup's "Pick a voice" now sets the voice of the
+  opened, so other apps see their languages. Any alias can be deleted or
+  given another voice; when that leaves a downloaded engine with no alias,
+  a fresh one is made for it at once. An uninstalled engine's aliases stay,
+  with no voice, until you delete them or pick a new voice. Setup's "Pick a voice" now sets the voice of the
   alias the download made, and its "Finish setup" button is gone.
 - **Setup no longer asks screen-reader users to make Marmalade the system
   voice before they have a voice to speak with** (#356). With TalkBack (or

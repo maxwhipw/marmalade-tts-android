@@ -23,10 +23,10 @@ import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.canSpeakOnDisk
 import app.marmalade.tts.data.EmptyVoiceCheck
 import app.marmalade.tts.data.EngineAliasRepository
+import app.marmalade.tts.data.EnsureEngineAliases
 import app.marmalade.tts.data.emptyVoiceOf
 import app.marmalade.tts.data.endSiwisStandIns
 import app.marmalade.tts.data.PrimaryAliasRepository
-import app.marmalade.tts.data.ProtectedAliases
 import app.marmalade.tts.data.promoteRetiredVoiceFallbacks
 import app.marmalade.tts.data.VoiceLatencySource
 import app.marmalade.tts.data.VoiceLatencyTracker
@@ -207,10 +207,10 @@ object AppModule {
     fun provideEmptyVoiceCheck(files: EngineFilesDir): EmptyVoiceCheck =
         EmptyVoiceCheck { emptyVoiceOf(it, files.get()) }
 
-    /** The aliases that can't be deleted: each downloaded engine's last working one (#357). */
+    /** A fresh alias for each downloaded engine left with none (#357). */
     @Provides
-    fun provideProtectedAliases(engineAliases: EngineAliasRepository): ProtectedAliases =
-        ProtectedAliases(engineAliases::protectedIds)
+    fun provideEnsureEngineAliases(engineAliases: EngineAliasRepository): EnsureEngineAliases =
+        EnsureEngineAliases { engineAliases.ensure() }
 
     /** Takes an alias's notices down when the user fixes it in the app (#302 review F10). */
     @Provides

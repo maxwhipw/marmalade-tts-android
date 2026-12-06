@@ -86,7 +86,7 @@ fun downloadEngineFor(empty: EmptyVoice?, visibleEngines: Set<String>): String? 
 /**
  * The note: [reason] and its actions. [onDownload], when set, replaces
  * "Pick a voice" with "Download" ([downloadEngineFor]). [onRemove] null leaves "Remove" out
- * (the editor, which has Delete; a downloaded engine's last alias, which can't go, #357). TalkBack
+ * (the editor, which has Delete). TalkBack
  * reads the reason with whatever holds the note (the card or the editor's
  * column) and each action as its own button; on a card, where several notes
  * may show, [aliasName] makes them "Pick a voice for Priya", "Remove Priya".

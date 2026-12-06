@@ -6,13 +6,13 @@ import app.marmalade.tts.audio.SpeechPlayer
 import app.marmalade.tts.data.CloudApiVoiceCatalog
 import app.marmalade.tts.data.EmptyVoice
 import app.marmalade.tts.data.EmptyVoiceCheck
+import app.marmalade.tts.data.EnsureEngineAliases
 import app.marmalade.tts.data.SentencePause
 import app.marmalade.tts.data.InstalledVoiceAssets
 import app.marmalade.tts.data.LatencyBucket
 import app.marmalade.tts.data.PreviewLines
 import app.marmalade.tts.data.PrimaryAliasRepository
 import app.marmalade.tts.data.PrimaryAliases
-import app.marmalade.tts.data.ProtectedAliases
 import app.marmalade.tts.data.RetiredVoiceOrigin
 import app.marmalade.tts.data.VoiceLatencySource
 import app.marmalade.tts.data.VoicePath
@@ -47,7 +47,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -181,7 +180,7 @@ class AliasViewModel @Inject constructor(
     effectDao: EffectDao,
     synthesizer: SpeechPlayer,
     private val emptyVoiceCheck: EmptyVoiceCheck,
-    private val protectedAliases: ProtectedAliases,
+    private val ensureEngineAliases: EnsureEngineAliases,
     engineFiles: EngineFilesSignal,
     private val aliasNotices: AliasNotices,
     @IoDispatcher io: CoroutineDispatcher,
@@ -306,19 +305,6 @@ class AliasViewModel @Inject constructor(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = emptyMap(),
-        )
-
-    /**
-     * The aliases that can't be deleted: each downloaded engine's last
-     * working one (#357, [app.marmalade.tts.data.EngineAliases]). Every other
-     * alias can go, the last one in the app included.
-     */
-    val protectedIds: StateFlow<Set<String>> = combine(aliases, diskTicks) { all, _ -> protectedAliases.of(all) }
-        .flowOn(io)
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = emptySet(),
         )
 
     /** The engines Engines lists ([EngineCatalog.visibleTo]): where an empty alias's "Download" can go. */
@@ -895,6 +881,9 @@ class AliasViewModel @Inject constructor(
             // pins who is primary now, so this save can't displace anyone.
             primaryAliases.settle()
             aliasDao.upsert(alias)
+            // An alias moved to another engine's voice, or a cloud one, leaves
+            // its old engine none: that engine gets a fresh one (#357).
+            ensureEngineAliases.ensure()
 
             // A language's first alias is written down as its primary, and an
             // alias moved to another language's voice hands its place on.
@@ -922,10 +911,9 @@ class AliasViewModel @Inject constructor(
      * Remove the alias with [id]. No-op if it doesn't exist.
      *
      * Invariants enforced here:
-     *  - A downloaded engine's last working alias can't be deleted (#357,
-     *    Max 2026-12-06): checked on the rows as they are now, as the screen
-     *    hides the button by [protectedIds]. Any other alias can go, an
-     *    alias whose engine was removed and the app's last alias included.
+     *  - Any alias can go (#357, Max 2026-12-06: none is locked). A
+     *    downloaded engine left with no alias gets a fresh one at once
+     *    ([EnsureEngineAliases]), named after its first voice, 1.0×.
      *  - If the deleted alias was a language's primary, the next alias in the
      *    list that speaks the language and works takes its place
      *    ([PrimaryAliases.of]).
@@ -936,11 +924,11 @@ class AliasViewModel @Inject constructor(
      */
     fun delete(id: String) {
         viewModelScope.launch {
-            if (id in protectedAliases.of(aliasDao.getAll().first())) return@launch
             primaryAliases.settle()
             aliasDao.delete(id)
             mappingDao.releaseAppsRoutedTo(id)
             aliasNotices.fixedOrDeleted(id)
+            ensureEngineAliases.ensure()
             primaryAliases.settle()
         }
     }

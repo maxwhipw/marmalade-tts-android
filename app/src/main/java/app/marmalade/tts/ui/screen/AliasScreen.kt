@@ -217,7 +217,6 @@ fun AliasScreen(
     val showSpeedWarning by viewModel.showSpeedWarning.collectAsStateWithLifecycle()
     val previewState by viewModel.previewState.collectAsStateWithLifecycle()
     val emptyVoices by viewModel.emptyVoices.collectAsStateWithLifecycle()
-    val protectedIds by viewModel.protectedIds.collectAsStateWithLifecycle()
     val editorVoice by viewModel.editorVoice.collectAsStateWithLifecycle()
     val aliasLanguages by viewModel.aliasLanguages.collectAsStateWithLifecycle()
     val retiredVoiceOrigins by viewModel.retiredVoiceOrigins.collectAsStateWithLifecycle()
@@ -398,8 +397,7 @@ fun AliasScreen(
                             },
                             onDownload = downloadEngineFor(emptyVoices[alias.id], visibleEngines)
                                 ?.let { engine -> { onOpenEngine(engine) } },
-                            // A downloaded engine's last alias can't be deleted (#357).
-                            onRemove = if (alias.id !in protectedIds) ({ pendingDelete = alias }) else null,
+                            onRemove = { pendingDelete = alias },
                         )
                     }
                 }
@@ -416,10 +414,9 @@ fun AliasScreen(
             voicePath = editorState.voiceId.takeIf { it.isNotBlank() }
                 ?.let { viewModel.voicePathFor(it, editorState.engine) },
             effects = effects,
-            // A downloaded engine's last working alias can't be deleted (#357,
-            // Max 2026-12-06); any other can, the app's last one included.
-            // AliasViewModel.delete checks it too.
-            canDelete = !editorState.isNew && editorState.editingId !in protectedIds,
+            // Any alias can go (#357, Max 2026-12-06): a downloaded engine
+            // left with none gets a fresh one at once (AliasViewModel.delete).
+            canDelete = !editorState.isNew,
             primarySwitches = editorVoice.primarySwitches,
             showSpeedWarning = showSpeedWarning,
             fallbackCandidates = viewModel.fallbackCandidates(),

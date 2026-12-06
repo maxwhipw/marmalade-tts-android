@@ -20,7 +20,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * Makes and protects each downloaded engine's alias ([EngineAliases], #357).
+ * Makes each downloaded engine's alias ([EngineAliases], #357).
  *
  * [ensure] runs at every start, after the screen-reader grace decision and
  * the retirements' moves (so a grace engine counts only for a screen-reader
@@ -200,12 +200,6 @@ class EngineAliasRepository internal constructor(
         val siwisByLanguage = siwis.flatMap { row -> siwisLanguages().map { row.copy(languageCode = it) } }
         return (others + siwisByLanguage)
             .sortedWith(compareBy<VoiceMeta> { it.id != default }.then(EngineAliases.voiceOrder(languages())))
-    }
-
-    /** The ids of the aliases that can't be deleted now ([EngineAliases.protectedIds]). */
-    fun protectedIds(aliases: List<VoiceAlias>): Set<String> {
-        val origins = siwisOrigins()
-        return EngineAliases.protectedIds(aliases) { aliasSlot(it, origins) }
     }
 
     /** Start-up's [ensure] is done, or failed: readers stop waiting ([awaitStartup]). */

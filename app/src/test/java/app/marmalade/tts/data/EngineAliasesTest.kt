@@ -9,7 +9,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** One alias per downloaded engine, the last one protected (#357, [EngineAliases]). */
+/** One alias per downloaded engine (#357, [EngineAliases]). */
 class EngineAliasesTest {
 
     private val en = PocketVoiceCatalog.ENGINE
@@ -47,26 +47,13 @@ class EngineAliasesTest {
     }
 
     @Test
-    fun `the only alias on an engine is protected, with two neither is`() {
-        val one = listOf(alias("a", alba), alias("j", estelle))
-        assertEquals(setOf("a", "j"), EngineAliases.protectedIds(one, slots()))
-        val two = one + alias("k", kathleen)
-        assertEquals(setOf("j"), EngineAliases.protectedIds(two, slots()))
-    }
-
-    @Test
-    fun `an alias that can't speak, an uninstalled engine's, is never protected and doesn't count`() {
-        val aliases = listOf(alias("a", alba), alias("j", estelle), alias("j2", PocketLanguages.FRENCH.voiceId("aurelie")))
+    fun `any alias that speaks covers its engine, one that can't speak or a cloud alias none`() {
+        val voices = listOf(voice(alba, "Alba"), voice(estelle, "Estelle", "fr-FR"))
+        assertEquals(emptyList<VoiceMeta>(), EngineAliases.missing(voices, bySlot, listOf(alias("k", kathleen), alias("j", estelle)), slots()))
+        // French's alias can't speak (French uninstalled, say): it covers nothing.
         val frenchGone = { v: String -> !v.startsWith(fr) }
-        assertEquals(setOf("a"), EngineAliases.protectedIds(aliases, slots(works = frenchGone)))
-        // English's second alias has no voice: the first is the last working one.
-        val withEmpty = listOf(alias("a", alba), alias("dead", kathleen))
-        assertEquals(setOf("a"), EngineAliases.protectedIds(withEmpty, slots { it != kathleen }))
-    }
-
-    @Test
-    fun `a cloud alias is never protected, the app's last alias included`() {
-        assertEquals(emptySet<String>(), EngineAliases.protectedIds(listOf(alias("n", nova)), slots()))
+        assertEquals(listOf(estelle), EngineAliases.missing(voices, bySlot, listOf(alias("a", alba), alias("j", estelle)), slots(works = frenchGone)).map { it.id })
+        assertNull(EngineAliases.aliasSlot(alias("n", nova), same, all))
     }
 
     @Test
@@ -74,7 +61,7 @@ class EngineAliasesTest {
         // A retired Kitten voice now speaking as Kathleen counts as English Pocket's.
         val bella = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID
         val live = { v: String -> if (v == bella) kathleen else v }
-        assertEquals(setOf("b"), EngineAliases.protectedIds(listOf(alias("b", bella)), slots(live)))
+        assertEquals(en, EngineAliases.aliasSlot(alias("b", bella), live, all))
         assertEquals(
             emptyList<VoiceMeta>(),
             EngineAliases.missing(listOf(voice(alba, "Alba")), bySlot, listOf(alias("b", bella)), slots(live)),

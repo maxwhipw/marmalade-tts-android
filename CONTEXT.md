@@ -218,10 +218,10 @@ its entry here in the same change.
   (a Pocket engine, a VITS pack, a grace engine while kept; a kept Siwis one per
   language she still answers for) always has: made
   at its install, and at start-up for engines already on the phone, named
-  after its first voice; setup's voice step edits it. The **protected** alias
-  is the last working one left on an engine: it can't be deleted. Any other
-  alias can, one whose engine was uninstalled included. Not a stored label,
-  just the rule (REPO-MAP, "One alias per downloaded engine").
+  after its first voice; setup's voice step edits it. No alias is locked:
+  when a delete or a new voice leaves a downloaded engine with none, a fresh
+  one is made at once. Not a stored label, just the rule (REPO-MAP, "One
+  alias per downloaded engine").
 - **Primary alias** (#319, Max 2026-12-02). Each language's own: the alias that
   speaks text in that language when the app has none of its own. An alias
   alone in its language is its primary by itself. A cloud alias is one only
