@@ -86,6 +86,33 @@ class ArticleFetcherTest {
         }
     }
 
+    // -- User-Agent per hop (#358) -------------------------------------------
+
+    @Test
+    fun `each hop's user agent follows that hop's host, across redirects both ways`() = runTest {
+        // "localhost" stands in for a Wikimedia host, 127.0.0.1 for any other site.
+        val perHost = ArticleFetcher(
+            secureHop = { it },
+            isPublicHost = { true },
+            locales = PHONE,
+            userAgentFor = { host -> if (host == "localhost") "Honest" else "Browser" },
+        )
+        val seen = mutableListOf<Pair<String, String?>>()
+        lateinit var server: LoopbackHttpServer
+        server = LoopbackHttpServer { path ->
+            seen += path to server.lastHeaders["user-agent"]
+            when (path) {
+                "/share" -> redirect(302, server.url("/wiki").replace("127.0.0.1", "localhost"))
+                "/wiki" -> redirect(302, server.url("/elsewhere"))
+                else -> ok(html("<p>x</p>"))
+            }
+        }
+        server.use {
+            perHost.fetch(server.url("/share")) as FetchResult.Success
+            assertEquals(listOf("/share" to "Browser", "/wiki" to "Honest", "/elsewhere" to "Browser"), seen)
+        }
+    }
+
     // -- tracking parameters (#128) -----------------------------------------
 
     @Test

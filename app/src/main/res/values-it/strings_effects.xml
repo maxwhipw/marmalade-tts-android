@@ -3,7 +3,7 @@
     <!-- Catalogo degli effetti -->
     <string name="effects_title">Effetti</string>
     <string name="effects_create">Crea effetto</string>
-    <string name="effects_intro">Applica un effetto a una voce collegandolo a un alias (scheda Alias → Effetto). Tocca + per crearne uno tuo, oppure modifica un effetto integrato per ottenerne una copia personale.</string>
+    <string name="effects_intro">Crea effetti o usane uno integrato, poi applicali aggiungendoli a un alias.</string>
     <string name="effects_builtin">Integrato</string>
     <string name="effects_delete_title">Eliminare \"%1$s\"?</string>
     <string name="effects_delete_message">L\'effetto verrà rimosso. Gli alias che lo usano resteranno senza effetto.</string>

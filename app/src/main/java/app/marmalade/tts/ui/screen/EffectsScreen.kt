@@ -207,7 +207,7 @@ private fun previewErrorFor(preview: EffectsPreviewState, cardId: String): Strin
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun EffectCardItem(
+internal fun EffectCardItem(
     card: EffectCard,
     isPlaying: Boolean,
     error: String?,
@@ -223,47 +223,52 @@ private fun EffectCardItem(
         // below the icons. The icon buttons' 48 dp targets already add 12 dp
         // around each glyph, so the bottom padding is the 8 dp left over.
         Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = name,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f),
-                )
-                if (card.isBuiltin) {
-                    // A tag drawn as a disabled chip. TalkBack hears the word
-                    // alone, not "button, disabled", and the label takes the
-                    // quietest readable ink rather than the disabled 38%.
-                    // Nothing to tap, so no 48 dp touch target: it padded the
-                    // title row to 48 dp and pushed the title down.
-                    val builtin = stringResource(R.string.effects_builtin)
-                    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                        AssistChip(
-                            onClick = {},
-                            enabled = false,
-                            label = { Text(builtin) },
-                            colors = AssistChipDefaults.assistChipColors(
-                                disabledLabelColor = MaterialTheme.depth.dim,
-                            ),
-                            modifier = Modifier.clearAndSetSemantics { contentDescription = builtin },
-                        )
+            // Title, Built-in tag and block chips are one TalkBack stop (#352):
+            // they were 5-7 stops per card. Preview, Edit, Duplicate and Delete
+            // stay their own buttons.
+            Column(Modifier.semantics(mergeDescendants = true) {}) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (card.isBuiltin) {
+                        // A tag drawn as a disabled chip. TalkBack hears the word
+                        // alone, not "button, disabled", and the label takes the
+                        // quietest readable ink rather than the disabled 38%.
+                        // Nothing to tap, so no 48 dp touch target: it padded the
+                        // title row to 48 dp and pushed the title down.
+                        val builtin = stringResource(R.string.effects_builtin)
+                        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+                            AssistChip(
+                                onClick = {},
+                                enabled = false,
+                                label = { Text(builtin) },
+                                colors = AssistChipDefaults.assistChipColors(
+                                    disabledLabelColor = MaterialTheme.depth.dim,
+                                ),
+                                modifier = Modifier.clearAndSetSemantics { contentDescription = builtin },
+                            )
+                        }
                     }
                 }
-            }
-            Spacer(Modifier.height(8.dp))
-            // One chip per block in the chain — the visual separation reads the
-            // signal flow (left → right) better than a run-on string.
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                if (card.chain.isEmpty()) {
-                    val none = stringResource(R.string.effects_chip_none)
-                    BlockChip(none, none)
-                } else {
-                    val resources = LocalContext.current.resources
-                    for (block in card.chain) {
-                        BlockChip(blockChipLabel(block), blockSpokenLabel(resources, block))
+                Spacer(Modifier.height(8.dp))
+                // One chip per block in the chain — the visual separation reads the
+                // signal flow (left → right) better than a run-on string.
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    if (card.chain.isEmpty()) {
+                        val none = stringResource(R.string.effects_chip_none)
+                        BlockChip(none, none)
+                    } else {
+                        val resources = LocalContext.current.resources
+                        for (block in card.chain) {
+                            BlockChip(blockChipLabel(block), blockSpokenLabel(resources, block))
+                        }
                     }
                 }
             }

@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -97,7 +98,8 @@ fun ReaderDialSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 SheetHeading(title, Modifier.weight(1f))
-                Text(shownText, style = MaterialTheme.typography.titleMedium)
+                // The slider speaks the speed; this would repeat it (#352).
+                Text(shownText, style = MaterialTheme.typography.titleMedium, modifier = Modifier.clearAndSetSemantics {})
             }
             SpeedSlider(
                 value = shown,

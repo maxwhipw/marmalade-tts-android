@@ -218,6 +218,10 @@ pack is held back too (#307).
   install with no prompt; it reads nothing else about the network.
 
 ### Changed
+- **Setup no longer asks screen-reader users to make Marmalade the system
+  voice before they have a voice to speak with** (#356). With TalkBack (or
+  another screen reader) on and no voice downloaded, setup ends before that
+  step, so the phone's own voice keeps reading.
 - **An alias with no voice can't be picked to speak with** (#346). On the
   Speak screen and in the reader, an alias whose engine isn't downloaded, or
   whose voice is gone, shows "No voice" and can't be tapped, and a cloud
@@ -553,6 +557,22 @@ pack is held back too (#307).
   test build speaks with its engine's default voice.
 
 ### Fixed
+- **TalkBack reads the app more clearly** (#352). Screen titles, the cloud
+  terms' sections, cloud provider names and an article's section titles are
+  headings. Mode, Color, Keep engine loaded and the reader's font are read
+  as radio buttons ("1 of 3"), not check boxes. The uninstall and install
+  dialogs name the language, like the button that opens them ("Uninstall
+  English?"), and cancelling the uninstall dialog puts focus back on its
+  button. The alias editor's voice and effect fields and its sliders, the
+  effect editor's sliders and the alias cards' app line are read once, not
+  twice. Settings rows that open a page or a link are read as buttons, and
+  each effect card is one stop plus its buttons. The reader's contents
+  entries are no longer read as tabs. The Effects tab's help text no longer
+  mentions an Edit button that built-in effects don't have.
+- **The reader opens Wikipedia articles that failed with "The site refused
+  the request"** (#358). Wikipedia and the other Wikimedia sites now get the
+  app's name as its User-Agent instead of a browser's; other sites are
+  unchanged.
 - **Play during a phone call shows paused instead of playing with no sound**
   (#347). The read waits, paused, and starts when the call ends, as a read
   interrupted by a call already did.
