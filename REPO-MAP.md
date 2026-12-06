@@ -3669,7 +3669,8 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   aliases happens only with no engine on the phone.
   **Readers wait for start-up's run**, so a screen reader binding right after
   an update sees the aliases (q24): `PrimaryAliasRepository.stored` awaits
-  `EngineAliasRepository.awaitStartup` (at most `STARTUP_WAIT_MS`) after
+  `EngineAliasRepository.awaitStartup` (at most `STARTUP_WAIT_MS`, 5 s; the 6a
+  measured 787 ms after a 1.3.4 upgrade with TalkBack on) after
   `ensureOneLanguage`; start-up calls `startupDone()` after its `settle()`,
   and the launch's `invokeOnCompletion` calls it too, so a failed start-up
   releases them. The main thread never waits (`onMainThread`): the service's

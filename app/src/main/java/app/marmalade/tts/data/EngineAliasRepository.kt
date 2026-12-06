@@ -226,7 +226,13 @@ class EngineAliasRepository internal constructor(
         /** The " 2" [EngineAliases.uniqueName] adds on a name clash. */
         private val NUMBERED = Regex(" \\d+$")
 
-        /** How long a reader waits for start-up's [ensure] (measured on the Pixel 6a after a 1.3.4 upgrade, #357). */
+        /**
+         * How long a reader waits for start-up's [ensure]. Measured on the
+         * Pixel 6a (#357): 787 ms after process start on the first start after
+         * a 1.3.4 upgrade with TalkBack on (the grace decision and its moves
+         * included), 164 to 185 ms on later starts; this leaves a slow or busy
+         * phone over six times that.
+         */
         const val STARTUP_WAIT_MS = 5_000L
 
         /** The grace engines' voices, for a kept voice the voice table lacks. */
