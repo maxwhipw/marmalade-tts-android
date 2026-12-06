@@ -7,7 +7,7 @@ import org.junit.Test
 class ReaderUserAgentTest {
 
     @Test
-    fun `wikimedia hosts and their subdomains get the app's own name`() {
+    fun `wikimedia hosts and their subdomains get the app's name with its contact link`() {
         listOf(
             "en.wikipedia.org",
             "en.m.wikipedia.org",
@@ -25,7 +25,18 @@ class ReaderUserAgentTest {
             "en.wikivoyage.org",
             "www.wikidata.org",
             "www.mediawiki.org",
-        ).forEach { assertEquals(it, HttpLimits.USER_AGENT, ReaderUserAgent.forHost(it)) }
+        ).forEach {
+            assertEquals(
+                it,
+                "MarmaladeTTS (+https://github.com/maxwhipw/marmalade-tts-android)",
+                ReaderUserAgent.forHost(it),
+            )
+        }
+    }
+
+    @Test
+    fun `the app's own requests keep the bare name, without the link`() {
+        assertEquals("MarmaladeTTS", HttpLimits.USER_AGENT)
     }
 
     @Test
