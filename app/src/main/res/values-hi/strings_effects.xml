@@ -3,7 +3,7 @@
     <!-- Effects catalog -->
     <string name="effects_title">इफ़ेक्ट</string>
     <string name="effects_create">इफ़ेक्ट बनाएँ</string>
-    <string name="effects_intro">किसी वॉइस पर इफ़ेक्ट लगाने के लिए उसे किसी उपनाम से जोड़ें (उपनाम टैब → इफ़ेक्ट)। अपना इफ़ेक्ट बनाने के लिए + पर टैप करें, या किसी बिल्ट-इन इफ़ेक्ट में बदलाव करके उसकी अपनी कॉपी बना लें।</string>
+    <string name="effects_intro">इफ़ेक्ट बनाएँ या कोई बिल्ट-इन इफ़ेक्ट इस्तेमाल करें, फिर उन्हें किसी उपनाम में जोड़कर लागू करें।</string>
     <string name="effects_builtin">बिल्ट-इन</string>
     <string name="effects_delete_title">\"%1$s\" को मिटाएँ?</string>
     <string name="effects_delete_message">इससे इफ़ेक्ट हट जाएगा। जो उपनाम इसे इस्तेमाल कर रहे हैं, वे बिना इफ़ेक्ट के चलेंगे।</string>
