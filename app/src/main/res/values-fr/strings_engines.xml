@@ -51,6 +51,7 @@
     <string name="engines_install_failed">Échec de l\'installation</string>
     <string name="install_error_not_available">Ce téléchargement n\'est pas encore disponible. Réessayez plus tard.</string>
     <string name="install_error_no_space">Espace de stockage insuffisant pour ce téléchargement. Libérez de l\'espace et réessayez.</string>
+    <string name="install_error_connection">Impossible de joindre le serveur de téléchargement. Vérifiez votre connexion et réessayez.</string>
     <string name="engines_uninstall_failed">Échec de la désinstallation</string>
 
     <!-- Cloud API engine card (EnginesScreen) -->

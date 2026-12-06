@@ -220,6 +220,11 @@ pack is held back too (#307).
   pauses** (#347). Its text was kept in memory until another article
   replaced it. Reopening the reader within the 30 minutes carries on where
   it was; after that the page loads again.
+- **A download whose connection drops tries again by itself** (#349): up to
+  three more times, a few seconds apart, picking up where it stopped, before it
+  shows Failed. When it still can't connect, the card and setup say "Couldn't
+  reach the download server. Check your connection and try again." instead of
+  "Install failed".
 - **Each Pocket TTS engine shows one credit line with its voice count** (#301),
   such as "Pocket TTS by Kyutai · 4 voices", on its card, in its install and
   details dialogs and on its page, in place of its tagline and description.

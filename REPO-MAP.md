@@ -981,8 +981,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   subclass of `InstallCancelledException`), keeps the partial, deletes the
   scratch dir and publishes the disk state, so no Failed card shows for an
   update the user never started. Only a connection loss counts
-  (`isConnectionLoss`: a timeout, socket error or DNS failure in the cause
-  chain); an HTTP error status, a full disk or a sha mismatch stays a
+  (`isConnectionLoss`: a timeout, socket error, DNS failure or TLS failure
+  (`SSLException`, #349) in the cause chain); an HTTP error status, a full disk or a sha mismatch stays a
   failure, so a persistent server error is still tried once, not refetched
   on every Wi-Fi spell. AutoUpdates itself (Fa L25) doesn't count a
   connection loss as a try even with the app on screen (that one still shows
@@ -2629,8 +2629,11 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   a pack's seeded from its own folder.
   - Refuses up front (`InstallFailure.NO_SPACE`) when free space can't
     hold the remaining download + unpacked size + margin; HTTP 404/410
-    maps to `InstallFailure.NOT_AVAILABLE`. `InstallState.Failed.failure`
+    maps to `InstallFailure.NOT_AVAILABLE`; a connection loss
+    (`isConnectionLoss`) to `InstallFailure.CONNECTION` ("Couldn't reach the
+    download server…", #349). `InstallState.Failed.failure`
     carries the kind; `ui/screen/EnginesScreen.installFailureText(state)`
+    (string from `installFailureRes`)
     is the one localized rendering (engine cards, pack rows, onboarding):
     an unknown kind reads "Install failed", never `Failed.reason` (English,
     technical; logged). The same rule holds for every error the UI shows
@@ -2651,6 +2654,16 @@ and `MarmaladeSynthService` is its foreground host. System TTS
     packs as for engines (`Outdated.usable`, #307 L12). No engine ships in the APK
     (#112, #235); the `contentFingerprint` path for 1.3.x's APK-copied
     Kitten went with Kitten.
+  - A user's download whose connection drops retries by itself before it
+    fails (#349, `downloadRetrying`): up to 3 more tries after pauses of 2,
+    5 and 10 s (`DOWNLOAD_RETRY_PAUSES_MS`; the `downloadRetryPausesMs` seam
+    is 0 in `TestInstaller`), each resuming from the partial through the same
+    Range path. The state stays on Downloading meanwhile, so no Failed shows
+    between tries, and each retry logs `Download of … dropped …; retry n`. A
+    Cancel stops the pause at once (it polls the ticket every 100 ms). Only a
+    connection loss retries, never an HTTP error, a full disk or a sha
+    mismatch, and never an automatic update (a ticket with a `stop`):
+    AutoUpdates keeps its own `RETRY_MS` policy.
   - A failed download keeps its partial archive for resume
     (`Failed.partialDownloadBytes`); "Remove download" →
     `discardDownload` / `discardPackDownload` deletes it. The partial

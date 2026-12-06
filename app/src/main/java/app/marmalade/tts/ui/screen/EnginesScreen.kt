@@ -730,16 +730,21 @@ fun Modifier.progressAnnouncement(phase: String): Modifier = semantics {
 
 /**
  * The text explaining [state] to the user: the localized message for a known
- * [InstallFailure] (a missing release asset, a full disk), else "Install
- * failed" (the installer's own reason is English and technical; it logs it).
- * Shared by the engine cards, the pack rows and setup so the same failure
- * reads the same everywhere.
+ * [InstallFailure] (a missing release asset, a full disk, no connection), else
+ * "Install failed" (the installer's own reason is English and technical; it
+ * logs it). Shared by the engine cards, the pack rows and setup so the same
+ * failure reads the same everywhere.
  */
 @Composable
-fun installFailureText(state: InstallState.Failed): String = when (state.failure) {
-    InstallFailure.NOT_AVAILABLE -> stringResource(R.string.install_error_not_available)
-    InstallFailure.NO_SPACE -> stringResource(R.string.install_error_no_space)
-    null -> stringResource(R.string.engines_install_failed)
+fun installFailureText(state: InstallState.Failed): String = stringResource(installFailureRes(state.failure))
+
+/** [installFailureText]'s string for [failure]. */
+@StringRes
+internal fun installFailureRes(failure: InstallFailure?): Int = when (failure) {
+    InstallFailure.NOT_AVAILABLE -> R.string.install_error_not_available
+    InstallFailure.NO_SPACE -> R.string.install_error_no_space
+    InstallFailure.CONNECTION -> R.string.install_error_connection
+    null -> R.string.engines_install_failed
 }
 
 @Composable

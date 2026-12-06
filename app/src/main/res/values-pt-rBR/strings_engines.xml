@@ -51,6 +51,7 @@
     <string name="engines_install_failed">Falha na instalação</string>
     <string name="install_error_not_available">Este download ainda não está disponível. Tente novamente mais tarde.</string>
     <string name="install_error_no_space">Não há espaço livre suficiente para este download. Libere espaço e tente novamente.</string>
+    <string name="install_error_connection">Não foi possível acessar o servidor de download. Verifique sua conexão e tente novamente.</string>
     <string name="engines_uninstall_failed">Falha na desinstalação</string>
 
     <!-- Cartão do motor de API na nuvem (EnginesScreen) -->
