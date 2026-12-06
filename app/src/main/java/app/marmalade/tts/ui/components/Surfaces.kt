@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.progressSemantics
 import androidx.compose.foundation.shape.CircleShape
@@ -116,7 +118,9 @@ fun MarmaladeCard(
 
 /**
  * The app's bottom sheet: the sheet step of the surface ramp, the warm
- * scrim, a quiet drag handle and no tonal tint.
+ * scrim, a quiet drag handle and no tonal tint. The sheet's surface runs
+ * behind the navigation bar but its content stops above it, so a sheet's
+ * last row is never under the bar (#366).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -137,8 +141,9 @@ fun MarmaladeSheet(
         tonalElevation = 0.dp,
         scrimColor = depth.scrim,
         dragHandle = { BottomSheetDefaults.DragHandle(color = depth.ghost) },
-        content = content,
-    )
+    ) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding(), content = content)
+    }
 }
 
 /** A dropdown menu on the raised step, with a hairline edge and the menu shadow. */
