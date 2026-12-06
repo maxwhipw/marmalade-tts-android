@@ -549,13 +549,13 @@ object ScreenReaderGrace {
         val decided = stored.orEmpty() + newlyKept
         val keptAs = { voiceId: String -> graceVoiceFor(voiceId, siwisCleared) }
         val named = referenced.mapTo(HashSet(), keptAs)
-        val replaced = decided.filter { keptAs(it) == SIWIS && it != SIWIS }
-        val siwisLanguages = siwisLanguagesKept(filesDir, siwisCleared) + replaced.mapNotNull(::languageOf)
+        val standsInFor = decided.filter { keptAs(it) == SIWIS && it != SIWIS }
+        val siwisLanguages = siwisLanguagesKept(filesDir, siwisCleared) + standsInFor.mapNotNull(::languageOf)
         val kept = decided.mapTo(LinkedHashSet(), keptAs).filterTo(LinkedHashSet()) {
             it in named && isGraceEngineVoice(it, siwisCleared) && !replaced(servedLanguages(it, siwisLanguages), pocketInstalled)
         }
         if (stored != null && kept != stored) Log.i(TAG, "kept $stored -> $kept")
-        if (SIWIS in kept && replaced.isNotEmpty()) {
+        if (SIWIS in kept && standsInFor.isNotEmpty()) {
             // Before the kept voices: a start cut short in between finds Siwis without her languages, not the reverse.
             runCatching { File(filesDir, SIWIS_LANGUAGES_FILE).writeText(siwisLanguages.joinToString("\n")) }
         }
