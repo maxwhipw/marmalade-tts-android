@@ -102,12 +102,11 @@ length check by it; `setSpeechRate(x)` is honoured as given (measured
 1.0/1.25/1.5/2.0×, silently: the probe timestamps each chunk
 (`onAudioAvailable`) and `speed.py` replays the arrivals against a real-time
 clock for first sound and stalls, screen off, waiting before each engine for
-the phone to cool (skin ≤ 33 °C: a warm 6a renders a third slower). On its
-charger in a warm room the 6a can sit at 34–35 °C and never get there: each
-engine then waits out `--cool-timeout` (15 min) and fails "too warm", so a
-run burns over an hour for nothing. Check `dumpsys thermalservice` first, and
-if the skin won't drop, pass `--cool-skin-c 35.5` and say so with the result
-(warmer is slower, so a pass is conservative; 1.3.4, 2026-11-07). A stall where `SpeedPerfWarning` (the
+the phone to cool (skin ≤ 35.5 °C by default: a warm 6a renders a third
+slower). The default was 33 °C until #353, but the 6a idles at 33–34 °C on
+its charger, so each engine waited out `--cool-timeout` (15 min) and failed
+"too warm"; 1.3.4 and 2.0.0's baselines were both measured at 35.5 °C. If the
+skin won't drop even to that, check `dumpsys thermalservice` before a run. A stall where `SpeedPerfWarning` (the
 reference phone's prediction, constants read from the Kotlin) shows no warning
 fails, as does a regression against the committed `speed-baseline.json`
 (refresh on purpose: `--write-baseline`, per engine with `--engines`).
@@ -395,7 +394,13 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
 - **System TTS** (`MarmaladeTtsService.streamingSynthesis` / `batchedSynthesis`):
   after the StreamingEffectChain, via `markedInOrder`; whole engine slices,
   windows ≤ 1 s. Audio produced before an engine failure is still delivered
-  first (the fallback's "partly heard" rule depends on it).
+  first (the fallback's "partly heard" rule depends on it). **The first window
+  is what 2.0.0's first sound costs over 1.3.4** (#353, B1 U1): on the 6a
+  (R8 builds, warm, Pocket English, both orders) the engine's first audio came
+  as early as 1.3.4's, then waited 41–169 ms for its first window to be marked
+  before `audioAvailable`. Short and long texts pay it alike; the text work
+  before the engine (speaker, rules, notices, chunk planning) is under ~20 ms
+  on a 400-character text.
 - **The engines allow for the marker's delay** (`engine/MarkingDelay`, in
   ChunkMode.kt, carried by `markedInOrder` while marking and by the
   Narrator's render job for on-device voices via `WatermarkPort`; absent =
@@ -3429,7 +3434,11 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     Siwis alias: every language she reads, #267); a cloud alias that is no
     primary is listed, so an app may pick it, but counts for none (a cloud
     voice is never a fallback, #325). English stays the baseline: available
-    (missing data) whenever any alias is listed. `onLoadVoice` (and
+    whenever an on-device alias is listed, whatever its language; a cloud
+    primary counts only for its own language, never English by itself
+    (#351 M1, review L2), so with only cloud aliases English is available
+    only through an English cloud primary, else `LANG_MISSING_DATA` (as with
+    nothing listed). `onLoadVoice` (and
     `onIsValidVoiceName`) answers SUCCESS only for a listed name, so a
     client's old voice id, or a renamed or deleted alias's name, gets ERROR
     and keeps its previous voice (q10). Alias names are unique (Room index).
@@ -3438,8 +3447,16 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     it is a default `onGetDefaultVoiceNameFor` named for that app (Android
     stamps the default language's default name onto every client at
     connection, the auto-fill echo): those are kept per calling uid in
-    `named_default_aliases` (`<uid>:<aliasId>`, outliving the process), and
-    a request from that uid naming one is routed as no name. Per app, so
+    `named_default_aliases` (`<uid>:<alias name>`, outliving the process), and
+    a request from that uid naming one is routed as no name. By name, the
+    string Android stamped, so a renamed alias's old name given to another
+    alias stays an echo for that app (#351 L2; early 2.0.0 test builds kept
+    `<uid>:<alias id>`, which now match nothing). The set only grows: an
+    alias once named as an app's default can't become that app's own pick
+    later (#351 L1, left: the only fixes found guess `setVoice` from the order
+    of binder calls, and a client's `getDefaultVoice()` asks the same thing
+    without stamping it; the cost is the language's routed voice instead of
+    the pick, never silence or a provider). Per app, so
     one app's echo never cancels another's pick. Any other name is no name:
     normal routing, no gender-matched stand-in (q10). A plain availability
     check posts no "voice not installed" (q9); a speech attempt does.
@@ -3463,8 +3480,10 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     load voices" (GitHub #37); whether it is that report's cause is
     unconfirmed without a Samsung phone. The answer (`defaultFor`): the
     language's primary if listed, else another listed alias of the language
-    (its region first), else one that reads it (Siwis), else the main alias,
-    else the first listed; never a cloud alias that is no primary. Reproduce
+    (its region first), else one that reads it (Siwis), else the main alias
+    when it is on-device, else the first on-device alias listed, else none;
+    never a cloud alias but the language's own primary (#351 M1, #325 review
+    H1). Reproduce
     a client's view with the smoke probe's `voices` mode
     (`scripts/release-smoke/README.md`).
   - **Snapshots.** The list reads the service's snapshots of the primaries
@@ -3472,11 +3491,12 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     (`onLoadLanguage` runs in `onCreate` on the main thread), one read of
     the primaries; the keys then only off the main thread (the Keystore may
     be waited on), while on it any key stored counts (`anyCloudApiKeyStored`,
-    review L3). A failed read is none. `CheckVoiceDataActivity` answers on
+    review L3). A failed read is none: a failed key read costs only the cloud
+    aliases (#351 L3). `CheckVoiceDataActivity` answers on
     the main thread, so any key stored counts there.
   - **Country matches** (`TtsLocales.availability`): a language/region is
     `LANG_COUNTRY_AVAILABLE` when a listed alias carries that region;
-    English with any voice installed is at least `LANG_AVAILABLE`, and en-US
+    English with an on-device alias listed is at least `LANG_AVAILABLE`, and en-US
     always a country match (en-GB is one only with a British voice, #116).
     `TtsLocalesTest` walks every released catalog row, so a pack released in
     a language the ISO maps lack fails
@@ -3490,7 +3510,9 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     the error to the client from `done()`; without it the client hears nothing). With no primary
     alias (setup unfinished) the absolute fallback is an installed voice:
     speech still routes (rows 4 and 6), though no alias means nothing is
-    listed and only the English baseline answers.
+    listed: English answers `LANG_MISSING_DATA`, every other language
+    `LANG_NOT_SUPPORTED`, and the default name is "" (setLanguage fails;
+    plain speech still works).
 - `service/CheckVoiceDataActivity.kt` — Android invokes this to
   enumerate the available languages (BCP-47 → ISO-639-3 conversion): the
   aliases' languages through `AppVoices`, the same rule the service's voice
@@ -3820,7 +3842,11 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   inside `ArticleLoadHold`'s 90 s), and a cancel or the deadline disconnects
   the open connection from a watcher, since blocking reads don't see a
   coroutine cancel (C L3). A name rebound to a private address between the
-  check and the connect gets no request: https fails its handshake first. Note `am start` of
+  check and the connect gets no request: https fails its handshake first.
+  A non-2xx answer logs `W ArticleFetcher: HTTP <code> from <host>` (#353;
+  host only, never the URL): the reader shows 403 and 429 alike, and
+  Wikimedia's bot filter answers this client 429 on pages its edge hasn't
+  cached (B6). Note `am start` of
   MainActivity with extras while its task is up only brings the task forward
   (no `onNewIntent`), so emulator checks of this path start cold. MainActivity takes a request only from a fresh
   launch or `onNewIntent` — not a recreation or a Recents replay (a
@@ -4541,7 +4567,9 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   ones count and are never evicted; Kitten stood outside the cap as
   `alwaysWarm` until #235, none is exempt now), and releases the least recently used
   one beyond that, however recently it spoke (logcat `evicting <engine>: least
-  recently used of more than 3`). Persistent is not capped: its warm-all would
+  recently used of more than 3`; a "not in use" eviction logs only when the
+  engine was loaded, #353: every sweep runs `release()` on each untouched
+  catalog engine, a no-op, and logged 13 lines per speech start). Persistent is not capped: its warm-all would
   reload whatever the cap evicted. In every mode, once our Java heap is over
   75 % of its cap (`HEAP_LOW_FRACTION`; `Runtime`, a limit the system's
   low-memory signal never reports) a sweep releases all but the

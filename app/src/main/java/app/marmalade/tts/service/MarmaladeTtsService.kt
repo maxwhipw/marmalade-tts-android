@@ -386,9 +386,16 @@ class MarmaladeTtsService : TextToSpeechService() {
         return result
     }
 
-    /** [TtsLocales.availability] of the languages the listed aliases speak ([appVoices]). */
-    private fun availability(lang: String?, country: String?): Int =
-        TtsLocales.availability(lang, country, appVoices().flatMap { it.languages })
+    /**
+     * [TtsLocales.availability] of the languages the listed aliases speak
+     * ([appVoices]). The English baseline stands on an on-device alias: a
+     * cloud primary counts for its own language only, never English by
+     * itself (review L2, #351 M1).
+     */
+    private fun availability(lang: String?, country: String?): Int {
+        val listed = appVoices()
+        return TtsLocales.availability(lang, country, listed.flatMap { it.languages }, baseline = listed.any { !it.cloud })
+    }
 
     /**
      * The aliases other apps see ([AppVoices.of], #343): the voice list, the
@@ -398,8 +405,9 @@ class MarmaladeTtsService : TextToSpeechService() {
      * arrive (Android calls [onLoadLanguage] from `onCreate`), one read of the
      * aliases. The keys are read then only off the main thread, where the
      * Keystore may be waited on; on it, any key stored counts (#328 review
-     * L3). A failed read is none: while the aliases can't be read (a failing
-     * one-language update, REPO-MAP), system TTS errors anyway.
+     * L3). A failed key read is no key: it costs only the cloud aliases
+     * (#351 L3). A failed read of the aliases is none: while they can't be
+     * read (a failing one-language update, REPO-MAP), system TTS errors anyway.
      */
     private fun appVoices(): List<AppVoices.Listed> = runCatching {
         val stored = primariesSnapshot ?: runBlocking { storedPrimaries() }
@@ -407,7 +415,10 @@ class MarmaladeTtsService : TextToSpeechService() {
             ?: if (Looper.myLooper() == Looper.getMainLooper()) {
                 settings.anyCloudApiKeyStored().let { any -> { any } }
             } else {
-                keysWithValues(runBlocking { settings.cloudApiKeysNow() }).let { keys -> { it in keys } }
+                val keys = runCatching { runBlocking { settings.cloudApiKeysNow() } }
+                    .onFailure { Log.w(TAG, "couldn't read the cloud keys: no cloud alias listed", it) }
+                    .getOrDefault(emptyMap())
+                keysWithValues(keys).let { names -> { it in names } }
             }
         val primaries = runBlocking { primaryAliases.of(stored) }
         AppVoices.of(primaries.ordered, primaries.ids, primaryAliases::languageOf, installedVoices(), ::liveVoiceName, keyed)
@@ -576,14 +587,17 @@ class MarmaladeTtsService : TextToSpeechService() {
     private fun liveVoiceName(voiceName: String): String = liveVoiceId(voiceName, filesDir)
 
     /**
-     * The aliases [onGetDefaultVoiceNameFor] named as each app's default, as
-     * `<uid>:<alias id>`: Android stamps that name into the app's requests by
-     * itself (at connection and on every `setLanguage`), so a request of that
-     * app naming one is our echo, routed as if it named nothing; any other
-     * alias it names is its own pick ([resolveSpeaker]). Per app, so one
-     * app's echo never cancels another's pick. Read from
-     * [SettingsRepository.namedDefaults] on first use and written back as it
-     * grows: a client keeps the name across our process's death.
+     * The alias names [onGetDefaultVoiceNameFor] gave each app as its
+     * default, as `<uid>:<name>`: Android stamps that name into the app's
+     * requests by itself (at connection and on every `setLanguage`), so a
+     * request of that app naming one is our echo, routed as if it named
+     * nothing, whichever alias has the name now (a renamed alias's old name
+     * given to another, #351 L2); any other alias it names is its own pick
+     * ([resolveSpeaker]). Per app, so one app's echo never cancels another's
+     * pick. Read from [SettingsRepository.namedDefaults] on first use and
+     * written back as it grows: a client keeps the name across our process's
+     * death. Only grows, so a name once given as an app's default is never
+     * that app's pick (#351 L1, REPO-MAP).
      */
     private val namedDefaults: MutableSet<String> by lazy {
         ConcurrentHashMap.newKeySet<String>().apply {
@@ -591,7 +605,7 @@ class MarmaladeTtsService : TextToSpeechService() {
         }
     }
 
-    private fun namedDefault(uid: Int, aliasId: String) = "$uid:$aliasId"
+    private fun namedDefault(uid: Int, name: String) = "$uid:$name"
 
     /** The calling app's uid; a seam for tests, which call the binder methods directly. */
     internal var callingUid: () -> Int = { android.os.Binder.getCallingUid() }
@@ -599,10 +613,12 @@ class MarmaladeTtsService : TextToSpeechService() {
     /**
      * The alias apps get for [lang] when they ask for a language, by name:
      * its primary, else another listed alias of it (its region first), else
-     * one that reads it (a grace user's Siwis alias), else the main alias
-     * (English with no English alias: [TtsLocales.BASELINE_LANGUAGE]); never a
-     * cloud alias that is no primary. Only a listed name: the framework looks it up in [onGetVoices] (#108). Recorded
-     * as the calling app's echo ([namedDefaults]).
+     * one that reads it (a grace user's Siwis alias), else the main alias or
+     * another on-device one (English with no English alias:
+     * [TtsLocales.BASELINE_LANGUAGE]); never a cloud alias but the language's
+     * own primary. Only a listed name: the framework looks it up in
+     * [onGetVoices] (#108). Recorded, by name, as the calling app's echo
+     * ([namedDefaults]).
      */
     public override fun onGetDefaultVoiceNameFor(
         lang: String?,
@@ -610,7 +626,7 @@ class MarmaladeTtsService : TextToSpeechService() {
         variant: String?,
     ): String {
         val listed = defaultFor(lang, country) ?: return ""
-        val entry = namedDefault(callingUid(), listed.alias.id)
+        val entry = namedDefault(callingUid(), listed.name)
         if (namedDefaults.add(entry)) {
             // Written before the client can stamp it into a request.
             runCatching { runBlocking { settings.addNamedDefault(entry) } }
@@ -633,8 +649,10 @@ class MarmaladeTtsService : TextToSpeechService() {
             ?: own.firstOrNull { region != null && TtsLocales.toIso2Region(it.tag.substringAfter('-', "")) == region }
             ?: own.firstOrNull()
             ?: listed.firstOrNull { voice -> voice.languages.any { languageOf(it) == language } }
-            ?: named(primaries.main)
-            ?: listed.first()
+            // English with no alias of its own (the baseline): on-device only, never a cloud
+            // primary of another language (#351 M1, #325 review H1).
+            ?: named(primaries.main?.takeUnless(PrimaryAliases::isCloud))
+            ?: listed.firstOrNull { !it.cloud }
     }
 
     // Widened to public so MarmaladeTtsServiceTest can exercise the
@@ -1255,8 +1273,8 @@ class MarmaladeTtsService : TextToSpeechService() {
         // The alias the app picked by name (#343): not one we named as its default, which Android
         // stamps on by itself. Any other name (an old voice id, a renamed alias's) is no name (q10).
         val picked = request.voiceName?.takeIf { it.isNotBlank() }
+            ?.takeUnless { namedDefault(request.callerUid, it) in namedDefaults }
             ?.let { name -> primaries.ordered.firstOrNull { it.name == name } }
-            ?.takeUnless { namedDefault(request.callerUid, it.id) in namedDefaults }
         val ask = SpeechAsk(
             text = request.charSequenceText?.toString().orEmpty(),
             // The alias the user routed the app to, else the one it picked: both are the app's own.

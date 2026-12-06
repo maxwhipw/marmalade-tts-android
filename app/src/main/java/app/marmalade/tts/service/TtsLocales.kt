@@ -30,7 +30,8 @@ import java.util.Locale
 internal object TtsLocales {
 
     /**
-     * English is available once any voice is installed: the English default
+     * English is available once an on-device voice is (for system TTS: an
+     * on-device alias is listed, [availability]'s `baseline`): the English default
      * falls back to the primary alias's voice ([MarmaladeTtsService.englishDefaultVoiceId]).
      * With nothing installed (a fresh install: the APK carries no voice
      * since #112) it is `LANG_MISSING_DATA`, the framework's "can be
@@ -48,21 +49,23 @@ internal object TtsLocales {
      * `LANG_COUNTRY_AVAILABLE` when language *and* country match an
      * installed voice, `LANG_AVAILABLE` for a language-only match, and
      * `LANG_NOT_SUPPORTED` otherwise; English is the exception
-     * ([BASELINE_LANGUAGE]): available with any voice installed, and en-US
-     * a country match whatever the voices' regions.
+     * ([BASELINE_LANGUAGE]): available with [baseline] (by default any voice
+     * installed), and en-US then a country match whatever the voices'
+     * regions; without it, available only through a voice of its own, else
+     * `LANG_MISSING_DATA` (it can always be installed).
      */
     fun availability(
         lang: String?,
         country: String?,
         installedLanguages: Collection<String>,
+        baseline: Boolean = installedLanguages.isNotEmpty(),
     ): Int {
         val language = toIso2Language(lang) ?: return TextToSpeech.LANG_NOT_SUPPORTED
         val region = toIso2Region(country)
         val installed = installedLanguages.mapNotNull { parse(it) }
         val languageMatch = installed.filter { it.first == language }
         val countryMatch = region != null && languageMatch.any { it.second == region }
-        if (language == BASELINE_LANGUAGE) {
-            if (installedLanguages.isEmpty()) return TextToSpeech.LANG_MISSING_DATA
+        if (language == BASELINE_LANGUAGE && baseline) {
             // en-US is always a country match (the baseline); another English
             // region is one when a voice of that region is installed (en-GB
             // voices, #116), else language-level.
@@ -73,6 +76,7 @@ internal object TtsLocales {
             }
         }
         return when {
+            languageMatch.isEmpty() && language == BASELINE_LANGUAGE -> TextToSpeech.LANG_MISSING_DATA
             languageMatch.isEmpty() -> TextToSpeech.LANG_NOT_SUPPORTED
             countryMatch -> TextToSpeech.LANG_COUNTRY_AVAILABLE
             else -> TextToSpeech.LANG_AVAILABLE

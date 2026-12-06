@@ -154,9 +154,10 @@ open class SettingsRepository internal constructor(
     }
 
     /**
-     * The aliases system TTS named as each app's default (#343), as
-     * `<app uid>:<alias id>`: a request of that app naming one is Android's
-     * echo of it, never the app's pick. Kept on disk, because a client keeps
+     * The alias names system TTS gave each app as its default (#343), as
+     * `<app uid>:<alias name>` (#351 L2; early 2.0.0 test builds kept
+     * `<app uid>:<alias id>`, which match no request): a request of that app
+     * naming one is Android's echo of it, never the app's pick. Kept on disk, because a client keeps
      * the name it was given across the service process's death. Only grows,
      * by one entry at a time.
      */

@@ -122,7 +122,7 @@ whole sentences anyway and logs no such line.
   stage learned which; with none on the phone the engine's rows fail)
   (`SPEED_VOICES` in `speed.py`: English
   Pocket Kathleen (the baseline's voice since #269), each Pocket language's default voice (Thorsten, Estelle,
-  Rita, Edresson, Paola and Alex for Kyutai's six, Mahiro for Japanese;
+  Rita, Cadu, Paola and Alex for Kyutai's six, Mahiro for Japanese;
   Hindi is hidden; the list comes from `data/PocketLanguages.kt`), plus the
   first voice of every released
   VITS pack) × the four speeds. Every row reads the same sentence pair in its
@@ -196,10 +196,13 @@ whole sentences anyway and logs no such line.
   prediction shows no warning is a real failure.
 - **Screen off, phone cool.** It runs with the screen off, as when listening
   (it presses the sleep key if the screen is on). Before each engine it
-  waits until the phone's skin sensor reads 33 °C or less with no thermal throttling (`--cool-skin-c`,
+  waits until the phone's skin sensor reads 35.5 °C or less with no thermal throttling (`--cool-skin-c`,
   up to `--cool-timeout` 15 min, else that engine's rows fail as too warm):
   a 6a warm from the previous engine renders up to a third slower, which
-  would read as a regression. Each row records the skin temperature and free
+  would read as a regression. The 6a idles at 33–34 °C on its charger and
+  reads 36–37 °C after use; 1.3.4 and 2.0.0 were measured at 35.5 °C, so a
+  baseline row and a fresh one compare at the same threshold. Lower it only
+  for a phone that cools further, and say so with the result. Each row records the skin temperature and free
   memory it started from. A full run takes about half an hour, mostly
   cooling.
 - **Output.** `speed-table.md` (with the mode the app chose: `chunk`,
