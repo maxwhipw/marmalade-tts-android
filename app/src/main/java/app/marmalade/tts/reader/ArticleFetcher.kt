@@ -52,6 +52,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 // third-party reader API. The only hosts ever touched are the shared one and
 // whatever it redirects to. Images referenced by the article are never
 // fetched; the reader is text-only. Do not add a hostname to this file.
+// (ReaderUserAgent's Wikimedia list only picks a hop's User-Agent; it is
+// never a destination.)
 // -----------------------------------------------------------------------------
 
 /** Outcome of an [ArticleFetcher.fetch]. Callers get a value, never an exception. */
@@ -119,6 +121,8 @@ open class ArticleFetcher internal constructor(
     private val deadlineMs: Long = DEADLINE_MS,
     /** The languages each request asks for ([AcceptLanguage]): the phone's, in the app. */
     private val locales: () -> List<Locale>,
+    /** Each hop's User-Agent, by its host: [ReaderUserAgent.forHost] in the app. */
+    private val userAgentFor: (String) -> String = ReaderUserAgent::forHost,
 ) {
 
     @Inject
@@ -275,7 +279,7 @@ open class ArticleFetcher internal constructor(
             instanceFollowRedirects = false
             connectTimeout = CONNECT_TIMEOUT_MS
             readTimeout = READ_TIMEOUT_MS
-            setRequestProperty("User-Agent", USER_AGENT)
+            setRequestProperty("User-Agent", userAgentFor(url.host))
             setRequestProperty("Accept", ACCEPT)
             AcceptLanguage.header(locales()).takeIf { it.isNotEmpty() }?.let { setRequestProperty("Accept-Language", it) }
         }
@@ -371,15 +375,6 @@ open class ArticleFetcher internal constructor(
         private const val READ_TIMEOUT_MS = 15_000
         private const val BUFFER_SIZE = 32 * 1024
         private const val INITIAL_BUFFER_BYTES = 64 * 1024
-
-        /**
-         * A real Chrome-on-Android UA. Not cosmetic: a default Java UA gets
-         * 403'd by a large share of publishers' bot walls, which would make
-         * the feature look broken rather than blocked.
-         */
-        private const val USER_AGENT =
-            "Mozilla/5.0 (Linux; Android 14; Pixel 8a) AppleWebKit/537.36 (KHTML, like Gecko) " +
-                "Chrome/126.0.0.0 Mobile Safari/537.36"
 
         private const val ACCEPT =
             "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
