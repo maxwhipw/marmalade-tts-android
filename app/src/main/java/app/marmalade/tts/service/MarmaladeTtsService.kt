@@ -792,17 +792,17 @@ class MarmaladeTtsService : TextToSpeechService() {
             return false
         }
 
-        // Info, so release builds keep it: the release gate checks that each
-        // row was spoken by the voice it asked for, at its rate (#50: a
-        // request for Kitten's default voice is an auto-fill echo and goes
-        // to the primary alias, so the gate's "Kitten" rows were Pocket).
-        // lang is the label the request carries, which says nothing sure
-        // about the text (#295); last, after what the gate's pattern reads.
+        // Info, so release builds keep it: the release gate reads which
+        // voice and engine spoke the alias it asked for, at what rate (#50,
+        // #343). lang is the label the request carries, which says nothing
+        // sure about the text (#295). asked (the name the request carries:
+        // an alias's, which may hold spaces) is last.
         Log.i(
             TAG,
-            "onSynthesizeText: asked=${request.voiceName.orEmpty().ifBlank { "-" }} voice=$voiceId " +
+            "onSynthesizeText: voice=$voiceId " +
                 "engine=$engineName speed=${params.speed} effectBlocks=${params.effectBlocks.size} " +
-                "chars=${rawText.length} lang=${request.language.orEmpty().ifBlank { "-" }}-${request.country.orEmpty().ifBlank { "-" }}",
+                "chars=${rawText.length} lang=${request.language.orEmpty().ifBlank { "-" }}-${request.country.orEmpty().ifBlank { "-" }} " +
+                "asked=${request.voiceName.orEmpty().ifBlank { "-" }}",
         )
 
         val startResult = callback.start(

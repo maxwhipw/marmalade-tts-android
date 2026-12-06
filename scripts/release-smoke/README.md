@@ -47,12 +47,17 @@ device shows: JNI, missing assets, classes R8 stripped.
    such lines and is refused the same way. Why: the rc keeps whatever its
    Engines screen last installed, and #42's Kokoro rows (Kokoro was removed
    in 2.0.0) timed the pre-v26 bundle while the table said v26.
-5. Lists the voices the app advertises and picks one per engine × language
-   (per voice pack for VITS; `--all-voices` for every voice). It renders that
-   language's line from `sentences.tsv` to a WAV on the phone. Nothing is
-   played, here or in the speed stage: the gate never needs sound.
+5. Lists the voices the app offers other apps, which are the user's aliases,
+   by name (#343: apps see aliases, not voices), so the rc's phone needs one
+   alias per engine × language (per voice pack for VITS) and on each speed
+   voice (One-time phone setup). Each alias renders its language's line from
+   `sentences.tsv` to a WAV on the phone; the app's log says which voice and
+   engine it is. A cloud alias (`,net` in the probe's list) is skipped.
+   Nothing is played, here or in the speed stage: the gate never needs sound.
+   With `--stage speed` this still runs, ungated, to learn which alias is
+   which voice.
 6. A row passes when audio came out (samples, a plausible length for the
-   sentence, not silence), the voice it asked for spoke it at the rate it
+   sentence, not silence), the alias it asked for spoke it at the rate it
    asked for (below, "Which voice spoke"), and the app's process logged no
    error or exception while rendering it. A Pocket engine whose language keeps
    a short opening sentence apart (`shortOpeningsApart` in
@@ -65,10 +70,9 @@ device shows: JNI, missing assets, classes R8 stripped.
    speech rate (Settings → Text-to-speech → Speech rate) applies; the length
    check divides by it. The gate reads it and never changes it. (A client
    that calls `setSpeechRate` gets its own rate: the speed stage does.) If the app's process dies or restarts during a row, that row
-   fails at once and the run carries on. An expected engine that the phone
-   doesn't advertise is a FAIL row, not a skip. Cloud voices are skipped
-   (network + key). Every voice the app advertises is also checked, whatever
-   `--engines` speaks (#305 L18): one of an engine outside the expected and
+   fails at once and the run carries on. An expected engine no alias spoke
+   with is a FAIL row, not a skip. Every voice an alias spoke is also checked,
+   whatever `--engines` speaks (#305 L18): one of an engine outside the expected and
    skipped ones (a developer engine, a hidden language's, a grace-period
    Kitten or Kokoro left on the phone), of a hidden language
    (`HiddenLanguages.kt`), of an unreleased VITS pack (the Ukrainian pack,
@@ -79,17 +83,16 @@ device shows: JNI, missing assets, classes R8 stripped.
    setup error). Results (`table.md`, `speed-table.md`, `results.json`, the
    WAVs, `speed-lab.html`) go to `build/release-smoke/<time>/`.
 
-**Which voice spoke** (#50). The app doesn't always speak the voice a client
-asks for: a per-app mapping wins, and a request for the voice it advertises as
-its default (Kitten Bella) reads as an auto-filled echo and goes to the
-primary alias, with that alias's speed and effect. On the rc the primary is
-Pocket, so until #50 every "Kitten" row, smoke and speed, was Pocket. The TTS
-service now logs one Info line per request (`MarmaladeTtsService:
-onSynthesizeText: asked=… voice=… engine=… speed=… effectBlocks=…`), and a
-row fails unless the voice it asked for spoke it, at its rate, with no
-effect (`routing.py`). No row asks for Kitten's default voice (the smoke
-stage takes the next one, the speed stage Leo). A build from before #50 logs
-no such line and fails every row.
+**Which voice spoke** (#50, #343). Only the app knows which voice an alias
+is, and an alias whose voice can't speak gets a stand-in. The TTS service logs
+one Info line per request (`MarmaladeTtsService: onSynthesizeText: voice=…
+engine=… speed=… effectBlocks=… chars=… lang=… asked=<alias>`; `asked` is last,
+as a name may hold spaces). A row fails unless the request carried the alias
+it asked for, at its rate, with no effect (`routing.py`), so make the rc's
+aliases at 1.0× with no effect; a speed row also fails when another voice than
+the one the smoke stage heard spoke. Until #50 every "Kitten" row was Pocket,
+from a default-voice echo. A build from before #343 logs another line shape
+and fails every row.
 
 The `bundle` column is the release the engine's files on the phone came
 from (a VITS row: its pack's), read from the app's `EngineBundle` lines. With
@@ -115,9 +118,10 @@ played=0.86 path=sliced`. `path=whole` means the engine renders every piece
 whole before sending it, which the gate treats like chunk mode. VITS renders
 whole sentences anyway and logs no such line.
 
-- **Rows.** One voice per engine (`SPEED_VOICES` in `speed.py`: English
-  Pocket Kathleen (#269: Alba, the app's default voice, reads as an
-  auto-filled echo), each Pocket language's default voice (Thorsten, Estelle,
+- **Rows.** One voice per engine, spoken through an alias on it (the smoke
+  stage learned which; with none on the phone the engine's rows fail)
+  (`SPEED_VOICES` in `speed.py`: English
+  Pocket Kathleen (the baseline's voice since #269), each Pocket language's default voice (Thorsten, Estelle,
   Rita, Edresson, Paola and Alex for Kyutai's six, Mahiro for Japanese;
   Hindi is hidden; the list comes from `data/PocketLanguages.kt`), plus the
   first voice of every released
@@ -270,12 +274,21 @@ and the Jenny pack left in #235). `adb install -r` keeps them across later build
 catalog moves an engine to a new download, the gate refuses that engine until
 it is updated the same way (Engines → Update).
 
+Then make the aliases the gate speaks (Aliases → +; other apps see only
+aliases since #343), each at 1.0× with no effect and no pause: one on each
+`SPEED_VOICES` voice (English Pocket's Kathleen, each Pocket language's
+default voice), which also gives every engine × language its smoke row, and
+one on the first voice of each released VITS pack. Name them anything (a name
+can't hold `,` or `;`). Keep no cloud key on the rc. An alias on a voice no
+release may offer fails the gate (step 6).
+
 ## Changing it
 
-- New language: add its line to `sentences.tsv`. The gate fails any
-  advertised language that has none.
+- New language: add its line to `sentences.tsv`, and an alias of it on the
+  rc. The gate fails any alias whose language has no line.
 - New engine: add it to `EXPECTED_ENGINES` in `release-smoke.py`, its speed
-  voice to `SPEED_VOICES` in `speed.py`, then measure its baseline rows
+  voice to `SPEED_VOICES` in `speed.py`, make an alias on that voice on the
+  rc, then measure its baseline rows
   (`--engines <name> --write-baseline`).
 - Speed-stage and network-smoke logic: `python3 -m unittest discover scripts/release-smoke`.
 - A log line that is harmless but matches the error check: add a regex to
@@ -334,8 +347,8 @@ provision` installs; its disk images are deleted afterwards) it:
 2. walks the app as a new user would, offline: the rest of the setup guide
    (a voice preview through `MarmaladeSynthService`), a typed sentence spoken
    from the Speak tab, every tab. Both in-app plays must show in logcat
-   (`TopAppHold: self session bound`). Then the first few English Pocket
-   voices (`PROBE_VOICES`) speak a sentence through the public TTS API, as
+   (`TopAppHold: self session bound`). Then the alias setup made (Alba;
+   apps see aliases, #343) speaks a sentence through the public TTS API, as
    another app would. No cloud
    voice, download or shared link;
 3. looks up a second marker name. PASS needs 0 packets and 0 connections from
@@ -370,7 +383,7 @@ and conntrack output).
 ## The voice list as other apps see it
 
 Not part of the gate: the probe's `voices` mode, for a voice picker that
-fails on Marmalade (#108). It binds like a picker (construct, wait for
+fails on Marmalade (#108); since #343 the voices are the user's aliases. It binds like a picker (construct, wait for
 `onInit`, `getVoices()` at once), times both, and reports every voice's name,
 locale (with the ISO 639-2 and 3166 alpha-3 codes pickers group by),
 quality, latency, network flag and features, then `getDefaultVoice()` and

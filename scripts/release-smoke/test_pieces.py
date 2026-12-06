@@ -15,8 +15,8 @@ WHOLE = ("1760109663.921  5084 10422 I RenderMode: pocket-tts-de mode=stream rtf
          "speed=1,25 played=0,51 path=whole")
 PIECES = "1760109665.100  5084 10422 I MarmaladeTtsService: pieces: starts=0,52800,118080 samples=240000"
 EMPTY = "1760109665.100  5084 10422 I MarmaladeTtsService: pieces: starts= samples=0"
-REQUEST = ("1760109663.900  5084 10422 I MarmaladeTtsService: onSynthesizeText: asked=a voice=a engine=e "
-           "speed=1.0 effectBlocks=0 chars=146")
+REQUEST = ("1760109663.900  5084 10422 I MarmaladeTtsService: onSynthesizeText: voice=a engine=e "
+           "speed=1.0 effectBlocks=0 chars=146 lang=eng-USA asked=a")
 
 
 class PiecesTest(unittest.TestCase):

@@ -108,13 +108,32 @@ class EnginesTest(unittest.TestCase):
                 self.assertEqual(tag, tags.get(engine), engine)
         self.assertRegex(tags[smoke.VITS_ENGINE], r"^v\d+$")
 
-    def test_the_default_voice_is_english_pocket_s(self):
-        # The service reads a request for it as an auto-filled echo (routing.py).
-        self.assertEqual(smoke.DEFAULT_VOICE, "pocket-tts-en-v2026_04:alba")  # #269; Mary before
+
+
+class AliasRowsTest(unittest.TestCase):
+    """#343: apps see aliases, so the gate speaks each listed alias and learns its engine from the app's log."""
+
+    def test_a_row_per_alias_its_engine_unknown_until_it_speaks(self):
+        rows = smoke.pick_rows([("Thorsten", "de-DE"), ("Alba", "en-US")])
+        self.assertEqual([("?", "en-US", "Alba"), ("?", "de-DE", "Thorsten")], [(r.engine, r.locale, r.voice) for r in rows])
+
+    def test_an_engine_no_alias_spoke_with_fails(self):
+        rows = smoke.pick_rows([("Alba", "en-US")])
+        rows[0].engine = "pocket-tts-en-v2026_04"
+        (missing,) = smoke.unspoken_engines(rows, ["pocket-tts-en-v2026_04", "pocket-tts-de-v2026_04"])
+        self.assertEqual(("pocket-tts-de-v2026_04", "FAIL"), (missing.engine, missing.result))
+
+    def test_the_speed_stage_speaks_each_voice_through_an_alias_on_it(self):
+        kathleen = smoke.speed.SPEED_VOICES["pocket-tts-en-v2026_04"]
+        picks = smoke.speed_voices({"Kath": kathleen, "Alba": "pocket-tts-en-v2026_04:alba"},
+                                   ["pocket-tts-en-v2026_04", "pocket-tts-fr"])
+        self.assertIn(("pocket-tts-en-v2026_04", kathleen, "Kath"), picks)
+        # No alias on French's speed voice: a row with no alias, which fails.
+        self.assertTrue(all(alias is None for engine, _, alias in picks if engine == "pocket-tts-fr"))
 
 
 class AdvertisedTest(unittest.TestCase):
-    """#305 L18: every advertised voice is checked, not only the engines under test."""
+    """#305 L18: every voice an alias spoke is checked, not only the engines under test."""
 
     EXPECTED = ["pocket-tts-en-v2026_04", "pocket-tts-de-v2026_04"]
     PACKS = {"uk-ukrainian_tts-medium": "uk", "zh-chaowen-medium": "zh", "en-jenny-medium": "en"}

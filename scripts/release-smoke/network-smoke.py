@@ -12,9 +12,9 @@ Play services), booted and wiped by this script in an AVD of its own:
      and marking its connections (CONNMARK, sampled from conntrack every second).
   2. Offline use: the rest of the setup guide (a voice preview plays through MarmaladeSynthService),
      a sentence typed and spoken from the Speak tab (both plays must show in logcat), every tab, then
-     the first few English Pocket voices speak a sentence through the public TextToSpeech API (the
-     probe; Pocket on an x86 emulator renders slower than real time, so not all seventy), as
-     another app would. No cloud voice, no download, no shared link.
+     the alias setup made (Alba: apps see aliases, not voices, #343) speaks a sentence through the
+     public TextToSpeech API (the probe), as another app would. No cloud voice, no download, no
+     shared link.
   3. Looks up a second marker name. Pass: the app's UID sent 0 packets and opened no connection, and every
      DNS query the emulator's packet capture holds between the two markers is Android's own
      (network.SYSTEM_NAMES). DNS leaves from Android's resolver, not from the app's UID, so it is judged
@@ -61,7 +61,7 @@ PROBE_PKG = "app.marmalade.tts.smokeprobe"
 PROBE = f"{PROBE_PKG}/.SmokeProbe"
 PROBE_APK = HERE / "build" / "probe.apk"
 POCKET = "pocket-tts-en-v2026_04"
-# How many of English Pocket's voices the probe speaks (see the module doc).
+# How many of the listed aliases the probe speaks at most (setup makes one).
 PROBE_VOICES = 3
 IMAGE = "system-images/android-35/default/x86_64"
 # The AVD: emulator.sh's phone (Pixel 6 size, 4 GB, 4 cores) on the same system image.
@@ -276,12 +276,13 @@ def offline_use(dev: Device, pkg: str) -> list[str]:
     # R8 keeps): the preview and the Speak tab make two, or the walk didn't reach the Narrator.
     plays = network.in_app_plays(dev.sh("logcat -d -s TopAppHold:I", check=False))
     spoke = ["ok"] * min(plays, 2) + [f"in-app: {plays} of 2 plays started (no TopAppHold line)"] * (2 - min(plays, 2))
-    log(f"{PROBE_VOICES} English Pocket voices through the public TTS API")
+    log("the aliases apps see, through the public TTS API")
+    # Apps see the user's aliases (#343): setup's "Use Alba" made one. ",net" marks a cloud alias.
     voices = [v.split(",")[0] for v in probe(dev, engine=pkg, mode="list").get("voices", "").split(";")
-              if v.startswith(f"{POCKET}:")][:PROBE_VOICES]
+              if "," in v and not v.endswith(",net")][:PROBE_VOICES]
     text = base64.b64encode("The quick brown fox reads this sentence aloud, offline.".encode()).decode()
     if not voices:
-        spoke.append(f"no {POCKET} voice listed")
+        spoke.append("no alias listed")
     for i, voice in enumerate(voices):
         res = probe(dev, engine=pkg, mode="speak", voice=voice, text64=text, out=f"net{i}")
         ok = res.get("status") == "ok" and int(res.get("samples", "0")) > 0

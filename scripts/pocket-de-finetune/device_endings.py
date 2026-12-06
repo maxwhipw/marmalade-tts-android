@@ -11,7 +11,8 @@ against the clip; "ends loud" above -30 dB).
 Hold the phone lock for the whole run (one scenario): flock ~/.cache/pixel8a-bench.lock python3 device_endings.py ...
 Lines: device_endings_lines.tsv (one German line per row; # comments).
 
-usage: device_endings.py --pkg app.marmalade.tts.c261 --voice pocket-tts-de:thorsten --out DIR --tag T
+usage: device_endings.py --pkg app.marmalade.tts.c261 --voice Thorsten --out DIR --tag T
+       (--voice: an alias on the phone, by name: apps see aliases, not voices, #343)
        [--reps 2] [--rate 1.0] [--serial S]   (numpy for the measure; --serial defaults to $ANDROID_SERIAL)
 """
 import argparse
