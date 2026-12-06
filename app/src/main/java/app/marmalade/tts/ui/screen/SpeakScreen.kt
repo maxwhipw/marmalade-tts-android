@@ -172,6 +172,10 @@ fun SpeakScreen(
     val isSpeaking = playbackState is PlaybackState.Speaking ||
         playbackState is PlaybackState.Loading
     val isModelMissing = playbackState is PlaybackState.ModelMissing
+    // Nothing in play can speak (#364): no alias with a voice, and the stored
+    // voice's engine isn't here. The row says "No voice", Speak is off, and
+    // the install link shows at once instead of after a failed tap.
+    val noVoice = currentPersona?.hasVoice == false
 
     // The bar shows the wordmark, not a title (Max, 2026-08-09), so the
     // screen names itself to TalkBack as a pane, with no visible text (#352).
@@ -288,7 +292,7 @@ fun SpeakScreen(
             // chapter, slow chunk). When idle, requires non-blank text and
             // a present engine; while speaking it stays enabled regardless
             // so cancel is always reachable.
-            val canSpeak = isSpeaking || (text.isNotBlank() && !isModelMissing)
+            val canSpeak = isSpeaking || (text.isNotBlank() && !isModelMissing && !noVoice)
             Button(
                 onClick = { if (isSpeaking) viewModel.cancel() else viewModel.speak() },
                 enabled = canSpeak,
@@ -313,10 +317,12 @@ fun SpeakScreen(
             // A new status rises in as the old one fades (#83). Keyed on the
             // state's kind, so a Loading for another engine or a new error
             // message updates in place rather than replaying the rise.
-            val installCta = installCtaFor(currentVoice)
+            // With no voice the engine isn't the stored voice's to name: any
+            // engine gives the user a voice, so the link says "a TTS engine".
+            val installCta = installCtaFor(currentVoice.takeUnless { noVoice })
             val statusEnter = riseIn(MarmaladeMotion.BASE_MS)
             AnimatedContent(
-                targetState = playbackState,
+                targetState = if (noVoice && playbackState is PlaybackState.Idle) PlaybackState.ModelMissing else playbackState,
                 transitionSpec = { statusEnter togetherWith MarmaladeMotion.fadeExit },
                 contentKey = { it::class },
                 label = "status",
@@ -356,7 +362,7 @@ fun SpeakScreen(
     if (sheetOpen) {
         PersonaSheet(
             personas = personas,
-            activeId = currentPersona?.id,
+            activeId = currentPersona?.takeIf { it.hasVoice }?.id,
             onPick = viewModel::applyAlias,
             onPickVoice = onNavigateToVoices,
             onCreate = onNavigateToAliases,
@@ -454,12 +460,18 @@ private fun CurrentVoiceRow(
                 Text(
                     // Null only on the very first frame, before either flow
                     // has emitted. An em dash beats an empty row jumping.
-                    text = persona?.name ?: stringResource(R.string.speak_persona_unresolved),
+                    // A voice that can't speak isn't named (#364): the alias
+                    // cards' and the sheet's "No voice" stands in.
+                    text = when {
+                        persona == null -> stringResource(R.string.speak_persona_unresolved)
+                        !persona.hasVoice -> stringResource(R.string.alias_empty_no_voice)
+                        else -> persona.name
+                    },
                     style = MaterialTheme.typography.titleSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (persona != null) {
+                if (persona != null && persona.hasVoice) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = persona.subtitle,
