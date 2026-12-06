@@ -3,11 +3,14 @@ package app.marmalade.tts.data
 import android.os.Process
 import android.os.SystemClock
 import android.util.Log
+import app.marmalade.tts.BuildConfig
 import app.marmalade.tts.audio.EffectPreset
+import app.marmalade.tts.data.db.AppAliasMappingDao
 import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.data.db.VoiceAliasDao
 import app.marmalade.tts.data.db.VoiceMeta
 import app.marmalade.tts.data.db.VoiceMetaDao
+import app.marmalade.tts.install.EngineCatalog
 import app.marmalade.tts.install.EngineFilesDir
 import app.marmalade.tts.lang.UserLanguageRepository
 import java.util.Locale
@@ -32,6 +35,10 @@ import kotlinx.coroutines.withTimeoutOrNull
  * Readers of the aliases wait for start-up's first run ([awaitStartup],
  * bounded), so a screen reader that binds to the service right after an
  * update, before anyone opens the app, already sees them.
+ *
+ * [ensure], [pick] and what runs in [exclusive] (the Siwis stand-ins'
+ * end, which prunes the origins file to the aliases it read) hold one lock,
+ * so none of them sees the aliases half-way through another (#365 L1).
  */
 @Singleton
 class EngineAliasRepository internal constructor(
@@ -43,10 +50,12 @@ class EngineAliasRepository internal constructor(
     private val live: (voiceId: String) -> String,
     /** The grace period's kept voices ([ScreenReaderGrace.read]), null while undecided. */
     private val graceKept: () -> Set<String>?,
-    /** The stored default voice, which an engine's alias takes when it is one of that engine's. */
-    private val storedDefault: suspend () -> String?,
     /** The user's languages, first first ([UserLanguageRepository.languages]). */
     private val languages: suspend () -> List<Locale>,
+    /** Developer mode as it takes effect ([SettingsRepository.showDeveloperEngines]). */
+    private val showDeveloper: suspend () -> Boolean = { false },
+    /** Whether an app is routed to an alias, by alias id ([AppAliasMappingDao]). */
+    private val routed: suspend (aliasId: String) -> Boolean = { false },
     /** The languages a kept Siwis still answers for ([ScreenReaderGrace.siwisOpenLanguages]). */
     private val siwisLanguages: () -> List<String> = { emptyList() },
     /** The Kokoro voices the aliases on Siwis stand in for ([ScreenReaderGrace.siwisOrigins]). */
@@ -54,32 +63,40 @@ class EngineAliasRepository internal constructor(
     /** Add records to [ScreenReaderGrace.SIWIS_ORIGINS_FILE] ([ScreenReaderGrace.addSiwisOrigins]). */
     private val addSiwisOrigins: (Map<String, String>) -> Unit = {},
     private val now: () -> Long = System::currentTimeMillis,
+    private val flavor: String = BuildConfig.FLAVOR,
 ) {
 
     @Inject
     constructor(
         aliasDao: VoiceAliasDao,
         voiceDao: VoiceMetaDao,
+        mappingDao: AppAliasMappingDao,
         files: EngineFilesDir,
         settings: SettingsRepository,
         languages: UserLanguageRepository,
-    ) : this(aliasDao, voiceDao, files, { settings.storedDefaultVoiceId.first() }, { languages.languages.first() })
+    ) : this(
+        aliasDao, voiceDao, files, { languages.languages.first() },
+        showDeveloper = { settings.showDeveloperEngines.first() },
+        routed = { id -> mappingDao.getAll().first().any { it.aliasId == id } },
+    )
 
     /** On the install under [files]: what the app runs, and the tests that run its start-up steps on a directory. */
     internal constructor(
         aliasDao: VoiceAliasDao,
         voiceDao: VoiceMetaDao,
         files: EngineFilesDir,
-        storedDefault: suspend () -> String?,
         languages: suspend () -> List<Locale>,
+        showDeveloper: suspend () -> Boolean = { false },
+        routed: suspend (aliasId: String) -> Boolean = { false },
     ) : this(
         aliasDao = aliasDao,
         voiceDao = voiceDao,
         works = { emptyVoiceOf(it, files.get()) == null },
         live = { liveVoiceId(it, files.get()) },
         graceKept = { ScreenReaderGrace.read(files.get()) },
-        storedDefault = storedDefault,
         languages = languages,
+        showDeveloper = showDeveloper,
+        routed = routed,
         siwisLanguages = { ScreenReaderGrace.siwisOpenLanguages(files.get()) },
         siwisOrigins = { ScreenReaderGrace.siwisOrigins(files.get()) },
         addSiwisOrigins = { ScreenReaderGrace.addSiwisOrigins(files.get(), it) },
@@ -90,11 +107,13 @@ class EngineAliasRepository internal constructor(
     private val startup = CompletableDeferred<Unit>()
 
     /**
-     * Give every counting slot that has no working alias one, on its best
-     * voice: the stored default voice if it is that engine's, else the first
-     * in [EngineAliases.voiceOrder] for the user's languages (the voice the
-     * setup's voice step offers first). Named after the voice. Returns what
-     * it made. Nothing while the grace period is undecided (start-up decides
+     * Give every counting slot that has no working alias one, on its first
+     * voice: the first in [EngineAliases.voiceOrder] for the user's languages,
+     * the voice setup's voice step offers first (Max, q22: "named after its
+     * first voice"). Named after the voice. Only a voice this build offers
+     * ([isOfferedVoice], as the pickers): no alias for a developer-only engine
+     * without developer mode, an `fdroidOnly` engine on Play or an unreleased
+     * pack (#365 M2). Returns what it made. Nothing while the grace period is undecided (start-up decides
      * it first, then runs this): before then every Kitten or Kokoro voice on
      * disk counts as kept, which would give a user without a screen reader
      * an alias on an engine start-up is about to delete.
@@ -157,31 +176,50 @@ class EngineAliasRepository internal constructor(
 
     /**
      * [voice], picked in setup's voice step, for its engine's alias: the
-     * oldest alias that works on [voice]'s slot takes it, and its name while
-     * it still has its old voice's ([aliasNameFor], "Alba" → "Kathleen"; a
-     * name the user gave stays). Made now if the slot has none (start-up's or
-     * the install's [ensure] hasn't run: a download whose hook failed).
+     * oldest alias on [voice]'s slot that the app made and nobody touched
+     * ([untouched]) takes it, with its name ("Alba" → "Kathleen"). Any other
+     * alias there is the user's and stays as it is (#365 M1: a user whose
+     * settings were reset reaches setup again with "Work" on Kathleen at
+     * 1.4×), so a new one is made beside it, as it is when the slot has none
+     * (start-up's or the install's [ensure] hasn't run: a download whose hook
+     * failed). Back, then Use again, edits the alias the first Use saved.
      * Returns the alias as saved.
      */
     suspend fun pick(voice: VoiceMeta): VoiceAlias = lock.withLock {
         val aliases = aliasDao.getAll().first()
         val slot = EngineAliases.slotOf(voice.id)
-        val alias = aliases.firstOrNull { EngineAliases.aliasSlot(it, live, works) == slot }
+        val alias = aliases.firstOrNull { EngineAliases.aliasSlot(it, live, works) == slot && untouched(it) }
         val taken = aliases.filter { it.id != alias?.id }.mapTo(HashSet()) { it.name }
-        val saved = if (alias == null) {
-            newAlias(voice, EngineAliases.uniqueName(voice, taken))
-        } else {
-            val old = voiceDao.findById(alias.voiceId)
-            val autoNamed = old != null && alias.name.replace(NUMBERED, "") == aliasNameFor(old)
-            alias.copy(
-                engine = voice.engine,
-                voiceId = voice.id,
-                name = if (autoNamed) EngineAliases.uniqueName(voice, taken) else alias.name,
-            )
-        }
+        val name = EngineAliases.uniqueName(voice, taken)
+        val saved = alias?.copy(engine = voice.engine, voiceId = voice.id, name = name) ?: newAlias(voice, name)
         aliasDao.upsert(saved)
         saved
     }
+
+    /**
+     * Whether [alias] is as [ensure] made it: named after its voice ([aliasNameFor],
+     * " 2" allowed), at 1.0×, no effect, natural pauses, no language or
+     * fallback of its own, and no app routed to it.
+     */
+    private suspend fun untouched(alias: VoiceAlias): Boolean {
+        val voice = voiceDao.findById(alias.voiceId) ?: return false
+        return alias.name.replace(NUMBERED, "") == aliasNameFor(voice) &&
+            alias.speed == 1.0f &&
+            alias.effectId == null &&
+            alias.effectPreset == EffectPreset.NONE.name &&
+            alias.sentencePauseMs == 0 &&
+            alias.phonemizationLanguage == null &&
+            alias.fallbackAliasId == null &&
+            !routed(alias.id)
+    }
+
+    /**
+     * Run [block] holding the lock [ensure] and [pick] hold: start-up and the
+     * install hook end the Siwis stand-ins in it ([endSiwisStandIns]), whose
+     * prune of the origins file keeps only the aliases it read, so a record
+     * [ensure] writes meanwhile can't be lost (#365 L1).
+     */
+    suspend fun <T> exclusive(block: suspend () -> T): T = lock.withLock { block() }
 
     /**
      * The on-device voices that speak here, as themselves (not retired, not
@@ -193,19 +231,30 @@ class EngineAliasRepository internal constructor(
     private suspend fun candidates(kept: Set<String>): List<VoiceMeta> {
         val rows = voiceDao.getAll().first().filter { it.engine != CloudApiVoiceCatalog.ENGINE }
         val grace = kept.mapNotNull { id -> rows.firstOrNull { it.id == id } ?: graceRows.firstOrNull { it.id == id } }
-        val default = storedDefault()
+        val developer = showDeveloper()
         val (siwis, others) = (rows + grace).distinctBy { it.id }
-            .filter { live(it.id) == it.id && works(it.id) }
+            .filter { live(it.id) == it.id && works(it.id) && isOfferedVoice(it, developer, flavor) }
             .partition { it.id == ScreenReaderGrace.SIWIS }
         val siwisByLanguage = siwis.flatMap { row -> siwisLanguages().map { row.copy(languageCode = it) } }
-        return (others + siwisByLanguage)
-            .sortedWith(compareBy<VoiceMeta> { it.id != default }.then(EngineAliases.voiceOrder(languages())))
+        return (others + siwisByLanguage).sortedWith(EngineAliases.voiceOrder(languages()))
     }
 
-    /** Of [aliases], each that is its engine's last, with the engine's name ([EngineAliases.soleOnSlot]). */
-    fun lastOnEngine(aliases: List<VoiceAlias>): Map<String, String> {
+    /**
+     * Of [aliases], each that is its engine's last, with the engine's name
+     * ([EngineAliases.soleOnSlot]), for the delete confirmation's sentence:
+     * only where [ensure] would make a fresh alias and the Engines tab lists
+     * the engine, where that sentence sends the user to uninstall it (#365
+     * L2). A grace engine (Kitten, Kokoro) is on no Engines tab, so it gets
+     * the plain confirmation.
+     */
+    suspend fun lastOnEngine(aliases: List<VoiceAlias>): Map<String, String> {
+        val kept = graceKept() ?: return emptyMap()
         val origins = siwisOrigins()
-        return EngineAliases.soleOnSlot(aliases) { aliasSlot(it, origins) }.mapValues { EngineAliases.slotName(it.value) }
+        val remade = candidates(kept).mapNotNullTo(HashSet(), ::voiceSlot)
+        val listed = EngineCatalog.visibleTo(showDeveloper(), flavor).mapTo(HashSet()) { it.name }
+        return EngineAliases.soleOnSlot(aliases) { aliasSlot(it, origins) }
+            .filterValues { it in remade && it.substringBefore('/') in listed }
+            .mapValues { EngineAliases.slotName(it.value) }
     }
 
     /** This, as the Aliases page uses it. */
@@ -214,7 +263,7 @@ class EngineAliasRepository internal constructor(
             this@EngineAliasRepository.ensure()
         }
 
-        override fun lastOnEngine(aliases: List<VoiceAlias>) = this@EngineAliasRepository.lastOnEngine(aliases)
+        override suspend fun lastOnEngine(aliases: List<VoiceAlias>) = this@EngineAliasRepository.lastOnEngine(aliases)
     }
 
     /** Start-up's [ensure] is done, or failed: readers stop waiting ([awaitStartup]). */

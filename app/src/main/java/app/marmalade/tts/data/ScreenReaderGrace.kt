@@ -523,11 +523,14 @@ object ScreenReaderGrace {
      * she was kept for ([siwisLanguagesKept], French herself without them)
      * whose Pocket doesn't speak yet. Each gets an alias of its own (#357,
      * [EngineAliasRepository.ensure]), so an app asking for it reaches her.
+     * Never a hidden language ([HiddenLanguages], #365): a Hindi Kokoro voice
+     * kept as her stores "hi", but nothing offers Hindi, so the app makes no
+     * alias for it (the user's own alias moved onto her stays).
      */
     fun siwisOpenLanguages(filesDir: File, siwisCleared: Boolean = SIWIS_CLEARED): List<String> {
         if (!isKept(filesDir, SIWIS, siwisCleared)) return emptyList()
         return servedLanguages(SIWIS, siwisLanguagesKept(filesDir, siwisCleared))
-            .filter { language -> pocketEngineFor(language)?.let { pocketSpeaks(filesDir, it) } != true }
+            .filter { language -> !HiddenLanguages.hides(language) && pocketEngineFor(language)?.let { pocketSpeaks(filesDir, it) } != true }
     }
 
     /**

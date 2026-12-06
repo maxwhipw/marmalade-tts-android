@@ -3700,9 +3700,14 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   alias is on the slot of its *live* voice (`liveVoiceId`), so a retired
   Kitten alias already speaking as Kathleen counts as English Pocket's and no
   duplicate is made. `ensure()` gives each counting slot with no working alias
-  one, on the stored default voice if it is that engine's, else the first in
-  `voiceOrder` for the user's languages, named after it (" 2" on a clash), 1.0×,
-  no effect; `settle()` then makes it primary only where its language had none.
+  one, on its first voice in `voiceOrder` for the user's languages (the voice
+  setup lists first: Max's "named after its first voice"; #357 took the stored
+  default first until #365), named after it (" 2" on a clash), 1.0×, no
+  effect; `settle()` then makes it primary only where its language had none.
+  Its candidates pass `isOfferedVoice` (`VoiceAvailability.kt`), the one
+  predicate `pickableVoices` also uses (#365 M2): no alias for Small Pocket
+  without F-Droid developer mode, an `fdroidOnly` engine on Play, or an
+  unreleased pack, even with their files on disk.
   It runs (1) at every start in `MarmaladeTtsApplication`, after the grace
   decision and the retirements' moves and before `settle()` (before the
   decision every Kitten/Siwis voice on disk counts as kept, so `ensure` does
@@ -3710,7 +3715,8 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   pack install, in `engineFilesChanged` (`ensureAliases`, before
   `settlePrimaries`). A grace user's kept Siwis has a slot per language she
   still answers for (`ScreenReaderGrace.siwisOpenLanguages`: her kept
-  languages whose Pocket doesn't speak yet, French herself without them), as
+  languages whose Pocket doesn't speak yet, French herself without them,
+  never a hidden language: a kept Hindi Kokoro voice stores `hi`, #365), as
   each alias has one language (#359 U1): an alias on her counts on its
   recorded Kokoro voice's language (`siwisOrigins`). One `ensure` makes for a
   language records a Kokoro voice of it (`kokoroOriginFor`, its first woman) in
@@ -3718,6 +3724,11 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   moves it to that language's Pocket woman at its install (#359's case: an
   en+ja phone whose 1.3.4 Japanese system voice, kept as Siwis, had no alias;
   `SiwisStandInsTest`).
+  **One lock**: `ensure`, `pick` and `exclusive { … }` share
+  `EngineAliasRepository`'s mutex; start-up and `engineFilesChanged` run
+  `endSiwisStandIns` inside `exclusive` (`aliasLock`), because its
+  `pruneSiwisOrigins` keeps only the aliases it read and would drop a record
+  an `ensure` wrote in between (#365 L1).
   It also runs (3) in `AliasViewModel.delete` and `save` (`EnsureEngineAliases`,
   before their `settle()`): any alias can be deleted or given any voice, and a
   slot left with none gets a fresh alias at once (the deleted alias's app
@@ -3728,7 +3739,10 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   (`alias_delete_last_on_engine`, 2026-12-06) for an alias that is the only
   one on its slot (`AliasViewModel.lastOnEngine` → `EngineAliasUpkeep`, the
   engine named by `EngineAliases.slotName` as the "isn't on this phone" note
-  names it). 1.x's "the last alias can't be deleted" is gone; zero aliases
+  names it), and only where `ensure` would remake it and the Engines tab
+  lists the engine (`EngineCatalog.visibleTo`), since the sentence says to
+  uninstall it there: a grace engine's (Kitten, a kept Siwis language) gets
+  the plain dialog (#365 L2). 1.x's "the last alias can't be deleted" is gone; zero aliases
   happens only with no engine on the phone.
   **Readers wait for start-up's run**, so a screen reader binding right after
   an update sees the aliases (q24): `PrimaryAliasRepository.stored` awaits
@@ -4095,10 +4109,12 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   then "Show N more". One voice is picked on arrival and "Use <voice>"
   (`useVoice` → `EngineAliasRepository.pick`) gives it to the alias the
   engine's download already made (#357, "One alias per downloaded engine"
-  below), renamed after the voice while it still has its old voice's name
-  (`aliasNameFor`: "Jenny (Dioco)" → "Jenny Dioco"), and makes it its
-  language's primary; with none (a hook that failed) it makes one, 1.0×, no
-  effect. There is no "Finish setup" button any more: an alias always
+  below), renamed after the voice (`aliasNameFor`: "Jenny (Dioco)" → "Jenny
+  Dioco"), and makes it its language's primary. Only an alias nobody touched
+  is edited (`untouched`: auto-named, 1.0×, no effect, natural pauses, no
+  language or fallback, no app routed): a user who reaches setup again with
+  their own alias there (settings reset, `SettingsCorruptionHandler`) keeps
+  it, and a new one is made beside it, as when there is none (#365 M1). There is no "Finish setup" button any more: an alias always
   exists by then. The order is `ui/onboarding/FirstVoice.kt`
   (`firstVoiceGroups`, unit-tested): the engine with a voice in the phone's
   language leads, taking the phone check's engine first; within an engine,
