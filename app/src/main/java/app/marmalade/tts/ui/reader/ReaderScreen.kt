@@ -159,6 +159,8 @@ private fun TextStyle.forReader(prefs: ReaderDisplayPrefs): TextStyle = copy(
 @Composable
 fun ReaderScreen(
     onBack: () -> Unit,
+    /** The no-voice line's tap (#368): the Engines tab, where one is installed. */
+    onOpenEngines: () -> Unit,
     viewModel: ReaderViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -274,10 +276,12 @@ fun ReaderScreen(
                     // The error line rides inside the raised bar, so the bar's
                     // shadow falls on the page above it and never across it.
                     Column(modifier = Modifier.raisedBar(surface.palette)) {
-                        playbackError?.let { PlaybackErrorLine(it, surface.palette) }
+                        playbackError?.let { PlaybackErrorLine(it, surface.palette, onOpenEngines) }
                         TransportBar(
                             blockCount = ready.blocks.size,
                             playback = playback,
+                            // Nothing can speak (#368): Play is off, as Speak's button is (#364).
+                            canPlay = playbackError != ReaderPlaybackError.NoVoice,
                             readingVoice = readingVoice,
                             palette = surface.palette,
                             onOpenDisplaySettings = { showDisplaySheet = true },
@@ -672,19 +676,28 @@ private fun ArticleHeader(title: String?, byline: String?, surface: ReaderSurfac
  * error notification for the reader's own requests, so without this a failed
  * read would simply go quiet. A polite live region, so TalkBack users hear it
  * too. Play clears it (the controller drops the error when playback restarts).
+ * With no voice at all (#368) it is Speak's install link instead (#364): shown
+ * before any try, and its tap opens Engines ([onOpenEngines]).
  */
 @Composable
-private fun PlaybackErrorLine(error: ReaderPlaybackError, palette: ReaderPalette) {
+private fun PlaybackErrorLine(error: ReaderPlaybackError, palette: ReaderPalette, onOpenEngines: () -> Unit) {
     val message = when (error) {
         is ReaderPlaybackError.EngineNotInstalled ->
             stringResource(R.string.service_synth_error_engine_not_installed, error.engineLabel)
+        ReaderPlaybackError.NoVoice -> stringResource(R.string.speak_install_cta_generic)
         ReaderPlaybackError.Failed -> stringResource(R.string.speak_error_synthesis_failed)
         ReaderPlaybackError.StartRefused -> stringResource(R.string.reader_error_background_start)
+    }
+    val tap = if (error == ReaderPlaybackError.NoVoice) {
+        Modifier.clickable(role = Role.Button, onClick = onOpenEngines)
+    } else {
+        Modifier
     }
     Surface(color = palette.highlight, contentColor = palette.text) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .then(tap)
                 .padding(horizontal = 16.dp, vertical = 8.dp)
                 .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
             verticalAlignment = Alignment.CenterVertically,
@@ -722,6 +735,7 @@ private fun PlaybackErrorLine(error: ReaderPlaybackError, palette: ReaderPalette
 private fun TransportBar(
     blockCount: Int,
     playback: ReaderPlaybackState,
+    canPlay: Boolean,
     readingVoice: ReadingVoice?,
     palette: ReaderPalette,
     onOpenDisplaySettings: () -> Unit,
@@ -777,9 +791,13 @@ private fun TransportBar(
                     stringResource(if (isPlaying) R.string.reader_pause else R.string.reader_play)
                 FilledIconButton(
                     onClick = onPlayPause,
+                    enabled = canPlay,
                     colors = IconButtonDefaults.filledIconButtonColors(
                         containerColor = palette.text,
                         contentColor = palette.background,
+                        // Off on the paper, not the app theme (the bar is the paper's, see raisedBar).
+                        disabledContainerColor = palette.text.copy(alpha = DISABLED_ALPHA),
+                        disabledContentColor = palette.background,
                     ),
                     // The label sits on the button, not the glyphs: mid-fade both
                     // glyphs are composed, and TalkBack must not hear both.
@@ -888,6 +906,9 @@ private fun AliasDial(
         }
     }
 }
+
+/** Material's disabled emphasis, for the Play button with no voice (#368). */
+private const val DISABLED_ALPHA = 0.38f
 
 /** How far ink lifts a dark paper's raised step: the lab's raised bar, in the paper's colours. */
 private const val DARK_PAPER_LIFT = 0.06f

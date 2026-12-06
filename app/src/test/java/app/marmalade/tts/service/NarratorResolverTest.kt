@@ -9,6 +9,7 @@ import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.engine.EngineRegistry
 import app.marmalade.tts.install.VoicePackCatalog
 import app.marmalade.tts.lang.VoiceChoice
+import app.marmalade.tts.playback.NoVoiceException
 import app.marmalade.tts.playback.OneShotRequest
 import app.marmalade.tts.playback.OneShotVoice
 import app.marmalade.tts.playback.Origin
@@ -195,6 +196,18 @@ class NarratorResolverTest {
         assertEquals(emptyList<EffectBlock>(), v.effectBlocks)
         assertEquals(1f, v.aliasSpeed)
         assertNull(v.phonemizationLanguage)
+    }
+
+    /** #368: nothing can speak. The share fails as a missing engine, without trying the default voice. */
+    @Test
+    fun `a shared text nothing can speak is no voice, not the default voice`() = runTest {
+        shareChoice = VoiceChoice.None
+
+        val failure = runCatching { resolver.resolve(oneShot(OneShotVoice.LanguageAware())) }.exceptionOrNull()
+
+        assertTrue("$failure", failure is NoVoiceException)
+        val article = runCatching { resolver.resolve(ResolveTarget.Article(VoiceChoice.None, "Hello.")) }.exceptionOrNull()
+        assertTrue("$article", article is NoVoiceException)
     }
 
     @Test

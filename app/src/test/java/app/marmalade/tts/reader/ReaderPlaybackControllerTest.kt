@@ -1296,6 +1296,90 @@ class ReaderPlaybackControllerTest {
         done()
     }
 
+    // -- No voice (#368, Max q14: no alias that has no voice) ----------------------------
+
+    /** An engine install or uninstall ([app.marmalade.tts.install.EngineFilesSignal]). */
+    private val engineChanges = MutableStateFlow(0)
+
+    /** Nothing can speak: no transport command starts anything or tries a voice. */
+    @Test
+    fun `an article with no voice starts nothing`() = runTest {
+        rig()
+        controller.open(article(KEY, blocks), voice = VoiceChoice.None)
+        controller.play()
+        controller.playFrom(2)
+        controller.next()
+        controller.previous()
+        h.settle()
+
+        assertEquals(0, hostStarts)
+        assertEquals(0, h.resolutions)
+        assertEquals(ReaderPlaybackStatus.Idle, state.status)
+        assertEquals(VoiceChoice.None, state.voice)
+        done()
+    }
+
+    /** The user installed an engine from the reader's link: the article gets a voice, and Play reads in it. */
+    @Test
+    fun `an install picks the voice of an article with none, and Play reads`() = runTest {
+        rig()
+        controller.open(article(KEY, blocks), voice = VoiceChoice.None)
+        h.settle()
+
+        picked = VoiceChoice.Primary to 1.2f
+        engineChanges.value++
+        h.settle()
+        assertEquals(1, picks)
+        assertEquals(VoiceChoice.Primary, state.voice)
+        assertEquals(1.2f, state.speed, 0f)
+
+        controller.play()
+        h.runUntil { heard(0) != null }
+        assertEquals(listOf<VoiceChoice>(VoiceChoice.Primary), articleVoices())
+        done()
+    }
+
+    @Test
+    fun `an install that still leaves no voice changes nothing`() = runTest {
+        rig()
+        picked = VoiceChoice.None to 1.0f
+        controller.open(article(KEY, blocks), voice = VoiceChoice.None)
+        h.settle()
+        engineChanges.value++
+        h.settle()
+
+        assertEquals(1, picks)
+        assertEquals(VoiceChoice.None, state.voice)
+        assertEquals(0, h.resolutions)
+        done()
+    }
+
+    /** Only an article with no voice is picked again: one being read keeps its voice (an article's voice never changes mid-read). */
+    @Test
+    fun `an install leaves an article with a voice alone`() = runTest {
+        playing()
+        engineChanges.value++
+        h.settle()
+
+        assertEquals(0, picks)
+        done()
+    }
+
+    /** The first alias an engine download makes is a primary change: the article takes it. */
+    @Test
+    fun `a primary made while the article has no voice gives it one`() = runTest {
+        rig()
+        controller.open(article(KEY, blocks), voice = VoiceChoice.None)
+        h.settle()
+
+        picked = VoiceChoice.Primary to 1.0f
+        primary.value = alias("chaowen", NarratorHarness.VITS_ENGINE)
+        h.settle()
+
+        assertEquals(VoiceChoice.Primary, state.voice)
+        done()
+    }
+
     // -- Helpers -----------------------------------------------------------------------
 
     private companion object {
@@ -1344,6 +1428,7 @@ class ReaderPlaybackControllerTest {
             },
             scope = backgroundScope,
             primaries = primaries,
+            engineChanges = engineChanges,
             pickVoice = {
                 picks++
                 picked

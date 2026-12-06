@@ -1,6 +1,7 @@
 package app.marmalade.tts.lang
 
 import android.util.Log
+import app.marmalade.tts.data.EmptyVoiceCheck
 import app.marmalade.tts.data.InstalledVoiceAssets
 import app.marmalade.tts.data.PrimaryAliasRepository
 import app.marmalade.tts.data.SettingsRepository
@@ -27,6 +28,8 @@ class LanguageVoiceSelector internal constructor(
     private val voiceDao: VoiceMetaDao,
     /** What is on disk; injected so the choice is testable without an installer. */
     private val probeAssets: suspend () -> InstalledVoiceAssets,
+    /** Whether the main alias's voice can speak (#368); every voice speaks unless a test says otherwise. */
+    private val emptyVoice: EmptyVoiceCheck = EmptyVoiceCheck.NONE,
 ) {
 
     @Inject
@@ -36,6 +39,7 @@ class LanguageVoiceSelector internal constructor(
         primaryAliases: PrimaryAliasRepository,
         voiceDao: VoiceMetaDao,
         installer: EngineInstaller,
+        emptyVoice: EmptyVoiceCheck,
     ) : this(
         route = route,
         settings = settings,
@@ -47,6 +51,7 @@ class LanguageVoiceSelector internal constructor(
                 anyCloudKeySet = settings.anyCloudApiKeySet.firstOrNull() == true,
             )
         },
+        emptyVoice = emptyVoice,
     )
 
     /**
@@ -63,7 +68,8 @@ class LanguageVoiceSelector internal constructor(
         // main alias's: that could hand it to a cloud primary of another language,
         // a cloud voice standing in (#325 review M4). With no voice for the phone's
         // language VoiceForLanguage's last step reads it, on-device.
-        val decision = VoiceForLanguage.choose(route.utteranceLanguage(text, primaries.home), primaries, pickable)
+        val mainSpeaks = primaries.main?.let { emptyVoice.of(it.voiceId) == null } ?: false
+        val decision = VoiceForLanguage.choose(route.utteranceLanguage(text, primaries.home), primaries, pickable, mainSpeaks)
         Log.d(logTag, VoiceForLanguage.describe(subject, decision, primaries.main?.voiceId))
         return decision.voice
     }

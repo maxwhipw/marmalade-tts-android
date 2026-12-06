@@ -54,13 +54,14 @@ class LanguageAwareReaderVoicePicker @Inject constructor(
  * read in, so reading begins exactly as fast as that voice is tuned to speak.
  * For [VoiceChoice.Primary] that is [primaryAlias], the main one — the same lookup as
  * [app.marmalade.tts.service.TtsRouter.resolveAlias] with no alias named.
- * 1.0 when there is no primary alias, and for an installed voice no alias uses.
+ * 1.0 when there is no primary alias, for an installed voice no alias uses,
+ * and with no voice at all.
  */
 suspend fun readerStartingSpeed(voice: VoiceChoice, primaryAlias: suspend () -> VoiceAlias?): Float {
     val speed = when (voice) {
         VoiceChoice.Primary -> primaryAlias()?.speed
         is VoiceChoice.Alias -> voice.speed
-        is VoiceChoice.Installed -> null
+        is VoiceChoice.Installed, VoiceChoice.None -> null
     } ?: return 1.0f
     return roundedSpeed(speed)
 }

@@ -474,14 +474,16 @@ class MarmaladeSynthService : Service() {
      * A failure of a UI-less one-shot (share sheet, PROCESS_TEXT), as its own
      * dismissable notification on a separate id — the foreground one is
      * removed moments later when the service stops. In-app requests show
-     * their errors on screen instead.
+     * their errors on screen instead. A missing engine with none named is no
+     * voice at all ([app.marmalade.tts.playback.NoVoiceException], #368): Speak's
+     * install link (#364), whose tap opens the Engines tab.
      */
     private fun postErrorNotification(notice: ErrorNotice) {
+        val noVoice = notice.kind == FailureKind.MODEL_MISSING && notice.engine == null
         val message = when (notice.kind) {
-            FailureKind.MODEL_MISSING -> getString(
-                R.string.service_synth_error_engine_not_installed,
-                EngineRegistry.displayName(notice.engine ?: EngineRegistry.DEFAULT_ENGINE),
-            )
+            FailureKind.MODEL_MISSING -> notice.engine?.let {
+                getString(R.string.service_synth_error_engine_not_installed, EngineRegistry.displayName(it))
+            } ?: getString(R.string.speak_install_cta_generic)
             FailureKind.FAILED, FailureKind.FOCUS_DENIED, FailureKind.HOST_REFUSED ->
                 getString(R.string.service_synth_error_failed)
         }
@@ -491,6 +493,9 @@ class MarmaladeSynthService : Service() {
             .setSmallIcon(R.drawable.ic_stat_marmalade_speaking)
             .setAutoCancel(true)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .apply {
+                if (noVoice) setContentIntent(FirstVoiceNotification.openEnginesTap(this@MarmaladeSynthService, null, ERROR_NOTIFICATION_ID))
+            }
             .build()
         notificationManager?.notify(ERROR_NOTIFICATION_ID, n)
     }

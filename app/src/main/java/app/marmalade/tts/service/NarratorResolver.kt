@@ -18,6 +18,7 @@ import app.marmalade.tts.lang.LanguageRoute
 import app.marmalade.tts.lang.LanguageVoiceSelector
 import app.marmalade.tts.lang.UtteranceLanguage
 import app.marmalade.tts.lang.VoiceChoice
+import app.marmalade.tts.playback.NoVoiceException
 import app.marmalade.tts.playback.OneShotVoice
 import app.marmalade.tts.playback.PreparedSegment
 import app.marmalade.tts.playback.ResolveTarget
@@ -49,7 +50,9 @@ import kotlinx.coroutines.flow.first
  *    otherwise the primary alias, or — shared text — the
  *    voice that speaks its language ([LanguageVoiceSelector]);
  *  - no alias at all: the caller's own extras ([OneShotVoice.Routed.fallback])
- *    or the default voice (English Pocket's Alba).
+ *    or the default voice (English Pocket's Alba);
+ *  - [VoiceChoice.None] (nothing can speak, #368): [NoVoiceException], which
+ *    the Narrator reports as a missing engine.
  *
  * Unknown engines narrow to English Pocket ([EngineRegistry.knownEngineOrDefault]).
  */
@@ -137,6 +140,8 @@ class NarratorResolver internal constructor(
 
     private suspend fun routed(choice: VoiceChoice, fallback: OneShotVoice.Explicit?): ResolvedVoice {
         if (choice is VoiceChoice.Installed) return installed(choice)
+        // Nothing can speak (#368): fail as a missing engine, never try the default voice.
+        if (choice == VoiceChoice.None) throw NoVoiceException()
         val alias = aliasFor((choice as? VoiceChoice.Alias)?.aliasId)
             ?: return explicit(fallback ?: DEFAULT_VOICE)
         return ResolvedVoice(

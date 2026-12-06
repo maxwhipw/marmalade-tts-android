@@ -3,6 +3,7 @@ package app.marmalade.tts.reader
 import app.marmalade.tts.data.PrimaryAliasRepository
 import app.marmalade.tts.data.PrimaryAliases
 import app.marmalade.tts.data.db.VoiceAlias
+import app.marmalade.tts.install.EngineFilesSignal
 import app.marmalade.tts.lang.VoiceChoice
 import app.marmalade.tts.playback.ArticleView
 import app.marmalade.tts.playback.FailureKind
@@ -23,6 +24,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -134,6 +136,11 @@ class ReaderPlaybackController internal constructor(
      * article's voice again (#66).
      */
     primaries: Flow<PrimaryAliases> = emptyFlow(),
+    /**
+     * Ticks on every engine install or uninstall: a held article with no voice
+     * ([VoiceChoice.None]) picks again then, so it reads once something can (#368).
+     */
+    engineChanges: Flow<*> = emptyFlow<Unit>(),
     /** The voice an article is read in, and the session speed that voice starts at. */
     private val pickVoice: suspend (ReaderArticle) -> Pair<VoiceChoice, Float> = { VoiceChoice.Primary to 1.0f },
 ) {
@@ -144,11 +151,13 @@ class ReaderPlaybackController internal constructor(
         host: PlaybackHost,
         picker: ReaderVoicePicker,
         primaryAliases: PrimaryAliasRepository,
+        engineFiles: EngineFilesSignal,
     ) : this(
         narrator = narrator,
         host = host,
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
         primaries = primaryAliases.primaries,
+        engineChanges = engineFiles.changes,
         pickVoice = { article ->
             val voice = picker.voiceFor(article)
             voice to readerStartingSpeed(voice) { primaryAliases.now().main }
@@ -205,6 +214,8 @@ class ReaderPlaybackController internal constructor(
                     last = now
                 }
         }
+        // Changes only: the signal is a StateFlow, and its current value is no install.
+        scope.launch { engineChanges.drop(1).collect { onEnginesChanged() } }
     }
 
     /** What of the primary aliases can change who reads. */
@@ -213,7 +224,7 @@ class ReaderPlaybackController internal constructor(
         fun behind(voice: VoiceChoice): VoiceAlias? = when (voice) {
             VoiceChoice.Primary -> main
             is VoiceChoice.Alias -> byLanguage.values.firstOrNull { it.id == voice.aliasId }
-            is VoiceChoice.Installed -> null
+            is VoiceChoice.Installed, VoiceChoice.None -> null
         }
     }
 
@@ -264,7 +275,7 @@ class ReaderPlaybackController internal constructor(
         val reading = when (val current = h.voice) {
             VoiceChoice.Primary -> mainId == alias.id
             is VoiceChoice.Alias -> current.aliasId == alias.id
-            is VoiceChoice.Installed -> false
+            is VoiceChoice.Installed, VoiceChoice.None -> false
         }
         if (reading) {
             if (!h.voicePicked) held.value = h.copy(voicePicked = true)
@@ -278,7 +289,7 @@ class ReaderPlaybackController internal constructor(
 
     /** Play, resume, or (after the end) start the article again. */
     fun play() {
-        if (blockCount() == 0 || !startHost()) return
+        if (!speakable() || !startHost()) return
         narrator.playArticle()
     }
 
@@ -294,13 +305,13 @@ class ReaderPlaybackController internal constructor(
      * tap-then-press-play would be a step too many (Max, 2026-09-26).
      */
     fun playFrom(index: Int) {
-        if (index !in 0 until blockCount() || !startHost()) return
+        if (!speakable() || index !in 0 until blockCount() || !startHost()) return
         narrator.jumpTo(index, play = true)
     }
 
     /** Forward — the next block, or the end of the article if there isn't one. Keeps a pause. */
     fun next() {
-        if (blockCount() == 0 || !startHostUnlessPaused()) return
+        if (!speakable() || !startHostUnlessPaused()) return
         narrator.next()
     }
 
@@ -310,7 +321,7 @@ class ReaderPlaybackController internal constructor(
      * Keeps a pause.
      */
     fun previous() {
-        if (blockCount() == 0 || !startHostUnlessPaused()) return
+        if (!speakable() || !startHostUnlessPaused()) return
         narrator.previous()
     }
 
@@ -347,6 +358,9 @@ class ReaderPlaybackController internal constructor(
 
     private fun blockCount(): Int = held.value.article?.blocks?.size ?: 0
 
+    /** An article with blocks and a voice: with [VoiceChoice.None] nothing is tried (#368). */
+    private fun speakable(): Boolean = blockCount() > 0 && held.value.voice != VoiceChoice.None
+
     /**
      * A primary alias changed: pick the held article's voice again, unless the
      * user picked one. Another language's primary leaves the reading alone.
@@ -359,6 +373,23 @@ class ReaderPlaybackController internal constructor(
         val h = held.value
         if (h.article?.url != article.url || h.voicePicked) return
         if (voice == h.voice && before.behind(voice) == now.behind(voice)) return
+        held.value = h.copy(voice = voice, startingSpeed = speed)
+        narrator.setArticleVoice(article.url, voice, speed)
+    }
+
+    /**
+     * An engine was installed or removed: a held article with no voice picks
+     * again, so the reader's install link leads to an article that reads
+     * (#368). One with a voice keeps it: an article's voice never changes
+     * mid-read, and a primary change already covers a new alias.
+     */
+    private suspend fun onEnginesChanged() {
+        val article = held.value.article ?: return
+        if (held.value.voice != VoiceChoice.None) return
+        val (voice, speed) = pickVoice(article)
+        // The pick suspends: another article, a primary change or a pick may have landed meanwhile.
+        val h = held.value
+        if (voice == VoiceChoice.None || h.article?.url != article.url || h.voice != VoiceChoice.None) return
         held.value = h.copy(voice = voice, startingSpeed = speed)
         narrator.setArticleVoice(article.url, voice, speed)
     }

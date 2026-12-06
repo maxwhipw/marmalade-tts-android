@@ -145,6 +145,13 @@ sealed interface ReaderPlaybackError {
     /** The voice's engine isn't installed. [engineLabel] names it for the user. */
     data class EngineNotInstalled(val engineLabel: String) : ReaderPlaybackError
 
+    /**
+     * Nothing can speak ([VoiceChoice.None], #368): no alias with a voice, no
+     * engine. Shown before any try, as Speak's install link (#364): any engine
+     * gives the user a voice, so none is named.
+     */
+    data object NoVoice : ReaderPlaybackError
+
     /** Synthesis failed. */
     data object Failed : ReaderPlaybackError
 
@@ -267,6 +274,7 @@ class ReaderViewModel @Inject constructor(
                 VoiceChoice.Primary -> alias.engine
                 is VoiceChoice.Alias -> voice.engine
                 is VoiceChoice.Installed -> voice.engine
+                VoiceChoice.None -> ""
             }
         }.stateIn(viewModelScope, SharingStarted.Eagerly, "")
 
@@ -297,7 +305,7 @@ class ReaderViewModel @Inject constructor(
 
     /**
      * Who is reading this article, or null when nobody can be named (no
-     * primary alias). Follows the Narrator's routing: the primary, the alias
+     * primary alias, or no voice at all: [VoiceChoice.None], #368). Follows the Narrator's routing: the primary, the alias
      * the language rule or the user picked (a deleted one, or one with no
      * voice, falls back to the primary unless that is a cloud one, as
      * [app.marmalade.tts.service.TtsRouter.resolveAlias] does), or an
@@ -313,6 +321,7 @@ class ReaderViewModel @Inject constructor(
                         ?: primary?.takeUnless(PrimaryAliases::isCloud)
                 is VoiceChoice.Installed ->
                     return@combine ReadingVoice(null, voicePaths.resolve(voice.voiceId, voice.engine).voice)
+                VoiceChoice.None -> null
             }
             alias?.let { ReadingVoice(it.id, it.name) }
         }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -350,10 +359,13 @@ class ReaderViewModel @Inject constructor(
      *
      * A missing engine is named after [readingEngine] — the one the Narrator
      * routed to, its default voice's when there is no primary alias (#145).
-     * Only before that has resolved does it read as a plain failure.
+     * Only before that has resolved does it read as a plain failure. With no
+     * voice at all ([VoiceChoice.None], #368) nothing is tried, and the line
+     * offers an engine at once.
      */
     val playbackError: StateFlow<ReaderPlaybackError?> =
         combine(playback, readingEngine) { pb, engine ->
+            if (pb.articleKey != null && pb.voice == VoiceChoice.None) return@combine ReaderPlaybackError.NoVoice
             when (pb.lastError) {
                 null -> null
                 FailureKind.MODEL_MISSING ->
