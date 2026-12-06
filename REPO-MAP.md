@@ -3434,7 +3434,11 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     Siwis alias: every language she reads, #267); a cloud alias that is no
     primary is listed, so an app may pick it, but counts for none (a cloud
     voice is never a fallback, #325). English stays the baseline: available
-    (missing data) whenever any alias is listed. `onLoadVoice` (and
+    whenever an on-device alias is listed, whatever its language; a cloud
+    primary counts only for its own language, never English by itself
+    (#351 M1, review L2), so with only cloud aliases English is available
+    only through an English cloud primary, else `LANG_MISSING_DATA` (as with
+    nothing listed). `onLoadVoice` (and
     `onIsValidVoiceName`) answers SUCCESS only for a listed name, so a
     client's old voice id, or a renamed or deleted alias's name, gets ERROR
     and keeps its previous voice (q10). Alias names are unique (Room index).
@@ -3443,8 +3447,16 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     it is a default `onGetDefaultVoiceNameFor` named for that app (Android
     stamps the default language's default name onto every client at
     connection, the auto-fill echo): those are kept per calling uid in
-    `named_default_aliases` (`<uid>:<aliasId>`, outliving the process), and
-    a request from that uid naming one is routed as no name. Per app, so
+    `named_default_aliases` (`<uid>:<alias name>`, outliving the process), and
+    a request from that uid naming one is routed as no name. By name, the
+    string Android stamped, so a renamed alias's old name given to another
+    alias stays an echo for that app (#351 L2; early 2.0.0 test builds kept
+    `<uid>:<alias id>`, which now match nothing). The set only grows: an
+    alias once named as an app's default can't become that app's own pick
+    later (#351 L1, left: the only fixes found guess `setVoice` from the order
+    of binder calls, and a client's `getDefaultVoice()` asks the same thing
+    without stamping it; the cost is the language's routed voice instead of
+    the pick, never silence or a provider). Per app, so
     one app's echo never cancels another's pick. Any other name is no name:
     normal routing, no gender-matched stand-in (q10). A plain availability
     check posts no "voice not installed" (q9); a speech attempt does.
@@ -3468,8 +3480,10 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     load voices" (GitHub #37); whether it is that report's cause is
     unconfirmed without a Samsung phone. The answer (`defaultFor`): the
     language's primary if listed, else another listed alias of the language
-    (its region first), else one that reads it (Siwis), else the main alias,
-    else the first listed; never a cloud alias that is no primary. Reproduce
+    (its region first), else one that reads it (Siwis), else the main alias
+    when it is on-device, else the first on-device alias listed, else none;
+    never a cloud alias but the language's own primary (#351 M1, #325 review
+    H1). Reproduce
     a client's view with the smoke probe's `voices` mode
     (`scripts/release-smoke/README.md`).
   - **Snapshots.** The list reads the service's snapshots of the primaries
@@ -3477,11 +3491,12 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     (`onLoadLanguage` runs in `onCreate` on the main thread), one read of
     the primaries; the keys then only off the main thread (the Keystore may
     be waited on), while on it any key stored counts (`anyCloudApiKeyStored`,
-    review L3). A failed read is none. `CheckVoiceDataActivity` answers on
+    review L3). A failed read is none: a failed key read costs only the cloud
+    aliases (#351 L3). `CheckVoiceDataActivity` answers on
     the main thread, so any key stored counts there.
   - **Country matches** (`TtsLocales.availability`): a language/region is
     `LANG_COUNTRY_AVAILABLE` when a listed alias carries that region;
-    English with any voice installed is at least `LANG_AVAILABLE`, and en-US
+    English with an on-device alias listed is at least `LANG_AVAILABLE`, and en-US
     always a country match (en-GB is one only with a British voice, #116).
     `TtsLocalesTest` walks every released catalog row, so a pack released in
     a language the ISO maps lack fails
@@ -3495,7 +3510,9 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     the error to the client from `done()`; without it the client hears nothing). With no primary
     alias (setup unfinished) the absolute fallback is an installed voice:
     speech still routes (rows 4 and 6), though no alias means nothing is
-    listed and only the English baseline answers.
+    listed: English answers `LANG_MISSING_DATA`, every other language
+    `LANG_NOT_SUPPORTED`, and the default name is "" (setLanguage fails;
+    plain speech still works).
 - `service/CheckVoiceDataActivity.kt` — Android invokes this to
   enumerate the available languages (BCP-47 → ISO-639-3 conversion): the
   aliases' languages through `AppVoices`, the same rule the service's voice

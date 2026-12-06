@@ -3728,6 +3728,104 @@ class MarmaladeTtsServiceTest {
         assertEquals("en", voices.single().locale.language)
     }
 
+    // -- #351: follow-ups from the review of #343 ---------------------------------------
+
+    /**
+     * #351 M1 (review L2, #325 review H1, kept from before #343): a cloud
+     * primary counts for its own language only. With only a cloud German
+     * primary, English isn't available by itself and its default names
+     * nothing, so a client's setLanguage(US) fails and its short English text
+     * keeps its language: it never reaches the German alias's provider.
+     */
+    @Test
+    fun onlyACloudPrimary_englishIsNotAvailable_andNamesNoDefault() {
+        val cloud = installCloudPrimaryOf("de")
+        offMain {
+            assertEquals(TextToSpeech.LANG_MISSING_DATA, service.onIsLanguageAvailable("eng", "USA", ""))
+            assertEquals(TextToSpeech.LANG_MISSING_DATA, service.onIsLanguageAvailable("en", "GB", ""))
+            assertEquals("", service.onGetDefaultVoiceNameFor("eng", "USA", ""))
+            // German, its own language, still is.
+            assertEquals(TextToSpeech.LANG_AVAILABLE, service.onIsLanguageAvailable("deu", "", ""))
+            assertEquals("primary", service.onGetDefaultVoiceNameFor("deu", "", ""))
+        }
+        speak(newRequestWithLanguage("Settings", "eng", "USA"))
+        assertEquals(0, cloud.calls)
+    }
+
+    /** #351 M1: a cloud English primary still makes English available (as its own language). */
+    @Test
+    fun aCloudEnglishPrimary_makesEnglishAvailable() {
+        installCloudPrimaryOf("en")
+        offMain {
+            assertEquals(TextToSpeech.LANG_AVAILABLE, service.onIsLanguageAvailable("eng", "USA", ""))
+            assertEquals("primary", service.onGetDefaultVoiceNameFor("eng", "USA", ""))
+        }
+    }
+
+    /**
+     * #351 M1: with an on-device alias of another language listed, English
+     * stays the baseline, but its default is an on-device alias, never a
+     * cloud primary of another language (the main alias here).
+     */
+    @Test
+    fun englishBaseline_defaultIsNeverACloudPrimaryOfAnotherLanguage() {
+        installPocket(PocketLanguages.ITALIAN.engine)
+        // The cloud primary comes first in the list, so it is the main alias (no English primary).
+        installCloudPrimaryOf("de", others = mapOf("it" to paola))
+        setField(service, "voiceDao", FakeVoiceMetaDao(PocketVoiceCatalog.voices + PocketLanguages.ITALIAN.voices))
+        offMain {
+            assertEquals(TextToSpeech.LANG_COUNTRY_AVAILABLE, service.onIsLanguageAvailable("eng", "USA", ""))
+            assertEquals("Paola", service.onGetDefaultVoiceNameFor("eng", "USA", ""))
+        }
+    }
+
+    /**
+     * #351 L3: the keys failing to read off the main thread (the Keystore
+     * busy as the service starts) costs only the cloud aliases; the on-device
+     * ones stay listed and English stays available.
+     */
+    @Test
+    fun aKeyReadFailure_unlistsOnlyTheCloudAliases() {
+        installCloudVoices("af_heart")
+        fakeSettings.keys.value = mapOf("venice" to "k")
+        aliasesOn(alba, alias("Heart", "${CloudApiVoiceCatalog.ENGINE}:venice:tts-kokoro:af_heart").withLanguage("en"))
+        offMain { assertEquals(listOf("Alba", "Heart"), service.onGetVoices().map { it.name }) }
+        fakeSettings.keysFail = true
+        offMain {
+            assertEquals(listOf("Alba"), service.onGetVoices().map { it.name })
+            assertEquals(TextToSpeech.LANG_COUNTRY_AVAILABLE, service.onIsLanguageAvailable("eng", "USA", ""))
+            assertEquals("Alba", service.onGetDefaultVoiceNameFor("eng", "USA", ""))
+        }
+    }
+
+    /**
+     * #351 L2: the echo is the name Android stamped for that app, whatever
+     * alias holds the name now. "Bob" (on-device, English primary) was named
+     * as the app's default; the user renames him "Rob" and gives "Bob" to a
+     * cloud alias that is no primary. The long-lived client still sends
+     * "Bob": that is no pick, so its text never reaches the provider; the
+     * English primary (Rob) reads it.
+     */
+    @Test
+    fun theStampedNameIsAnEcho_evenOnceAnotherAliasHasIt() {
+        val cloud = installCloudVoices("af_heart")
+        cloud.nextPcm = ShortArray(1024) { 1 }
+        fakeSettings.keys.value = mapOf("venice" to "k")
+        aliasesOn(alias("idA", kathleen).copy(name = "Bob"), alba)
+        fakeSettings.setPrimaries(mapOf("en" to "idA"))
+        assertEquals("Bob", service.onGetDefaultVoiceNameFor("eng", "USA", ""))
+
+        val heart = alias("idB", "${CloudApiVoiceCatalog.ENGINE}:venice:tts-kokoro:af_heart").withLanguage("en").copy(name = "Bob")
+        aliasesOn(alias("idA", kathleen).copy(name = "Rob"), alba, heart)
+        fakeEngine.nextPcm = ShortArray(1024) { 1 }
+        speak(named("Bob", "Settings"))
+        assertEquals(0, cloud.calls)
+        assertEquals(kathleen, fakeEngine.calls.single().second)
+        // Another app that picks the cloud "Bob" itself gets it.
+        speak(named("Bob", "Settings", uid = CALLER_UID + 1))
+        assertEquals(1, cloud.calls)
+    }
+
     // -- #327: a screen reader whose text nothing reads hears a line ------------------
 
     private val talkBack = NoVoiceLine.TALKBACK
@@ -4418,8 +4516,13 @@ internal class FakePreprocessSettings(
     override val cloudApiKeys: Flow<Map<String, String>> = keys
     /** Key reads on the main thread, where the Keystore must not be waited on (#328 review L3). */
     var keysNowOnMain = 0
-    override suspend fun cloudApiKeysNow(): Map<String, String> = keys.value.also {
-        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) keysNowOnMain++
+    /** Key reads throw while set: the Keystore busy ([app.marmalade.tts.data.cloud.KeysUnavailable]). */
+    var keysFail = false
+    override suspend fun cloudApiKeysNow(): Map<String, String> {
+        if (keysFail) throw app.marmalade.tts.data.cloud.KeysUnavailable(IllegalStateException("keystore busy"))
+        return keys.value.also {
+            if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) keysNowOnMain++
+        }
     }
     override fun anyCloudApiKeyStored(): Boolean = keys.value.isNotEmpty()
 
