@@ -72,7 +72,10 @@ class InstallingStepAnnouncementTest {
             val cancel = nodes.single {
                 it.config.getOrNull(SemanticsProperties.ContentDescription) == listOf(string(R.string.engines_cancel_download))
             }
-            cancel.config[SemanticsActions.OnClick].action!!.invoke()
+            // The label sits on the icon, the click on its button (one node once TalkBack merges them).
+            generateSequence(cancel) { it.parent }
+                .first { SemanticsActions.OnClick in it.config }
+                .config[SemanticsActions.OnClick].action!!.invoke()
         }
         assertEquals(listOf(engine.name), cancelled)
     }
