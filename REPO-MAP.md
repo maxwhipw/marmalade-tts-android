@@ -572,8 +572,21 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     language's Pocket by gender, English women Kathleen, men Alba; a hidden
     language's held retirement gives the Kokoro voice back), and records no
     card move. Siwis herself stays kept while a language she answers (a
-    system voice) lacks Pocket. An alias on her with no record (a build
-    before #359) retires with her, to French's first woman.
+    system voice) lacks Pocket. A record stays until its alias is deleted
+    (or Kokoro's files are gone: `pruneSiwisOrigins`), not when the alias
+    leaves her (#360 L1, L2): an alias put back on her (the alias editor
+    snapshots its row at `openEditor` and saves that voice, so one opened
+    before the move and saved after it does this) moves again from the
+    same record, and an install hook racing start-up's record-then-move
+    can't drop it (the file's read-modify-writes share `originsLock`).
+    An alias on her with no record is on her as herself, French (#360 M1):
+    at the first decision a Siwis named as herself (alias, default or a
+    system voice on `ff_siwis`) adds `fr` to her languages file, so English
+    Pocket alone doesn't end her, and the alias moves to French's first
+    woman when French Pocket speaks. Except (#360 L3, `unrecordedSiwisEnd`)
+    while her languages file is non-empty and lacks `fr` (a phone that ran
+    a build before #359, or an unreadable record): then it goes, when she
+    ends, to the first language's Pocket woman, as before #359.
   - **Warning**: `GraceWarning.wrap` prepends `R.string.grace_warning`
     (`strings_grace.xml`, approved, all 8 locales, #287) + 500 ms of silence, same
     engine and voice, through the normal pipeline, when due (≥10 min since
