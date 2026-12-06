@@ -580,8 +580,8 @@ pack is held back too (#307).
   mentions an Edit button that built-in effects don't have.
 - **The reader opens Wikipedia articles that failed with "The site refused
   the request"** (#358). Wikipedia and the other Wikimedia sites now get the
-  app's name as its User-Agent instead of a browser's; other sites are
-  unchanged.
+  app's name and a link to its GitHub page as its User-Agent instead of a
+  browser's; other sites are unchanged.
 - **Play during a phone call shows paused instead of playing with no sound**
   (#347). The read waits, paused, and starts when the call ends, as a read
   interrupted by a call already did.

@@ -7,7 +7,8 @@ import java.io.InputStream
  * What the app's own requests (cloud speech, the provider list and voice
  * lists, engine downloads) send and accept. The reader's article fetch has
  * its own browser-like headers ([app.marmalade.tts.reader.ArticleFetcher]),
- * except this name to Wikimedia's sites ([app.marmalade.tts.reader.ReaderUserAgent]).
+ * except Wikimedia's sites, which get this name plus a contact link
+ * ([app.marmalade.tts.reader.ReaderUserAgent.WIKIMEDIA_NAME]).
  */
 object HttpLimits {
 

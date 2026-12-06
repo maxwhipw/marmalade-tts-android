@@ -3909,12 +3909,15 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   A non-2xx answer logs `W ArticleFetcher: HTTP <code> from <host>` (#353;
   host only, never the URL): the reader shows 403 and 429 alike. Each hop's
   User-Agent follows its host (`reader/ReaderUserAgent`, #358): Wikimedia's
-  project domains (dot-boundary suffix match) get the app's name
-  `MarmaladeTTS` (`HttpLimits.USER_AGENT`), every other site a fixed
+  project domains (dot-boundary suffix match) get
+  `MarmaladeTTS (+https://github.com/maxwhipw/marmalade-tts-android)`
+  (`ReaderUserAgent.WIKIMEDIA_NAME`, #358 B; the app's own requests keep the
+  bare `HttpLimits.USER_AGENT`), every other site a fixed
   Chrome-on-Android string (a Java UA gets 403'd by publishers' bot walls).
   With the Chrome string Wikimedia's bot filter answered 429 to any page its
-  front edge didn't serve from cache (B6; 15 of 24 on the 6a), the name got
-  200 on all 24. The list only picks a header, never a destination. Note `am start` of
+  front edge didn't serve from cache (B6; 15 of 24 on the 6a, 14 of 32 in
+  B's rerun), the name got 200 on all of them, bare or with the link. The
+  list only picks a header, never a destination. Note `am start` of
   MainActivity with extras while its task is up only brings the task forward
   (no `onNewIntent`), so emulator checks of this path start cold. MainActivity takes a request only from a fresh
   launch or `onNewIntent` — not a recreation or a Recents replay (a
