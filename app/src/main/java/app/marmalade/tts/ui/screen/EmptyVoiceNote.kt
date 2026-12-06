@@ -26,9 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.os.ConfigurationCompat
 import app.marmalade.tts.R
 import app.marmalade.tts.data.EmptyVoice
-import app.marmalade.tts.data.ScreenReaderGrace
-import app.marmalade.tts.install.EngineCatalog
-import app.marmalade.tts.install.VoicePackCatalog
+import app.marmalade.tts.data.downloadName
 import app.marmalade.tts.ui.theme.depth
 import java.util.Locale
 
@@ -65,27 +63,12 @@ fun emptyVoiceReason(empty: EmptyVoice): String = when (empty) {
         stringResource(R.string.alias_empty_hidden_language, language)
     }
     EmptyVoice.NoVoice -> stringResource(R.string.alias_empty_no_longer_offered)
-    is EmptyVoice.NotDownloaded -> {
-        val name = empty.packId?.let { VoicePackCatalog.byId(it)?.displayName }
-            ?: EngineCatalog.byName(empty.engine)?.displayName
-            ?: ScreenReaderGrace.engineDisplayName(empty.engine)
-            ?: empty.engine
-        stringResource(R.string.alias_empty_not_downloaded, name)
-    }
+    is EmptyVoice.NotDownloaded -> stringResource(R.string.alias_empty_not_downloaded, empty.downloadName())
 }
 
 /**
- * The engine "Download" opens on Engines for [empty]: its engine when the
- * voice is [EmptyVoice.NotDownloaded] and Engines lists that engine
- * ([visibleEngines], [EngineCatalog.visibleTo]); otherwise null and the note
- * offers "Pick a voice" (a grace engine, which nothing offers for download).
- */
-fun downloadEngineFor(empty: EmptyVoice?, visibleEngines: Set<String>): String? =
-    (empty as? EmptyVoice.NotDownloaded)?.engine?.takeIf { it in visibleEngines }
-
-/**
  * The note: [reason] and its actions. [onDownload], when set, replaces
- * "Pick a voice" with "Download" ([downloadEngineFor]). [onRemove] null leaves "Remove" out
+ * "Pick a voice" with "Download" ([app.marmalade.tts.data.downloadEngineFor]). [onRemove] null leaves "Remove" out
  * (the editor, which has Delete). TalkBack
  * reads the reason with whatever holds the note (the card or the editor's
  * column) and each action as its own button; on a card, where several notes

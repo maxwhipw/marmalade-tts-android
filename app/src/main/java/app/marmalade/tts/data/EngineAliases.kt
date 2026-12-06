@@ -2,8 +2,6 @@ package app.marmalade.tts.data
 
 import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.data.db.VoiceMeta
-import app.marmalade.tts.install.EngineCatalog
-import app.marmalade.tts.install.VoicePackCatalog
 import java.util.Locale
 
 /**
@@ -88,16 +86,14 @@ object EngineAliases {
 
     /**
      * The name the app shows for [slot]'s engine, as the "isn't on this
-     * phone" note names it: a VITS pack's, else the engine's ("Pocket TTS",
-     * "Pocket TTS Japanese"), a grace engine's included.
+     * phone" note names it ([downloadName]): a VITS pack's, else the
+     * engine's ("Pocket TTS", "Pocket TTS Japanese"), a grace engine's
+     * included.
      */
     fun slotName(slot: String): String {
         val engine = slot.substringBefore('/')
         val pack = if (engine == VitsVoiceCatalog.ENGINE) slot.substringAfter('/', "").ifEmpty { null } else null
-        return pack?.let { VoicePackCatalog.byId(it)?.displayName }
-            ?: EngineCatalog.byName(engine)?.displayName
-            ?: ScreenReaderGrace.engineDisplayName(engine)
-            ?: engine
+        return EmptyVoice.NotDownloaded(engine, pack).downloadName()
     }
 
     /**

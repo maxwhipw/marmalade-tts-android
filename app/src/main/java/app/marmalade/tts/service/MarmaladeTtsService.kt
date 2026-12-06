@@ -687,7 +687,7 @@ class MarmaladeTtsService : TextToSpeechService() {
                 clientCallback.start(NOBODY_SAMPLE_RATE, AudioFormat.ENCODING_PCM_16BIT, 1)
                 clientCallback.done()
             }
-            if (letters) speechNotices(null, voiceInstalled = true, fellBack = null, unread = rawText)
+            if (letters) speechNotices(null, voiceInstalled = true, fellBack = null, unread = rawText, unreadLanguage = params.unreadLanguage)
             return
         }
         speak(request, rawText, params, clientCallback)
@@ -907,7 +907,7 @@ class MarmaladeTtsService : TextToSpeechService() {
             val instead = speakInstead(request, callback, rawText, params, e, isLine)
             if (instead != null) {
                 if (!isLine) speechNotices(null, voiceInstalled, instead.fellBack, instead.unread)
-                return false
+                if (instead.closed) return false
             }
             Log.e(TAG, "Synthesis failed", e)
             // A voice whose engine isn't installed (an alias or a client's saved voice, #269).
@@ -930,8 +930,15 @@ class MarmaladeTtsService : TextToSpeechService() {
         fellBack: SpeechNotices.FellBack?,
         unread: String? = null,
         foreignLanguage: String? = null,
+        unreadLanguage: String? = null,
     ) {
-        val unreadText = unread?.let { SpeechNotices.UnreadText(it) { installedVoices().flatMap(ScreenReaderGrace::languagesOf) } }
+        // On-device voices only: a cloud provider's voices speak only through an alias (#343), and
+        // Venice's Kokoro lists Hindi ones, which made Hindi text "a language with a voice" (#354 F2).
+        val unreadText = unread?.let {
+            SpeechNotices.UnreadText(it, unreadLanguage) {
+                installedVoices().filter { v -> v.engine != CloudApiVoiceCatalog.ENGINE }.flatMap(ScreenReaderGrace::languagesOf)
+            }
+        }
         val foreign = foreignLanguage?.let { language ->
             SpeechNotices.ForeignText(
                 language,
@@ -970,16 +977,24 @@ class MarmaladeTtsService : TextToSpeechService() {
         return preprocessor.unfiltered(rawText, rules)
     }
 
-    /** What [speakInstead] closed the request with, for its notices: the text nobody read, and who spoke for whom. */
-    private class Instead(val unread: String?, val fellBack: SpeechNotices.FellBack?)
+    /**
+     * What [speakInstead] left for the notices: the text nobody read, and who
+     * spoke for whom. Not [closed]: nobody spoke, and the request still fails.
+     */
+    private class Instead(val unread: String?, val fellBack: SpeechNotices.FellBack?, val closed: Boolean = true)
 
     /**
      * The failed voice's utterance spoken by its alias's stand-in
      * ([SynthParams.ifFails]): a cloud voice's, or an on-device engine's
-     * that failed to load (q11). Returns what the notices need when the
-     * callback is closed, else null: it spoke (or could read none of the
-     * text: blank), or the client stopped it, by a cancellation or by the
-     * sink rejecting audio (#308 L6, #312: a stop is not a failure).
+     * that failed to load (q11). Returns what the notices need: closed when
+     * it spoke (or could read none of the text: blank), or the client
+     * stopped it, by a cancellation or by the sink rejecting audio (#308 L6,
+     * #312: a stop is not a failure); not closed when nobody could speak for
+     * it (no stand-in, or it failed too), which still gets the failure's
+     * notice, "<alias> couldn't speak" (#354 F3, Max 2026-12-02: "there
+     * should be a notification attached to it"), but not offline, nor for an
+     * alias whose own "has no voice" notice posted. Null for no alias, or a
+     * voice that failed mid-utterance.
      *
      * A screen reader hears #335 B2's line first when neither a voice of the
      * text's language nor a picked fallback reads it
@@ -1017,7 +1032,12 @@ class MarmaladeTtsService : TextToSpeechService() {
             Log.w(TAG, "synthesis failed (${cause.message}); a line instead of the text")
             return Instead(unread = null, fellBack = SpeechNotices.FellBack(alias, to = null, voiceFailed = true).takeUnless { offline })
         }
-        val params = failed.ifFails() ?: return null
+        val nobodySpoke = Instead(
+            unread = null,
+            fellBack = SpeechNotices.FellBack(alias, to = null, voiceFailed = true).takeUnless { offline || failed.emptyAlias != null },
+            closed = false,
+        )
+        val params = failed.ifFails() ?: return nobodySpoke
         val engine = engineNameFor(params.voiceId)
         val rate = sampleRateFor(params.voiceId, engine)
         Log.w(TAG, "synthesis failed (${cause.message}); ${params.voiceId} speaks instead at $rate Hz")
@@ -1060,7 +1080,7 @@ class MarmaladeTtsService : TextToSpeechService() {
             Log.e(TAG, "stand-in voice also failed", fallbackError)
             false
         }
-        if (!closed) return null
+        if (!closed) return nobodySpoke
         // Not one that was stopped, or read nothing, before a sound.
         val spoke = audioDelivered && prepared.text.isNotBlank() && !offline
         return Instead(prepared.unread, params.fellBack.takeIf { spoke })
@@ -1232,8 +1252,10 @@ class MarmaladeTtsService : TextToSpeechService() {
         val fellBack: SpeechNotices.FellBack? = null,
         /** The language the text is clearly in, which this voice reads without speaking it: the download hint's (#334, [SpeakerResolver.downloadHint]). */
         val foreignLanguage: String? = null,
-        /** [Speaker.Nobody]: nobody on the phone may read the text; the other fields are unused but [noVoiceLine]. */
+        /** [Speaker.Nobody]: nobody on the phone may read the text; the other fields are unused but [noVoiceLine] and [unreadLanguage]. */
         val nobody: Boolean = false,
+        /** [SpeakerChoice.unreadLanguage]: the language Latin-letter text nobody may read is clearly in, for its notice (#354 F1). */
+        val unreadLanguage: String? = null,
         /** What this voice says instead of the request's text: #327's line. */
         val text: String? = null,
         /**
@@ -1305,7 +1327,9 @@ class MarmaladeTtsService : TextToSpeechService() {
         }
         if (choice.speaker == Speaker.Nobody) {
             Log.d(TAG, "speaker: lang=${request.language} text=${choice.language} requested=${request.voiceName} → nobody")
-            return@runBlocking SynthParams(voiceId = "", speed = 1f, effectBlocks = emptyList(), nobody = true, noVoiceLine = noVoiceLine)
+            return@runBlocking SynthParams(
+                voiceId = "", speed = 1f, effectBlocks = emptyList(), nobody = true, noVoiceLine = noVoiceLine, unreadLanguage = choice.unreadLanguage,
+            )
         }
         // The hint is optional: its failure never costs the speech.
         val foreign = runCatching { resolver.downloadHint(ask, choice) }.onFailure { Log.w(TAG, "download hint failed", it) }.getOrNull()

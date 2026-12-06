@@ -2,6 +2,7 @@ package app.marmalade.tts.data
 
 import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.engine.pocket.PocketVoiceFiles
+import app.marmalade.tts.install.EngineCatalog
 import app.marmalade.tts.install.VoicePackCatalog
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -69,6 +70,24 @@ fun emptyVoiceOf(
     val engine = live.substringBefore(':')
     return EmptyVoice.NotDownloaded(engine, VitsVoiceCatalog.packIdOf(live))
 }
+
+/**
+ * The engine an empty voice's "Download" opens on Engines (Max 2026-12-02 C):
+ * its engine when the voice is [EmptyVoice.NotDownloaded] and Engines lists
+ * that engine ([visibleEngines], [app.marmalade.tts.install.EngineCatalog.visibleTo]);
+ * otherwise null, and "Pick a voice" is offered instead (a grace engine, which
+ * nothing offers for download). The alias card and editor, and the alias
+ * notices (#354 U5), offer the same.
+ */
+fun downloadEngineFor(empty: EmptyVoice?, visibleEngines: Set<String>): String? =
+    (empty as? EmptyVoice.NotDownloaded)?.engine?.takeIf { it in visibleEngines }
+
+/** What isn't on the phone, by name: the voice pack's, else the engine's ("Pocket TTS French"). */
+fun EmptyVoice.NotDownloaded.downloadName(): String =
+    packId?.let { VoicePackCatalog.byId(it)?.displayName }
+        ?: EngineCatalog.byName(engine)?.displayName
+        ?: ScreenReaderGrace.engineDisplayName(engine)
+        ?: engine
 
 /**
  * Whether this build has [voiceId] at all, whatever is on disk: a voice its

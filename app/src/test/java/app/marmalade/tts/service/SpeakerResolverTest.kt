@@ -141,6 +141,28 @@ class SpeakerResolverTest {
     }
 
     /**
+     * #354 F1: when nobody may read Latin-letter text clearly in a language,
+     * the choice names that language for #295's notice, which can't tell it
+     * from the letters. Unclear text, and text whose letters say it
+     * themselves ([app.marmalade.tts.lang.UnreadLanguage]), name none.
+     */
+    @Test
+    fun `nobody - names the language Latin-letter text is clearly in, for its notice`() {
+        assertEquals("de", rig(en, cloud).choose(ask(german, app = cloud)).unreadLanguage)
+        assertEquals("en", rig(cloudDe).choose(ask(english, app = cloudDe)).unreadLanguage)
+        assertNull(rig(en, cloud).choose(ask(japanese, app = cloud)).unreadLanguage)
+        // Row 6, only cloud aliases: clear Italian names Italian; Russian and a short name don't.
+        val onlyCloud = rig(cloudDe, pointers = mapOf("de" to cloudDe))
+        assertEquals("it", onlyCloud.choose(ask("il tempo è molto bello e andiamo tutti al parco con i bambini dei vicini")).unreadLanguage)
+        assertNull(onlyCloud.choose(ask(russian)).unreadLanguage)
+        val unclear = onlyCloud.choose(ask("ok", language = null))
+        assertEquals(Speaker.Nobody, unclear.speaker)
+        assertNull(unclear.unreadLanguage)
+        // Anyone speaking: none.
+        assertNull(rig(en, de).choose(ask(german)).unreadLanguage)
+    }
+
+    /**
      * Max's ruling, 2026-12-03 21:43 ("Yeah, that would, I agree with the head
      * on that"): text of an app routed to an on-device alias never goes to a
      * cloud alias, not even to a cloud primary of exactly its language (a

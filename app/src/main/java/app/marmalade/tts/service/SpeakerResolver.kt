@@ -50,6 +50,9 @@ internal data class SpeechAsk(
  * @property empty     the alias asked for has no voice and nobody stands in: it speaks, fails, and gets "has no voice".
  * @property unreachable the cloud alias asked for is offline and no voice of [language] stands in for it
  *   (#335 B2): [speaker] is row e's stand-in, or the cloud alias itself when there is none.
+ * @property unreadLanguage for [Speaker.Nobody]: the language Latin-letter text is clearly in
+ *   ([SpeakerResolver.MIN_EVIDENCE_LETTERS]), which #295's notice names (#354 F1); null when the
+ *   text doesn't say, or its letters say it themselves ([app.marmalade.tts.lang.UnreadLanguage]).
  */
 internal data class SpeakerChoice(
     val speaker: Speaker,
@@ -57,6 +60,7 @@ internal data class SpeakerChoice(
     val standsFor: VoiceAlias? = null,
     val empty: VoiceAlias? = null,
     val unreachable: VoiceAlias? = null,
+    val unreadLanguage: String? = null,
 )
 
 /**
@@ -170,7 +174,7 @@ internal class SpeakerResolver(
         if (probable != null) return asked(probable, ask, language)
         anyInstalledVoice(ask)?.let { return SpeakerChoice(Speaker.OfVoice(it, it, like = null), language) }
         // Only cloud aliases, and the text is in no language they are primary for (or none is a primary).
-        if (primaries.ordered.isNotEmpty()) return SpeakerChoice(Speaker.Nobody, language)
+        if (primaries.ordered.isNotEmpty()) return nobody(language, ask.text, clear = inText.clear)
         // No alias and no on-device voice at all (setup unfinished): it fails, and the engine-missing notice says so.
         val voice = advertised.firstOrNull { it.engine != CloudApiVoiceCatalog.ENGINE }?.id ?: PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID
         return SpeakerChoice(Speaker.OfVoice(voice, voice, like = null), language)
@@ -317,9 +321,13 @@ internal class SpeakerResolver(
         // A cloud alias never reads clearly other-language text nobody speaks,
         // nor does its fallback (Max 2026-12-04, #327): "the English cloud
         // alias must NOT read it".
-        if (isCloud(own)) return SpeakerChoice(Speaker.Nobody, language)
+        if (isCloud(own)) return nobody(language, ask.text, clear = true)
         return asked(own, ask, language)
     }
+
+    /** [Speaker.Nobody] for text in [language], which [clear] says the text itself is in ([SpeakerChoice.unreadLanguage]). */
+    private fun nobody(language: String, text: String, clear: Boolean) =
+        SpeakerChoice(Speaker.Nobody, language, unreadLanguage = language.takeIf { clear && mainScripts(text) == LATIN })
 
     /**
      * Whether a routed alias keeps text clearly in [language]: it speaks it.
