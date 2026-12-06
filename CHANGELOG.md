@@ -426,12 +426,16 @@ pack is held back too (#307).
   `fbclid`, `gclid` and similar parameters are dropped from every page reader
   mode fetches.
 - **The lock screen no longer shows what is being read**: the "Speaking"
-  notification quotes the start of the text only while the phone is unlocked.
-  On the lock screen, the notification and the media player say just
-  "Speaking".
+  notification quotes the first 40 characters of the text only while it plays
+  and the phone is unlocked. Paused, it says "Paused"; on the lock screen, the
+  notification and the media player say just "Speaking".
 - **Expressiveness is no longer a setting** (#232): each voice now speaks at
   the level picked by ear as closest to its speaker. A value saved on an
   alias is no longer used.
+
+- **The release build's GitHub Actions are pinned to exact commits** (#344),
+  each with its version tag beside it, so a moved tag can't change what builds
+  and signs a release.
 
 ### Removed
 - **Voices whose consent is still being reviewed aren't in this version**

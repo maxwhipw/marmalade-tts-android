@@ -198,7 +198,10 @@ set; the differences hang off `BuildConfig.FLAVOR`:
   Forgejo #97.
 - **Release builds:** the release workflow builds
   `bundlePlayRelease`/`assemblePlayRelease`; fdroiddata's recipe needs
-  `gradle: [fdroid]`.
+  `gradle: [fdroid]`. Every `uses:` in `.github/workflows/release.yml` is
+  pinned to a full commit SHA with its release tag in a trailing comment
+  (#344): to bump one, resolve the new tag's commit from the action's repo
+  (`git/ref/tags/<tag>`, following an annotated tag to its commit).
 
 ## Module structure
 
@@ -4419,6 +4422,10 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   never locked, so no USER_PRESENT comes.
   Its receiver is registered **exported**: SystemUI, under its own uid, sends
   USER_PRESENT, and a `RECEIVER_NOT_EXPORTED` receiver never gets it.
+  The quote (the first 40 characters, `ServiceUi.snippet`) also shows only
+  while playing (`ServiceUi.Text.Speaking`): buffering says "Preparing…",
+  paused "Paused", and finished or stopped leave the air, which removes the
+  notification (#344 q7, pinned by `MarmaladeSynthServiceNotificationTest`).
   Power-menu **Lockdown** can't be handled: it locks with the screen on, apps
   get no broadcast (CLOSE_SYSTEM_DIALOGS goes to system/SystemUI only), and
   the lock-screen player freezes on what it showed when Lockdown was tapped,
