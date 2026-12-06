@@ -4,6 +4,7 @@ import android.support.v4.media.session.PlaybackStateCompat
 import app.marmalade.tts.playback.ErrorNotice
 import app.marmalade.tts.playback.FailureKind
 import app.marmalade.tts.playback.FocusChange
+import app.marmalade.tts.playback.FocusGrant
 import app.marmalade.tts.playback.NarratorHarness
 import app.marmalade.tts.playback.NarratorHarness.Companion.paragraph
 import app.marmalade.tts.playback.OneShotRequest
@@ -75,7 +76,7 @@ class NarratorShellTest {
     @Test
     fun `focus refused at start - nothing on air, nothing rendered`() = runTest {
         val h = harness()
-        h.focus.grant = false
+        h.focus.grant = FocusGrant.Denied
         val shot = h.narrator.speakOneShot(OneShotRequest(paragraph(1), OneShotVoice.LanguageAware(), Origin.External))
         h.runUntil { shot.outcome.isCompleted }
         h.run(3_000)

@@ -402,10 +402,13 @@ class Narrator(
             Status.Buffering, Status.Playing -> return
             is Status.Paused -> {
                 if (!acquireFocus(s)) return
+                // Another app holds focus for now: paused, not a silent Playing,
+                // until its GAIN resumes it (#347 q18).
+                if (focusSuspended && st.by == PausedBy.Focus) return
                 s.pausedAt?.let { s.pausedInSegmentMs += clock() - it }
                 s.pausedAt = null
                 if (st.by == PausedBy.Interrupt && oneShots.any { it.track == Track.Interrupt }) return
-                resumeSession(s)
+                if (focusSuspended) pauseSession(s, PausedBy.Focus) else resumeSession(s)
             }
             Status.Idle, Status.Finished, is Status.Failed -> {
                 if (s.status == Status.Finished) {
@@ -431,6 +434,11 @@ class Narrator(
         s.heardStartAt = null
         s.pausedInSegmentMs = 0
         if (s.voice == null) resolve(s)
+        // It prepares meanwhile; the GAIN after the transient loss resumes it (#347 q18).
+        if (focusSuspended) {
+            s.pausedAt = null
+            s.status = Status.Paused(PausedBy.Focus)
+        }
     }
 
     /** Paused → on air: carry on from the writer's audio, or start from the listener's chunk. */
@@ -697,8 +705,9 @@ class Narrator(
             a.ended = false
             a.writeSeg = a.cursor
             a.writeChunk = a.listenerChunk()
-            a.status = Status.Buffering
             a.startGranted = false
+            // Still under a transient loss: it waits for the GAIN, paused (#347 q18).
+            if (focusSuspended) pauseSession(a, PausedBy.Focus) else a.status = Status.Buffering
             log("resume after interrupt seg=${a.cursor} chunk=${a.writeChunk} heard=${a.heardChunk} epoch=${a.epoch}")
         }
     }
@@ -763,10 +772,13 @@ class Narrator(
     private fun acquireFocus(s: Session): Boolean {
         if (focusHeld) return true
         log("focus request")
-        focusHeld = focus.request()
+        val grant = focus.request()
+        focusHeld = grant != FocusGrant.Denied
         // A fresh grant is never suspended: a transient loss belonged to the
-        // hold before it, and its GAIN will never come.
-        if (focusHeld) focusSuspended = false
+        // hold before it, and its GAIN will never come. A delayed one waits
+        // for its own GAIN, as after a transient loss (#347 q18).
+        focusSuspended = grant == FocusGrant.Delayed
+        if (focusSuspended) log("focus delayed")
         if (!focusHeld) {
             log("focus denied")
             // As any failure (#309 L4): a paused session's queued audio, render and residency go.

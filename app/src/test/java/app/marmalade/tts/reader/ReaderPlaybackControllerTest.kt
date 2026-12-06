@@ -7,6 +7,7 @@ import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.lang.VoiceChoice
 import app.marmalade.tts.playback.FailureKind
 import app.marmalade.tts.playback.FocusChange
+import app.marmalade.tts.playback.FocusGrant
 import app.marmalade.tts.playback.NarratorConfig
 import app.marmalade.tts.playback.NarratorHarness
 import app.marmalade.tts.playback.NarratorHarness.Companion.paragraph
@@ -291,7 +292,7 @@ class ReaderPlaybackControllerTest {
     @Test
     fun `audio focus refused stops the read and says why`() = runTest {
         rig()
-        h.focus.grant = false
+        h.focus.grant = FocusGrant.Denied
         playing(harness = false)
         h.run(3_000)
 

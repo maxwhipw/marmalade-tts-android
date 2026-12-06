@@ -207,7 +207,7 @@ class NarratorHarness(private val test: TestScope, config: NarratorConfig = Narr
 }
 
 class FakeFocus {
-    var grant = true
+    var grant = FocusGrant.Granted
     var requests = 0
         private set
     var abandons = 0
@@ -217,10 +217,10 @@ class FakeFocus {
     private var violations = 0
 
     val port = object : FocusPort {
-        override fun request(): Boolean {
+        override fun request(): FocusGrant {
             if (held) violations++
             requests++
-            held = grant
+            held = grant != FocusGrant.Denied
             return grant
         }
 

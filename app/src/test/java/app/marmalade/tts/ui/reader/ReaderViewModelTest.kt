@@ -18,6 +18,7 @@ import app.marmalade.tts.install.VoicePackCatalog
 import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
+import app.marmalade.tts.playback.FocusGrant
 import app.marmalade.tts.playback.NarratorConfig
 import app.marmalade.tts.playback.NarratorHarness
 import app.marmalade.tts.playback.ResolveTarget
@@ -377,7 +378,7 @@ class ReaderViewModelTest {
     @Test
     fun `audio focus refused surfaces as a failure`() = runTest {
         val vm = newViewModel(extraction = threeBlocks())
-        h.focus.grant = false
+        h.focus.grant = FocusGrant.Denied
         vm.state.first()
         h.run(3_000)
 
