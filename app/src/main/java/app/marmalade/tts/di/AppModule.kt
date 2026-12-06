@@ -226,7 +226,7 @@ object AppModule {
         signal: EngineFilesSignal,
         primaryAliases: PrimaryAliasRepository,
         engineAliases: EngineAliasRepository,
-    ): EngineFilesChanged = engineFilesChanged(settings, aliases, files, signal, primaryAliases::settle, { engineAliases.ensure() }) {
+    ): EngineFilesChanged = engineFilesChanged(settings, aliases, files, signal, primaryAliases::settle, { engineAliases.ensure() }, { engineAliases.exclusive(it) }) {
         FirstVoiceNotification.cancelForInstalled(ctx, it)
         // So does an offer of this engine in "couldn't read some text" (#295).
         SpeechNotices.cancelOfferOf(ctx, it)
@@ -341,7 +341,8 @@ object AppModule {
  * update's install-Pocket notification down ([installed], #267). And
  * an engine with no alias gets one ([ensureAliases], #357), [signal] tells
  * the screens showing what can speak to re-read it, and a language whose
- * alias speaks now gets its primary ([settlePrimaries], #319).
+ * alias speaks now gets its primary ([settlePrimaries], #319). The Siwis
+ * stand-ins end inside [aliasLock] ([EngineAliasRepository.exclusive], #365 L1).
  */
 internal fun engineFilesChanged(
     settings: SettingsRepository,
@@ -350,12 +351,13 @@ internal fun engineFilesChanged(
     signal: EngineFilesSignal = EngineFilesSignal(),
     settlePrimaries: suspend () -> Unit = {},
     ensureAliases: suspend () -> Unit = {},
+    aliasLock: suspend (suspend () -> Unit) -> Unit = { it() },
     installed: (engine: String) -> Unit = {},
 ): EngineFilesChanged = EngineFilesChanged { engine ->
     settings.clearEngineRtf(engine)
     promoteRetiredVoiceFallbacks({ canSpeakOnDisk(files.get(), it) }, aliases, settings)
     // A grace user's alias on Siwis whose own language's Pocket this was speaks it now (#359).
-    endSiwisStandIns(files.get(), aliases, settings)
+    aliasLock { endSiwisStandIns(files.get(), aliases, settings) }
     // After those moves, so an engine is judged by what speaks now (#357).
     ensureAliases()
     signal.changed()

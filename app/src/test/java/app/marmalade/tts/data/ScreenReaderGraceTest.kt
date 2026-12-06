@@ -505,6 +505,21 @@ class ScreenReaderGraceTest {
         assertEquals(emptySet<String>(), ScreenReaderGrace.siwisLanguagesKept(files, siwisCleared = true))
     }
 
+    /**
+     * #365: a Hindi Kokoro voice kept as Siwis stores "hi" with her languages,
+     * but Hindi is hidden ([HiddenLanguages]): she answers for Italian, so the
+     * app makes an alias for that, and none for Hindi.
+     */
+    @Test
+    fun `Siwis's open languages never include a hidden one`() {
+        assumeTrue("hi" in HiddenLanguages.CODES)
+        val files = dir().withEngines(KokoroDirectVoiceCatalog.ENGINE)
+        val hindi = KokoroDirectVoiceCatalog.voiceId("hf_alpha")
+        assertEquals(setOf(siwis), ScreenReaderGrace.updateAtStart(files, setOf(sara, hindi), { talkBack }, siwisCleared = true).kept)
+        assertEquals(setOf("it", "hi"), ScreenReaderGrace.siwisLanguagesKept(files, siwisCleared = true))
+        assertEquals(listOf("it"), ScreenReaderGrace.siwisOpenLanguages(files, siwisCleared = true))
+    }
+
     @Test
     fun `a saved Kokoro voice whose Pocket is installed speaks that Pocket, not Siwis`() {
         val files = dir().withEngines(KokoroDirectVoiceCatalog.ENGINE)

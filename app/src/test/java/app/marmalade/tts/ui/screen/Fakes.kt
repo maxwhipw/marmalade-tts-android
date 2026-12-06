@@ -572,11 +572,14 @@ internal fun fakeEngineAliases(
     works: (String) -> Boolean = { true },
     live: (String) -> String = { it },
     graceKept: () -> Set<String>? = { emptySet() },
-    storedDefault: String? = null,
     languages: List<java.util.Locale> = listOf(java.util.Locale.US),
+    showDeveloper: Boolean = false,
+    routed: Set<String> = emptySet(),
     siwisLanguages: List<String> = listOf("fr"),
     now: () -> Long = { 1L },
+    flavor: String = app.marmalade.tts.BuildConfig.FLAVOR,
 ) = app.marmalade.tts.data.EngineAliasRepository(
-    aliasDao, voiceDao, works, live, graceKept, { storedDefault }, { languages },
-    siwisLanguages = { siwisLanguages }, now = now,
+    aliasDao, voiceDao, works, live, graceKept, { languages },
+    showDeveloper = { showDeveloper }, routed = { it in routed },
+    siwisLanguages = { siwisLanguages }, now = now, flavor = flavor,
 )
