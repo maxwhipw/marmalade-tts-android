@@ -3665,8 +3665,12 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   routes are released as before, so those apps follow the primary, which the
   fresh alias is when its language has no other). An uninstalled engine's
   aliases stay, voiceless (12-02's "No voice" note with Download), and no
-  alias is made for it. 1.x's "the last alias can't be deleted" is gone; zero
-  aliases happens only with no engine on the phone.
+  alias is made for it. The delete confirmation adds Max's sentence
+  (`alias_delete_last_on_engine`, 2026-12-06) for an alias that is the only
+  one on its slot (`AliasViewModel.lastOnEngine` → `EngineAliasUpkeep`, the
+  engine named by `EngineAliases.slotName` as the "isn't on this phone" note
+  names it). 1.x's "the last alias can't be deleted" is gone; zero aliases
+  happens only with no engine on the phone.
   **Readers wait for start-up's run**, so a screen reader binding right after
   an update sees the aliases (q24): `PrimaryAliasRepository.stored` awaits
   `EngineAliasRepository.awaitStartup` (at most `STARTUP_WAIT_MS`, 5 s; the 6a
