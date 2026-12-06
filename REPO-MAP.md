@@ -2941,23 +2941,25 @@ and `MarmaladeSynthService` is its foreground host. System TTS
 - **Engine intro: a tagline and description, or a credit line** (#301, Max
   2026-12-05): `EngineDescriptor.intro` (`install/EngineIntro.kt`) is an
   `EngineIntro.Pitch` (tagline on the card, description in the install and
-  details dialogs and on the engine page) or an `EngineIntro.Credit`: one line,
-  "Pocket TTS by Kyutai · 4 voices", in all four places. Every Pocket engine
-  has a credit (Small Pocket borrows English's); only hidden Hindi (its #172
-  draft, `engine_pocket_language_tagline` + `engine_pocket_hi_desc`) and VITS
-  keep a pitch. German has its own `engine_pocket_de_credit`, the same text as
-  `engine_pocket_credit` until Max decides whether it credits the Thorsten
-  fine-tune; Japanese's `engine_pocket_ja_credit` names takuma104 and
-  Marmalade. The count is `EngineVoiceCount.of(engine)`:
+  details dialogs and on the engine page) or an `EngineIntro.Credit` of two
+  plurals of the voice count (q21, Max 2026-12-05, lab option C): the card's
+  `cardRes`, under its "Pocket TTS" family line, "by Kyutai with 10 voices",
+  and `fullRes` for the dialogs and the page, "Pocket TTS by Kyutai with 10
+  voices". After the fine-tune credit a comma goes before "with" ("…by
+  takuma104 and Marmalade, with 4 voices"). Each is a whole sentence per
+  locale (`engine_pocket[_de|_ja]_card_line` / `_line`), so each language
+  orders it and applies its plural rules; no " · " for a speech engine to
+  name, so TalkBack reads the Text as is. Every Pocket engine has a credit
+  (Small Pocket borrows English's, `POCKET_CREDIT`); only hidden Hindi (its
+  #172 draft, `engine_pocket_language_tagline` + `engine_pocket_hi_desc`) and
+  VITS keep a pitch. German has its own pair, the same text as English's
+  until Max decides whether it credits the Thorsten fine-tune; Japanese's
+  names takuma104 and Marmalade. The count is `EngineVoiceCount.of(engine)`:
   `PocketVoiceFiles.offeredKeys` (the pickers' own set, so withheld and
   held-back voices are already out), 0 for an `fdroidOnly` engine on Play or a
-  hidden language; never hand-typed. The text is the
-  `engine_credit_voice_count` plural ("%1$s · %2$d voices", so each locale
-  orders it and applies its plural rules), rendered by
+  hidden language; never hand-typed. Rendered by
   `ui/components/EngineIntroText.kt` (`engineTagline` / `engineDescription`).
-  Its screen-reader text (`engineIntroSemantics`) reads the " · " as a comma,
-  so no speech engine names the symbol (TalkBack's own speech can't be
-  captured on the 6a: it doesn't log it). Tested by `EngineCreditLineTest`.
+  Tested by `EngineCreditLineTest`.
 - `install/QualityGrade.kt` — the voice packs' ranked scale, shown by
   `ui/components/QualityMeter.kt` (#78). Max's listening grades, pinned by
   QualityGradeTest; agents never change them.

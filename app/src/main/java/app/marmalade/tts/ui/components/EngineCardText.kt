@@ -82,10 +82,8 @@ fun EngineCardText(
             MayBeSlowPill()
         }
         Spacer(Modifier.height(8.dp))
-        val tagline = engineTagline(engine)
         Text(
-            text = tagline,
-            modifier = Modifier.engineIntroSemantics(engine, tagline),
+            text = engineTagline(engine),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

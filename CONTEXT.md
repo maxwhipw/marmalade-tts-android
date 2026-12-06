@@ -20,7 +20,8 @@ its entry here in the same change.
 - **Credit line** (#301, Max 2026-12-05). What a Pocket engine says about
   itself on its card, in its install and details dialogs and on its page, in
   place of a tagline and a description: who made the model and how many
-  voices this build offers on it, "Pocket TTS by Kyutai · 4 voices". It
+  voices this build offers on it: "by Kyutai with 4 voices" on the card,
+  under its "Pocket TTS" line, "Pocket TTS by Kyutai with 4 voices" elsewhere. It
   claims nothing about which languages the engine speaks or how well. Code:
   `EngineIntro.Credit`, the count `EngineVoiceCount`.
 - **Pocket language.** One of Kyutai's per-language Pocket models (German,

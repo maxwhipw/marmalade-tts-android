@@ -196,6 +196,9 @@ object EngineCatalog {
     /** [EngineDescriptor.familyName] of every Pocket language. */
     private const val POCKET_FAMILY = "Pocket TTS"
 
+    /** The Kyutai Pocket engines' credit (#301, q21); German and Japanese have their own. */
+    private val POCKET_CREDIT = EngineIntro.Credit(R.plurals.engine_pocket_card_line, R.plurals.engine_pocket_line)
+
     // Unpacked sizes (sum of file sizes after tar extraction). Compute via
     //   find <extracted-dir> -type f -exec stat -c %s {} + | awk '{s+=$1} END {print s}'
     // The Pocket bundles' sizes come from their build (PocketBundleReleases).
@@ -273,7 +276,7 @@ object EngineCatalog {
         name = "pocket-tts-en-v2026_04",
         displayName = POCKET_FAMILY,
         releaseName = "Pocket TTS (English, 2026-09)",
-        intro = EngineIntro.Credit(R.string.engine_pocket_credit),
+        intro = POCKET_CREDIT,
         downloadSizeBytes = PocketBundleReleases.byRoot.getValue("pocket-tts-en").sizeBytes,
         installedSizeBytes = PocketBundleReleases.byRoot.getValue("pocket-tts-en").installedSizeBytes,
         isRecommended = true,
@@ -326,9 +329,11 @@ object EngineCatalog {
         releaseName = "${language.displayName} (${if (language == PocketLanguages.GERMAN) "2026-11" else "2026-10"})",
         // German has its own credit string, the same text for now, so whether
         // it credits Marmalade's Thorsten fine-tune is a one-string change (#301).
-        intro = EngineIntro.Credit(
-            if (language == PocketLanguages.GERMAN) R.string.engine_pocket_de_credit else R.string.engine_pocket_credit,
-        ),
+        intro = if (language == PocketLanguages.GERMAN) {
+            EngineIntro.Credit(R.plurals.engine_pocket_de_card_line, R.plurals.engine_pocket_de_line)
+        } else {
+            POCKET_CREDIT
+        },
         downloadSizeBytes = PocketBundleReleases.byRoot.getValue(language.engine).sizeBytes,
         installedSizeBytes = PocketBundleReleases.byRoot.getValue(language.engine).installedSizeBytes,
         isRecommended = false,
@@ -397,7 +402,7 @@ object EngineCatalog {
         ),
         pocketCommunity(
             PocketLanguages.JAPANESE, "takuma104", "2026-11",
-            EngineIntro.Credit(R.string.engine_pocket_ja_credit),
+            EngineIntro.Credit(R.plurals.engine_pocket_ja_card_line, R.plurals.engine_pocket_ja_line),
             R.string.engine_pocket_ja_license,
         ),
     )
@@ -415,7 +420,7 @@ object EngineCatalog {
             name = SmallPocket.ENGINE,
             displayName = "Pocket TTS ${size.label}",
             releaseName = "Pocket TTS ${size.label} (English, 2026-10)",
-            intro = EngineIntro.Credit(R.string.engine_pocket_credit),
+            intro = POCKET_CREDIT,
             downloadSizeBytes = size.sizeBytes,
             installedSizeBytes = size.installedSizeBytes,
             isRecommended = false,

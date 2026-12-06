@@ -84,7 +84,6 @@ import app.marmalade.tts.ui.components.SplitLine
 import app.marmalade.tts.ui.components.UnspokenLanguagesNote
 import app.marmalade.tts.ui.components.engineCardTitle
 import app.marmalade.tts.ui.components.engineDescription
-import app.marmalade.tts.ui.components.engineIntroSemantics
 import app.marmalade.tts.ui.components.recommendedLabel
 import app.marmalade.tts.ui.formatBytes
 import kotlinx.coroutines.flow.first
@@ -592,10 +591,8 @@ private fun EngineDetailsDialog(
         title = { Text(engine.displayName) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                val description = engineDescription(engine)
                 Text(
-                    text = description,
-                    modifier = Modifier.engineIntroSemantics(engine, description),
+                    text = engineDescription(engine),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Spacer(Modifier.height(12.dp))
@@ -753,8 +750,7 @@ private fun InstallConfirmDialog(
         title = { Text(stringResource(R.string.engines_install_confirm_title, engine.displayName)) },
         text = {
             Column {
-                val description = engineDescription(engine)
-                Text(description, Modifier.engineIntroSemantics(engine, description))
+                Text(engineDescription(engine))
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = stringResource(R.string.engines_install_download_size, formatBytes(engine.downloadSizeBytes)),
