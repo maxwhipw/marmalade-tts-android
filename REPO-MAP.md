@@ -3533,8 +3533,11 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     plain speech still works).
 - `service/CheckVoiceDataActivity.kt` — Android invokes this to
   enumerate the available languages (BCP-47 → ISO-639-3 conversion): the
-  aliases' languages through `AppVoices`, the same rule the service's voice
-  list uses; other catalog voices' languages are reported unavailable
+  aliases' languages through `AppVoices.languages`, the same rule the
+  service's voice list uses, with English's baseline (any on-device alias
+  listed) as `TtsLocales.availability` has it, so the two agree (q24; a
+  French-only phone reported English unavailable while the service said
+  available); other catalog voices' languages are reported unavailable
 - `service/GetSampleTextActivity.kt` — the sample sentence for Settings'
   "Listen to an example", in the language Settings asks for (its
   `language` extra), read from that language's resources (#312 M9);

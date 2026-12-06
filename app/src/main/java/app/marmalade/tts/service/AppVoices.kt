@@ -62,4 +62,17 @@ internal object AppVoices {
         }
         return local + online
     }
+
+    /**
+     * The languages [listed] makes available, for [CheckVoiceDataActivity]'s
+     * report: theirs, and English with any on-device alias listed, the
+     * baseline [TtsLocales.availability] gives the service's answers, so both
+     * agree (q24, decided 2026-12-06: English is available only with an
+     * on-device alias listed or an English alias of its own).
+     */
+    fun languages(listed: List<Listed>): List<String> =
+        (listed.flatMap { it.languages } + listOfNotNull(BASELINE_TAG.takeIf { listed.any { !it.cloud } })).distinct()
+
+    /** English as the baseline is US English: en-US is a country match ([TtsLocales.availability]). */
+    private const val BASELINE_TAG = "en-US"
 }

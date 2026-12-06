@@ -241,4 +241,48 @@ class CheckVoiceDataClassifyTest {
         assertEquals(emptyList<String>(), unavailable)
         assertEquals(listOf(kathleen), seen)
     }
+
+    /**
+     * q24 (decided 2026-12-06, after #351): the report agrees with
+     * onIsLanguageAvailable on English. Available only with an on-device
+     * alias listed (the baseline: every on-device voice reads it) or an
+     * English alias of its own; else missing data, which the report gives as
+     * unavailable. They disagreed on a French-only phone: English available
+     * to apps, unavailable in the report.
+     */
+    @Test
+    fun `english - the report agrees with the service's answer`() {
+        fun listed(id: String, voiceId: String, language: String, primary: Boolean = true) = AppVoices.of(
+            listOf(app.marmalade.tts.data.db.VoiceAlias(id = id, name = id, engine = voiceId.substringBefore(':'), voiceId = voiceId, speed = 1f, effectPreset = "NONE", createdAt = 0L)),
+            if (primary) setOf(id) else emptySet(),
+            { language },
+            listOf(kathleen, voice(PocketLanguages.FRENCH.defaultVoiceId, PocketLanguages.FRENCH.engine, "fr-FR")),
+            { it },
+            { true },
+        ).single()
+        val french = listed("estelle", PocketLanguages.FRENCH.defaultVoiceId, "fr")
+        val english = listed("kath", kathleen.id, "en")
+        val englishCloud = listed("nova", "cloud-api-v1:openai:gpt-4o-mini-tts:nova", "en")
+        val japaneseCloud = listed("nova-ja", "cloud-api-v1:openai:gpt-4o-mini-tts:nova", "ja")
+        for (aliases in listOf(listOf(french), listOf(english), listOf(englishCloud), listOf(japaneseCloud), emptyList(), listOf(japaneseCloud, french))) {
+            val service = TtsLocales.availability("eng", "USA", aliases.flatMap { it.languages }, baseline = aliases.any { !it.cloud })
+            val (available, unavailable) = CheckVoiceDataActivity.classifyVoices(
+                listOf(kathleen),
+                isEngineInstalled = { true },
+                installedPocketVoices = { listOf("kathleen") },
+                installedVitsPacks = { emptyList() },
+                aliasLanguages = { AppVoices.languages(aliases) },
+            )
+            val name = aliases.map { it.name }.toString()
+            // Language level: an English alias tagged plain "en" is reported as "eng", and answered LANG_AVAILABLE.
+            val reported = available.any { it.substringBefore('-') == "eng" }
+            if (service >= android.speech.tts.TextToSpeech.LANG_AVAILABLE) {
+                assertTrue("$name $available", reported)
+            } else {
+                assertEquals(name, android.speech.tts.TextToSpeech.LANG_MISSING_DATA, service)
+                assertFalse("$name $available", reported)
+                assertTrue("$name $unavailable", "eng-USA" in unavailable)
+            }
+        }
+    }
 }
