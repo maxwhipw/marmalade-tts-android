@@ -355,15 +355,16 @@ class SpeakViewModel @Inject constructor(
             .launchIn(viewModelScope)
 
         // #346 q14: an active alias whose voice went away (its engine deleted,
-        // say) doesn't keep speaking a stale choice: Speak goes back to the
-        // routing it opens with, the main alias, when that one has a voice.
-        // With none that can, the alias is dropped and the row names the
-        // voice, which Speak's install banner explains.
+        // say), or a main alias opened with that has none, doesn't keep a
+        // stale choice: Speak goes to the alias it opens with when that one
+        // has a voice ([openingAlias]). With none that can, the alias is
+        // dropped and the row names the voice, which Speak's install banner
+        // explains.
         combine(_activeAlias, emptyIds) { active, empty -> active?.takeIf { it in empty }?.let { it to empty } }
             .onEach { stale ->
                 val (id, empty) = stale ?: return@onEach
-                val main = primaryAliases.now().main?.id
-                if (main != null && main != id && main !in empty) applyAlias(main) else dropAlias()
+                val next = openingAlias(empty)?.id
+                if (next != null && next != id && next !in empty) applyAlias(next) else dropAlias()
             }
             .launchIn(viewModelScope)
 
@@ -436,6 +437,20 @@ class SpeakViewModel @Inject constructor(
         if (state is PlaybackState.ModelMissing || state is PlaybackState.Error) {
             _playbackState.value = PlaybackState.Idle
         }
+    }
+
+    /**
+     * The alias Speak opens with: the main alias ([PrimaryAliases.main]), or,
+     * when its voice can't speak ([empty]), the first primary whose voice can
+     * (#346 q14: English's primary with its engine not downloaded shouldn't
+     * stand in front of a Japanese one that speaks).
+     */
+    private suspend fun openingAlias(empty: Set<String>): VoiceAlias? {
+        val primaries = primaryAliases.now()
+        val main = primaries.main
+        return main?.takeIf { it.id !in empty }
+            ?: primaries.ordered.firstOrNull { it.id in primaries.ids && it.id !in empty }
+            ?: main
     }
 
     /** No alias in play: the voice speaks dry, at 1.0×, with no pause. */

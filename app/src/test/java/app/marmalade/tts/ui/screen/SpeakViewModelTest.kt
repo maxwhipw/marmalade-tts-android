@@ -10,6 +10,7 @@ import app.marmalade.tts.data.EmptyVoice
 import app.marmalade.tts.data.EmptyVoiceCheck
 import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.KokoroDirectVoiceCatalog
+import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.ScreenReaderGrace
 import app.marmalade.tts.data.db.VoiceAlias
@@ -615,6 +616,24 @@ class SpeakViewModelTest {
 
         vm.activeAlias.first { it == null }
         assertEquals("the alias's speed goes with it", 1.0f, vm.currentSpeed.value, 0.0f)
+    }
+
+    /** Seen on the 6a: an English phone opened Speak on English's voiceless primary, though Japanese's could speak. */
+    @Test
+    fun aMainAliasWithNoVoice_givesWayToAPrimaryThatSpeaks() = runTest {
+        val alba = pocketAlias("alba", "alba")
+        val german = VoiceAlias(
+            id = "id-german",
+            name = "german",
+            engine = PocketLanguages.GERMAN.engine,
+            voiceId = PocketLanguages.GERMAN.engine + ":" + PocketLanguages.GERMAN.voiceKeys.first(),
+            speed = 1.0f,
+            effectPreset = "NONE",
+            createdAt = 1L,
+        )
+        val vm = newViewModel(aliases = listOf(alba, german), noVoice = { setOf(alba.voiceId) })
+
+        vm.activeAlias.first { it == german.id }
     }
 
     // -- helpers ---------------------------------------------------------------

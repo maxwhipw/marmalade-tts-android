@@ -1242,8 +1242,10 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   have a voice"): `emptyAliasIds` feeds `Persona.hasVoice` in Speak's sheet
   and the reader's dial, where `PersonaRow` shows such a row dimmed, saying
   "No voice" as the card does, disabled (TalkBack: "disabled"); Speak's
-  active alias that loses its voice hands over to `PrimaryAliases.main` when
-  that one can speak, else is dropped (the row names the voice, the install
+  active alias that loses its voice hands over to the alias Speak opens with
+  (`openingAlias`: `PrimaryAliases.main`, or when that has no voice the first
+  primary that has one; the same correction catches a voiceless main opened
+  at start) when that one can speak, else is dropped (the row names the voice, the install
   banner explains), re-checked on screen entry since deleting an engine ticks
   no signal; `TtsRouter.resolveAlias` reads past a named alias with no voice
   as past a deleted one, and the reader's chip follows it (never naming a
