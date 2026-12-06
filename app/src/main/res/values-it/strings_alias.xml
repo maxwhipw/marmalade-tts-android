@@ -27,6 +27,7 @@
     <!-- Conferma di eliminazione -->
     <string name="alias_delete_title">Eliminare %1$s?</string>
     <string name="alias_delete_message">L\'alias verrà rimosso. La voce a cui rimanda resta installata.</string>
+    <string name="alias_delete_last_on_engine">È l\'ultimo alias di %1$s, quindi ne verrà creato uno nuovo al suo posto. Per rimuoverlo definitivamente, disinstalla il motore nella scheda Motori.</string>
     <string name="alias_delete">Elimina</string>
     <string name="alias_cancel">Annulla</string>
 

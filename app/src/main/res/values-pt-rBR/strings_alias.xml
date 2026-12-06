@@ -27,6 +27,7 @@
     <!-- Confirmação de exclusão -->
     <string name="alias_delete_title">Excluir %1$s?</string>
     <string name="alias_delete_message">Isso remove o apelido. A voz correspondente continua instalada.</string>
+    <string name="alias_delete_last_on_engine">Este é o último apelido do %1$s, então um novo será criado no lugar dele. Para removê-lo de vez, desinstale o motor na aba Motores.</string>
     <string name="alias_delete">Excluir</string>
     <string name="alias_cancel">Cancelar</string>
 

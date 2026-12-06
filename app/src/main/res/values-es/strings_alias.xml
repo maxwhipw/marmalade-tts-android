@@ -27,6 +27,7 @@
     <!-- Confirmación de borrado -->
     <string name="alias_delete_title">¿Eliminar %1$s?</string>
     <string name="alias_delete_message">Esto elimina el alias. La voz en la que se basa sigue instalada.</string>
+    <string name="alias_delete_last_on_engine">Es el último alias de %1$s, así que se creará uno nuevo en su lugar. Para quitarlo definitivamente, desinstala el motor en la pestaña Motores.</string>
     <string name="alias_delete">Eliminar</string>
     <string name="alias_cancel">Cancelar</string>
 

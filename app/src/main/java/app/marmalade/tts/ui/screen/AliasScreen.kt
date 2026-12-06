@@ -237,6 +237,7 @@ fun AliasScreen(
     }
 
     var pendingDelete by remember { mutableStateOf<VoiceAlias?>(null) }
+    val lastOnEngine by viewModel.lastOnEngine.collectAsStateWithLifecycle()
 
     // "Choose another voice" on the voices-changed card (#170): that alias's
     // editor with its voice picker open, as if the user had tapped through.
@@ -475,7 +476,12 @@ fun AliasScreen(
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
             title = { Text(stringResource(R.string.alias_delete_title, alias.name)) },
-            text = { Text(stringResource(R.string.alias_delete_message)) },
+            text = {
+                val message = stringResource(R.string.alias_delete_message)
+                // An engine's last alias is made again in its place (#357).
+                val engine = lastOnEngine[alias.id]
+                Text(if (engine == null) message else message + "\n\n" + stringResource(R.string.alias_delete_last_on_engine, engine))
+            },
             confirmButton = {
                 Button(
                     onClick = {

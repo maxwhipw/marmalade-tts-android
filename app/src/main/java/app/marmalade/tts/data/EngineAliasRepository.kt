@@ -202,6 +202,21 @@ class EngineAliasRepository internal constructor(
             .sortedWith(compareBy<VoiceMeta> { it.id != default }.then(EngineAliases.voiceOrder(languages())))
     }
 
+    /** Of [aliases], each that is its engine's last, with the engine's name ([EngineAliases.soleOnSlot]). */
+    fun lastOnEngine(aliases: List<VoiceAlias>): Map<String, String> {
+        val origins = siwisOrigins()
+        return EngineAliases.soleOnSlot(aliases) { aliasSlot(it, origins) }.mapValues { EngineAliases.slotName(it.value) }
+    }
+
+    /** This, as the Aliases page uses it. */
+    val upkeep: EngineAliasUpkeep = object : EngineAliasUpkeep {
+        override suspend fun ensure() {
+            this@EngineAliasRepository.ensure()
+        }
+
+        override fun lastOnEngine(aliases: List<VoiceAlias>) = this@EngineAliasRepository.lastOnEngine(aliases)
+    }
+
     /** Start-up's [ensure] is done, or failed: readers stop waiting ([awaitStartup]). */
     fun startupDone() {
         if (startup.complete(Unit)) {

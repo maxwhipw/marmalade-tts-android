@@ -6,7 +6,7 @@ import app.marmalade.tts.audio.SpeechPlayer
 import app.marmalade.tts.data.CloudApiVoiceCatalog
 import app.marmalade.tts.data.EmptyVoice
 import app.marmalade.tts.data.EmptyVoiceCheck
-import app.marmalade.tts.data.EnsureEngineAliases
+import app.marmalade.tts.data.EngineAliasUpkeep
 import app.marmalade.tts.data.SentencePause
 import app.marmalade.tts.data.InstalledVoiceAssets
 import app.marmalade.tts.data.LatencyBucket
@@ -180,7 +180,7 @@ class AliasViewModel @Inject constructor(
     effectDao: EffectDao,
     synthesizer: SpeechPlayer,
     private val emptyVoiceCheck: EmptyVoiceCheck,
-    private val ensureEngineAliases: EnsureEngineAliases,
+    private val engineAliasUpkeep: EngineAliasUpkeep,
     engineFiles: EngineFilesSignal,
     private val aliasNotices: AliasNotices,
     @IoDispatcher io: CoroutineDispatcher,
@@ -300,6 +300,19 @@ class AliasViewModel @Inject constructor(
     val emptyVoices: StateFlow<Map<String, EmptyVoice>> = combine(aliases, diskTicks) { all, _ ->
         all.mapNotNull { alias -> emptyVoiceCheck.of(alias.voiceId)?.let { alias.id to it } }.toMap()
     }
+        .flowOn(io)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyMap(),
+        )
+
+    /**
+     * Each alias that is its downloaded engine's last, with the engine's name
+     * (#357): deleting it makes a fresh one in its place, which the delete
+     * confirmation says (Max 2026-12-06).
+     */
+    val lastOnEngine: StateFlow<Map<String, String>> = combine(aliases, diskTicks) { all, _ -> engineAliasUpkeep.lastOnEngine(all) }
         .flowOn(io)
         .stateIn(
             scope = viewModelScope,
@@ -883,7 +896,7 @@ class AliasViewModel @Inject constructor(
             aliasDao.upsert(alias)
             // An alias moved to another engine's voice, or a cloud one, leaves
             // its old engine none: that engine gets a fresh one (#357).
-            ensureEngineAliases.ensure()
+            engineAliasUpkeep.ensure()
 
             // A language's first alias is written down as its primary, and an
             // alias moved to another language's voice hands its place on.
@@ -913,7 +926,8 @@ class AliasViewModel @Inject constructor(
      * Invariants enforced here:
      *  - Any alias can go (#357, Max 2026-12-06: none is locked). A
      *    downloaded engine left with no alias gets a fresh one at once
-     *    ([EnsureEngineAliases]), named after its first voice, 1.0×.
+     *    ([EngineAliasUpkeep.ensure]), named after its first voice, 1.0×;
+     *    the confirmation says so first ([lastOnEngine]).
      *  - If the deleted alias was a language's primary, the next alias in the
      *    list that speaks the language and works takes its place
      *    ([PrimaryAliases.of]).
@@ -928,7 +942,7 @@ class AliasViewModel @Inject constructor(
             aliasDao.delete(id)
             mappingDao.releaseAppsRoutedTo(id)
             aliasNotices.fixedOrDeleted(id)
-            ensureEngineAliases.ensure()
+            engineAliasUpkeep.ensure()
             primaryAliases.settle()
         }
     }

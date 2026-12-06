@@ -26,6 +26,7 @@
     <!-- Delete confirmation -->
     <string name="alias_delete_title">%1$s を削除しますか？</string>
     <string name="alias_delete_message">エイリアスのみを削除します。元のボイスはインストールされたまま残ります。</string>
+    <string name="alias_delete_last_on_engine">これは %1$s の最後のエイリアスなので、代わりに新しいエイリアスが作成されます。完全に削除するには、エンジンタブでエンジンをアンインストールしてください。</string>
     <string name="alias_delete">削除</string>
     <string name="alias_cancel">キャンセル</string>
 

@@ -95,4 +95,15 @@ class EngineAliasesTest {
         assertEquals("Alba 2", EngineAliases.uniqueName(alba, setOf("Alba")))
         assertEquals("Alba 3", EngineAliases.uniqueName(alba, setOf("Alba", "Alba 2")))
     }
+
+    @Test
+    fun `an alias alone on its engine is that engine's last, named as the app names the engine`() {
+        val aliases = listOf(alias("a", alba), alias("k", kathleen), alias("j", estelle), alias("n", nova))
+        assertEquals(mapOf("j" to fr), EngineAliases.soleOnSlot(aliases, slots()))
+        assertEquals("Pocket TTS", EngineAliases.slotName(en))
+        assertEquals("Pocket TTS French", EngineAliases.slotName(fr))
+        val uk = VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM
+        assertEquals(uk.displayName, EngineAliases.slotName("${VitsVoiceCatalog.ENGINE}/${uk.id}"))
+        assertEquals("Kokoro", EngineAliases.slotName("${KokoroDirectVoiceCatalog.ENGINE}/ja"))
+    }
 }

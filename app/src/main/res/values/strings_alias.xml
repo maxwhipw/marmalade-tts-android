@@ -27,6 +27,8 @@
     <!-- Delete confirmation -->
     <string name="alias_delete_title">Delete %1$s?</string>
     <string name="alias_delete_message">This removes the alias. The underlying voice stays installed.</string>
+    <!-- Added to the delete confirmation for a downloaded engine's last alias (#357, Max 2026-12-06): engine name as the app shows it. -->
+    <string name="alias_delete_last_on_engine">This is the last alias for %1$s, so a new one will be made in its place. To remove it for good, uninstall the engine on the Engines tab.</string>
     <string name="alias_delete">Delete</string>
     <string name="alias_cancel">Cancel</string>
 

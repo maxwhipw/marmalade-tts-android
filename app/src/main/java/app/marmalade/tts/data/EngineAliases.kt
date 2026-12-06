@@ -2,6 +2,8 @@ package app.marmalade.tts.data
 
 import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.data.db.VoiceMeta
+import app.marmalade.tts.install.EngineCatalog
+import app.marmalade.tts.install.VoicePackCatalog
 import java.util.Locale
 
 /**
@@ -27,7 +29,7 @@ import java.util.Locale
  *    ([ScreenReaderGrace.siwisOpenLanguages]), as each alias has one
  *    language.
  *  - Any alias can be deleted or given any voice; a slot left with none gets
- *    a fresh one at once ([EnsureEngineAliases]). A slot that stops counting
+ *    a fresh one at once ([EngineAliasUpkeep]). A slot that stops counting
  *    (its engine uninstalled) gets none, and its aliases stay, with no voice.
  *    This replaced 1.x's "the last alias can't be deleted", so a cloud-only
  *    app may end up with none.
@@ -70,6 +72,32 @@ object EngineAliases {
             .distinctBy { it.first }
             .filter { it.first !in covered }
             .map { it.second }
+    }
+
+    /**
+     * Of [aliases], each that is the only one counting on its slot
+     * ([aliasSlot]), with that slot: deleting it, or giving it another
+     * engine's voice, leaves the engine none, so a fresh alias is made in its
+     * place. The delete confirmation says so (Max 2026-12-06).
+     */
+    fun soleOnSlot(aliases: List<VoiceAlias>, aliasSlot: (VoiceAlias) -> String?): Map<String, String> =
+        aliases.mapNotNull { alias -> aliasSlot(alias)?.let { alias.id to it } }
+            .groupBy({ it.second }, { it.first })
+            .filterValues { it.size == 1 }
+            .entries.associate { (slot, ids) -> ids.single() to slot }
+
+    /**
+     * The name the app shows for [slot]'s engine, as the "isn't on this
+     * phone" note names it: a VITS pack's, else the engine's ("Pocket TTS",
+     * "Pocket TTS Japanese"), a grace engine's included.
+     */
+    fun slotName(slot: String): String {
+        val engine = slot.substringBefore('/')
+        val pack = if (engine == VitsVoiceCatalog.ENGINE) slot.substringAfter('/', "").ifEmpty { null } else null
+        return pack?.let { VoicePackCatalog.byId(it)?.displayName }
+            ?: EngineCatalog.byName(engine)?.displayName
+            ?: ScreenReaderGrace.engineDisplayName(engine)
+            ?: engine
     }
 
     /**
@@ -126,11 +154,19 @@ internal fun aliasNameFor(voice: VoiceMeta): String {
     return kept.ifEmpty { "default" }
 }
 
-/**
- * Give each downloaded engine left with no alias a fresh one
- * ([EngineAliasRepository.ensure]): the Aliases page runs it after a delete
- * and a save.
- */
-fun interface EnsureEngineAliases {
+/** What the Aliases page needs of [EngineAliasRepository] (#357). */
+interface EngineAliasUpkeep {
+    /** Give each downloaded engine left with no alias a fresh one ([EngineAliasRepository.ensure]): run after a delete and a save. */
     suspend fun ensure()
+
+    /** Of [aliases], each that is its downloaded engine's last, with that engine's name ([EngineAliases.soleOnSlot]). */
+    fun lastOnEngine(aliases: List<VoiceAlias>): Map<String, String>
+
+    companion object {
+        /** Nothing to keep up: no fresh aliases, no alias last on its engine (tests). */
+        val NONE = object : EngineAliasUpkeep {
+            override suspend fun ensure() {}
+            override fun lastOnEngine(aliases: List<VoiceAlias>) = emptyMap<String, String>()
+        }
+    }
 }
