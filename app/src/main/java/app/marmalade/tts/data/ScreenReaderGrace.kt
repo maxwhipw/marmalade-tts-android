@@ -68,7 +68,9 @@ import java.util.Locale
  * ([isKept] is false), and the next start drops it, as it drops a kept
  * voice nothing names any more; once none is left the normal retirements
  * apply and [RetiredEngineFiles] deletes the engines' files and espeak-ng's
- * data ([protectedEngines] is then empty).
+ * data ([protectedEngines] is then empty). An alias Siwis stands in for
+ * ends on its own, when its own language's Pocket speaks (#359,
+ * [siwisStandInEnds]), and goes where its old voice retires for everyone.
  */
 object ScreenReaderGrace {
 
@@ -121,8 +123,10 @@ object ScreenReaderGrace {
      * Thorsten even with [KOKORO_GERMAN_MOVES_TO_SIWIS], which only applies
      * while Siwis is cleared (there is no Siwis to move him to otherwise).
      * A device that kept Siwis under a build with true drops her at its next
-     * start: what named her moves to her retirement (French's first woman),
-     * as a non-grace Kokoro user's did at the update.
+     * start: an alias recorded on her goes where the voice it had retires
+     * ([siwisStandInEnds]), as a non-grace Kokoro user's did at the update;
+     * anything else naming her goes to her own retirement (French's first
+     * woman).
      *
      * Every function that depends on it takes it as a parameter defaulting
      * to this, so the tests cover both values without flipping it.
@@ -487,6 +491,78 @@ object ScreenReaderGrace {
     }
 
     /**
+     * The Kokoro voice each alias [SIWIS] stands in for had (#359), in
+     * `filesDir`: one `<alias id>\t<voice id>` per line, [DEFAULT_ORIGIN]
+     * for the default voice. Start-up moves those onto her ([Start.moves]),
+     * and the record keeps what they were: the alias's language
+     * ([siwisOriginOf]) and where it goes when its grace ends
+     * ([siwisStandInEnds]).
+     */
+    const val SIWIS_ORIGINS_FILE = "screen-reader-grace-siwis-origins.txt"
+
+    /** [SIWIS_ORIGINS_FILE]'s key for the default voice (no alias id has a `*`). */
+    const val DEFAULT_ORIGIN = "*default"
+
+    /** [SIWIS_ORIGINS_FILE] read: alias id (or [DEFAULT_ORIGIN]) → the Kokoro voice it had. Empty when none. */
+    fun siwisOrigins(filesDir: File): Map<String, String> =
+        runCatching {
+            File(filesDir, SIWIS_ORIGINS_FILE).takeIf { it.isFile }?.readLines().orEmpty()
+                .mapNotNull { line -> line.split('\t').takeIf { it.size == 2 && it.all(String::isNotBlank) }?.let { it[0] to it[1] } }
+                .toMap()
+        }.getOrElse { emptyMap() }
+
+    /** The Kokoro voice alias [aliasId] had before it moved onto [SIWIS], or null. */
+    fun siwisOriginOf(filesDir: File, aliasId: String): String? = siwisOrigins(filesDir)[aliasId]
+
+    /** Store [origins] as [SIWIS_ORIGINS_FILE] (deleted when empty). */
+    fun writeSiwisOrigins(filesDir: File, origins: Map<String, String>) {
+        val file = File(filesDir, SIWIS_ORIGINS_FILE)
+        if (origins.isEmpty()) {
+            file.delete()
+            return
+        }
+        val tmp = File(filesDir, "$SIWIS_ORIGINS_FILE.tmp")
+        tmp.writeText(origins.entries.joinToString("\n") { "${it.key}\t${it.value}" })
+        if (!tmp.renameTo(file)) file.writeText(tmp.readText()).also { tmp.delete() }
+    }
+
+    /**
+     * [SIWIS_ORIGINS_FILE] plus what [moves] (a [Start.moves]) puts on [SIWIS]:
+     * each alias of [aliases] (id → voice id) and the [defaultVoice] on a voice
+     * that moves to her. Written before the moves, so a start cut short in
+     * between finds the record, not aliases on her without one. An alias
+     * already recorded keeps its first voice.
+     */
+    fun recordSiwisOrigins(filesDir: File, aliases: Map<String, String>, defaultVoice: String?, moves: Map<String, String>) {
+        val onHer = (aliases + listOfNotNull(defaultVoice?.let { DEFAULT_ORIGIN to it }))
+            .filterValues { moves[it] == SIWIS }
+        if (onHer.isEmpty()) return
+        val stored = siwisOrigins(filesDir)
+        writeSiwisOrigins(filesDir, onHer + stored)
+    }
+
+    /**
+     * Where each alias (by id, or [DEFAULT_ORIGIN]) [SIWIS] stands in for goes
+     * now (#359, Max 2026-12-05 q1): its own grace ends when the Pocket of its
+     * own voice's language speaks ([retiresToSpeakingVoice]), whatever other
+     * language Siwis still answers for, or when she is kept no more
+     * ([isKept]). It goes where that voice retires for everyone
+     * ([movableRetirements]: its language's Pocket, by gender, so English
+     * women Kathleen and men Alba), or back to that voice when the retirement
+     * is held (a hidden language's, #264), as a non-grace user's alias stays.
+     * [onSiwis]: which of them are on her now (one the user has since moved
+     * elsewhere isn't). Empty while none ends.
+     */
+    fun siwisStandInEnds(filesDir: File, onSiwis: Set<String>, siwisCleared: Boolean = SIWIS_CLEARED): Map<String, String> {
+        val origins = siwisOrigins(filesDir).filterKeys { it in onSiwis }
+        if (origins.isEmpty()) return emptyMap()
+        val siwisOver = !isKept(filesDir, SIWIS, siwisCleared)
+        val canSpeak = { voiceId: String -> canSpeakOnDisk(filesDir, voiceId) }
+        return origins.filterValues { siwisOver || retiresToSpeakingVoice(filesDir, it) }
+            .mapValues { (_, origin) -> movableRetirements[origin]?.resolve(canSpeak) ?: origin }
+    }
+
+    /**
      * Whether [voiceId] (a retired voice) retires onto a voice this install
      * can speak ([liveVoiceId]'s choice for anyone): then that voice speaks
      * it, not [SIWIS]; a Kokoro voice whose language's Pocket is installed
@@ -501,7 +577,7 @@ object ScreenReaderGrace {
     /**
      * What a start decided: the [kept] voices, and the [moves] start-up
      * applies to the aliases and default voice: a kept Kokoro voice → [SIWIS]
-     * ([graceVoiceFor]), and [SIWIS] → her replacement once it is installed.
+     * ([graceVoiceFor]), recorded first ([recordSiwisOrigins]).
      */
     data class Start(val kept: Set<String>, val moves: Map<String, String>)
 
@@ -515,11 +591,10 @@ object ScreenReaderGrace {
      * moves there ([Start.moves]). A later start moves the same way an alias
      * or default still on another Kokoro voice whose replacement can't speak
      * ([retiresToSpeakingVoice]): a start cut short between storing and
-     * moving, or a state an earlier 2.0.0 build stored. [SIWIS] ended by her
-     * replacement moves on to it ([Start.moves]): to her first language's
-     * Pocket woman, not by her own retirement to French, which the alias she
-     * stood in for never spoke. Stores the kept voices, and the languages of
-     * the Kokoro voices kept as Siwis ([SIWIS_LANGUAGES_FILE]).
+     * moving, or a state an earlier 2.0.0 build stored. What moved onto
+     * [SIWIS] leaves her alias by alias ([siwisStandInEnds], #359), not here.
+     * Stores the kept voices, and the languages of the Kokoro voices kept as
+     * Siwis ([SIWIS_LANGUAGES_FILE]).
      * While Siwis isn't cleared ([SIWIS_CLEARED]) no Kokoro voice is kept or
      * moved, and one a build with her cleared stored (an RC device's Siwis)
      * drops here, with her languages file, so the retirements move what
@@ -564,28 +639,9 @@ object ScreenReaderGrace {
         val moves = referenced.filter {
             val to = keptAs(it)
             to != it && to in kept && (it in decided || !retiresToSpeakingVoice(filesDir, it))
-        }.associateWith(keptAs) + siwisReplacement(decided.map(keptAs), kept, named, siwisLanguages, pocketInstalled)
+        }.associateWith(keptAs)
         if (moves.isNotEmpty()) Log.i(TAG, "moving: $moves")
         return Start(kept, moves)
-    }
-
-    /**
-     * [SIWIS] → her replacement when her grace period ended this start
-     * because it is installed ([replaced]): the first woman of her first
-     * language's Pocket ([genderRetirement]). Empty otherwise.
-     */
-    private fun siwisReplacement(
-        wasKept: List<String>,
-        kept: Set<String>,
-        named: Set<String>,
-        siwisLanguages: Set<String>,
-        pocketInstalled: (engine: String) -> Boolean,
-    ): Map<String, String> {
-        if (SIWIS !in wasKept || SIWIS in kept || SIWIS !in named) return emptyMap()
-        val languages = servedLanguages(SIWIS, siwisLanguages)
-        if (!replaced(languages, pocketInstalled)) return emptyMap()
-        val engine = pocketEngineFor(languages.first()) ?: return emptyMap()
-        return mapOf(SIWIS to genderRetirement(engine, "female").target)
     }
 
     /**
