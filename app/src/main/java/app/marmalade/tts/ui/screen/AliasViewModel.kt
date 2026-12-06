@@ -43,11 +43,15 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -694,6 +698,15 @@ class AliasViewModel @Inject constructor(
         // the critical path — the warning falls back to the static rule until
         // it lands.
         viewModelScope.launch { _deviceProbe.value = deviceProbe.probe() }
+        // While an alias is open in the editor, its row as it changes underneath (#362).
+        viewModelScope.launch {
+            @OptIn(ExperimentalCoroutinesApi::class)
+            _editorState.map { it.editingId }.distinctUntilChanged()
+                .flatMapLatest { id ->
+                    if (id == null) emptyFlow() else aliases.mapNotNull { all -> all.firstOrNull { it.id == id } }.distinctUntilChanged()
+                }
+                .collect(::followRow)
+        }
     }
 
     /**
@@ -733,25 +746,58 @@ class AliasViewModel @Inject constructor(
                 engine = defaultEngine,
             )
         } else {
-            EditorState(
-                isOpen = true,
-                isNew = false,
-                editingId = existing.id,
-                originalName = existing.name,
-                name = existing.name,
-                engine = existing.engine,
-                voiceId = existing.voiceId,
-                speed = existing.speed,
-                effectId = existing.effectId,
-                // Carried over so saving any other edit doesn't silently
-                // disarm a cloud alias's offline fallback.
-                fallbackAliasId = fallbackIdOf(existing),
-                sentencePause = SentencePause.fromMs(existing.sentencePauseMs),
-                language = existing.takeIf(PrimaryAliases::isCloud)?.let(primaryAliases::languageOf),
-            )
+            editorStateFor(existing)
         }
         editorBaseline = opened
         _editorState.value = opened
+    }
+
+    /** The editor opened on saved alias [existing]. */
+    private fun editorStateFor(existing: VoiceAlias) = EditorState(
+        isOpen = true,
+        isNew = false,
+        editingId = existing.id,
+        originalName = existing.name,
+        name = existing.name,
+        engine = existing.engine,
+        voiceId = existing.voiceId,
+        speed = existing.speed,
+        effectId = existing.effectId,
+        // Carried over so saving any other edit doesn't silently
+        // disarm a cloud alias's offline fallback.
+        fallbackAliasId = fallbackIdOf(existing),
+        sentencePause = SentencePause.fromMs(existing.sentencePauseMs),
+        language = existing.takeIf(PrimaryAliases::isCloud)?.let(primaryAliases::languageOf),
+    )
+
+    /**
+     * The open editor follows its alias's [row] when it changes underneath
+     * (#362: start-up or an engine install moved a screen-reader grace user's
+     * alias off Siwis while it was open). Each field the user hasn't touched
+     * since it opened takes the row's new value, the voice and its engine and
+     * language as one, so Save can't write the old voice back; one they edited
+     * keeps their edit and still counts as unsaved ([hasUnsavedEdits]).
+     */
+    private fun followRow(row: VoiceAlias) {
+        val state = _editorState.value
+        val baseline = editorBaseline ?: return
+        if (!state.isOpen || state.editingId != row.id || baseline.editingId != row.id) return
+        val fresh = editorStateFor(row)
+        if (fresh == baseline) return
+        fun <T> follow(field: (EditorState) -> T): T = if (field(state) == field(baseline)) field(fresh) else field(state)
+        val voice = follow { Triple(it.engine, it.voiceId, it.language) }
+        _editorState.value = state.copy(
+            originalName = fresh.originalName,
+            name = follow { it.name },
+            engine = voice.first,
+            voiceId = voice.second,
+            language = voice.third,
+            speed = follow { it.speed },
+            effectId = follow { it.effectId },
+            fallbackAliasId = follow { it.fallbackAliasId },
+            sentencePause = follow { it.sentencePause },
+        )
+        editorBaseline = fresh
     }
 
     /** Close the editor without saving — discards any unsaved field edits. */
@@ -806,6 +852,8 @@ class AliasViewModel @Inject constructor(
      * `state.error` populated.
      */
     fun save(): Boolean {
+        // The row as it is now, in case the editor hasn't caught up with a move yet (#362).
+        _editorState.value.editingId?.let { id -> aliases.value.firstOrNull { it.id == id } }?.let(::followRow)
         val state = _editorState.value
         val name = state.name.trim()
 
