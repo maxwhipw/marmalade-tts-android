@@ -386,9 +386,16 @@ class MarmaladeTtsService : TextToSpeechService() {
         return result
     }
 
-    /** [TtsLocales.availability] of the languages the listed aliases speak ([appVoices]). */
-    private fun availability(lang: String?, country: String?): Int =
-        TtsLocales.availability(lang, country, appVoices().flatMap { it.languages })
+    /**
+     * [TtsLocales.availability] of the languages the listed aliases speak
+     * ([appVoices]). The English baseline stands on an on-device alias: a
+     * cloud primary counts for its own language only, never English by
+     * itself (review L2, #351 M1).
+     */
+    private fun availability(lang: String?, country: String?): Int {
+        val listed = appVoices()
+        return TtsLocales.availability(lang, country, listed.flatMap { it.languages }, baseline = listed.any { !it.cloud })
+    }
 
     /**
      * The aliases other apps see ([AppVoices.of], #343): the voice list, the
@@ -599,10 +606,12 @@ class MarmaladeTtsService : TextToSpeechService() {
     /**
      * The alias apps get for [lang] when they ask for a language, by name:
      * its primary, else another listed alias of it (its region first), else
-     * one that reads it (a grace user's Siwis alias), else the main alias
-     * (English with no English alias: [TtsLocales.BASELINE_LANGUAGE]); never a
-     * cloud alias that is no primary. Only a listed name: the framework looks it up in [onGetVoices] (#108). Recorded
-     * as the calling app's echo ([namedDefaults]).
+     * one that reads it (a grace user's Siwis alias), else the main alias or
+     * another on-device one (English with no English alias:
+     * [TtsLocales.BASELINE_LANGUAGE]); never a cloud alias but the language's
+     * own primary. Only a listed name: the framework looks it up in
+     * [onGetVoices] (#108). Recorded, by name, as the calling app's echo
+     * ([namedDefaults]).
      */
     public override fun onGetDefaultVoiceNameFor(
         lang: String?,
@@ -633,8 +642,10 @@ class MarmaladeTtsService : TextToSpeechService() {
             ?: own.firstOrNull { region != null && TtsLocales.toIso2Region(it.tag.substringAfter('-', "")) == region }
             ?: own.firstOrNull()
             ?: listed.firstOrNull { voice -> voice.languages.any { languageOf(it) == language } }
-            ?: named(primaries.main)
-            ?: listed.first()
+            // English with no alias of its own (the baseline): on-device only, never a cloud
+            // primary of another language (#351 M1, #325 review H1).
+            ?: named(primaries.main?.takeUnless(PrimaryAliases::isCloud))
+            ?: listed.firstOrNull { !it.cloud }
     }
 
     // Widened to public so MarmaladeTtsServiceTest can exercise the
