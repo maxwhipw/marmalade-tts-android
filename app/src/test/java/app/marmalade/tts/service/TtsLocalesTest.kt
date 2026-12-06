@@ -134,6 +134,15 @@ class TtsLocalesTest {
     }
 
     @Test
+    fun `without the baseline english is available only through a voice of its own`() {
+        // #351 M1: only cloud primaries listed, German's: English isn't available by itself.
+        assertEquals(TextToSpeech.LANG_MISSING_DATA, TtsLocales.availability("eng", "USA", listOf("de"), baseline = false))
+        assertEquals(TextToSpeech.LANG_AVAILABLE, TtsLocales.availability("deu", "DEU", listOf("de"), baseline = false))
+        // An English cloud primary: English, as its own language.
+        assertEquals(TextToSpeech.LANG_AVAILABLE, TtsLocales.availability("eng", "USA", listOf("en"), baseline = false))
+    }
+
+    @Test
     fun `installed non-english voices make their locale available`() {
         val installed = listOf("en-US", "ja-JP", "fr-FR")
         assertEquals(
