@@ -98,6 +98,44 @@ class MarmaladeSynthServiceNotificationTest {
     }
 
     /**
+     * #344 q7 (Max, 2026-12-05): the 40-character quote shows only while
+     * playing. Buffering, paused (any cause) and finished or stopped never
+     * quote; finished and stopped also leave the air, so the service removes
+     * the notification. (A finished one-shot is never in the state: the
+     * Narrator exposes only active ones.)
+     */
+    @Test
+    fun `the quote shows only while playing`() {
+        fun text(state: NarratorState) = service.buildNotification(ServiceUi.render(state, PlaybackStateCompat.STATE_NONE))
+            .extras.getCharSequence(Notification.EXTRA_TEXT).toString()
+        assertEquals(
+            service.getString(R.string.service_synth_state_speaking_text, "A shared text."),
+            text(NarratorState(oneShot = shot(Status.Playing))),
+        )
+        assertEquals(
+            service.getString(R.string.service_synth_state_speaking_text, "Paragraph one."),
+            text(NarratorState(article = article(Status.Playing))),
+        )
+        val quiet = mapOf(
+            "article buffering" to NarratorState(article = article(Status.Buffering)),
+            "article paused" to NarratorState(article = article(Status.Paused(PausedBy.User))),
+            "article paused by a call" to NarratorState(article = article(Status.Paused(PausedBy.Focus))),
+            "article paused by another app" to NarratorState(article = article(Status.Paused(PausedBy.FocusLoss))),
+            "share buffering" to NarratorState(oneShot = shot(Status.Buffering)),
+            "share paused" to NarratorState(oneShot = shot(Status.Paused(PausedBy.User))),
+            "article finished" to NarratorState(article = article(Status.Finished)),
+            "stopped" to NarratorState(),
+        )
+        for ((what, state) in quiet) {
+            val shown = text(state)
+            assertFalse("$what quotes: $shown", "shared text" in shown || "Paragraph" in shown)
+        }
+        for (what in listOf("article finished", "stopped")) {
+            assertFalse("$what is still on air", ServiceUi.render(quiet.getValue(what), PlaybackStateCompat.STATE_NONE).onAir)
+        }
+    }
+
+    /**
      * #128: the lock screen's media player (Android 13+) is drawn from the full
      * notification, public version or not, so the quote goes whenever the phone
      * is locked or its screen is off.
