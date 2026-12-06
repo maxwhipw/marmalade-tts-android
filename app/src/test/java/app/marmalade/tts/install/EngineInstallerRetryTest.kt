@@ -172,7 +172,7 @@ class EngineInstallerRetryTest {
         val root = "${VoicePackCatalog.UK_UKRAINIAN_TTS_MEDIUM.id}/"
         val archive = buildArchive(
             mapOf(
-                "model.onnx" to ByteArray(600_000) { (it and 0xFF).toByte() },
+                "model.onnx" to ByteArray(1_500_000) { (it and 0xFF).toByte() },
                 "model.onnx.json" to """{"audio":{"sample_rate":16000}}""".toByteArray(),
             ),
             archiveRootName = root,
