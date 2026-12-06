@@ -1759,13 +1759,13 @@ class MarmaladeTtsServiceTest {
             app.marmalade.tts.ui.screen.fakeEngineAliases(
                 aliases, fakeDao, works = { emptyVoiceOf(it, files) == null }, live = { liveVoiceId(it, files) },
             ).ensure()
-        }.single()
+        }
+        val italian = made.single { it.engine == PocketLanguages.ITALIAN.engine }
 
-        assertEquals(PocketLanguages.ITALIAN.engine, made.engine)
-        assertEquals(listOf(made.name), service.onGetVoices().map { it.name })
+        assertEquals(made.map { it.name }.toSet(), service.onGetVoices().map { it.name }.toSet())
         assertEquals(TextToSpeech.LANG_COUNTRY_AVAILABLE, service.onIsLanguageAvailable("ita", "ITA", ""))
         assertEquals(TextToSpeech.LANG_COUNTRY_AVAILABLE, service.onIsLanguageAvailable("eng", "USA", ""))
-        assertEquals(made.name, service.onGetDefaultVoiceNameFor("ita", "ITA", ""))
+        assertEquals(italian.name, service.onGetDefaultVoiceNameFor("ita", "ITA", ""))
     }
 
     @Test

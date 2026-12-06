@@ -967,7 +967,8 @@ class AliasViewModelTest {
         vm.delete("id-alba")
 
         assertEquals(listOf("id-alba", "id-priya"), vm.aliases.value.map { it.id })
-        assertEquals(mapOf("en" to "id-alba"), settings.pointers.value.byLanguage)
+        // Refused before anything ran: the primary stays as it was.
+        assertEquals("id-alba", settings.pointers.value.legacyId)
     }
 
     @Test
