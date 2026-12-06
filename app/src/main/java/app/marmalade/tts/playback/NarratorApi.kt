@@ -380,8 +380,9 @@ interface ResidencyPort {
     fun endSynth(engine: String)
 }
 
+/** Keep-warm (#369): called once per session start, at its first on-device engine audio. */
 fun interface KeepalivePort {
-    fun onSessionStarted()
+    fun onEngineSpoke()
 }
 
 /** The watermark seen from the Narrator (#163); [None] for tests and builds without it. */

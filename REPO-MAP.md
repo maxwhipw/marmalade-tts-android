@@ -2567,7 +2567,10 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   while buffering/playing, plus a 5 s grace, holds a `TextToSpeech` session to
   the app's own engine so the process runs in `top-app`, see Known quirks),
   `EngineResidency`
-  (the `ResidencyPort`), `KeepaliveCoordinator` (session start; a process
+  (the `ResidencyPort`), `KeepaliveCoordinator` (`KeepalivePort.onEngineSpoke`:
+  once per session start, at the first chunk an on-device engine renders, so
+  no voice, a failed render, a cloud voice or a voice sample keeps nothing
+  warm, #369; a process
   start only brings back Persistent, with an engine installed: since #235
   every app update starts the process, #240; `MarmaladeKeepaliveService.stop`
   never stops a start still on its way to `startForeground`, which Android

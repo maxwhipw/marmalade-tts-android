@@ -63,7 +63,7 @@ object NarratorModule {
         focus = focus,
         host = host,
         residency = residency,
-        // P-K: a session starting is a synth for the keepalive's purposes.
+        // P-K: an on-device engine speaking (once per start, #369) is a synth for the keepalive's purposes.
         keepalive = KeepalivePort { keepalive.onSynthCompleted() },
         stats = stats,
         clock = SystemClock::elapsedRealtime,
