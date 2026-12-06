@@ -560,3 +560,20 @@ internal fun fakePrimaryAliases(
     settings, aliasDao, mappingDao, voiceDao, signal, works, live = live, home = home, spokenByUser = { spokenByUser },
     oneLanguageMarker = oneLanguageMarker,
 )
+
+/**
+ * An [app.marmalade.tts.data.EngineAliasRepository] over fakes (#357): grace
+ * period decided with nothing kept unless [graceKept] says otherwise.
+ */
+internal fun fakeEngineAliases(
+    aliasDao: VoiceAliasDao,
+    voiceDao: VoiceMetaDao = FakeDao(emptyList()),
+    works: (String) -> Boolean = { true },
+    live: (String) -> String = { it },
+    graceKept: () -> Set<String>? = { emptySet() },
+    storedDefault: String? = null,
+    languages: List<java.util.Locale> = listOf(java.util.Locale.US),
+    now: () -> Long = { 1L },
+) = app.marmalade.tts.data.EngineAliasRepository(
+    aliasDao, voiceDao, works, live, graceKept, { storedDefault }, { languages }, now,
+)
