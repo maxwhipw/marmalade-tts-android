@@ -182,6 +182,11 @@
             </intent-filter>
         </receiver>
 
+        <!-- The upgrade notice's 12-hour reminder alarm (#342, UpgradeReminder). Not exported. -->
+        <receiver
+            android:name="app.marmalade.tts.service.UpgradeReminderReceiver"
+            android:exported="false" />
+
         <!--
           The download hint's "Don't remind me for <language>" button (#334). Not exported:
           only the notification's own explicit PendingIntent reaches it.

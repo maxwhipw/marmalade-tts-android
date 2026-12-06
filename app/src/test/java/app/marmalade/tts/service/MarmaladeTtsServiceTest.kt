@@ -673,6 +673,8 @@ class MarmaladeTtsServiceTest {
         val bella = KittenDirectVoiceCatalog.voiceId("Bella")
         val siwis = KokoroDirectVoiceCatalog.voiceId("ff_siwis")
         try {
+            // A grace user has no English Pocket that speaks: one would be Bella's replacement and end her (#342).
+            java.io.File(ctx.filesDir, "engines/${PocketVoiceCatalog.ENGINE}/${PocketVoiceLatents.PROJECTION}").delete()
             for (engine in listOf(KittenDirectVoiceCatalog.ENGINE, KokoroDirectVoiceCatalog.ENGINE)) {
                 java.io.File(ctx.filesDir, "engines/$engine").mkdirs()
                 register(FakeDiskEngine(engine))
@@ -682,9 +684,9 @@ class MarmaladeTtsServiceTest {
 
             assertTrue(service.onGetVoices().any { it.name == bella })
             assertEveryAdvertisedVoiceLoads("grace: Kitten Bella and Siwis kept")
-            // A kept Kitten voice loads; one the user didn't keep follows its retirement, onto English Pocket.
+            // A kept Kitten voice loads; one the user didn't keep follows its retirement, onto English Pocket, not downloaded here.
             assertEquals(TextToSpeech.SUCCESS, service.onLoadVoice(bella))
-            assertEquals(TextToSpeech.SUCCESS, service.onLoadVoice(KittenDirectVoiceCatalog.voiceId("Leo")))
+            assertEquals(TextToSpeech.ERROR, service.onLoadVoice(KittenDirectVoiceCatalog.voiceId("Leo")))
         } finally {
             java.io.File(ctx.filesDir, app.marmalade.tts.data.ScreenReaderGrace.STATE_FILE).delete()
             java.io.File(ctx.filesDir, app.marmalade.tts.data.ScreenReaderGrace.SIWIS_LANGUAGES_FILE).delete()
@@ -1052,7 +1054,7 @@ class MarmaladeTtsServiceTest {
         try {
             java.io.File(ctx.filesDir, "engines/${PocketVoiceCatalog.ENGINE}/${PocketVoiceLatents.PROJECTION}").delete()
             java.io.File(ctx.filesDir, "engines/${KittenDirectVoiceCatalog.ENGINE}").mkdirs()
-            val talkBack = app.marmalade.tts.data.ScreenReaderGrace.Phone(screenReaderOn = true, marmaladeIsDefaultEngine = true)
+            val talkBack = true
             val start = app.marmalade.tts.data.ScreenReaderGrace.updateAtStart(
                 ctx.filesDir,
                 app.marmalade.tts.data.ScreenReaderGrace.withBellaWhenNothingSpeaks(setOf(kathleen, englishDefault), ctx.filesDir),
@@ -1096,6 +1098,8 @@ class MarmaladeTtsServiceTest {
         val shade = org.robolectric.Shadows.shadowOf(ctx.getSystemService(android.app.NotificationManager::class.java))
         val bella = KittenDirectVoiceCatalog.voiceId("Bella")
         try {
+            // A grace user has no English Pocket that speaks: one would be Bella's replacement and end her (#342).
+            java.io.File(ctx.filesDir, "engines/${PocketVoiceCatalog.ENGINE}/${PocketVoiceLatents.PROJECTION}").delete()
             installPocket(PocketLanguages.GERMAN.engine)
             // The 1.3.x German Pocket download: no speaker projection.
             java.io.File(ctx.filesDir, "engines/${PocketLanguages.GERMAN.engine}/${PocketVoiceLatents.PROJECTION}").delete()
@@ -4076,6 +4080,8 @@ class MarmaladeTtsServiceTest {
         val ctx: Context = ApplicationProvider.getApplicationContext()
         val bella = KittenDirectVoiceCatalog.voiceId("Bella")
         try {
+            // A grace user has no English Pocket that speaks: one would be Bella's replacement and end her (#342).
+            java.io.File(ctx.filesDir, "engines/${PocketVoiceCatalog.ENGINE}/${PocketVoiceLatents.PROJECTION}").delete()
             java.io.File(ctx.filesDir, "engines/${KittenDirectVoiceCatalog.ENGINE}").mkdirs()
             app.marmalade.tts.data.ScreenReaderGrace.write(ctx.filesDir, setOf(bella))
             val kitten = RecordingEngine(KittenDirectVoiceCatalog.ENGINE)

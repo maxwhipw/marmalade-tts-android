@@ -37,7 +37,8 @@ import java.util.Locale
  * what to download (#270, Max 2026-11-27: downloads start only in setup, on
  * the Engines tab, or as opted-in automatic updates). It goes once a Pocket engine is
  * installed ([cancelForInstalled]). Posted by the first start after the
- * upgrade ([postAfterUpgrade]).
+ * upgrade ([postAfterUpgrade]); the 2.0.0 upgrade notice comes back silently
+ * every 12 hours until that upgrade is set up ([UpgradeReminder], #342).
  *
  * With no voice at all it says so ([R.string.first_voice_notification_offer]);
  * with one that isn't Pocket it asks to install the new engine to keep using
@@ -86,9 +87,15 @@ object FirstVoiceNotification {
      * The 2.0.0 upgrade notice (#268): Max's approved title and text, no
      * button; its tap opens the upgrade intro, which leads into setup. For
      * every upgrade from 1.3.x or earlier, whatever is installed, a screen-reader
-     * grace user too. False when it can't show ([canShow]).
+     * grace user too. [silent]: [UpgradeReminder]'s repeats (#342). Each post
+     * restarts the reminder's 12 hours. False when it can't show ([canShow]).
      */
-    fun postUpgradeNotice(context: Context, systemLanguage: String?): Boolean {
+    fun postUpgradeNotice(
+        context: Context,
+        systemLanguage: String?,
+        silent: Boolean = false,
+        nowMs: Long = System.currentTimeMillis(),
+    ): Boolean {
         if (!canShow(context)) return false
         val tap = PendingIntent.getActivity(
             context,
@@ -107,10 +114,13 @@ object FirstVoiceNotification {
             .setContentIntent(tap)
             .setAutoCancel(true)
             .setOnlyAlertOnce(true)
+            .setSilent(silent)
             .build()
         return notify(NotificationManagerCompat.from(context), notification).also { posted ->
+            if (!posted) return@also
             // An app's request for the phone's language moments later doesn't replace it.
-            if (posted) recordMissing(context, FirstVoice.engineFor(systemLanguage).name, System.currentTimeMillis())
+            recordMissing(context, FirstVoice.engineFor(systemLanguage).name, nowMs)
+            UpgradeReminder.recordPosted(context.filesDir, nowMs)
         }
     }
 

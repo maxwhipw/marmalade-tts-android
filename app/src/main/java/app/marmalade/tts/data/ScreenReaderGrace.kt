@@ -3,7 +3,6 @@ package app.marmalade.tts.data
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Context
 import android.os.LocaleList
-import android.provider.Settings
 import android.util.Log
 import android.view.accessibility.AccessibilityManager
 import app.marmalade.tts.data.db.VoiceMeta
@@ -11,6 +10,8 @@ import app.marmalade.tts.engine.EngineRegistry
 import app.marmalade.tts.engine.pocket.PocketVoiceFiles
 import app.marmalade.tts.lang.LangDetector
 import app.marmalade.tts.service.MarmaladeTtsService
+import app.marmalade.tts.service.NoVoiceLine
+import app.marmalade.tts.service.SpeechNotices
 import app.marmalade.tts.service.TtsLocales
 import java.io.File
 import kotlinx.coroutines.delay
@@ -28,12 +29,18 @@ import java.util.Locale
  * neither is in any catalog, picker or download list. 2.0.1 removes all of
  * this.
  *
- * **Decision point.** Start-up, once ([updateAtStart]): after Kitten Mini's
+ * **Decision point.** Start-up ([updateAtStart]), every start while one of
+ * the engines is on disk (Max, 2026-12-05, #342): after Kitten Mini's
  * aliases move onto Kitten's ids and before any retirement or file deletion
- * runs. It looks at which Kitten/Kokoro voices an alias, the default voice
- * or system TTS for one of the phone's languages names ([decide]; an unset
- * default is 1.3.x's Bella, [defaultVoiceAtUpdate], and a kept one is then
- * stored, since 2.0.0's unset default is Pocket's; system TTS: [systemVoices]).
+ * runs. With a screen reader on ([SpeechNotices.screenReaderOn]: TalkBack or
+ * any other that explores by touch, not Select to Speak) it keeps the
+ * Kitten/Kokoro voices an alias, the default voice or system TTS for one of
+ * the phone's languages names ([decide]; an unset default is 1.3.x's Bella,
+ * [defaultVoiceAtUpdate], and a kept one is then stored, since 2.0.0's unset
+ * default is Pocket's; system TTS: [systemVoices]). With none, nothing new is
+ * kept, so at the update the engines' files go and the upgrade notice asks
+ * for the new engine. A screen reader turned off later doesn't end a kept
+ * voice; one turned on later keeps what is still on disk.
  *
  * **Storage.** [STATE_FILE] in `filesDir`, one kept voice id per line. No
  * file: not decided yet (the first start of 2.0.0 hasn't got there). An
@@ -54,26 +61,22 @@ import java.util.Locale
  * ([SIWIS_CLEARED]: Max, 2026-11-27); with that switch off, Kokoro takes no
  * part and only Kitten and Thorsten are kept.
  *
- * **End.** Each start drops the kept voices nothing names any more; once
- * none is left the grace period is over, the normal retirements apply, and
- * [RetiredEngineFiles] deletes the engines' files and espeak-ng's data
- * ([protectedEngines] is then empty). A grace user who installs Pocket later
- * keeps the grace period until they switch: the automatic move happens at
- * the update only (Max).
+ * **End.** A kept voice ends once its replacement is installed: a Pocket
+ * engine that speaks for the language it served ([replacementSpeaks], Max
+ * 2026-12-05: "keep the old engines until a replacement engine is
+ * installed, then delete"). From then on requests speak its retirement
+ * ([isKept] is false), and the next start drops it, as it drops a kept
+ * voice nothing names any more; once none is left the normal retirements
+ * apply and [RetiredEngineFiles] deletes the engines' files and espeak-ng's
+ * data ([protectedEngines] is then empty).
  */
 object ScreenReaderGrace {
 
     // ---- The lab's open questions (docs/design/a11y-grace-lab.html) ------
     // One switch each; the default is the lab's recommendation. Max decides.
 
-    /** Only where Marmalade is the phone's default speech engine (lab `default_engine`; recommended). */
-    const val ONLY_WHERE_MARMALADE_IS_DEFAULT_ENGINE = true
-
     /** The warning on any app's speech (true), or only on the screen reader's own requests (lab `caller`). */
     const val WARN_ON_ANY_CALLER = true
-
-    /** "Already has Pocket" means Pocket for the voice's language (true), or any Pocket engine (lab `pocket_lang`; recommended). */
-    const val POCKET_FOR_VOICE_LANGUAGE = true
 
     /** How long the warning must have played to count as heard (lab `cutoff`; ~3 s recommended). */
     const val HEARD_AFTER_MS = 3_000L
@@ -337,39 +340,52 @@ object ScreenReaderGrace {
             dir.listFiles().orEmpty().none { it.name.endsWith(".onnx") && "encoder" in it.name }
     }
 
-    /** What the phone says at the decision. */
-    data class Phone(val screenReaderOn: Boolean, val marmaladeIsDefaultEngine: Boolean)
-
     /**
      * The voices to keep, out of [referenced] (the voices an alias or the
      * default voice names): a Kitten/Kokoro voice whose engine, and the
      * engine of the voice it is kept as ([graceVoiceFor]), are still on
      * disk ([engineOnDisk]) and whose language has no installed Pocket engine
-     * ([pocketInstalled]; with [POCKET_FOR_VOICE_LANGUAGE] off, any Pocket
-     * engine counts for every voice). Empty unless a screen reader is on
-     * (and, with [ONLY_WHERE_MARMALADE_IS_DEFAULT_ENGINE], Marmalade is the
-     * default engine). A voice not kept moves at the update like everyone's.
-     * The ids are the voices' own; [updateAtStart] maps them on.
+     * ([pocketInstalled]). Empty unless a screen reader is on. A voice not
+     * kept moves like everyone's. The ids are the voices' own;
+     * [updateAtStart] maps them on.
      */
     fun decide(
         referenced: Set<String>,
-        phone: Phone,
+        screenReaderOn: Boolean,
         engineOnDisk: (engine: String) -> Boolean,
         pocketInstalled: (engine: String) -> Boolean,
         siwisCleared: Boolean = SIWIS_CLEARED,
     ): Set<String> {
-        if (!phone.screenReaderOn) return emptySet()
-        if (ONLY_WHERE_MARMALADE_IS_DEFAULT_ENGINE && !phone.marmaladeIsDefaultEngine) return emptySet()
-        val anyPocket by lazy { (listOf(PocketVoiceCatalog.ENGINE) + PocketLanguages.engineNames).any(pocketInstalled) }
+        if (!screenReaderOn) return emptySet()
         return referenced.filterTo(LinkedHashSet()) { voiceId ->
             isGraceEngineVoice(voiceId, siwisCleared) && engineOnDisk(engineOf(voiceId)) &&
-                engineOnDisk(engineOf(graceVoiceFor(voiceId, siwisCleared))) && run {
-                if (!POCKET_FOR_VOICE_LANGUAGE) return@run !anyPocket
-                val pocket = languageOf(voiceId)?.let(::pocketEngineFor)
-                pocket == null || !pocketInstalled(pocket)
-            }
+                engineOnDisk(engineOf(graceVoiceFor(voiceId, siwisCleared))) &&
+                !replaced(listOfNotNull(languageOf(voiceId)), pocketInstalled)
         }
     }
+
+    /**
+     * Whether every one of [languages] has a Pocket engine [pocketInstalled]
+     * (a language with none to install, Mandarin or a hidden one, never has).
+     */
+    private fun replaced(languages: Collection<String>, pocketInstalled: (engine: String) -> Boolean): Boolean =
+        languages.isNotEmpty() && languages.all { language -> pocketEngineFor(language)?.let(pocketInstalled) == true }
+
+    /**
+     * The languages kept voice [voiceId] served: [SIWIS] those of the Kokoro
+     * voices she replaced ([siwisLanguages], French without them), any
+     * other its own ([languageOf]).
+     */
+    private fun servedLanguages(voiceId: String, siwisLanguages: Set<String>): List<String> =
+        if (voiceId == SIWIS && siwisLanguages.isNotEmpty()) siwisLanguages.toList() else listOfNotNull(languageOf(voiceId))
+
+    /**
+     * Whether kept voice [voiceId]'s replacement is installed: a Pocket engine
+     * that speaks ([pocketSpeaks]) for each language it served
+     * ([servedLanguages]). Its grace period is over then (#342).
+     */
+    fun replacementSpeaks(filesDir: File, voiceId: String, siwisCleared: Boolean = SIWIS_CLEARED): Boolean =
+        replaced(servedLanguages(voiceId, siwisLanguagesKept(filesDir, siwisCleared))) { pocketSpeaks(filesDir, it) }
 
     /**
      * The stored kept voices; null when not decided yet, or when the file
@@ -434,13 +450,15 @@ object ScreenReaderGrace {
      * decided, a Kitten voice or [SIWIS] whose engine is on disk counts as
      * kept, so a screen reader's first requests after the update, which can
      * come before the decision, still speak; nothing is deleted before it
-     * either. Any other Kokoro voice never is ([graceVoiceFor], #267), nor
-     * Siwis while she isn't cleared ([SIWIS_CLEARED]), whatever is stored.
+     * either. A stored one stops counting as soon as its replacement speaks
+     * ([replacementSpeaks], #342), before the next start drops it. Any other
+     * Kokoro voice never is ([graceVoiceFor], #267), nor Siwis while she
+     * isn't cleared ([SIWIS_CLEARED]), whatever is stored.
      */
     fun isKept(filesDir: File, voiceId: String, siwisCleared: Boolean = SIWIS_CLEARED): Boolean {
         if (!isGraceEngineVoice(voiceId, siwisCleared) || graceVoiceFor(voiceId, siwisCleared) != voiceId) return false
         val kept = read(filesDir) ?: return File(filesDir, "engines/${engineOf(voiceId)}").isDirectory
-        return voiceId in kept
+        return voiceId in kept && !replacementSpeaks(filesDir, voiceId, siwisCleared)
     }
 
     /**
@@ -481,22 +499,27 @@ object ScreenReaderGrace {
     fun protectedEngines(kept: Set<String>): Set<String> = kept.mapTo(HashSet(), ::engineOf)
 
     /**
-     * What a start decided: the [kept] voices, and the [moves] (voice id →
-     * [SIWIS]) start-up applies to the aliases and default voice on a kept
-     * Kokoro voice ([graceVoiceFor]).
+     * What a start decided: the [kept] voices, and the [moves] start-up
+     * applies to the aliases and default voice: a kept Kokoro voice → [SIWIS]
+     * ([graceVoiceFor]), and [SIWIS] → her replacement once it is installed.
      */
     data class Start(val kept: Set<String>, val moves: Map<String, String>)
 
     /**
-     * The start-up step: decide on the first start ([decide], with [phone]
-     * asked only then), else drop the kept voices [referenced] no longer
-     * names. A kept voice is stored as the voice it is kept as
-     * ([graceVoiceFor]), and what still names its old id moves there
-     * ([Start.moves]). A later start moves the same way an alias or default
-     * still on another Kokoro voice whose replacement can't speak ([retiresToSpeakingVoice]):
-     * a start cut short between storing and moving, or a state an earlier
-     * 2.0.0 build stored. Stores the kept voices, and the languages of the
-     * Kokoro voices kept as Siwis ([SIWIS_LANGUAGES_FILE]).
+     * The start-up step, every start (#342). While one of the engines is on
+     * disk and a screen reader is on ([screenReaderOn], asked only then), the
+     * voices [referenced] names are kept ([decide]), along with the ones
+     * stored before; a kept voice drops once nothing names it or its
+     * replacement speaks ([replacementSpeaks]). A kept voice is stored as the
+     * voice it is kept as ([graceVoiceFor]), and what still names its old id
+     * moves there ([Start.moves]). A later start moves the same way an alias
+     * or default still on another Kokoro voice whose replacement can't speak
+     * ([retiresToSpeakingVoice]): a start cut short between storing and
+     * moving, or a state an earlier 2.0.0 build stored. [SIWIS] ended by her
+     * replacement moves on to it ([Start.moves]): to her first language's
+     * Pocket woman, not by her own retirement to French, which the alias she
+     * stood in for never spoke. Stores the kept voices, and the languages of
+     * the Kokoro voices kept as Siwis ([SIWIS_LANGUAGES_FILE]).
      * While Siwis isn't cleared ([SIWIS_CLEARED]) no Kokoro voice is kept or
      * moved, and one a build with her cleared stored (an RC device's Siwis)
      * drops here, with her languages file, so the retirements move what
@@ -505,52 +528,78 @@ object ScreenReaderGrace {
     fun updateAtStart(
         filesDir: File,
         referenced: Set<String>,
-        phone: () -> Phone,
+        screenReaderOn: () -> Boolean,
         pocketInstalled: (engine: String) -> Boolean = { pocketSpeaks(filesDir, it) },
         siwisCleared: Boolean = SIWIS_CLEARED,
     ): Start {
         val stored = read(filesDir)
         // Decided, but unreadable now: deciding again could end a grace period
-        // the first start began, and the caller would delete its engines.
+        // an earlier start began, and the caller would delete its engines.
         // This start's steps stop here, and the next start tries again.
         check(stored != null || !File(filesDir, STATE_FILE).isFile) { "$STATE_FILE exists but can't be read" }
-        val decided = stored ?: run {
-            val p = phone()
-            decide(referenced, p, { File(filesDir, "engines/$it").isDirectory }, pocketInstalled, siwisCleared).also {
-                Log.i(TAG, "decided: screenReader=${p.screenReaderOn} defaultEngine=${p.marmaladeIsDefaultEngine} kept=$it")
+        val onDisk = { engine: String -> File(filesDir, "engines/$engine").isDirectory }
+        val newlyKept = if (enginesFor(siwisCleared).any(onDisk)) {
+            val on = screenReaderOn()
+            decide(referenced, on, onDisk, pocketInstalled, siwisCleared).also {
+                if (it.isNotEmpty() || stored == null) Log.i(TAG, "screenReader=$on keeps $it")
             }
+        } else {
+            emptySet()
         }
+        val decided = stored.orEmpty() + newlyKept
         val keptAs = { voiceId: String -> graceVoiceFor(voiceId, siwisCleared) }
         val named = referenced.mapTo(HashSet(), keptAs)
-        val kept = decided.mapTo(LinkedHashSet(), keptAs)
-            .filterTo(LinkedHashSet()) { it in named && isGraceEngineVoice(it, siwisCleared) }
+        val standsInFor = decided.filter { keptAs(it) == SIWIS && it != SIWIS }
+        val siwisLanguages = siwisLanguagesKept(filesDir, siwisCleared) + standsInFor.mapNotNull(::languageOf)
+        val kept = decided.mapTo(LinkedHashSet(), keptAs).filterTo(LinkedHashSet()) {
+            it in named && isGraceEngineVoice(it, siwisCleared) && !replaced(servedLanguages(it, siwisLanguages), pocketInstalled)
+        }
         if (stored != null && kept != stored) Log.i(TAG, "kept $stored -> $kept")
-        val replaced = decided.filter { keptAs(it) == SIWIS && it != SIWIS }
-        if (SIWIS in kept && replaced.isNotEmpty()) {
+        if (SIWIS in kept && standsInFor.isNotEmpty()) {
             // Before the kept voices: a start cut short in between finds Siwis without her languages, not the reverse.
-            val languages = replaced.mapNotNullTo(LinkedHashSet(), ::languageOf)
-            runCatching { File(filesDir, SIWIS_LANGUAGES_FILE).writeText(languages.joinToString("\n")) }
+            runCatching { File(filesDir, SIWIS_LANGUAGES_FILE).writeText(siwisLanguages.joinToString("\n")) }
         }
         if (!siwisCleared) File(filesDir, SIWIS_LANGUAGES_FILE).delete()
         if (kept != stored) write(filesDir, kept)
         val moves = referenced.filter {
             val to = keptAs(it)
             to != it && to in kept && (it in decided || !retiresToSpeakingVoice(filesDir, it))
-        }.associateWith(keptAs)
-        if (moves.isNotEmpty()) Log.i(TAG, "moving to Siwis: ${moves.keys}")
+        }.associateWith(keptAs) + siwisReplacement(decided.map(keptAs), kept, named, siwisLanguages, pocketInstalled)
+        if (moves.isNotEmpty()) Log.i(TAG, "moving: $moves")
         return Start(kept, moves)
     }
 
     /**
-     * A screen reader is on: explore-by-touch, or an enabled accessibility
-     * service that gives spoken feedback (TalkBack, Jieshuo, Commentary…).
-     * Neither needs a permission.
+     * [SIWIS] → her replacement when her grace period ended this start
+     * because it is installed ([replaced]): the first woman of her first
+     * language's Pocket ([genderRetirement]). Empty otherwise.
      */
-    fun screenReaderOn(context: Context): Boolean {
-        val am = context.getSystemService(AccessibilityManager::class.java) ?: return false
-        return am.isTouchExplorationEnabled ||
-            am.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_SPOKEN).isNotEmpty()
+    private fun siwisReplacement(
+        wasKept: List<String>,
+        kept: Set<String>,
+        named: Set<String>,
+        siwisLanguages: Set<String>,
+        pocketInstalled: (engine: String) -> Boolean,
+    ): Map<String, String> {
+        if (SIWIS !in wasKept || SIWIS in kept || SIWIS !in named) return emptyMap()
+        val languages = servedLanguages(SIWIS, siwisLanguages)
+        if (!replaced(languages, pocketInstalled)) return emptyMap()
+        val engine = pocketEngineFor(languages.first()) ?: return emptyMap()
+        return mapOf(SIWIS to genderRetirement(engine, "female").target)
     }
+
+    /**
+     * A screen reader is on (Max, 2026-12-05: TalkBack or any other, by
+     * Android's spoken-feedback check): what the rest of the app counts
+     * ([SpeechNotices.screenReaderOn]), touch exploration or a spoken-feedback
+     * accessibility service that explores by touch. Select to Speak, which
+     * declares spoken feedback too but reads only what the user selects,
+     * doesn't count. Needs no permission.
+     */
+    fun screenReaderOn(context: Context): Boolean =
+        SpeechNotices.screenReaderOn(
+            context.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true,
+        ) { NoVoiceLine.enabledServices(context) }
 
     /** The packages of the enabled spoken-feedback accessibility services (for [WARN_ON_ANY_CALLER] off). */
     fun screenReaderPackages(context: Context): Set<String> =
@@ -558,10 +607,4 @@ object ScreenReaderGrace {
             ?.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_SPOKEN)
             ?.mapNotNullTo(HashSet()) { it.resolveInfo?.serviceInfo?.packageName }
             .orEmpty()
-
-    /** Marmalade is the phone's default speech engine (what `TextToSpeech` itself reads). */
-    fun marmaladeIsDefaultEngine(context: Context): Boolean =
-        Settings.Secure.getString(context.contentResolver, Settings.Secure.TTS_DEFAULT_SYNTH) == context.packageName
-
-    fun phone(context: Context): Phone = Phone(screenReaderOn(context), marmaladeIsDefaultEngine(context))
 }

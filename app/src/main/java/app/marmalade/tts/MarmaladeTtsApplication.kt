@@ -18,6 +18,7 @@ import app.marmalade.tts.install.AutoUpdates
 import app.marmalade.tts.install.EngineCatalog
 import app.marmalade.tts.install.FirstVoice
 import app.marmalade.tts.service.FirstVoiceNotification
+import app.marmalade.tts.service.UpgradeReminder
 import app.marmalade.tts.data.ScreenReaderGrace
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.VoiceLibraryData
@@ -236,12 +237,13 @@ class MarmaladeTtsApplication : Application() {
                 dao,
                 prefs,
             )
-            // The screen-reader grace period (#266): decided on 2.0.0's first
-            // start, here, after Kitten Mini's aliases moved onto Kitten and
-            // before anything below retires a voice or deletes a file. A kept
-            // Kitten or Kokoro voice stays out of the retirements and its
-            // engine's files stay; each later start drops the kept voices
-            // nothing names any more, and with none left the period is over.
+            // The screen-reader grace period (#266, #342): decided here on every
+            // start while Kitten or Kokoro is on disk, after Kitten Mini's
+            // aliases moved onto Kitten and before anything below retires a
+            // voice or deletes a file. With a screen reader on, a Kitten or
+            // Kokoro voice in use stays out of the retirements and its engine's
+            // files stay, until nothing names it or its replacement Pocket
+            // speaks; with none on (or none left) the files go below.
             val storedDefault = prefs.storedDefaultVoiceId.first()
             val defaultVoice = ScreenReaderGrace.defaultVoiceAtUpdate(storedDefault, filesDir) ?: prefs.defaultVoiceId.first()
             // Kokoro speaks only as Siwis (#267): her row must be there for
@@ -263,7 +265,7 @@ class MarmaladeTtsApplication : Application() {
                         ),
                     filesDir,
                 ),
-                phone = { ScreenReaderGrace.phone(this@MarmaladeTtsApplication) },
+                screenReaderOn = { ScreenReaderGrace.screenReaderOn(this@MarmaladeTtsApplication) },
             )
             val kept = grace.kept
             // 1.3.x's unset default was Kitten's Bella, 2.0.0's is Pocket's
@@ -332,6 +334,8 @@ class MarmaladeTtsApplication : Application() {
             // (#268); a later one, the install-Pocket notification when no
             // Pocket engine is installed (#267). Never on a fresh install.
             FirstVoiceNotification.postAfterUpgrade(this@MarmaladeTtsApplication) { FirstVoice.usableEngines(installer.get()) }
+            // The upgrade notice again every 12 hours until the upgrade is set up (#342).
+            UpgradeReminder.check(this@MarmaladeTtsApplication)
         }
     }
 
