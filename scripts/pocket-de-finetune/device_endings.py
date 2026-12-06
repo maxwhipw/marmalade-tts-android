@@ -19,6 +19,7 @@ import argparse
 import base64
 import json
 import os
+import shlex
 import subprocess
 import sys
 import time
@@ -57,7 +58,7 @@ def main():
         for n, text in enumerate(lines()):
             name = f"c261_{a.tag}_{n:02d}_r{rep}"
             t0 = time.time()
-            out = subprocess.run(adb + ["shell", f"am instrument -w -e engine {a.pkg} -e mode speak -e voice {a.voice} "
+            out = subprocess.run(adb + ["shell", f"am instrument -w -e engine {a.pkg} -e mode speak -e voice {shlex.quote(a.voice)} "
                                  f"-e rate {a.rate} -e text64 {base64.b64encode(text.encode()).decode()} -e out {name} {PROBE}"],
                                  capture_output=True, text=True).stdout
             res = dict(line[len("INSTRUMENTATION_RESULT: "):].split("=", 1) for line in out.splitlines()

@@ -27,6 +27,7 @@ import fcntl
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import time
@@ -278,16 +279,18 @@ def install(phone: Phone, apk: Path, backup_root: Path) -> str:
     return pkg
 
 
+def instrument_command(extras: dict[str, str]) -> str:
+    """The phone-shell command running the probe with [extras], each value quoted: an alias name may hold spaces (#343)."""
+    return "am instrument -w " + " ".join(f"-e {k} {shlex.quote(v)}" for k, v in extras.items()) + f" {PROBE}"
+
+
 def probe(phone: Phone, watch: str | None = None, since: str = "", start_pids: frozenset[str] = frozenset(),
           **extras: str) -> dict[str, str]:
     """Run the probe once. With [watch], a crash of that package (its fatal
     exception logged since [since]) or a death or restart of its process ends
     the row at once instead of after the probe's own timeout. [start_pids] is
     the process seen before the row; without it the first one seen counts."""
-    args = []
-    for k, v in extras.items():
-        args += ["-e", k, v]
-    p = subprocess.Popen(["adb", "-s", phone.serial, "shell", "am instrument -w " + " ".join(args) + f" {PROBE}"],
+    p = subprocess.Popen(["adb", "-s", phone.serial, "shell", instrument_command(extras)],
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     deadline, pid = time.monotonic() + ROW_TIMEOUT_S, min(start_pids, default=None)
     while True:

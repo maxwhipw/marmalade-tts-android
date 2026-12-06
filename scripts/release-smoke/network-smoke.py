@@ -44,6 +44,7 @@ import argparse
 import base64
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -226,7 +227,7 @@ def uid_packets(dev: Device) -> int:
 
 
 def probe(dev: Device, **extras: str) -> dict[str, str]:
-    args = " ".join(f"-e {k} {v}" for k, v in extras.items())
+    args = " ".join(f"-e {k} {shlex.quote(v)}" for k, v in extras.items())  # alias names hold spaces (#343)
     out = dev.sh(f"am instrument -w {args} {PROBE}", check=False)
     res = {}
     for line in out.splitlines():

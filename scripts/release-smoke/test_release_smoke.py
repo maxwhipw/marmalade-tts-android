@@ -1,4 +1,5 @@
 import importlib.util
+import shlex
 import re
 import shutil
 import sys
@@ -108,6 +109,14 @@ class EnginesTest(unittest.TestCase):
                 self.assertEqual(tag, tags.get(engine), engine)
         self.assertRegex(tags[smoke.VITS_ENGINE], r"^v\d+$")
 
+
+
+class InstrumentCommandTest(unittest.TestCase):
+    def test_an_alias_name_reaches_the_phone_whole(self):
+        # #343: the gate asks for aliases by name, and a name may hold spaces and apostrophes.
+        cmd = smoke.instrument_command({"voice": "Max's narrator", "out": "row1"})
+        self.assertEqual(shlex.split(cmd), ["am", "instrument", "-w", "-e", "voice", "Max's narrator",
+                                            "-e", "out", "row1", smoke.PROBE])
 
 
 class AliasRowsTest(unittest.TestCase):
