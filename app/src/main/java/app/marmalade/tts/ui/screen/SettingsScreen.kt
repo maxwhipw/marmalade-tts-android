@@ -257,7 +257,7 @@ private fun SystemDefaultSection() {
     SectionHeader(stringResource(R.string.settings_system_integration))
     val context = androidx.compose.ui.platform.LocalContext.current
     MarmaladeListItem(
-        modifier = Modifier.clickable {
+        modifier = Modifier.clickable(role = Role.Button) {
             app.marmalade.tts.ui.openSystemTtsSettings(context)
         },
         headlineContent = { Text(stringResource(R.string.settings_set_system_engine)) },
@@ -361,7 +361,7 @@ private fun AdvancedRow(onClick: () -> Unit) {
     SectionHeader(stringResource(R.string.settings_advanced))
 
     MarmaladeListItem(
-        modifier = Modifier.clickable(onClick = onClick),
+        modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
         headlineContent = { Text(stringResource(R.string.settings_advanced_row)) },
         supportingContent = {
             Text(stringResource(R.string.settings_advanced_row_desc))
@@ -458,7 +458,7 @@ private fun AboutSection(
             leading = {
                 Icon(imageVector = Icons.Filled.Star, contentDescription = null, tint = MaterialTheme.depth.faint)
             },
-            modifier = Modifier.clickable { showWhatsNew = true },
+            modifier = Modifier.clickable(role = Role.Button) { showWhatsNew = true },
         )
         if (showWhatsNew) {
             WhatsNewDialog(notes = notes, onDismiss = { showWhatsNew = false })
@@ -471,7 +471,7 @@ private fun AboutSection(
         leading = {
             Icon(imageVector = MarmaladeIcons.Privacy, contentDescription = null, tint = MaterialTheme.depth.faint)
         },
-        modifier = Modifier.clickable(onClick = onNavigateToPrivacy),
+        modifier = Modifier.clickable(role = Role.Button, onClick = onNavigateToPrivacy),
     )
 
     AboutRow(
@@ -480,7 +480,7 @@ private fun AboutSection(
         leading = {
             Icon(imageVector = MarmaladeIcons.LicenseDoc, contentDescription = null, tint = MaterialTheme.depth.faint)
         },
-        modifier = Modifier.clickable(onClick = onNavigateToLicenses),
+        modifier = Modifier.clickable(role = Role.Button, onClick = onNavigateToLicenses),
     )
 
     // Version last — it's identity, not an action, and there's nothing to tap.
@@ -507,7 +507,7 @@ internal fun AboutLinkRow(
         supporting = supporting,
         leading = leading,
         // No browser installed: nothing happens rather than a crash (#312 L10).
-        modifier = Modifier.clickable { app.marmalade.tts.ui.openInBrowser(ctx, url) },
+        modifier = Modifier.clickable(role = Role.Button) { app.marmalade.tts.ui.openInBrowser(ctx, url) },
     )
 }
 

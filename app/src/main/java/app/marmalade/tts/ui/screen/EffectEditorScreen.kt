@@ -46,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -539,7 +540,7 @@ private fun BlockParams(block: EffectBlock, onChange: (EffectBlock) -> Unit) {
 }
 
 @Composable
-private fun LabeledSlider(
+internal fun LabeledSlider(
     label: String,
     value: Float,
     range: ClosedFloatingPointRange<Float>,
@@ -547,7 +548,9 @@ private fun LabeledSlider(
     onValueChange: (Float) -> Unit,
 ) {
     Column {
-        Row {
+        // The slider speaks both (below), so TalkBack skips this row: it read
+        // "Cutoff", "3446 Hz", then the slider's "3446 Hz, Cutoff" (#352).
+        Row(Modifier.clearAndSetSemantics {}) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodyMedium,
@@ -565,8 +568,7 @@ private fun LabeledSlider(
             valueRange = range,
             // Light mode's track shows against the page (#88).
             colors = marmaladeSliderColors(),
-            // Without this TalkBack reads the raw 0..1 fraction with no name;
-            // the label and valueText above are separate nodes it never links.
+            // Without this TalkBack reads the raw 0..1 fraction with no name.
             modifier = Modifier.semantics {
                 contentDescription = label
                 stateDescription = valueText
