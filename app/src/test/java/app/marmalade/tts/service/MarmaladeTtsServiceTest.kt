@@ -406,19 +406,17 @@ class MarmaladeTtsServiceTest {
         service.onSynthesizeText(request, callback)
 
         val events = callback.events
-        // The service calls callback.start() *before* invoking the engine,
-        // so a Start event IS expected on this path — but Done must not
-        // fire, and exactly one Error must.
+        // An alias's start() waits for its first audio (StartAtFirstAudio:
+        // a stand-in may speak at another rate, q11). Nobody stands in here,
+        // so exactly one Error, no Start, and the done() that tells the
+        // client when nothing started.
         assertEquals(
             "Expected exactly one Error event, got $events",
             1,
             events.count { it is FakeSynthesisCallback.Event.Error },
         )
-        assertEquals(
-            "Expected zero Done events on the error path, got $events",
-            0,
-            events.count { it == FakeSynthesisCallback.Event.Done },
-        )
+        assertTrue("no start, got $events", events.none { it is FakeSynthesisCallback.Event.Start })
+        assertEquals(FakeSynthesisCallback.Event.Done, events.last())
     }
 
     // -- 3. chunking respects maxBufferSize -------------------------------
@@ -1273,6 +1271,38 @@ class MarmaladeTtsServiceTest {
         assertEquals(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, fakeEngine.calls.single().second)
         val posted = shade.allNotifications.single()
         assertEquals("offline is speaking for primary", org.robolectric.Shadows.shadowOf(posted).contentTitle)
+    }
+
+    /**
+     * q11 (Max 2026-12-05): an on-device engine that fails to load is handled
+     * "in accordance with the other rules", as a failed cloud voice is: its
+     * alias's stand-in (here the primary's offline fallback) speaks the whole
+     * utterance, never on the engine that failed, with the title-only notice.
+     */
+    @Test
+    fun q11_anOnDeviceEngineThatFailsToLoad_itsAliasesStandInSpeaks_withTheNotice() {
+        systemLocale = Locale.GERMANY // the alias is the phone language's primary
+        val ctx: Context = ApplicationProvider.getApplicationContext()
+        val shade = org.robolectric.Shadows.shadowOf(ctx.getSystemService(android.app.NotificationManager::class.java))
+        installPocket(PocketLanguages.GERMAN.engine)
+        val german = FakePocketEngine(ctx, fakeSettings, PocketLanguages.GERMAN.engine)
+            .apply { synthesizeException = IllegalStateException("the model failed to load") }
+        register(german)
+        installPrimary(engine = PocketLanguages.GERMAN.engine, voiceId = PocketLanguages.GERMAN.defaultVoiceId, phonemizationLanguage = null, fallbackTo = pocketFallback)
+        fakeEngine.nextPcm = ShortArray(1024)
+
+        val callback = FakeSynthesisCallback()
+        service.onSynthesizeText(SynthesisRequest("hello", Bundle()), callback)
+
+        assertEquals(PocketLanguages.GERMAN.defaultVoiceId, german.calls.single().second)
+        assertEquals(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, fakeEngine.calls.single().second)
+        assertEquals(0, callback.events.count { it is FakeSynthesisCallback.Event.Error })
+        // Started once, at the stand-in's first audio.
+        assertEquals(1, callback.events.count { it is FakeSynthesisCallback.Event.Start })
+        assertEquals(FakeSynthesisCallback.Event.Done, callback.events.last())
+        val posted = shade.allNotifications.single()
+        assertEquals("offline is speaking for primary", org.robolectric.Shadows.shadowOf(posted).contentTitle)
+        assertTrue(org.robolectric.Shadows.shadowOf(posted).contentText.isNullOrEmpty())
     }
 
     /** An alias still on a voice retired for consent (start-up's migration not run yet) speaks its replacement, on every engine. */
@@ -4174,7 +4204,8 @@ internal class FakeSynthesisCallback(
 internal class FakePocketEngine(
     ctx: Context,
     settings: SettingsRepository,
-) : PocketEngine(ctx, settings, PocketVoiceCatalog.ENGINE) {
+    engine: String = PocketVoiceCatalog.ENGINE,
+) : PocketEngine(ctx, settings, engine) {
 
     /** PCM to return from synthesize(); ignored if synthesizeException is set. */
     var nextPcm: ShortArray = ShortArray(0)

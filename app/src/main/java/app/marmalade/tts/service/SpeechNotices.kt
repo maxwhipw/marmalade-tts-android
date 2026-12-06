@@ -66,8 +66,9 @@ import java.util.Locale
  * [FELL_BACK_INTERVAL_MS] whichever alias it names ([FELL_BACK_FILE] keeps
  * the last time across restarts), one at a time. Its tap opens the alias in
  * the editor. Screen-reader users get the same silent notice and no spoken
- * warning (Max: "we don't want to double up screen reader speech"). A cloud
- * alias whose provider failed gets it too, title only, but not when the phone
+ * warning (Max: "we don't want to double up screen reader speech"). An
+ * alias whose voice failed (a cloud provider, an on-device engine that
+ * wouldn't load: q11) gets it too, title only, but not when the phone
  * was offline (Max 2026-12-02, [NetworkState.looksOffline]), at most once
  * every [FELL_BACK_INTERVAL_MS] on its own clock ([CLOUD_FAILED_FILE], review
  * L21): a stand-in for an alias with no voice doesn't keep a provider's
@@ -212,10 +213,11 @@ object SpeechNotices {
         val from: VoiceAlias,
         val to: String?,
         /**
-         * [from] is a cloud alias whose provider failed (#317): the notice is
-         * its title only, because its text says "has no voice".
+         * [from]'s voice failed: a cloud provider (#317), or an on-device
+         * engine that wouldn't load (q11). The notice is its title only,
+         * because its text says "has no voice".
          */
-        val cloudFailed: Boolean = false,
+        val voiceFailed: Boolean = false,
     )
 
     /** The phone's state at one speech attempt, as far as [decide] needs it. */
@@ -441,7 +443,7 @@ object SpeechNotices {
             fellBack.from,
             fellBack.to?.let { context.getString(R.string.alias_fell_back_notice_title, fellBack.from.name, it) }
                 ?: context.getString(R.string.cloud_failed_notice_title, fellBack.from.name),
-            if (fellBack.cloudFailed || fellBack.to == null) null else context.getString(R.string.alias_fell_back_notice_text, fellBack.from.name, fellBack.to),
+            if (fellBack.voiceFailed || fellBack.to == null) null else context.getString(R.string.alias_fell_back_notice_text, fellBack.from.name, fellBack.to),
             silent = true,
         )
 
@@ -511,10 +513,10 @@ object SpeechNotices {
     /** When the last silent notice was posted (epoch ms), in filesDir, so a restart keeps the interval. */
     const val FELL_BACK_FILE = "alias-fell-back-notice-at.txt"
 
-    /** When a cloud failure's notice was last posted (epoch ms): its own six hours, apart from [FELL_BACK_FILE]'s. */
+    /** When a failed voice's notice was last posted (epoch ms): its own six hours, apart from [FELL_BACK_FILE]'s. The name is from when only cloud voices failed over; it stays, as it is on disk. */
     const val CLOUD_FAILED_FILE = "cloud-failed-notice-at.txt"
 
-    private fun fellBackFile(fellBack: FellBack) = if (fellBack.cloudFailed) CLOUD_FAILED_FILE else FELL_BACK_FILE
+    private fun fellBackFile(fellBack: FellBack) = if (fellBack.voiceFailed) CLOUD_FAILED_FILE else FELL_BACK_FILE
 
     /** Whether [FELL_BACK_INTERVAL_MS] has passed since the time in [file] ([FELL_BACK_FILE], [UNREAD_FILE]). */
     private fun silentDue(filesDir: File, file: String, nowMs: Long): Boolean {
