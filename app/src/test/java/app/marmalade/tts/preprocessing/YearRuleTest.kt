@@ -23,8 +23,8 @@ class YearRuleTest {
 
     @Test
     fun theIssueSetAsEnglishPocketGetsIt() {
-        // Before: "1600" → "one thousand six hundred.", "year 1066" → "year one
-        // thousand sixty-six."; the 1900-2099 years reached Pocket as digits.
+        // Before: "year 1066" → "year one thousand sixty-six."; the 1900-2099
+        // years reached Pocket as digits.
         val expected = mapOf(
             "in 1984" to "in nineteen eighty-four.",
             "1900" to "nineteen hundred.",
@@ -36,8 +36,9 @@ class YearRuleTest {
             "2099" to "twenty ninety-nine.",
             "the 1850s" to "the eighteen fifties.",
             "the '90s" to "the '90s.",
-            "1600" to "sixteen hundred.",
             "year 1066" to "year ten sixty-six.",
+            // A 1000-1899 alone is a count (#347 q12).
+            "1600" to "one thousand six hundred.",
             // No year context: unchanged (Pocket reads the digits as a year).
             "1984 people" to "1984 people.",
             "room 1201" to "room one thousand two hundred one.",
@@ -50,12 +51,12 @@ class YearRuleTest {
     @Test
     fun vitsGetsTheSameYears() {
         // #192. Before: "in one thousand eight hundred fifty.", "year one
-        // thousand sixty-six.", "one thousand six hundred.", and espeak read
-        // "in 1984" as "nineteen hundred eighty-four".
+        // thousand sixty-six.", and espeak read "in 1984" as "nineteen hundred
+        // eighty-four".
         val expected = mapOf(
             "in 1850" to "in eighteen fifty.",
             "year 1066" to "year ten sixty-six.",
-            "1600" to "sixteen hundred.",
+            "1600" to "one thousand six hundred.",
             "the 1850s" to "the eighteen fifties.",
             "in 1984" to "in nineteen eighty-four.",
             "a crowd of 1234 people" to "a crowd of one thousand two hundred thirty-four people.",
@@ -104,8 +105,8 @@ class YearRuleTest {
         assertEquals("In eighteen fifty, the town was small.", year("In 1850, the town was small."))
         assertEquals("built in ten sixty-six", year("built in 1066"))
         assertEquals("since nineteen oh five", year("since 1905"))
-        assertEquals("the summer of seventeen seventy-six", year("the summer of 1776"))
         assertEquals("the year one thousand", year("the year 1000"))
+        assertEquals("years eighteen fifty to eighteen sixty", year("years 1850 to 1860"))
         assertEquals("by twenty thirty", year("by 2030"))
         assertEquals("until twenty ten", year("until 2010"))
     }
@@ -113,8 +114,10 @@ class YearRuleTest {
     @Test
     fun rangesAfterAYearWordAreYearsAtBothEnds() {
         assertEquals("from nineteen fourteen to nineteen eighteen", year("from 1914 to 1918"))
-        assertEquals("between eighteen sixty-one and eighteen sixty-five", year("between 1861 and 1865"))
+        assertEquals("between nineteen sixty-one and nineteen sixty-five", year("between 1961 and 1965"))
         assertEquals("in eighteen sixty-one–eighteen sixty-five", year("in 1861–1865"))
+        // 1000-1899 after another year word: left for the number rule (#347 q12).
+        assertEquals("between 1861 and 1865", year("between 1861 and 1865"))
         // No year word: a page or model range stays for the number rule.
         assertEquals("pages 1201-1250", year("pages 1201-1250"))
     }
@@ -136,30 +139,40 @@ class YearRuleTest {
 
     @Test
     fun aYearAloneOnItsLine() {
-        assertEquals("Chapter one\nseventeen eighty-nine\nThe end", year("Chapter one\n1789\nThe end"))
-        assertEquals("seventeen eighty-nine!", year("1789!"))
+        assertEquals("Chapter one\nnineteen eighty-four\nThe end", year("Chapter one\n1984\nThe end"))
+        assertEquals("twenty twenty-six!", year("2026!"))
+        // A 1000-1899 alone is a count (#347 q12).
+        assertEquals("Chapter one\n1789\nThe end", year("Chapter one\n1789\nThe end"))
     }
 
     @Test
-    fun aCountEndingAClauseAfterOfIsNoYear() {
-        // #306 L8: no word after it to show a count, so "a total of 1250."
-        // read "a total of twelve fifty".
-        assertEquals("a total of one thousand two hundred fifty.", pocket("a total of 1250."))
-        assertEquals("It scored ten out of one thousand two hundred fifty; then it rose.", pocket("It scored 10 out of 1250; then it rose."))
-        // Still years: a time word before "of", a round hundred, a range, a
-        // comma after it, the other year words, and 1900-2099.
-        assertEquals("the summer of seventeen seventy-six.", pocket("the summer of 1776."))
-        assertEquals("the year of eighteen fifty.", pocket("the year of 1850."))
-        assertEquals("in March of eighteen fifty!", pocket("in March of 1850!"))
-        assertEquals("finished by eighteen fifty.", pocket("finished by 1850."))
-        assertEquals("up from twelve fifty!", pocket("up from 1250!"))
-        assertEquals("It lasted until eighteen fifty-one; then it ended.", pocket("It lasted until 1851; then it ended."))
-        assertEquals("open since eighteen twelve.", pocket("open since 1812."))
-        assertEquals("a total of fifteen hundred.", pocket("a total of 1500."))
-        assertEquals("from eighteen fourteen to eighteen eighteen.", pocket("from 1814 to 1818."))
-        assertEquals("By eighteen fifty, the town had grown.", pocket("By 1850, the town had grown."))
-        assertEquals("He was born in eighteen fifty.", pocket("He was born in 1850."))
-        assertEquals("done by twenty thirty.", pocket("done by 2030."))
+    fun aLoneThousandToEighteenNinetyNineIsAYearOnlyAfterACue() {
+        // #347 q12 (Max, 2026-12-05): a 1000-1899 is a year after "in",
+        // "since", "year" or "years", or as a decade; otherwise a count.
+        // "1234" used to read "twelve thirty-four", "a total of 1250." "a
+        // total of twelve fifty" (#306 L8).
+        val expected = mapOf(
+            "1234" to "one thousand two hundred thirty-four.",
+            "in 1850" to "in eighteen fifty.",
+            "since 1066" to "since ten sixty-six.",
+            "the 1890s" to "the eighteen nineties.",
+            "the year 1500" to "the year fifteen hundred.",
+            "The Year 1500" to "The Year fifteen hundred.",
+            "1850 people" to "one thousand eight hundred fifty people.",
+            "He was born in 1850." to "He was born in eighteen fifty.",
+            "open since 1812." to "open since eighteen twelve.",
+            "a total of 1250." to "a total of one thousand two hundred fifty.",
+            "a total of 1500." to "a total of one thousand five hundred.",
+            "It scored 10 out of 1250; then it rose." to "It scored ten out of one thousand two hundred fifty; then it rose.",
+            "the summer of 1776." to "the summer of one thousand seven hundred seventy-six.",
+            "finished by 1850." to "finished by one thousand eight hundred fifty.",
+            "from 1814 to 1818." to "from one thousand eight hundred fourteen to one thousand eight hundred eighteen.",
+            "By 1850, the town had grown." to "By one thousand eight hundred fifty, the town had grown.",
+            // 1900-2099 keep every year word.
+            "done by 2030." to "done by twenty thirty.",
+            "the summer of 1984." to "the summer of nineteen eighty-four.",
+        )
+        for ((input, want) in expected) assertEquals(input, want, pocket(input))
     }
 
     @Test
@@ -168,7 +181,7 @@ class YearRuleTest {
         assertEquals("a crowd of one thousand two hundred thirty-four people.", pocket("a crowd of 1234 people"))
         assertEquals("in one thousand two hundred one cases.", pocket("in 1201 cases"))
         // A round hundred reads the same as a count and as a year.
-        assertEquals("a crowd of fifteen hundred people", year("a crowd of 1500 people"))
+        assertEquals("in fifteen hundred cases", year("in 1500 cases"))
         // A small word after it doesn't count anything.
         assertEquals("in eighteen fifty the town", year("in 1850 the town"))
         assertEquals("in eighteen fifty was", year("in 1850 was"))

@@ -563,21 +563,32 @@ object PreprocessingRules {
     // year the way people say it ("1600" → "sixteen hundred"), but the number
     // rule spells everything outside 1900-2099 as a quantity ("one thousand six
     // hundred"). So a 4-digit 1000-2099 that reads as a year is written out
-    // first: a decade ("1850s", "1850's"), after a year word ("in", "since",
-    // "of", "year" …) or a capitalised month ("March 1850", "January
-    // fifteenth, 1850"), before an era ("1066 AD"), or alone on its line. A
-    // range continues a year ("from 1914 to 1918", "1914-1918" after a year
-    // word). A noun after the number makes it a count ("of 1234 people"),
-    // left to the number rule, as is a number glued to a currency sign, a
-    // thousands group or a decimal. VITS runs it too (#192; Kitten did until
-    // #235): espeak reads the digits as a quantity ("1850" → "one thousand eight hundred
-    // fifty", "1999" → "nineteen hundred ninety-nine") and these words as
-    // written (tools/espeak-shim-check).
+    // first: a decade ("1850s", "1850's"), after a year word, after a
+    // capitalised month ("March 1850", "January fifteenth, 1850") or an era
+    // ("AD 1066"), before an era ("1066 AD"), or alone on its line. A range
+    // continues a year ("from 1914 to 1918", "in 1861-1865").
+    //
+    // A 1000-1899 with no month or era is a year only after "in", "since",
+    // "year" or "years" ("the year 1500"), or as a decade (#347 q12, Max
+    // 2026-12-05): "1234", "1850 people", "a total of 1250.", "by 1850" and a
+    // 1000-1899 alone on its line read as counts. 1900-2099 keep every year
+    // word ("by 2030", "of 1984") and the line of its own. A noun after the
+    // number makes it a count ("in 1201 cases"), left to the number rule, as
+    // is a number glued to a currency sign, a thousands group or a decimal.
+    // VITS runs it too (#192; Kitten did until #235): espeak reads the digits
+    // as a quantity ("1850" → "one thousand eight hundred fifty", "1999" →
+    // "nineteen hundred ninety-nine") and these words as written
+    // (tools/espeak-shim-check). Not in the CLI, whose number rule spells every
+    // 1000-1899 as a count.
 
     private const val YEAR = "(?<![\\d\$£€¥#.,:/'])(1\\d{3}|20\\d{2})(?![\\d%]|[.,:]\\d)"
     private val YEAR_RANGE_TAIL = "(?:(\\s*[-–—]\\s*|\\s+(?:to|and|or|through|until)\\s+)$YEAR)?"
     private val YEAR_WORDS =
-        "in|since|by|from|of|year|until|till|before|after|during|circa|between"
+        "in|since|by|from|of|years|year|until|till|before|after|during|circa|between"
+    private val YEAR_WORD_SET = YEAR_WORDS.split('|').toSet()
+
+    /** The year words after which a 1000-1899 reads as a year (#347 q12). */
+    private val CUES_FOR_1000_TO_1899 = setOf("in", "since", "year", "years")
     private val MONTH_NAMES =
         "January|February|March|April|May|June|July|August|September|October|November|December" +
             "|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec"
@@ -589,22 +600,10 @@ object PreprocessingRules {
     private val yearAloneRegex = Regex("(?m)^([ \\t]*)$YEAR(?=[ \\t]*[.!?]?[ \\t]*$)")
 
     // A year after a year word is followed by punctuation, a capital or a
-    // small word ("In 1850 the town …"); a count by what it counts ("of 1234
-    // people", "in 1201 cases"). A round hundred reads the same either way
-    // ("fifteen hundred people"), so only the others are checked.
+    // small word ("In 1850 the town …"); a count by what it counts ("in 1201
+    // cases"). A round hundred reads the same either way ("fifteen hundred
+    // people"), so only the others are checked.
     private val wordAfterRegex = Regex("^\\s+([a-z]+)\\b")
-
-    // Where a clause ends right after the number, "of" gives no evidence: "a
-    // total of 1250." is a count (#306 L8), "the summer of 1776." a year. So
-    // after "of" a 1000-1899 that isn't a round hundred or a range end is a
-    // year there only after a time word ("summer of", "March of", "the end
-    // of"); a comma doesn't end the clause. The other year words ("by", "from",
-    // "in" …) keep reading a year there ("finished by 1850."). 1900-2099 needs
-    // no check: the number rule leaves it as digits anyway.
-    private val clauseEndRegex = Regex("^\\s*(?:[.!?;:]|$)")
-    private val TIME_WORDS: Set<String> = MONTH_NAMES.lowercase().split('|').toSet() + setOf(
-        "spring", "summer", "autumn", "fall", "winter", "year", "years", "class", "end", "start", "beginning", "middle",
-    )
     private val WORDS_AFTER_A_YEAR = setOf(
         "a", "an", "the", "and", "or", "but", "so", "to", "at", "on", "in", "of", "for", "from", "by", "with",
         "as", "when", "while", "where", "after", "before", "until", "till", "since", "during", "through",
@@ -639,22 +638,22 @@ object PreprocessingRules {
         }
         val decades = out
         out = yearAfterWordRegex.replace(decades) { m ->
-            val last = (m.groupValues[4].ifEmpty { m.groupValues[2] }).toLong()
-            val after = decades.substring(m.range.last + 1)
-            val next = wordAfterRegex.find(after)?.groupValues?.get(1)
-            if (last % 100L != 0L && next != null && next !in WORDS_AFTER_A_YEAR) return@replace m.value
-            if (last % 100L != 0L && last < 1900L && m.groupValues[4].isEmpty() &&
-                m.groupValues[1].trim().equals("of", ignoreCase = true) && clauseEndRegex.containsMatchIn(after) &&
-                decades.substring(0, m.range.first).trimEnd().takeLastWhile { it.isLetter() }.lowercase() !in TIME_WORDS
-            ) {
+            val word = m.groupValues[1].trim().lowercase()
+            if (m.groupValues[2].toLong() < 1900L && word in YEAR_WORD_SET && word !in CUES_FOR_1000_TO_1899) {
                 return@replace m.value
             }
+            val last = (m.groupValues[4].ifEmpty { m.groupValues[2] }).toLong()
+            val next = wordAfterRegex.find(decades.substring(m.range.last + 1))?.groupValues?.get(1)
+            if (last % 100L != 0L && next != null && next !in WORDS_AFTER_A_YEAR) return@replace m.value
             val first = m.groupValues[1] + spellYear(m.groupValues[2].toLong())
             if (m.groupValues[4].isEmpty()) first
             else first + m.groupValues[3] + spellYear(m.groupValues[4].toLong())
         }
         out = yearBeforeEraRegex.replace(out) { m -> spellYear(m.groupValues[1].toLong()) }
-        return yearAloneRegex.replace(out) { m -> m.groupValues[1] + spellYear(m.groupValues[2].toLong()) }
+        return yearAloneRegex.replace(out) { m ->
+            val year = m.groupValues[2].toLong()
+            if (year < 1900L) m.value else m.groupValues[1] + spellYear(year)
+        }
     }
 
     // -- Math rule ------------------------------------------------------------
