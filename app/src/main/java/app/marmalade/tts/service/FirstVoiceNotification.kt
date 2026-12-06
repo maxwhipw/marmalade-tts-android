@@ -255,12 +255,15 @@ object FirstVoiceNotification {
         return notify(NotificationManagerCompat.from(context), notification)
     }
 
-    /** A notification's tap that opens the Engines tab showing [engine] ([opensEngines], [engineToShow]). Downloads nothing. */
-    internal fun openEnginesTap(context: Context, engine: String, requestCode: Int): PendingIntent = PendingIntent.getActivity(
+    /**
+     * A notification's tap that opens the Engines tab showing [engine]
+     * ([opensEngines], [engineToShow]), or just the tab when null. Downloads nothing.
+     */
+    internal fun openEnginesTap(context: Context, engine: String?, requestCode: Int): PendingIntent = PendingIntent.getActivity(
         context,
         requestCode,
         Intent(ACTION_OPEN).setClassName(context, ENTRY)
-            .putExtra(EXTRA_ENGINE, engine)
+            .apply { engine?.let { putExtra(EXTRA_ENGINE, it) } }
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )

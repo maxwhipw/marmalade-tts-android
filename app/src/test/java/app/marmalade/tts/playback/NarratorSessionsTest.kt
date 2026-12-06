@@ -471,6 +471,20 @@ class NarratorSessionsTest {
         h.done()
     }
 
+    /** #368: nothing can speak (the resolver says no voice): a missing engine, and the notice names none. */
+    @Test
+    fun `16b0 - a share nothing can speak fails as a missing engine naming no engine`() = runTest {
+        val h = harness()
+        h.oneShotVoices = { throw NoVoiceException() }
+        val external = h.narrator.speakOneShot(share(origin = Origin.External))
+        h.runUntil { external.outcome.isCompleted }
+
+        assertEquals(FailureKind.MODEL_MISSING, (external.outcome.getCompleted() as Outcome.Failed).kind)
+        assertEquals(ErrorNotice(external.id, FailureKind.MODEL_MISSING, engine = null), h.state.notice)
+        assertEquals(0, h.engine.renders.size)
+        h.done()
+    }
+
     /** #295: a text with nothing for the voice to say is no error, but a voice that isn't downloaded still is. */
     @Test
     fun `16b1 - text with nothing to say still fails on an engine that is not installed`() = runTest {

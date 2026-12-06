@@ -482,7 +482,7 @@ class Narrator(
                 // the engine. A voice sample carries its own mark (#204).
                 if (marked(v)) watermark.warmUp()
             }
-            .onFailure { fail(s, FailureKind.FAILED, it.message) }
+            .onFailure { fail(s, if (it is NoVoiceException) FailureKind.MODEL_MISSING else FailureKind.FAILED, it.message) }
     }
 
     private fun pauseNow(reason: PauseReason) {

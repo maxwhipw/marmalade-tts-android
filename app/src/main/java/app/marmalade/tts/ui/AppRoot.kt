@@ -754,7 +754,15 @@ fun AppRoot(
                     },
                 ),
             ) {
-                ReaderScreen(onBack = dropUnlessResumed { navController.popBackStack() })
+                ReaderScreen(
+                    onBack = dropUnlessResumed { navController.popBackStack() },
+                    // Off the reader first: it sits in the tab it was opened over, and
+                    // when that is Engines, restoring Engines' stack would bring it back.
+                    onOpenEngines = dropUnlessResumed {
+                        navController.popBackStack()
+                        navController.navigateToTab(Routes.Engines)
+                    },
+                )
             }
             composable(Routes.Benchmark) {
                 BenchmarkScreen(onBack = dropUnlessResumed { navController.popBackStack() })

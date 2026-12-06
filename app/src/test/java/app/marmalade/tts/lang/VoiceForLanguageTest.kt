@@ -133,12 +133,55 @@ class VoiceForLanguageTest {
             VoiceChoice.Installed(heart.id, heart.engine),
             choose("zh", mapOf("en" to novaAlias), pickable = listOf(nova, heart)).voice,
         )
-        assertEquals(
-            VoiceChoice.Installed(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, PocketVoiceCatalog.ENGINE),
-            choose("zh", mapOf("en" to novaAlias), pickable = listOf(nova)).voice,
-        )
+        // Nothing on the phone speaks it: no voice (#368), never the default voice that isn't there.
+        assertEquals(VoiceChoice.None, choose("zh", mapOf("en" to novaAlias), pickable = listOf(nova)).voice)
         // Its own language is still its.
         assertEquals(VoiceChoice.Primary, choose("en", mapOf("en" to novaAlias), pickable = listOf(nova)).voice)
+    }
+
+    // -- Nothing can speak (#368, Max q14: no alias that has no voice) -----------------
+
+    /** Setup skipped, nothing installed: no voice, where the default voice (Alba) used to be tried. */
+    @Test
+    fun `no alias and nothing installed is no voice`() {
+        val decision = choose("en", emptyMap(), pickable = emptyList())
+
+        assertEquals(VoiceChoice.None, decision.voice)
+        assertEquals(Reason.NoVoiceForLanguage, decision.reason)
+    }
+
+    /** The main alias's engine was uninstalled: it isn't tried, and with nothing else there is no voice. */
+    @Test
+    fun `a main alias with no voice is not tried`() {
+        assertEquals(VoiceChoice.None, choose("en", mapOf("en" to heartAlias), pickable = emptyList(), mainSpeaks = false).voice)
+        assertEquals(VoiceChoice.None, choose("zh", mapOf("en" to heartAlias), pickable = emptyList(), mainSpeaks = false).voice)
+    }
+
+    /** As Speak does (#364): any alias that speaks comes before "no voice". */
+    @Test
+    fun `a main alias with no voice hands over to an alias that speaks`() {
+        val ptAlias = alias("id-pt", portuguese, speed = 1.2f, createdAt = 2)
+        val decision = choose("en", mapOf("en" to heartAlias, "pt" to ptAlias), pickable = listOf(portuguese), mainSpeaks = false)
+
+        assertEquals(VoiceChoice.Alias("id-pt", portuguese.id, portuguese.engine, 1.2f), decision.voice)
+    }
+
+    /** The main alias is its language's primary but can't speak: an installed voice of the language reads. */
+    @Test
+    fun `a main alias with no voice gives its language to an installed voice`() {
+        val other = PocketVoiceCatalog.voices.first { it.id != heart.id }
+        val decision = choose("en", mapOf("en" to heartAlias), pickable = listOf(other), mainSpeaks = false)
+
+        assertEquals(VoiceChoice.Installed(other.id, other.engine), decision.voice)
+        assertEquals(Reason.InstalledVoice, decision.reason)
+    }
+
+    @Test
+    fun `the log line says when there is no voice`() {
+        assertEquals(
+            "share lang=en main=${heart.id} -> no voice",
+            VoiceForLanguage.describe("share", choose("en", mapOf("en" to heartAlias), emptyList(), mainSpeaks = false), heart.id),
+        )
     }
 
     @Test
@@ -177,8 +220,8 @@ class VoiceForLanguageTest {
     // -- Helpers ------------------------------------------------------------------
 
     /** On an English phone. */
-    private fun choose(language: String, primaries: Map<String, VoiceAlias>, pickable: List<VoiceMeta>) =
-        VoiceForLanguage.choose(language, PrimaryAliases(primaries, emptyMap(), primaries.values.toList(), home = "en"), pickable)
+    private fun choose(language: String, primaries: Map<String, VoiceAlias>, pickable: List<VoiceMeta>, mainSpeaks: Boolean = true) =
+        VoiceForLanguage.choose(language, PrimaryAliases(primaries, emptyMap(), primaries.values.toList(), home = "en"), pickable, mainSpeaks)
 
     private fun alias(id: String, voice: VoiceMeta, speed: Float = 1.0f, createdAt: Long = 0L) =
         VoiceAlias(

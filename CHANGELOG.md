@@ -580,6 +580,14 @@ pack is held back too (#307).
   alias and no engine on the phone, it showed "Alba · Pocket TTS". It now
   says "No voice", the Speak button is off, and "Tap to install a TTS
   engine" (opens the Engines tab) shows at once.
+- **The reader and shared text no longer try a voice that can't speak**
+  (#368). With no engine on the phone, or only an alias whose engine was
+  removed, a shared article tried that voice and said "Pocket TTS engine not
+  installed", and the alias showed as the one reading. The reader now offers
+  "Tap to install a TTS engine" (opens the Engines tab) at once and its Play
+  button is off, and a shared text's notification says the same and opens
+  Engines when tapped. An alias whose engine is gone hands the article to
+  another alias that can speak, as Speak does.
 - **TalkBack reads the app more clearly** (#352). Screen titles, the cloud
   terms' sections, cloud provider names and an article's section titles are
   headings. Mode, Color, Keep engine loaded and the reader's font are read

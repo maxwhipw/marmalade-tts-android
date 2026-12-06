@@ -272,9 +272,10 @@ class ReaderViewModelTest {
     }
 
     /**
-     * #145: with no voice yet (setup skipped) there is no primary alias, and
-     * the Narrator reads with its default voice, English Pocket's Alba (#235, #269):
-     * the error names its engine.
+     * #145: with no primary alias the Narrator reads with its default voice,
+     * English Pocket's Alba (#235, #269): the error names its engine. Since
+     * #368 the voice pick says [VoiceChoice.None] when nothing can speak, so
+     * this guards the Narrator's fallback, not what a skipped setup sees.
      * (The harness answers every engine with its one fake engine.)
      */
     @Test
@@ -288,6 +289,23 @@ class ReaderViewModelTest {
             ReaderPlaybackError.EngineNotInstalled(EngineCatalog.byName(PocketVoiceCatalog.ENGINE)!!.displayName),
             vm.playbackError.first(),
         )
+    }
+
+    /**
+     * #368 (Max q14: no alias that has no voice): nothing can speak. The reader
+     * names no voice, starts nothing, and offers an engine at once, instead of
+     * trying a voice that isn't there and naming its engine.
+     */
+    @Test
+    fun `with no voice the reader names none, starts nothing and offers an engine`() = runTest {
+        val vm = newViewModel(extraction = threeBlocks(), voicePicker = FakeVoicePicker(VoiceChoice.None))
+        vm.state.first { it is ReaderUiState.Ready }
+        h.run(3_000)
+
+        assertEquals(ReaderPlaybackError.NoVoice, vm.playbackError.first { it != null })
+        assertNull(vm.readingVoice.value)
+        assertEquals(ReaderPlaybackStatus.Idle, vm.playback.value.status)
+        assertEquals(0, h.resolutions)
     }
 
     @Test

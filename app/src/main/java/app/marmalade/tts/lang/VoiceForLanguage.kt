@@ -1,7 +1,6 @@
 package app.marmalade.tts.lang
 
 import app.marmalade.tts.data.CloudApiVoiceCatalog
-import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.PrimaryAliases
 import app.marmalade.tts.data.db.VoiceMeta
 import app.marmalade.tts.service.TtsLocales
@@ -23,9 +22,11 @@ import app.marmalade.tts.service.TtsLocales
 //       │                                    catalog order —
 //       │                                    TtsLocales.defaultVoiceFor)
 //       ▼ none
-//     the main alias (PrimaryAliases.main), if on-device; else the first
-//       on-device alias in the list (primaries first), else an installed
-//       on-device voice, else the default voice (an error if not on disk)
+//     the main alias (PrimaryAliases.main), if on-device and its voice can
+//       speak; else the first on-device alias whose voice is on disk
+//       (primaries first), else an installed on-device voice, else
+//       VoiceChoice.None: nothing can speak (#368, Max q14: "You shouldn't be
+//       able to pick an alias that doesn't have a voice.")
 //
 //   Privacy rule (Max, 2026-09-28): the auto-pick NEVER picks a cloud voice.
 //   Sending the text to a provider happens only when the user made that cloud
@@ -53,6 +54,12 @@ sealed interface VoiceChoice {
 
     /** An installed voice no alias uses; spoken dry, at 1.0x. */
     data class Installed(val voiceId: String, val engine: String) : VoiceChoice
+
+    /**
+     * Nothing on the phone can speak (#368): no alias whose voice is here, no
+     * engine installed. Nothing is tried; the reader offers an engine instead.
+     */
+    data object None : VoiceChoice
 }
 
 /** A choice plus why it was made, for the one log line per text. */
@@ -69,7 +76,7 @@ data class VoiceDecision(
         /** An installed voice speaks it; no alias does. */
         InstalledVoice,
 
-        /** Nothing installed speaks it: the main alias, or an on-device voice when that is a cloud one. */
+        /** Nothing installed speaks it: the main alias, else another voice that speaks, else [VoiceChoice.None]. */
         NoVoiceForLanguage,
     }
 }
@@ -83,14 +90,17 @@ object VoiceForLanguage {
     /**
      * The voice for a text in [language], given the [primaries] and the
      * [pickable] voices ([app.marmalade.tts.data.pickableVoices]: on disk,
-     * released, developer-gated). See the file comment.
+     * released, developer-gated). [mainSpeaks]: whether the main alias's voice
+     * can speak here ([app.marmalade.tts.data.emptyVoiceOf], which also knows
+     * a screen-reader grace user's kept voices, never in [pickable]). See the
+     * file comment.
      */
-    fun choose(language: String, primaries: PrimaryAliases, pickable: List<VoiceMeta>): VoiceDecision {
+    fun choose(language: String, primaries: PrimaryAliases, pickable: List<VoiceMeta>, mainSpeaks: Boolean = true): VoiceDecision {
         val main = primaries.main
         val primary = primaries.byLanguage[language]
-        // One whose voice isn't on disk can't speak it; the main alias is the last resort either way.
+        // One whose voice isn't on disk can't speak it.
         val speaks = primary != null &&
-            (primary.id == main?.id || PrimaryAliases.isCloud(primary) || pickable.any { it.id == primary.voiceId })
+            (PrimaryAliases.isCloud(primary) || (if (primary.id == main?.id) mainSpeaks else pickable.any { it.id == primary.voiceId }))
         primary?.takeIf { speaks }?.let { alias ->
             val voice = if (alias.id == main?.id) VoiceChoice.Primary
             else VoiceChoice.Alias(aliasId = alias.id, voiceId = alias.voiceId, engine = alias.engine, speed = alias.speed)
@@ -99,23 +109,24 @@ object VoiceForLanguage {
         installedVoiceFor(language, pickable, TtsLocales.pocketVoiceKeyOf(main?.voiceId))?.let { voice ->
             return VoiceDecision(VoiceChoice.Installed(voice.id, voice.engine), language, VoiceDecision.Reason.InstalledVoice)
         }
-        return VoiceDecision(nobodySpeaks(primaries, pickable), language, VoiceDecision.Reason.NoVoiceForLanguage)
+        return VoiceDecision(nobodySpeaks(primaries, pickable, mainSpeaks), language, VoiceDecision.Reason.NoVoiceForLanguage)
     }
 
     /**
-     * Who reads a language nothing here speaks: the main alias, never a cloud
-     * one (Max 2026-12-03, #325: a cloud voice is never a fallback); then the
-     * first on-device alias whose voice is on disk, then an installed
-     * on-device voice, then the default voice, which fails if it isn't on disk.
+     * Who reads a language nothing here speaks: the main alias when its voice
+     * can speak, never a cloud one (Max 2026-12-03, #325: a cloud voice is
+     * never a fallback); then the first on-device alias whose voice is on
+     * disk, then an installed on-device voice, else [VoiceChoice.None] (#368:
+     * no alias without a voice, and no default voice that isn't there).
      */
-    private fun nobodySpeaks(primaries: PrimaryAliases, pickable: List<VoiceMeta>): VoiceChoice {
+    private fun nobodySpeaks(primaries: PrimaryAliases, pickable: List<VoiceMeta>, mainSpeaks: Boolean): VoiceChoice {
         val main = primaries.main
-        if (main == null || !PrimaryAliases.isCloud(main)) return VoiceChoice.Primary
+        if (main != null && !PrimaryAliases.isCloud(main) && mainSpeaks) return VoiceChoice.Primary
         primaries.ordered.firstOrNull { alias -> !PrimaryAliases.isCloud(alias) && pickable.any { it.id == alias.voiceId } }?.let { alias ->
             return VoiceChoice.Alias(aliasId = alias.id, voiceId = alias.voiceId, engine = alias.engine, speed = alias.speed)
         }
         val voice = installedVoiceFor(TtsLocales.BASELINE_LANGUAGE, pickable) ?: pickable.firstOrNull { it.engine != CloudApiVoiceCatalog.ENGINE }
-        return VoiceChoice.Installed(voice?.id ?: PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, voice?.engine ?: PocketVoiceCatalog.ENGINE)
+        return voice?.let { VoiceChoice.Installed(it.id, it.engine) } ?: VoiceChoice.None
     }
 
     /**
@@ -139,5 +150,6 @@ object VoiceForLanguage {
             is VoiceChoice.Installed -> "${voice.voiceId} (installed voice)"
             VoiceChoice.Primary ->
                 if (decision.reason == VoiceDecision.Reason.LanguagePrimary) "main" else "main (no installed voice speaks it)"
+            VoiceChoice.None -> "no voice"
         }
 }

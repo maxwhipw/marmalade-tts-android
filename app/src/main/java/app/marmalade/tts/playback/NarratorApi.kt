@@ -210,9 +210,18 @@ data class OneShotView(
 /**
  * A failure the shell must surface as a notification (UI-less sessions only).
  * Held until the shell acknowledges it ([NarratorShell.onNoticeShown]) or the
- * next session is started.
+ * next session is started. A [FailureKind.MODEL_MISSING] with no [engine] is
+ * [NoVoiceException]: nothing can speak, so no engine is the one to name.
  */
 data class ErrorNotice(val oneShotId: Long, val kind: FailureKind, val engine: String?)
+
+/**
+ * What a resolver throws when nothing on the phone can speak
+ * ([app.marmalade.tts.lang.VoiceChoice.None], #368): no alias with a voice and
+ * no engine installed. The session fails as [FailureKind.MODEL_MISSING] without
+ * trying a voice that isn't there.
+ */
+class NoVoiceException : Exception("No voice: no alias can speak and no engine is installed")
 
 data class NarratorState(
     val article: ArticleView? = null,

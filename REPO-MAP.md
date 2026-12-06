@@ -3636,7 +3636,12 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   text's language once and uses the same choice as the
   reader (`LanguageVoiceSelector`: that language's primary → installed
   on-device voice → `VoiceForLanguage`'s on-device last step; unclear text
-  is the phone's language, never the main alias's), logged as `D/ShareVoice`. Explicit-voice
+  is the phone's language, never the main alias's), logged as `D/ShareVoice`.
+  With nothing that can speak (`VoiceChoice.None`, #368) `NarratorResolver`
+  throws `NoVoiceException`, the Narrator fails it as `MODEL_MISSING` with no
+  engine, and `postErrorNotification` says Speak's "Tap to install a TTS
+  engine" (`speak_install_cta_generic`), its tap opening Engines
+  (`FirstVoiceNotification.openEnginesTap` with no engine). Explicit-voice
   callers (Speak screen, previews) and the reader are untouched. System TTS
   has its own resolver, next.
 
@@ -4024,7 +4029,17 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   language's primary alias reads it (`VoiceChoice.Alias` →
   `TtsRouter.resolveAlias(aliasId=…)` in `NarratorResolver`), else an installed on-device,
   pickable voice of that language (`VoiceChoice.Installed`, dry, 1.0x), else the
-  main alias. **Never a cloud voice** by itself (Max's privacy
+  main alias if its voice can speak (`EmptyVoiceCheck`, grace-aware; a
+  primary of the text's language that is the main alias is judged the same
+  way), else another on-device alias or installed voice, else
+  **`VoiceChoice.None` (#368, Max q14: no alias that has no voice)**: the
+  reader tries nothing, its error line is Speak's install link ("Tap to
+  install a TTS engine", `ReaderPlaybackError.NoVoice`, shown at once; its tap
+  pops the reader and opens Engines, since the reader sits on the tab it was
+  opened over and restoring Engines' stack would bring it back), Play is off
+  and the dial ticks nothing. `ReaderPlaybackController` refuses transport
+  commands then and picks again on an engine install (`engineChanges` =
+  `EngineFilesSignal`, changes only) or a primary change. **Never a cloud voice** by itself (Max's privacy
   rule): text reaches a provider only through a cloud alias the user made
   primary. Unclear text is in the phone's language when a primary or an
   installed voice speaks it, else in the main alias's (#134, #319). A rebind
@@ -4138,8 +4153,9 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   Engines tab once (`openEngines`, a saveable one-shot). Every screen copes
   with no voice: Speak says "No voice", its Speak button is off and "Tap to install a TTS engine" (→ Engines) shows (#364),
   the Aliases editor's voice sheet says to install an engine from the Engines
-  tab, the reader names the engine it would read with (no primary alias: the
-  Narrator's `DEFAULT_VOICE`, English Pocket's Alba since #269), and system TTS answers ERROR_NOT_INSTALLED_YET (#112b). While speed
+  tab, the reader offers "Tap to install a TTS engine" with Play off and a
+  shared text's notification says the same (#368: `VoiceChoice.None`, nothing
+  tried), and system TTS answers ERROR_NOT_INSTALLED_YET (#112b). While speed
   guesses are off (above) there is no phone check: the step shows its cards at
   once. The step shows only working dots ("Checking your phone…") and disables
   Install until `probeDone` (#76): set when the check gives a verdict, no

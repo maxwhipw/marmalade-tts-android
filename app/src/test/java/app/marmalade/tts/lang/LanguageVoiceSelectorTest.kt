@@ -1,5 +1,7 @@
 package app.marmalade.tts.lang
 
+import app.marmalade.tts.data.EmptyVoice
+import app.marmalade.tts.data.EmptyVoiceCheck
 import app.marmalade.tts.data.InstalledVoiceAssets
 import app.marmalade.tts.data.PocketLanguage
 import app.marmalade.tts.data.PocketLanguages
@@ -96,12 +98,25 @@ class LanguageVoiceSelectorTest {
         assertEquals(VoiceChoice.Primary, selector(heart, zh).select(chinese, "share", "ShareVoice"))
     }
 
-    /** Nothing on disk speaks it: today's behaviour. */
+    /** Nothing on disk speaks the language: a primary that speaks is kept. */
     @Test
     fun `with no installed voice for the language the primary is kept`() = runBlocking {
         val choice = selector(heart, assets = InstalledVoiceAssets()).select(chinese, "share", "ShareVoice")
 
         assertEquals(VoiceChoice.Primary, choice)
+    }
+
+    /**
+     * #368 (Max q14: no alias that has no voice): the primary's engine is
+     * uninstalled and nothing else speaks. No voice, never a try of the
+     * missing one, whatever the text's language.
+     */
+    @Test
+    fun `a primary whose voice is not on the phone is no voice when nothing else speaks`() = runBlocking {
+        val gone = EmptyVoiceCheck { id -> EmptyVoice.NotDownloaded(pocket).takeIf { id == heart.voiceId } }
+
+        assertEquals(VoiceChoice.None, selector(heart, assets = InstalledVoiceAssets(), emptyVoice = gone).select(english, "share", "ShareVoice"))
+        assertEquals(VoiceChoice.None, selector(heart, assets = InstalledVoiceAssets(), emptyVoice = gone).select(german, "article", "ReaderVoice"))
     }
 
     @Test
@@ -212,6 +227,7 @@ class LanguageVoiceSelectorTest {
             packs = setOf(chaowenPack),
         ),
         pointers: Map<String, String>? = null,
+        emptyVoice: EmptyVoiceCheck = EmptyVoiceCheck.NONE,
     ): LanguageVoiceSelector {
         val settings = FakeSettings(initialId = primary.voiceId)
         if (pointers == null) settings.setOldPrimary(primary.id) else settings.pointers.value = app.marmalade.tts.data.PrimaryPointers(pointers, oneLanguage = true)
@@ -224,6 +240,7 @@ class LanguageVoiceSelectorTest {
                 PocketVoiceCatalog.voices + PocketLanguages.all.flatMap { it.voices } + VitsVoiceCatalog.voices,
             ),
             probeAssets = { assets },
+            emptyVoice = emptyVoice,
         )
     }
 
