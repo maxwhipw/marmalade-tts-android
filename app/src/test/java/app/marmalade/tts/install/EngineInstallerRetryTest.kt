@@ -195,7 +195,7 @@ class EngineInstallerRetryTest {
         val descriptor = EngineDescriptor(
             name = EngineInstallerTest.ENGINE_NAME,
             displayName = "Pocket TTS",
-            intro = EngineIntro.Credit(R.string.engine_pocket_credit),
+            intro = EngineIntro.Credit(R.plurals.engine_pocket_card_line, R.plurals.engine_pocket_line),
             downloadSizeBytes = archive.size.toLong(),
             installedSizeBytes = archive.size * 2L,
             isRecommended = false,
