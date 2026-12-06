@@ -486,13 +486,17 @@ class SpeakViewModel @Inject constructor(
      * The alias Speak opens with: the main alias ([PrimaryAliases.main]), or,
      * when its voice can't speak ([empty]), the first primary whose voice can
      * (#346 q14: English's primary with its engine not downloaded shouldn't
-     * stand in front of a Japanese one that speaks).
+     * stand in front of a Japanese one that speaks), else the first alias
+     * whose voice can (#364: "No voice" only when no alias can speak; it also
+     * covers an alias saved while Speak is open, whose primary may not be
+     * settled when the alias list changes).
      */
     private suspend fun openingAlias(empty: Set<String>): VoiceAlias? {
         val primaries = primaryAliases.now()
         val main = primaries.main
         return main?.takeIf { it.id !in empty }
             ?: primaries.ordered.firstOrNull { it.id in primaries.ids && it.id !in empty }
+            ?: primaries.ordered.firstOrNull { it.id !in empty }
             ?: main
     }
 

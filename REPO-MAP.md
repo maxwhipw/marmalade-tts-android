@@ -1321,7 +1321,9 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   "No voice" as the card does, disabled (TalkBack: "disabled"); Speak's
   active alias that loses its voice hands over to the alias Speak opens with
   (`openingAlias`: `PrimaryAliases.main`, or when that has no voice the first
-  primary that has one; the same correction catches a voiceless main opened
+  primary that has one, else the first alias that has one, #364: "No voice"
+  only when no alias can speak, and an alias saved while Speak is open is
+  taken before its primary settles; the same correction catches a voiceless main opened
   at start) when that one can speak, else is dropped, re-checked on screen
   entry since deleting an engine ticks no signal. **Speak never names a voice
   that can't speak (#364):** with no alias in play the row falls back to the
@@ -1332,8 +1334,9 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   the sheet ticks nothing, and the status line shows the install link
   (`speak_install_cta_generic`, → Engines) at once, not after a failed tap.
   A hand-picked voice that loses its voice hands over to `openingAlias` the
-  same way when that one can speak. A cloud voice is never empty, so a
-  cloud-only user with no alias left sees the stored voice if it is cloud; `TtsRouter.resolveAlias` reads past a named alias with no voice
+  same way when that one can speak. "No voice" shows only when no alias can
+  speak; a cloud voice is never empty, so a cloud-only user with no alias
+  left still sees the stored voice if it is a cloud one; `TtsRouter.resolveAlias` reads past a named alias with no voice
   as past a deleted one, and the reader's chip follows it (never naming a
   cloud primary the router won't use); the cloud
   editor's offline-fallback list (`fallbackCandidates`) leaves such an alias
