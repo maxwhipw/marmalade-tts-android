@@ -102,12 +102,11 @@ length check by it; `setSpeechRate(x)` is honoured as given (measured
 1.0/1.25/1.5/2.0×, silently: the probe timestamps each chunk
 (`onAudioAvailable`) and `speed.py` replays the arrivals against a real-time
 clock for first sound and stalls, screen off, waiting before each engine for
-the phone to cool (skin ≤ 33 °C: a warm 6a renders a third slower). On its
-charger in a warm room the 6a can sit at 34–35 °C and never get there: each
-engine then waits out `--cool-timeout` (15 min) and fails "too warm", so a
-run burns over an hour for nothing. Check `dumpsys thermalservice` first, and
-if the skin won't drop, pass `--cool-skin-c 35.5` and say so with the result
-(warmer is slower, so a pass is conservative; 1.3.4, 2026-11-07). A stall where `SpeedPerfWarning` (the
+the phone to cool (skin ≤ 35.5 °C by default: a warm 6a renders a third
+slower). The default was 33 °C until #353, but the 6a idles at 33–34 °C on
+its charger, so each engine waited out `--cool-timeout` (15 min) and failed
+"too warm"; 1.3.4 and 2.0.0's baselines were both measured at 35.5 °C. If the
+skin won't drop even to that, check `dumpsys thermalservice` before a run. A stall where `SpeedPerfWarning` (the
 reference phone's prediction, constants read from the Kotlin) shows no warning
 fails, as does a regression against the committed `speed-baseline.json`
 (refresh on purpose: `--write-baseline`, per engine with `--engines`).
