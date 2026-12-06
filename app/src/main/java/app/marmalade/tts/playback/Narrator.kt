@@ -307,6 +307,9 @@ class Narrator(
         val rtf = RtfEstimator()
         var residencyEngine: String? = null
 
+        /** This start has had its keep-warm ([KeepalivePort], #369): at the first on-device engine audio. */
+        var keptWarm = false
+
         /** [tempo], live, for the engine rendering this session ([LivePlaybackRate], #54). */
         val liveTempo = MutableStateFlow(1f)
 
@@ -426,10 +429,10 @@ class Narrator(
         }
     }
 
-    /** Cold start from [Session.cursor]: focus, keepalive, resolution, then the start policy. */
+    /** Cold start from [Session.cursor]: focus, resolution, then the start policy. */
     private fun startSession(s: Session) {
         if (!acquireFocus(s)) return
-        keepalive.onSessionStarted()
+        s.keptWarm = false
         s.status = Status.Buffering
         s.epoch++
         s.begun = false
@@ -876,6 +879,12 @@ class Narrator(
                 // An alias's added pause renders in no time (#96): counted, it
                 // would make the engine look fast and start playback too soon.
                 if (!e.skewed) s.rtf.add(e.renderMs.toDouble(), e.audio.renderedMs)
+                // Keep-warm only once an on-device engine has spoken (#369):
+                // not for no voice, a render that failed, a cloud voice or a sample.
+                if (!s.keptWarm && s.voice?.let(::usesEngine) == true) {
+                    s.keptWarm = true
+                    keepalive.onEngineSpoke()
+                }
             }
             RenderEvent.Done -> {
                 seg.complete = true
@@ -937,8 +946,11 @@ class Narrator(
         if (event is RenderEvent.Chunk) inbox.trySend(Msg.Rendered(sessionId, token, RenderEvent.Done))
     }
 
-    /** Gets the watermark (#163): on-device speech, not a cloud voice and not a voice sample (marked when rendered, #204). */
-    private fun marked(voice: ResolvedVoice): Boolean = !voice.cloud && voice.sample == null
+    /** Renders on an on-device engine: not a cloud voice, not a voice sample (#204). */
+    private fun usesEngine(voice: ResolvedVoice): Boolean = !voice.cloud && voice.sample == null
+
+    /** Gets the watermark (#163): on-device speech (a voice sample is marked when rendered, #204). */
+    private fun marked(voice: ResolvedVoice): Boolean = usesEngine(voice)
 
     /** The paragraph pause after [segment] (#96): none after the session's last. */
     private fun paragraphPauseMs(s: Session, segment: Int): Int {

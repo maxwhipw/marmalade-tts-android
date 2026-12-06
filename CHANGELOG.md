@@ -588,6 +588,9 @@ pack is held back too (#307).
   button is off, and a shared text's notification says the same and opens
   Engines when tapped. An alias whose engine is gone hands the article to
   another alias that can speak, as Speak does.
+- **"Engine stays loaded" shows only after an engine on the phone has
+  spoken** (#369). It showed after a request that failed because no engine
+  was installed, and after a cloud voice, though nothing was loaded.
 - **TalkBack reads the app more clearly** (#352). Screen titles, the cloud
   terms' sections, cloud provider names and an article's section titles are
   headings. Mode, Color, Keep engine loaded and the reader's font are read
