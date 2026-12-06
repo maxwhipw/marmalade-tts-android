@@ -574,11 +574,12 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     card move. Siwis herself stays kept while a language she answers (a
     system voice) lacks Pocket. A record stays until its alias is deleted
     (or Kokoro's files are gone: `pruneSiwisOrigins`), not when the alias
-    leaves her (#360 L1, L2): an alias put back on her (the alias editor
-    snapshots its row at `openEditor` and saves that voice, so one opened
-    before the move and saved after it does this) moves again from the
-    same record, and an install hook racing start-up's record-then-move
-    can't drop it (the file's read-modify-writes share `originsLock`).
+    leaves her (#360 L1, L2): an alias put back on her (before #362 the
+    alias editor saved the voice it opened with; it now follows its row,
+    `AliasViewModel.followRow`, so this needs a race of milliseconds) moves
+    again from the same record, and an install hook racing start-up's
+    record-then-move can't drop it (the file's read-modify-writes share
+    `originsLock`).
     An alias on her with no record is on her as herself, French (#360 M1):
     at the first decision a Siwis named as herself (alias, default or a
     system voice on `ff_siwis`) adds `fr` to her languages file, so English
@@ -587,6 +588,17 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     while her languages file is non-empty and lacks `fr` (a phone that ran
     a build before #359, or an unreadable record): then it goes, when she
     ends, to the first language's Pocket woman, as before #359.
+    `endSiwisStandIns` moves one on her as herself only while the stored
+    grace file keeps her and French Pocket speaks (#362 M1): with no grace
+    period (a 1.3.x user without a screen reader, alias or default on Kokoro
+    Siwis) or once a start has ended hers, the retirements move it, to the
+    same French woman, writing the card's `RetiredVoiceMove` and, French not
+    downloaded, the `RetiredVoiceOrigin` behind "No voice · was Siwis"
+    (#299). Moving it in `endSiwisStandIns` first had lost both.
+    An alias leaving her there still named after her ("Siwis", "Siwis 2":
+    the name #357's per-language alias gets) is named after its new voice
+    (`nameOffSiwis`, #362: "Mahiro", "Mahiro 2" when taken); a name the user
+    gave stays.
   - **Warning**: `GraceWarning.wrap` prepends `R.string.grace_warning`
     (`strings_grace.xml`, approved, all 8 locales, #287) + 500 ms of silence, same
     engine and voice, through the normal pipeline, when due (≥10 min since
@@ -4886,7 +4898,9 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   sheet window's dispatcher (the `ComponentDialog` sets itself as the decor
   view's back-dispatcher owner). The dirty check is
   `AliasViewModel.hasUnsavedEdits()`, the editor state compared with what
-  `openEditor` filled in. Also note `confirmValueChange` runs again when any
+  `openEditor` filled in (moved on when the row changes underneath:
+  `followRow`, #362, gives each untouched field the row's new value, voice,
+  engine and language as one, and keeps the user's edits, still unsaved). Also note `confirmValueChange` runs again when any
   hide animation settles, so close a dirty editor by dropping its state
   (`dismissEditor`), not by `hide()`.
 - **Built-in effect names are seeded in English**: the `effect` rows of

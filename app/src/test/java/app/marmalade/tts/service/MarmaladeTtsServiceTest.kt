@@ -4237,7 +4237,7 @@ class MarmaladeTtsServiceTest {
         assertSilentSuccess(speak(fromCaller(italianParagraph)))
         assertEquals(listOf(unreadTitle), shade())
         val text = noticeText(SpeechNotices.UNREAD_ID).orEmpty()
-        assertTrue(text, text.startsWith("Tap to download a Italian voice ("))
+        assertTrue(text, text.startsWith("Tap to download a voice for Italian ("))
     }
 
     /**

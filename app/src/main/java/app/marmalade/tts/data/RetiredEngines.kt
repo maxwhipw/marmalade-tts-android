@@ -316,11 +316,36 @@ internal suspend fun endSiwisStandIns(filesDir: File, aliases: VoiceAliasDao, se
     val onSiwis = all.filter { it.voiceId == siwis }.mapTo(HashSet()) { it.id } +
         listOfNotNull(ScreenReaderGrace.DEFAULT_ORIGIN.takeIf { defaultOnHer })
     val ends = ScreenReaderGrace.siwisStandInEnds(filesDir, onSiwis)
-    for (alias in all) ends[alias.id]?.let { aliases.upsert(alias.copy(voiceId = it, engine = engineOf(it))) }
+    val taken = all.mapTo(HashSet()) { it.name }
+    for (alias in all) {
+        val to = ends[alias.id] ?: continue
+        val name = nameOffSiwis(alias.name, to, taken - alias.name)
+        taken -= alias.name
+        taken += name
+        aliases.upsert(alias.copy(voiceId = to, engine = engineOf(to), name = name))
+    }
     ends[ScreenReaderGrace.DEFAULT_ORIGIN]?.let { settings.setDefaultVoiceId(it) }
     val existing = all.mapTo(HashSet()) { it.id } + ScreenReaderGrace.DEFAULT_ORIGIN
     ScreenReaderGrace.pruneSiwisOrigins(filesDir) { it in existing }
 }
+
+/**
+ * The name of an alias leaving Siwis for [to] (#362): one the app named after
+ * her ("Siwis", or "Siwis 2" beside another: the alias it makes for each
+ * language she answers for, #357) is named after its new voice, "Mahiro", or
+ * "Mahiro 2" when an alias of [taken] has that ([EngineAliases.uniqueName]);
+ * one the user named keeps it.
+ */
+internal fun nameOffSiwis(name: String, to: String, taken: Set<String>): String {
+    if (name.replace(NUMBERED_NAME, "") != SIWIS_NAME) return name
+    val voice = (PocketVoiceCatalog.voices + PocketLanguages.all.flatMap { it.voices } + KokoroDirectVoiceCatalog.voices)
+        .firstOrNull { it.id == to } ?: return name
+    return EngineAliases.uniqueName(voice, taken)
+}
+
+private val SIWIS_NAME: String = KokoroDirectVoiceCatalog.voices.single { it.id == ScreenReaderGrace.SIWIS }.spokenName
+
+private val NUMBERED_NAME = Regex(" \\d+$")
 
 private fun engineOf(voiceId: String): String = voiceId.substringBefore(':')
 

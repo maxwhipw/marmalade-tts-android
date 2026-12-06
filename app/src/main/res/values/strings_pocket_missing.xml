@@ -6,10 +6,11 @@
     language name in the app's language ("German"), %2$s a download size
     ("86.5 MB"). Its tap opens the Engines tab, where the download is, and
     downloads nothing (#270). APPROVED: Max signed off the English
-    (2026-11-29), and every locale translates it.
+    (2026-11-29; the text's "a voice for %1$s" 2026-12-06), and every locale
+    translates it.
 -->
 <resources>
     <!-- APPROVED (Max, 2026-11-29). %1$s the language, %2$s the size. -->
     <string name="pocket_missing_title">%1$s voice not installed</string>
-    <string name="pocket_missing_text">An app wanted Marmalade TTS to speak %1$s. Tap to download a %1$s voice (%2$s).</string>
+    <string name="pocket_missing_text">An app wanted Marmalade TTS to speak %1$s. Tap to download a voice for %1$s (%2$s).</string>
 </resources>

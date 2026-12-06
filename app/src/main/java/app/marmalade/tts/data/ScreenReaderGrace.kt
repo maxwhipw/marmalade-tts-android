@@ -614,6 +614,9 @@ object ScreenReaderGrace {
      * The voice is the one [SIWIS_ORIGINS_FILE] records; one with no record is
      * on her as herself, French (#360 M1), except while her languages
      * ([SIWIS_LANGUAGES_FILE]) are other than French ([unrecordedSiwisEnd]).
+     * One on her as herself ends here only while the stored grace period keeps
+     * her and French speaks; otherwise the retirements move it at start, with
+     * their records (#362 M1).
      * [onSiwis]: which are on her now (one the user has since moved elsewhere
      * isn't). Empty while none ends.
      */
@@ -623,12 +626,19 @@ object ScreenReaderGrace {
         val siwisOver = !isKept(filesDir, SIWIS, siwisCleared)
         val canSpeak = { voiceId: String -> canSpeakOnDisk(filesDir, voiceId) }
         val unrecorded = unrecordedSiwisEnd(filesDir)
+        // Only an install whose grace period kept her moves one on her as
+        // herself here, and only once French speaks: anywhere else (no grace
+        // period, or one a start has ended) the retirements move it to the
+        // same voice and record the move and what it had (#362 M1).
+        val herselfEnds = read(filesDir)?.contains(SIWIS) == true && retiresToSpeakingVoice(filesDir, SIWIS)
         return onSiwis.mapNotNull { id ->
-            val origin = origins[id] ?: SIWIS.takeIf { unrecorded == null }
+            val origin = origins[id]
             when {
                 origin != null && (siwisOver || retiresToSpeakingVoice(filesDir, origin)) ->
                     id to (movableRetirements[origin]?.resolve(canSpeak) ?: origin)
-                origin == null && siwisOver -> id to unrecorded!!
+                origin != null -> null
+                unrecorded == null && herselfEnds -> id to (movableRetirements[SIWIS]?.resolve(canSpeak) ?: SIWIS)
+                unrecorded != null && siwisOver -> id to unrecorded
                 else -> null
             }
         }.filter { it.second != SIWIS }.toMap()

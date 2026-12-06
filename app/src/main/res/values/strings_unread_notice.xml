@@ -7,8 +7,9 @@
     The downloadable text's tap opens the Engines tab, which downloads nothing
     by itself; the others' taps open the app.
 
-    DRAFT wording: Max finds the title right (2026-12-02); the three body texts
-    still need Max's sign-off. Then all of it is translated in all seven
+    DRAFT wording: Max finds the title right (2026-12-02), and signed off the
+    downloadable text (2026-12-06); the other two body texts still need his
+    sign-off. Then all of it is translated in all seven
     locales (until then MissingTranslation is waived for this file only).
 -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
@@ -16,7 +17,7 @@
     <!-- The text's language is known and Marmalade doesn't speak it yet. -->
     <string name="unread_notice_unsupported">%1$s isn\'t supported yet.</string>
     <!-- The language is known and its voice can be downloaded. -->
-    <string name="unread_notice_downloadable">Tap to download a %1$s voice (%2$s).</string>
+    <string name="unread_notice_downloadable">Tap to download a voice for %1$s (%2$s).</string>
     <!-- The language is unclear, or a voice for it is installed but another voice was asked. -->
     <string name="unread_notice_unclear">It uses letters this voice can\'t read.</string>
 </resources>

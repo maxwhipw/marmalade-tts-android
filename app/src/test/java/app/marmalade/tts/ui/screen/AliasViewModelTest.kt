@@ -10,6 +10,7 @@ import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.PrimaryPointers
 import app.marmalade.tts.data.RetiredKokoro
 import app.marmalade.tts.data.RetiredVoiceOrigin
+import app.marmalade.tts.data.ScreenReaderGrace
 import app.marmalade.tts.data.SentencePause
 import app.marmalade.tts.data.VoiceLatencySource
 import app.marmalade.tts.data.VoicePathResolver
@@ -437,6 +438,61 @@ class AliasViewModelTest {
             mapOf("de" to dao.findByName("thorsten")?.id, "en" to "id-narrator"),
             settings.pointers.value.byLanguage,
         )
+    }
+
+    /**
+     * #362: an alias moved underneath an open editor (a grace user's alias
+     * leaving Siwis at an install) shows its new voice there, and Save keeps
+     * it, with the user's own edit to another field.
+     */
+    @Test
+    fun anAliasMovedWhileItsEditorIsOpen_savesTheNewVoiceWithTheUsersEdits() = runTest {
+        val siwis = ScreenReaderGrace.SIWIS
+        val kathleen = PocketVoiceCatalog.voiceId("kathleen")
+        val francoise = alias("francoise", engine = siwis.substringBefore(':'), voiceId = siwis)
+        val aliasDao = FakeAliasDao(initial = listOf(francoise))
+        val vm = newViewModel(aliasDao = aliasDao)
+        backgroundScope.launch { vm.aliases.collect {} }
+        vm.aliases.first { it.size == 1 }
+
+        vm.openEditor(francoise)
+        vm.onEditorSpeedChange(1.5f)
+        aliasDao.upsert(francoise.copy(engine = PocketVoiceCatalog.ENGINE, voiceId = kathleen))
+        advanceUntilIdle()
+        val editor = vm.editorState.value
+        assertEquals(PocketVoiceCatalog.ENGINE to kathleen, editor.engine to editor.voiceId)
+        assertEquals(1.5f, editor.speed)
+        assertTrue(vm.hasUnsavedEdits())
+
+        assertTrue(vm.save())
+        advanceUntilIdle()
+        val saved = aliasDao.getAll().first().single()
+        assertEquals(kathleen to 1.5f, saved.voiceId to saved.speed)
+    }
+
+    /** #362: a voice the user picked in the editor stays theirs when the row moves underneath. */
+    @Test
+    fun aVoiceTheUserPickedSurvivesAMoveUnderneath() = runTest {
+        val siwis = ScreenReaderGrace.SIWIS
+        val kathleen = PocketVoiceCatalog.voiceId("kathleen")
+        val francoise = alias("francoise", engine = siwis.substringBefore(':'), voiceId = siwis)
+        val aliasDao = FakeAliasDao(initial = listOf(francoise))
+        val vm = newViewModel(aliasDao = aliasDao)
+        backgroundScope.launch { vm.aliases.collect {} }
+        vm.aliases.first { it.size == 1 }
+        val german = PocketLanguages.GERMAN.voices.first()
+
+        vm.openEditor(francoise)
+        vm.pickVoice(german)
+        aliasDao.upsert(francoise.copy(engine = PocketVoiceCatalog.ENGINE, voiceId = kathleen, name = "Renamed"))
+        advanceUntilIdle()
+        assertEquals(german.id, vm.editorState.value.voiceId)
+        // A name the user didn't touch follows the row, and doesn't count as taken by itself.
+        assertEquals("Renamed", vm.editorState.value.name)
+        assertTrue(vm.save())
+        advanceUntilIdle()
+        val saved = aliasDao.getAll().first().single()
+        assertEquals("Renamed" to german.id, saved.name to saved.voiceId)
     }
 
     /** #319: moved to a German voice, an alias is no English primary any more. */
