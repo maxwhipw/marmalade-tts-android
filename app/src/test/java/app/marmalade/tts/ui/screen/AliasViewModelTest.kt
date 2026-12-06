@@ -1721,7 +1721,7 @@ class AliasViewModelTest {
         engineFiles: EngineFilesSignal = EngineFilesSignal(),
         aliasNotices: AliasNotices = AliasNotices.NONE,
         /** #357's rule over [emptyVoiceCheck], every voice as itself. */
-        protectedAliases: ProtectedAliases = ProtectedAliases { EngineAliases.protectedIds(it, { v -> v }) { v -> emptyVoiceCheck.of(v) == null } },
+        protectedAliases: ProtectedAliases = ProtectedAliases { aliases -> EngineAliases.protectedIds(aliases) { EngineAliases.aliasSlot(it, { v -> v }) { v -> emptyVoiceCheck.of(v) == null } } },
     ): AliasViewModel {
         require(aliasDao == null || aliases.isEmpty()) {
             "Pass either aliasDao or aliases, not both"

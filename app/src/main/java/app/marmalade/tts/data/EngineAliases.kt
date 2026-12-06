@@ -22,7 +22,10 @@ import java.util.Locale
  *    ([missing] says which slots need one; [EngineAliasRepository.ensure]
  *    makes it). An alias is on the slot of the voice that actually speaks
  *    ([liveVoiceId]): a retired voice's replacement, a grace user's Kokoro
- *    voice kept as Siwis.
+ *    voice kept as Siwis. Siwis, who stands in for Kokoro voices of several
+ *    languages, has a slot per language she still answers for
+ *    ([ScreenReaderGrace.siwisOpenLanguages]), as each alias has one
+ *    language.
  *  - The **protected** alias is the only working alias left on its slot
  *    ([protectedIds]): it can't be deleted. Any other alias can, an alias
  *    whose engine was uninstalled (no voice now) and a cloud alias included,
@@ -43,36 +46,41 @@ object EngineAliases {
     }
 
     /**
-     * The ids of the protected aliases of [aliases]: on each slot, the only
-     * alias whose voice [works] there. [live] gives the voice that speaks for
-     * an alias's voice id ([liveVoiceId]); [works] is asked with the alias's
-     * own voice id, as [emptyVoiceOf] judges the live one itself.
+     * The slot [alias] counts on, or null when it counts on none (its voice
+     * can't speak here, or it is a cloud alias): that of the voice that
+     * speaks for it ([live], [liveVoiceId]). [works] is asked with the
+     * alias's own voice id, as [emptyVoiceOf] judges the live one itself.
      */
-    fun protectedIds(aliases: List<VoiceAlias>, live: (String) -> String, works: (String) -> Boolean): Set<String> =
-        workingBySlot(aliases, live, works).values.filter { it.size == 1 }.mapTo(HashSet()) { it.single().id }
+    fun aliasSlot(alias: VoiceAlias, live: (String) -> String, works: (String) -> Boolean): String? =
+        if (works(alias.voiceId)) slotOf(live(alias.voiceId)) else null
+
+    /**
+     * The ids of the protected aliases of [aliases]: on each slot, the only
+     * alias that counts there ([slotOf], [aliasSlot]).
+     */
+    fun protectedIds(aliases: List<VoiceAlias>, slotOf: (VoiceAlias) -> String?): Set<String> =
+        bySlot(aliases, slotOf).values.filter { it.size == 1 }.mapTo(HashSet()) { it.single().id }
 
     /**
      * The voices to make an alias of: of [voices] (on-device voices that
-     * speak here, best first), the first of each slot that no alias of
-     * [aliases] works on.
+     * speak here, best first, each on slot [voiceSlot]), the first of each
+     * slot that no alias of [aliases] counts on ([aliasSlot]).
      */
     fun missing(
         voices: List<VoiceMeta>,
+        voiceSlot: (VoiceMeta) -> String?,
         aliases: List<VoiceAlias>,
-        live: (String) -> String,
-        works: (String) -> Boolean,
+        aliasSlot: (VoiceAlias) -> String?,
     ): List<VoiceMeta> {
-        val covered = workingBySlot(aliases, live, works).keys
-        return voices.mapNotNull { voice -> slotOf(voice.id)?.let { it to voice } }
+        val covered = bySlot(aliases, aliasSlot).keys
+        return voices.mapNotNull { voice -> voiceSlot(voice)?.let { it to voice } }
             .distinctBy { it.first }
             .filter { it.first !in covered }
             .map { it.second }
     }
 
-    private fun workingBySlot(aliases: List<VoiceAlias>, live: (String) -> String, works: (String) -> Boolean) =
-        aliases.filter { works(it.voiceId) }
-            .mapNotNull { alias -> slotOf(live(alias.voiceId))?.let { it to alias } }
-            .groupBy({ it.first }, { it.second })
+    private fun bySlot(aliases: List<VoiceAlias>, slotOf: (VoiceAlias) -> String?) =
+        aliases.mapNotNull { alias -> slotOf(alias)?.let { it to alias } }.groupBy({ it.first }, { it.second })
 
     /**
      * The order voices are offered in, best first, for [languages] (the

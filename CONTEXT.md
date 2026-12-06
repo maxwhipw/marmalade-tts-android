@@ -215,7 +215,8 @@ its entry here in the same change.
   by the editor's "Copy for another language" or by the one-language update
   (REPO-MAP, "Who speaks").
 - **Engine alias** (#357, Max 2026-12-06). The alias each downloaded engine
-  (a Pocket engine, a VITS pack, a grace engine while kept) always has: made
+  (a Pocket engine, a VITS pack, a grace engine while kept; a kept Siwis one per
+  language she still answers for) always has: made
   at its install, and at start-up for engines already on the phone, named
   after its first voice; setup's voice step edits it. The **protected** alias
   is the last working one left on an engine: it can't be deleted. Any other

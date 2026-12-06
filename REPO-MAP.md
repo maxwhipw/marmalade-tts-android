@@ -3648,8 +3648,16 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   decision every Kitten/Siwis voice on disk counts as kept, so `ensure` does
   nothing while `ScreenReaderGrace.read` is null), and (2) after every engine or
   pack install, in `engineFilesChanged` (`ensureAliases`, before
-  `settlePrimaries`). A grace user's Kokoro gets one alias on Siwis, which
-  `AppVoices` lists for all her languages (#343 review H1's Italian phone).
+  `settlePrimaries`). A grace user's kept Siwis has a slot per language she
+  still answers for (`ScreenReaderGrace.siwisOpenLanguages`: her kept
+  languages whose Pocket doesn't speak yet, French herself without them), as
+  each alias has one language (#359 U1): an alias on her counts on its
+  recorded Kokoro voice's language (`siwisOrigins`). One `ensure` makes for a
+  language records a Kokoro voice of it (`kokoroOriginFor`, its first woman) in
+  #359's origins file, so it lists in that language and `endSiwisStandIns`
+  moves it to that language's Pocket woman at its install (#359's case: an
+  en+ja phone whose 1.3.4 Japanese system voice, kept as Siwis, had no alias;
+  `SiwisStandInsTest`).
   **Protected** (`protectedIds`): the only working alias left on its slot. The
   editor hides Delete and the card's empty note hides Remove for it, and
   `AliasViewModel.delete` refuses it. Every other alias can go: one whose

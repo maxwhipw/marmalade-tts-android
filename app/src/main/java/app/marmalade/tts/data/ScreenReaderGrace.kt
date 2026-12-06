@@ -511,6 +511,30 @@ object ScreenReaderGrace {
                 .toMap()
         }.getOrElse { emptyMap() }
 
+    /**
+     * The languages [SIWIS] still answers for here, while she is kept: those
+     * she was kept for ([siwisLanguagesKept], French herself without them)
+     * whose Pocket doesn't speak yet. Each gets an alias of its own (#357,
+     * [EngineAliasRepository.ensure]), so an app asking for it reaches her.
+     */
+    fun siwisOpenLanguages(filesDir: File, siwisCleared: Boolean = SIWIS_CLEARED): List<String> {
+        if (!isKept(filesDir, SIWIS, siwisCleared)) return emptyList()
+        return servedLanguages(SIWIS, siwisLanguagesKept(filesDir, siwisCleared))
+            .filter { language -> pocketEngineFor(language)?.let { pocketSpeaks(filesDir, it) } != true }
+    }
+
+    /**
+     * The Kokoro voice an alias [SIWIS] stands in for [language] records as
+     * its origin ([SIWIS_ORIGINS_FILE]): the first woman of that language
+     * (where #359 sends an alias without a record), else its first voice;
+     * null for French, which is Siwis's own, and a language Kokoro lacks.
+     */
+    fun kokoroOriginFor(language: String): String? =
+        if (language == languageOf(SIWIS)) null
+        else allRetirements.keys
+            .filter { engineOf(it) == KokoroDirectVoiceCatalog.ENGINE && languageOf(it) == language }
+            .minWithOrNull(compareBy<String> { KokoroDirectVoiceCatalog.genderFor(it.substringAfter(':')) != "female" }.thenBy { it })
+
     /** The Kokoro voice alias [aliasId] had before it moved onto [SIWIS], or null. */
     fun siwisOriginOf(filesDir: File, aliasId: String): String? = siwisOrigins(filesDir)[aliasId]
 

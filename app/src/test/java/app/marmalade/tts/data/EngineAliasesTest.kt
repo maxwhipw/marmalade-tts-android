@@ -32,6 +32,11 @@ class EngineAliasesTest {
     private val all = { _: String -> true }
     private val same = { v: String -> v }
 
+    /** The slot of an alias, with [live] and [works]. */
+    private fun slots(live: (String) -> String = same, works: (String) -> Boolean = all) = { a: VoiceAlias -> EngineAliases.aliasSlot(a, live, works) }
+
+    private val bySlot = { v: VoiceMeta -> EngineAliases.slotOf(v.id) }
+
     @Test
     fun `a slot is the engine, a VITS pack, and no cloud voice`() {
         assertEquals(en, EngineAliases.slotOf(alba))
@@ -44,24 +49,24 @@ class EngineAliasesTest {
     @Test
     fun `the only alias on an engine is protected, with two neither is`() {
         val one = listOf(alias("a", alba), alias("j", estelle))
-        assertEquals(setOf("a", "j"), EngineAliases.protectedIds(one, same, all))
+        assertEquals(setOf("a", "j"), EngineAliases.protectedIds(one, slots()))
         val two = one + alias("k", kathleen)
-        assertEquals(setOf("j"), EngineAliases.protectedIds(two, same, all))
+        assertEquals(setOf("j"), EngineAliases.protectedIds(two, slots()))
     }
 
     @Test
     fun `an alias that can't speak, an uninstalled engine's, is never protected and doesn't count`() {
         val aliases = listOf(alias("a", alba), alias("j", estelle), alias("j2", PocketLanguages.FRENCH.voiceId("aurelie")))
         val frenchGone = { v: String -> !v.startsWith(fr) }
-        assertEquals(setOf("a"), EngineAliases.protectedIds(aliases, same, frenchGone))
+        assertEquals(setOf("a"), EngineAliases.protectedIds(aliases, slots(works = frenchGone)))
         // English's second alias has no voice: the first is the last working one.
         val withEmpty = listOf(alias("a", alba), alias("dead", kathleen))
-        assertEquals(setOf("a"), EngineAliases.protectedIds(withEmpty, same) { it != kathleen })
+        assertEquals(setOf("a"), EngineAliases.protectedIds(withEmpty, slots { it != kathleen }))
     }
 
     @Test
     fun `a cloud alias is never protected, the app's last alias included`() {
-        assertEquals(emptySet<String>(), EngineAliases.protectedIds(listOf(alias("n", nova)), same, all))
+        assertEquals(emptySet<String>(), EngineAliases.protectedIds(listOf(alias("n", nova)), slots()))
     }
 
     @Test
@@ -69,20 +74,20 @@ class EngineAliasesTest {
         // A retired Kitten voice now speaking as Kathleen counts as English Pocket's.
         val bella = KittenDirectVoiceCatalog.DEFAULT_VOICE_ID
         val live = { v: String -> if (v == bella) kathleen else v }
-        assertEquals(setOf("b"), EngineAliases.protectedIds(listOf(alias("b", bella)), live, all))
+        assertEquals(setOf("b"), EngineAliases.protectedIds(listOf(alias("b", bella)), slots(live)))
         assertEquals(
             emptyList<VoiceMeta>(),
-            EngineAliases.missing(listOf(voice(alba, "Alba")), listOf(alias("b", bella)), live, all),
+            EngineAliases.missing(listOf(voice(alba, "Alba")), bySlot, listOf(alias("b", bella)), slots(live)),
         )
     }
 
     @Test
     fun `missing gives each uncovered slot's first voice`() {
         val voices = listOf(voice(kathleen, "Kathleen"), voice(alba, "Alba"), voice(estelle, "Estelle", "fr-FR"))
-        assertEquals(listOf(kathleen, estelle), EngineAliases.missing(voices, emptyList(), same, all).map { it.id })
-        assertEquals(listOf(estelle), EngineAliases.missing(voices, listOf(alias("a", alba)), same, all).map { it.id })
+        assertEquals(listOf(kathleen, estelle), EngineAliases.missing(voices, bySlot, emptyList(), slots()).map { it.id })
+        assertEquals(listOf(estelle), EngineAliases.missing(voices, bySlot, listOf(alias("a", alba)), slots()).map { it.id })
         // An alias with no voice covers nothing.
-        assertEquals(listOf(kathleen), EngineAliases.missing(voices, listOf(alias("j", estelle), alias("a", alba)), same) { it != alba }.map { it.id })
+        assertEquals(listOf(kathleen), EngineAliases.missing(voices, bySlot, listOf(alias("j", estelle), alias("a", alba)), slots { it != alba }).map { it.id })
     }
 
     @Test

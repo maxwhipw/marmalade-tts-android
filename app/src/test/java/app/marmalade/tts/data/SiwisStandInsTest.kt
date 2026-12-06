@@ -64,11 +64,17 @@ class SiwisStandInsTest {
     }
 
     /** Start-up's grace steps and retirements, in `MarmaladeTtsApplication`'s order. */
-    private suspend fun start(aliases: FakeAliasDao, settings: FakeSettings, screenReader: Boolean = true): ScreenReaderGrace.Start {
+    private suspend fun start(
+        aliases: FakeAliasDao,
+        settings: FakeSettings,
+        screenReader: Boolean = true,
+        systemVoices: Set<String> = emptySet(),
+        engineAliases: EngineAliasRepository? = null,
+    ): ScreenReaderGrace.Start {
         val voices = FakeDao(emptyList())
         val grace = ScreenReaderGrace.updateAtStart(
             files,
-            aliases.getAll().first().mapTo(HashSet()) { it.voiceId } + settings.defaultVoiceId.first(),
+            aliases.getAll().first().mapTo(HashSet()) { it.voiceId } + settings.defaultVoiceId.first() + systemVoices,
             { screenReader },
         )
         ScreenReaderGrace.recordSiwisOrigins(
@@ -78,6 +84,7 @@ class SiwisStandInsTest {
         endSiwisStandIns(files, aliases, settings)
         val canSpeak = { voiceId: String -> canSpeakOnDisk(files, voiceId) }
         migrateRetiredVoices(resolveRetirements(movableRetirements - grace.kept, canSpeak), aliases, voices, settings)
+        engineAliases?.ensure()
         return grace
     }
 
@@ -173,5 +180,53 @@ class SiwisStandInsTest {
         val onSiwis = aliases.getAll().first()
         assertEquals(listOf("en", "ja"), onSiwis.map(primaries::languageOf))
         assertEquals(mapOf("en" to "Heart", "ja" to "Sakura"), primaries.now().byLanguage.mapValues { it.value.id })
+    }
+
+    /**
+     * #357: 1.3.4 read Japanese with Kokoro's Alpha, a system voice no alias
+     * named, kept as Siwis. Her Japanese gets an alias of its own, so apps
+     * still reach her once Heart leaves her at the English install, and it
+     * goes to Japanese Pocket's woman when that is installed.
+     */
+    @Test
+    fun `Siwis kept for a system voice with no alias gets an alias in its language, which moves with the rest`() = runTest {
+        val aliases = FakeAliasDao(listOf(alias("Heart", heart)))
+        val settings = FakeSettings(initialId = heart)
+        val engineAliases = EngineAliasRepository(aliases, FakeDao(emptyList()), EngineFilesDir { files }, { settings.defaultVoiceId.first() }, { emptyList() })
+        val hook = engineFilesChanged(settings, aliases, EngineFilesDir { files }, ensureAliases = { engineAliases.ensure() })
+        val primaries = fakePrimaryAliases(
+            settings, aliases,
+            live = { liveVoiceId(it, files) },
+            siwisOrigin = { ScreenReaderGrace.siwisOriginOf(files, it) },
+        )
+        val system = setOf(alpha)
+
+        assertEquals(setOf(siwis), start(aliases, settings, systemVoices = system, engineAliases = engineAliases).kept)
+        val japanese = aliases.getAll().first().single { it.id != "Heart" }
+        assertEquals("Siwis" to siwis, japanese.name to japanese.voiceId)
+        assertEquals(alpha, ScreenReaderGrace.siwisOriginOf(files, japanese.id))
+        assertEquals(listOf("en", "ja"), aliases.getAll().first().map(primaries::languageOf))
+        // Each is the only alias of its language on her: neither can be deleted.
+        assertEquals(setOf("Heart", japanese.id), engineAliases.protectedIds(aliases.getAll().first()))
+        // A second start makes no other.
+        start(aliases, settings, systemVoices = system, engineAliases = engineAliases)
+        assertEquals(2, aliases.getAll().first().size)
+
+        // English Pocket: Heart goes to Kathleen; Japanese still reaches Siwis.
+        install(PocketVoiceCatalog.ENGINE)
+        hook.onChanged(PocketVoiceCatalog.ENGINE)
+        assertEquals(kathleen, aliases.voiceOf("Heart"))
+        assertEquals(siwis, aliases.voiceOf(japanese.id))
+        assertEquals(mapOf("en" to "Heart", "ja" to japanese.id), primaries.now().byLanguage.mapValues { it.value.id })
+        start(aliases, settings, systemVoices = system, engineAliases = engineAliases)
+        assertEquals(2, aliases.getAll().first().size)
+
+        // Japanese Pocket: it goes to the Japanese woman, and nothing new is made for Siwis.
+        install(PocketLanguages.JAPANESE.engine)
+        hook.onChanged(PocketLanguages.JAPANESE.engine)
+        assertEquals(japaneseWoman, aliases.voiceOf(japanese.id))
+        assertEquals(emptySet<String>(), start(aliases, settings, systemVoices = system, engineAliases = engineAliases).kept)
+        assertEquals(listOf(kathleen, japaneseWoman), aliases.getAll().first().map { it.voiceId })
+        assertEquals(emptyMap<String, String>(), ScreenReaderGrace.siwisOrigins(files))
     }
 }
