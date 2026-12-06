@@ -219,7 +219,7 @@ open class ArticleFetcher internal constructor(
 
                 if (code in REDIRECT_CODES) {
                     val location = conn.getHeaderField("Location")
-                        ?: return FetchResult.HttpError(code)
+                        ?: return httpError(code, requested.host)
                     // Before resolving: the JDK's URL would reject some of
                     // these as malformed, Android's accepts them.
                     if (PublicAddress.hasAmbiguousAuthority(location)) {
@@ -238,7 +238,7 @@ open class ArticleFetcher internal constructor(
                     continue
                 }
 
-                if (code !in 200..299) return FetchResult.HttpError(code)
+                if (code !in 200..299) return httpError(code, requested.host)
 
                 val contentType = conn.getHeaderField("Content-Type")
                 rejectedMediaType(contentType)?.let {
@@ -323,6 +323,17 @@ open class ArticleFetcher internal constructor(
         val rejected = REJECTED_PREFIXES.any { mediaType.startsWith(it) } ||
             mediaType in REJECTED_TYPES
         return if (rejected) mediaType else null
+    }
+
+    /**
+     * The reader shows every refused fetch alike ("the site refused the request"), so the status
+     * goes to logcat, at Warn so the release build keeps it: a 429 (rate limit, bot filter) and a
+     * 403 (blocked) call for different fixes (#353, Wikimedia's 429s in B6). The host only: never
+     * the URL, which can carry what the user was reading.
+     */
+    private fun httpError(code: Int, host: String): FetchResult {
+        Log.w(TAG, "HTTP $code from $host")
+        return FetchResult.HttpError(code)
     }
 
     private fun refuseNotPublic(): FetchResult {
