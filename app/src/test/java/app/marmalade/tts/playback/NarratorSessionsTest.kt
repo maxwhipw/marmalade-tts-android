@@ -616,8 +616,9 @@ class NarratorSessionsTest {
 
     // -- §6 Q7: the paused notification clears after 30 min ---------------------------------------
 
+    /** #347 q19 (Max, 2026-12-05): the article's text goes with it. */
     @Test
-    fun `Q7 - a session paused for 30 minutes is stopped, reopening continues at its place`() = runTest {
+    fun `Q7 - an article paused for 30 minutes is stopped and forgotten, reopening starts it afresh`() = runTest {
         val h = harness()
         h.open(article(4))
         val id = h.narrator.articleId()!!
@@ -626,13 +627,59 @@ class NarratorSessionsTest {
         h.run(29 * 60_000L)
         assertEquals(Status.Paused(PausedBy.User), h.article.status)
         h.run(60_000L + 10)
-        assertEquals(Status.Idle, h.article.status)
+        assertNull(h.state.article)
+        assertNull(h.narrator.articleId())
         assertFalse(h.state.focusHeld)
         assertTrue(h.residency.held.isEmpty())
         h.checkInvariants()
-        val t = h.now()
+        h.open(article(4))
+        val again = h.narrator.articleId()!!
+        h.runUntil { h.firstHeard(again, 0) != null }
+        h.done()
+    }
+
+    @Test
+    fun `Q7c - a stopped article keeps its place for 30 minutes, then is forgotten`() = runTest {
+        val h = harness()
+        h.open(article(4))
+        val id = h.narrator.articleId()!!
+        h.runUntil { h.firstHeard(id, 1) != null }
+        h.narrator.stop()
+        h.run(29 * 60_000L)
+        assertEquals(Status.Idle, h.article.status)
+        assertEquals(1, h.article.index)
+        h.run(60_000L + 10)
+        assertNull(h.state.article)
+        h.done()
+    }
+
+    @Test
+    fun `Q7d - a finished article is forgotten 30 minutes after its end`() = runTest {
+        val h = harness()
+        h.open(article(1))
+        h.runUntil { h.article.status == Status.Finished }
+        h.run(29 * 60_000L)
+        assertEquals(Status.Finished, h.article.status)
+        h.run(60_000L + 10)
+        assertNull(h.state.article)
+        h.done()
+    }
+
+    @Test
+    fun `Q7e - reading again within the 30 minutes restarts the count`() = runTest {
+        val h = harness()
+        h.open(article(4, sentences = 12))
+        val id = h.narrator.articleId()!!
+        h.runUntil { h.firstHeard(id, 0) != null }
+        h.narrator.stop()
+        h.run(20 * 60_000L)
         h.narrator.play()
-        h.runUntil { h.firstHeard(id, 1, after = t) != null }
+        h.runUntil { h.article.status == Status.Playing }
+        h.narrator.pause()
+        h.run(11 * 60_000L)
+        assertEquals(Status.Paused(PausedBy.User), h.article.status)
+        h.run(19 * 60_000L + 10)
+        assertNull(h.state.article)
         h.done()
     }
 

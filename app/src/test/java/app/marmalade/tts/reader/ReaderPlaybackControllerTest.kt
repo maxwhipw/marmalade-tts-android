@@ -1304,6 +1304,36 @@ class ReaderPlaybackControllerTest {
     }
 
     /** A fresh harness and a controller on it, the controller's projection on the test scheduler. */
+    // -- Forgetting the article (#347 q19) -----------------------------------------
+
+    @Test
+    fun `the controller forgets the article when the Narrator does, 30 minutes after a stop`() = runTest {
+        playing()
+        h.runUntil { heard(0) != null }
+        h.narrator.stop()
+        h.run(29 * 60_000L)
+        assertEquals(KEY, controller.article(KEY)?.url)
+        h.run(60_000L + 10)
+        assertNull(controller.article(KEY))
+        assertNull(state.articleKey)
+        // Opening it again is a new reading.
+        assertTrue(controller.open(article(KEY, blocks)))
+        h.settle()
+        done()
+    }
+
+    @Test
+    fun `a new article opened as the old one is forgotten stays`() = runTest {
+        playing()
+        h.narrator.stop()
+        h.run(30 * 60_000L - 1)
+        controller.open(article("other", blocks))
+        h.run(10)
+        assertEquals("other", controller.article("other")?.url)
+        assertEquals("other", state.articleKey)
+        done()
+    }
+
     private fun TestScope.rig(primaries: Flow<PrimaryAliases> = onePrimary) {
         h = NarratorHarness(this, NarratorConfig(todaysDepthOnly = true))
         controller = ReaderPlaybackController(

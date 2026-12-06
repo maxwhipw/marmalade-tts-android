@@ -27,7 +27,11 @@ data class NarratorConfig(
     val budgetMs: Double = RenderPlanner.ON_DEVICE_BUDGET_MS,
     /** Previous restarts the segment after this long into it (from its first HEARD frame). */
     val restartWindowMs: Long = 2_000L,
-    /** A paused session is stopped after this long (§6 Q7: 30 min; the shell then stops itself). */
+    /**
+     * A paused session is stopped after this long (§6 Q7: 30 min; the shell
+     * then stops itself), and an article stopped, finished or paused this long
+     * is forgotten, its text with it (#347 q19).
+     */
     val pausedTimeoutMs: Long = 30 * 60_000L,
     /** How long audio may wait for the host to become foreground before the session fails. */
     val hostTimeoutMs: Long = 5_000L,
@@ -80,7 +84,9 @@ data class NarratorConfig(
  *  - a permanent focus loss pauses the article and keeps its place
  *    ([PausedBy.FocusLoss]);
  *  - a session paused for [NarratorConfig.pausedTimeoutMs] is stopped (the
- *    shell sees Idle and stops, clearing the notification);
+ *    shell sees Idle and stops, clearing the notification); an article
+ *    paused, stopped or finished that long is retired, its text with it
+ *    (#347 q19, Max 2026-12-05);
  *  - shared text has no Previous/Next: they act on the article only.
  */
 class Narrator(
@@ -388,7 +394,7 @@ class Narrator(
         )
         article = s
         log("open key=${msg.key} segs=${msg.segments.size} speed=${msg.speed}")
-        if (msg.autoplay) playSession(s)
+        if (msg.autoplay) playSession(s) else armRestTimer(s)
     }
 
     /** What play/pause/toggle act on: the one-shot on air, else the article. */
@@ -492,24 +498,32 @@ class Narrator(
         if (s.pausedAt == null) s.pausedAt = clock()
         s.status = Status.Paused(by)
         log("pause session=${s.id} by=$by")
-        if (by == PausedBy.User || by == PausedBy.FocusLoss || by == PausedBy.Navigation) {
-            val token = ++renderSeq
-            s.pausedToken = token
-            scope.launch {
-                delay(config.pausedTimeoutMs)
-                inbox.trySend(Msg.PausedTimeout(s.id, token))
-            }
+        if (by == PausedBy.User || by == PausedBy.FocusLoss || by == PausedBy.Navigation) armRestTimer(s)
+    }
+
+    /**
+     * [s] rests: paused by the user, a permanent loss or navigation, or (an
+     * article) loaded but stopped, finished or failed. If it still rests
+     * after [NarratorConfig.pausedTimeoutMs], [pausedTimeoutNow] ends it.
+     */
+    private fun armRestTimer(s: Session) {
+        val token = ++renderSeq
+        s.pausedToken = token
+        scope.launch {
+            delay(config.pausedTimeoutMs)
+            inbox.trySend(Msg.PausedTimeout(s.id, token))
         }
     }
 
     private fun pausedTimeoutNow(msg: Msg.PausedTimeout) {
         val s = sessionById(msg.sessionId) ?: return
         val st = s.status
-        if (s.pausedToken != msg.token || st !is Status.Paused) return
-        if (st.by == PausedBy.Focus || st.by == PausedBy.Interrupt) return
-        log("paused timeout session=${s.id}")
+        if (s.pausedToken != msg.token || s.wantsAudio) return
+        if (st == Status.Paused(PausedBy.Focus) || st == Status.Paused(PausedBy.Interrupt)) return
+        log("rest timeout session=${s.id}")
         if (s.isArticle) {
-            stopArticle(s)
+            // Its text goes too (#347 q19): the reader fetches the page again.
+            retire(s)
             return
         }
         // The article this one-shot interrupted stops with it: resuming it
@@ -728,12 +742,13 @@ class Narrator(
         a.heardChunk = null
         a.dropPcm()
         releaseResidency(a)
+        if (a === article) armRestTimer(a)
     }
 
-    /** Replace the article: its session is gone for good. */
+    /** Replace or forget the article: its session is gone for good. */
     private fun retire(a: Session) {
-        stopArticle(a)
         article = null
+        stopArticle(a)
     }
 
     private fun stopAll() {
@@ -1262,6 +1277,7 @@ class Narrator(
                     s.begun = false
                     s.dropPcm()
                     releaseResidency(s)
+                    armRestTimer(s)
                 } else {
                     endOneShot(s, Outcome.Played)
                 }
