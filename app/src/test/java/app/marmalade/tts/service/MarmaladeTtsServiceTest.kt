@@ -1052,7 +1052,7 @@ class MarmaladeTtsServiceTest {
         try {
             java.io.File(ctx.filesDir, "engines/${PocketVoiceCatalog.ENGINE}/${PocketVoiceLatents.PROJECTION}").delete()
             java.io.File(ctx.filesDir, "engines/${KittenDirectVoiceCatalog.ENGINE}").mkdirs()
-            val talkBack = app.marmalade.tts.data.ScreenReaderGrace.Phone(screenReaderOn = true, marmaladeIsDefaultEngine = true)
+            val talkBack = true
             val start = app.marmalade.tts.data.ScreenReaderGrace.updateAtStart(
                 ctx.filesDir,
                 app.marmalade.tts.data.ScreenReaderGrace.withBellaWhenNothingSpeaks(setOf(kathleen, englishDefault), ctx.filesDir),
