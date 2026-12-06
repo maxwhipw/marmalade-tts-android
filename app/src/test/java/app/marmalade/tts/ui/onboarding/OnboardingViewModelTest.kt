@@ -1421,6 +1421,140 @@ class OnboardingViewModelTest {
         assertEquals(kathleen, settings.defaultVoiceId.first())
     }
 
+    // -- q27 (Max, 2026-12-06): no system-engine step for a screen-reader user
+    // without an on-device voice. Marmalade as the system engine with nothing
+    // to speak with would leave their screen reader silent.
+
+    /** A new user's setup with a voice used on the voice step, up to the step after notifications. */
+    private suspend fun OnboardingViewModel.setupWithAVoice() {
+        next()
+        installSelected()
+        next()
+        prepareVoiceStep()
+        selectedVoice.first { it != null }
+        useVoice()
+        step.first { it == OnboardingStep.BackgroundUnrestricted }
+        advancePastBackground()
+        advancePastNotifications()
+    }
+
+    /** A new user's setup with the downloads skipped (nothing on disk), up to the step after notifications. */
+    private suspend fun OnboardingViewModel.setupWithoutAVoice() {
+        next()
+        probeDone.first { it }
+        skipEngineInstall()
+        step.first { it == OnboardingStep.BackgroundUnrestricted }
+        advancePastBackground()
+        advancePastNotifications()
+    }
+
+    @Test
+    fun withoutAScreenReaderTheSystemEngineStepShowsWithOrWithoutAVoice() = runTest {
+        // Max's q3 (2026-12-05) stands: someone may add a cloud voice right after setup.
+        val noVoice = newViewModel(screenReaderOn = { false })
+        noVoice.setupWithoutAVoice()
+        assertEquals(OnboardingStep.SystemDefault, noVoice.step.value)
+        assertFalse(noVoice.setupDone.value)
+
+        val voice = newViewModel(installer = POCKET_ON_DISK, screenReaderOn = { false })
+        voice.setupWithAVoice()
+        assertEquals(OnboardingStep.SystemDefault, voice.step.value)
+        assertFalse(voice.setupDone.value)
+    }
+
+    @Test
+    fun aScreenReaderUserWithAnOnDeviceVoiceSeesTheSystemEngineStep() = runTest {
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, initialOnboarded = false)
+        val vm = newViewModel(installer = POCKET_ON_DISK, settings = settings, screenReaderOn = { true })
+
+        vm.setupWithAVoice()
+
+        assertEquals(OnboardingStep.SystemDefault, vm.step.first { it == OnboardingStep.SystemDefault })
+        assertFalse(vm.setupDone.value)
+        assertEquals("not finished until its Finish", false, settings.onboarded.first())
+    }
+
+    @Test
+    fun aScreenReaderUserWithNoVoiceSkipsTheSystemEngineStepAndSetupEnds() = runTest {
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, initialOnboarded = false)
+        val vm = newViewModel(settings = settings, screenReaderOn = { true })
+
+        vm.setupWithoutAVoice()
+
+        assertTrue("the host leaves setup", vm.setupDone.first { it })
+        assertEquals("never the system-engine step", OnboardingStep.NotificationPermission, vm.step.value)
+        assertTrue(vm.withoutVoice.value)
+        assertEquals(true, settings.onboarded.first())
+    }
+
+    @Test
+    fun aCloudVoiceIsNoOnDeviceVoice() = runTest {
+        // A cloud voice's row (even one marked installed) and nothing on disk.
+        val cloud = VoiceMeta(
+            id = app.marmalade.tts.data.CloudApiVoiceCatalog.voiceId("openai", "tts-1", "alloy"),
+            engine = app.marmalade.tts.data.CloudApiVoiceCatalog.ENGINE,
+            displayName = "alloy",
+            languageCode = "en-US",
+            sampleRate = 24_000,
+            gender = null,
+            isInstalled = true,
+        )
+        val vm = newViewModel(voices = PocketVoiceCatalog.voices + cloud, screenReaderOn = { true })
+
+        vm.setupWithoutAVoice()
+
+        assertTrue(vm.setupDone.first { it })
+    }
+
+    @Test
+    fun theScreenReaderIsCheckedWhenTheStepWouldShow() = runTest {
+        // TalkBack turned on mid-setup counts.
+        var screenReader = false
+        val vm = newViewModel(screenReaderOn = { screenReader })
+        vm.next()
+        vm.probeDone.first { it }
+        vm.skipEngineInstall()
+        vm.step.first { it == OnboardingStep.BackgroundUnrestricted }
+        vm.advancePastBackground()
+
+        screenReader = true
+        vm.advancePastNotifications()
+
+        assertTrue(vm.setupDone.first { it })
+    }
+
+    @Test
+    fun aScreenReaderUpgraderWithNoOnDeviceVoiceEndsWithoutTheSystemEngineStep() = runTest {
+        // The upgrade flow has the same step (when Marmalade isn't the system
+        // engine yet) and the same rule. Its downloads lead on only once the new
+        // engine installed (#287), so in practice an upgrader has a voice; this
+        // fake installer reports success with nothing on disk.
+        val aliasDao = FakeAliasDao(initial = listOf(upgraderAlias("Reading", kathleen)))
+        val vm = newViewModel(aliasDao = aliasDao, screenReaderOn = { true })
+        vm.upgradeAndInstall(setOf(OnboardingStep.SystemDefault), onComplete = {})
+
+        vm.next()
+
+        assertTrue(vm.upgradeComplete.first { it })
+        assertEquals(OnboardingStep.Installing, vm.step.value)
+        assertFalse("an upgrader ends through upgradeComplete", vm.setupDone.value)
+    }
+
+    @Test
+    fun aScreenReaderUpgraderWithAnOnDeviceVoiceSeesTheSystemEngineStep() = runTest {
+        val aliasDao = FakeAliasDao(initial = listOf(upgraderAlias("Reading", kathleen)))
+        val vm = newViewModel(installer = POCKET_ON_DISK, aliasDao = aliasDao, screenReaderOn = { true })
+        vm.startUpgrade(setOf(OnboardingStep.SystemDefault), onComplete = {})
+        vm.probeDone.first { it }
+        vm.installSelected()
+        vm.awaitDownloadsSettled()
+
+        vm.next()
+
+        assertEquals(OnboardingStep.SystemDefault, vm.step.first { it == OnboardingStep.SystemDefault })
+        assertFalse(vm.upgradeComplete.value)
+    }
+
     // #308: the ViewModel is activity-scoped, so setup's Room subscriptions
     // must end with setup rather than run as long as the app is open.
     @Test
@@ -1572,6 +1706,7 @@ class OnboardingViewModelTest {
         speedGuesses: Boolean = false,
         asksNotifications: Boolean = true,
         emptyVoiceCheck: EmptyVoiceCheck = EmptyVoiceCheck.NONE,
+        screenReaderOn: () -> Boolean = { false },
     ): OnboardingViewModel {
         val voiceDao = FakeDao(voices = voices)
         return OnboardingViewModel(
@@ -1579,6 +1714,7 @@ class OnboardingViewModelTest {
             languageFlow ?: flowOf(languages),
             fakePrimaryAliases(settings, aliasDao, works = { emptyVoiceCheck.of(it) == null }),
             fakeEngineAliases(aliasDao, voiceDao, works = { emptyVoiceCheck.of(it) == null }, languages = languages),
+            screenReaderOn,
         )
     }
 

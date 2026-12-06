@@ -1,5 +1,6 @@
 package app.marmalade.tts.ui.onboarding
 
+import android.content.Context
 import android.os.Build
 import android.os.SystemClock
 import android.util.Log
@@ -11,6 +12,7 @@ import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.PreviewLines
 import app.marmalade.tts.data.EngineAliasRepository
 import app.marmalade.tts.data.PrimaryAliasRepository
+import app.marmalade.tts.data.ScreenReaderGrace
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.pickableVoices
 import app.marmalade.tts.data.db.VoiceAliasDao
@@ -32,6 +34,7 @@ import app.marmalade.tts.perf.SpeedGuess
 import app.marmalade.tts.ui.screen.PreviewState
 import app.marmalade.tts.ui.screen.VoicePreviewer
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -119,6 +122,11 @@ import kotlinx.coroutines.launch
 //     └── none ──► continueWithoutVoice() ──► BackgroundUnrestricted
 //                  (also the voice step's Skip when nothing can speak)
 //
+//   goPast() into SystemDefault with a screen reader on (q27)
+//     │
+//     ├── an on-device voice can speak ──► SystemDefault
+//     └── none ──► finish() + setupDone (an upgrader: completeUpgrade)
+//
 //   finish()
 //     │
 //     ├── refuses while aliasCreated == false, unless withoutVoice (no-op)
@@ -194,6 +202,8 @@ enum class OnboardingStep {
      * provides a button that launches the TTS settings intent. The app
      * being installed isn't enough; until the OS-level default engine
      * is set to ours, none of the system-TTS path actually routes here.
+     * Not shown to a screen-reader user without an on-device voice (q27,
+     * [OnboardingViewModel.setupDone]): setup ends before it.
      */
     SystemDefault,
 }
@@ -263,6 +273,8 @@ class OnboardingViewModel internal constructor(
     private val primaryAliases: PrimaryAliasRepository,
     /** Each downloaded engine's alias, which the voice step edits (#357). */
     private val engineAliases: EngineAliasRepository,
+    /** A screen reader is on ([ScreenReaderGrace.screenReaderOn]), asked when the system-engine step would show (q27). */
+    private val screenReaderOn: () -> Boolean = { false },
 ) : ViewModel() {
 
     @Inject constructor(
@@ -275,12 +287,14 @@ class OnboardingViewModel internal constructor(
         languages: UserLanguageRepository,
         primaryAliases: PrimaryAliasRepository,
         engineAliases: EngineAliasRepository,
+        @ApplicationContext context: Context,
     ) : this(
         installer, settings, aliasDao, voiceDao, deviceProbe, player,
         asksNotifications = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
         userLanguageFlow = languages.languages,
         primaryAliases = primaryAliases,
         engineAliases = engineAliases,
+        screenReaderOn = { ScreenReaderGrace.screenReaderOn(context) },
     )
 
     /**
@@ -603,15 +617,74 @@ class OnboardingViewModel internal constructor(
             (!upgrader || it in upgradeMissing) && (it != OnboardingStep.NotificationPermission || asksNotifications)
         }
 
-    /** Move on from [step] to the next permission step, or end an upgrader's setup. */
+    /**
+     * Move on from [step] to the next permission step, or end an upgrader's
+     * setup. The system-engine step waits for [showsSystemEngineStep] when a
+     * screen reader is on (q27).
+     */
     private fun goPast(step: OnboardingStep) {
         val next = permissionStepAfter(step)
-        if (next != null) {
-            _step.value = next
-        } else if (upgrader) {
-            completeUpgrade()
+        when {
+            next == OnboardingStep.SystemDefault && screenReaderOn() -> systemEngineStepOrEnd()
+            next != null -> _step.value = next
+            upgrader -> completeUpgrade()
         }
     }
+
+    /**
+     * Max, 2026-12-06 (q27): a screen-reader user sees the system-engine step
+     * only with an on-device voice that can speak ([onDeviceVoiceInstalled]).
+     * Marmalade as the system engine with nothing to speak with leaves their
+     * screen reader silent, with no way back without sighted help (battery
+     * B5, U1). Without one, setup ends here as the step's Finish would end it
+     * ([setupDone]; an upgrader's [upgradeComplete]). Without a screen reader
+     * the step always shows (q3, 2026-12-05: a cloud voice may come right
+     * after setup), and so it is asked as the step would show, not earlier.
+     */
+    private fun systemEngineStepOrEnd() {
+        // A double tap on the step before would decide twice.
+        if (decidingSystemEngineStep) return
+        decidingSystemEngineStep = true
+        val from = _step.value
+        viewModelScope.launch {
+            try {
+                val voice = onDeviceVoiceInstalled()
+                // The user may have gone Back while the disk was checked.
+                if (_step.value != from) return@launch
+                Log.i(TAG, "system-engine step: screen reader on, on-device voice=$voice")
+                when {
+                    voice -> _step.value = OnboardingStep.SystemDefault
+                    upgrader -> completeUpgrade()
+                    finish() -> _setupDone.value = true
+                    // finish() refuses (no alias, not withoutVoice): can't happen on
+                    // these paths, but the step keeps setup reachable if it did.
+                    else -> _step.value = OnboardingStep.SystemDefault
+                }
+            } finally {
+                decidingSystemEngineStep = false
+            }
+        }
+    }
+
+    /** [systemEngineStepOrEnd] is checking the disk. Main-thread only. */
+    private var decidingSystemEngineStep = false
+
+    /**
+     * A downloaded voice that can speak: one the voice step would list
+     * ([pickableVoices] over the disk). Cloud voices don't count (q27: an
+     * offline voice), and the probe leaves the cloud engine out.
+     */
+    private suspend fun onDeviceVoiceInstalled(): Boolean =
+        voiceDao.getAll().first()
+            .pickableVoices(probeInstalledVoiceAssets(installer, anyCloudKeySet = false), showDeveloper = false)
+            .isNotEmpty()
+
+    /**
+     * A new user's setup ended without the system-engine step (q27): the host
+     * leaves setup as after that step's Finish ([finishSetup] true).
+     */
+    private val _setupDone = MutableStateFlow(false)
+    val setupDone: StateFlow<Boolean> = _setupDone.asStateFlow()
 
     /**
      * The system-voice step's Finish: true when the host should leave setup

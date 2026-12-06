@@ -377,7 +377,9 @@ its entry here in the same change.
   `ERROR_NOT_INSTALLED_YET`. Replaces the 2026-08-09 rule "never un-bake
   Kitten". With Marmalade as the system engine and no voice, TalkBack is
   silent (it doesn't fall back on another engine; seen on the 6a), an
-  accepted rough edge: no relay, no unasked download. See **First voice**.
+  accepted rough edge: no relay, no unasked download. So setup doesn't
+  offer the system-engine step to a screen-reader user until an on-device
+  voice is installed (#356, Max 2026-12-06). See **First voice**.
 - **First voice** (#235). What the phone needs while no on-device engine is
   installed: setup downloads one on a fresh install; after an update, one
   notification names Pocket for the system language (English where Pocket

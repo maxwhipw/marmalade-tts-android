@@ -225,6 +225,10 @@ pack is held back too (#307).
   deleted; any other alias can, including one whose engine you uninstalled
   and the very last alias. Setup's "Pick a voice" now sets the voice of the
   alias the download made, and its "Finish setup" button is gone.
+- **Setup no longer asks screen-reader users to make Marmalade the system
+  voice before they have a voice to speak with** (#356). With TalkBack (or
+  another screen reader) on and no voice downloaded, setup ends before that
+  step, so the phone's own voice keeps reading.
 - **An alias with no voice can't be picked to speak with** (#346). On the
   Speak screen and in the reader, an alias whose engine isn't downloaded, or
   whose voice is gone, shows "No voice" and can't be tapped, and a cloud
