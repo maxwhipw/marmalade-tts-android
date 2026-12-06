@@ -451,17 +451,23 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   (`protectedEngines(read(..))`; undecided = none, #306 L1): the warm-up at
   2.0.0's first start would otherwise load Kokoro for a user the decision
   then doesn't keep, whose files start-up deletes.
-  - **Decision**: `MarmaladeTtsApplication`, on 2.0.0's first start, after
-    Kitten Mini moves onto Kitten and before any retirement or deletion:
-    `ScreenReaderGrace.updateAtStart` keeps the Kitten/Kokoro voices an
+  - **Decision** (#342, Max 2026-12-05): `MarmaladeTtsApplication`, on every
+    start while a grace engine is on disk, after Kitten Mini moves onto
+    Kitten and before any retirement or deletion:
+    `ScreenReaderGrace.updateAtStart` keeps (adding to the stored ones) the Kitten/Kokoro voices an
     alias, the default voice (unset = 1.3.x's Bella while Kitten is on
     disk, then stored: `defaultVoiceAtUpdate`) or system TTS's pick for one
     of the phone's other languages (`systemVoices`; English is the alias's
     or the default's) names, when a screen reader is on
-    (touch exploration or a spoken-feedback accessibility service), Marmalade
-    is the default TTS engine, the engine is on disk and no Pocket engine for
-    the voice's language can speak (`decide`; `pocketSpeaks`: a 1.3.x
-    download, before v35, can't until updated, #241, so it doesn't count).
+    (`screenReaderOn` = `SpeechNotices.screenReaderOn`, the app's one check:
+    touch exploration or a spoken-feedback service that explores by touch;
+    Select to Speak doesn't count), the engine is on disk and no Pocket
+    engine for the voice's language can speak (`decide`; `pocketSpeaks`: a
+    1.3.x download, before v35, can't until updated, #241, so it doesn't
+    count). Whether Marmalade is the default TTS engine no longer matters. No
+    screen reader: nothing new is kept, so at the update the files go and the
+    upgrade notice (`UpgradeReminder`) asks for the new engine; a screen
+    reader turned off later ends nothing.
     #302G (Max 2026-12-01, "Keep Bella for them"): start-up passes the named
     voices through `withBellaWhenNothingSpeaks`, which adds Kitten's Bella
     while Kitten is on disk and none of them can speak (`emptyVoiceOf`: a
@@ -536,9 +542,15 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     advertises and speaks them), their engines' files and espeak-ng's data
     survive `RetiredEngineFiles` (`deletable(protectedEngines(kept))`).
   - **End**: each start intersects the kept set with what aliases, the
-    default voice and the phone languages' system voices name; empty = over, the normal retirement and deletion run.
-    A Pocket install later doesn't end it (Max: the auto-move is at the
-    update only).
+    default voice and the phone languages' system voices name, and drops a
+    voice whose replacement speaks (`replacementSpeaks`, #342: a Pocket that
+    speaks for each language it served; Siwis's are `siwisLanguagesKept`,
+    French without them); empty = over, the normal retirement and deletion
+    run. `isKept` asks `replacementSpeaks` per request too, so speech moves
+    to the retirement at once after the install, before the next start
+    deletes the files. Siwis ended that way moves on (`Start.moves`) to her
+    first language's Pocket woman (`genderRetirement`), not by her own
+    retirement to French.
   - **Warning**: `GraceWarning.wrap` prepends `R.string.grace_warning`
     (`strings_grace.xml`, approved, all 8 locales, #287) + 500 ms of silence, same
     engine and voice, through the normal pipeline, when due (≥10 min since
@@ -3953,6 +3965,19 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     posted, and the flow still opens at launch. While the intro is due, a
     speech attempt by someone without a screen reader posts it again when
     it isn't showing (#302A, "Speech notices" under Install / download).
+  - **Reminder** (#342, Max 2026-12-05: "repeat every 12 hours … until they
+    do"): `service/UpgradeReminder.check` posts it again, silently
+    (`postUpgradeNotice(silent = true)`, NotificationCompat's silent group),
+    when 12 h have passed since its last post (`files/upgrade-notice-at.txt`,
+    written by every post, so a speech attempt's re-post restarts the
+    clock), while the intro is due and no Pocket engine speaks
+    (`pocketSpeaks`), screen-reader users included. Run at each process
+    start (after `postAfterUpgrade`) and by a non-waking inexact alarm
+    (`AlarmManager.set(RTC, …)` → non-exported `UpgradeReminderReceiver`) that
+    each check re-arms; when no longer wanted it cancels the alarm. No
+    WorkManager (frozen deps) and no boot permission: a reboot or force
+    stop drops the alarm until the next process start, which posts at once
+    when overdue.
   - **Intro.** Mascot (decorative), title, one paragraph, the video link
     (hidden while `UpgradeIntro.VIDEO_URL` is empty), the screen-reader note
     for grace users only (`ScreenReaderGrace.read` not empty), and Continue,

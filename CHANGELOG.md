@@ -18,9 +18,10 @@ research into consented Chinese voices. The developer-mode Ukrainian voice
 pack is held back too (#307).
 
 ### Added
-- **A grace period for screen-reader users on Kitten or Kokoro** (#266). If a
-  screen reader is on when this version first starts, Marmalade is the phone's
-  speech engine, and an alias, the default voice or the voice it speaks for
+- **A grace period for screen-reader users on Kitten or Kokoro** (#266, #342). If a
+  screen reader (TalkBack or another that explores by touch, not Select to
+  Speak) is on when this version starts while Kitten or Kokoro is still on the
+  phone, and an alias, the default voice or the voice it speaks for
   one of the phone's languages is a Kitten or Kokoro voice whose language has no
   Pocket TTS engine on the phone yet that this version can speak with (a
   Pocket download from 1.3.x needs its update first), that voice keeps
@@ -37,9 +38,13 @@ pack is held back too (#307).
   that Marmalade TTS has updated, that a Pocket voice needs installing in the app,
   and that Kokoro and Kitten will be removed soon, in the voice's language
   where the app is translated (#287). Nothing else changes for
-  these users, and nobody can newly download Kitten or Kokoro. Once nothing
-  uses them any more, they go for good: their files are deleted at the next
-  start. A later release removes the grace period. To keep these engines
+  these users, and nobody can newly download Kitten or Kokoro. A kept voice
+  ends once a Pocket TTS engine for its language can speak (for Siwis, the
+  languages of the voices she replaced; what used her then moves to that
+  Pocket's first woman), or once nothing uses it: from then on its speech comes
+  from the new voice, and its files are deleted at the next start. Without a
+  screen reader on, Kitten and Kokoro are deleted at the update's first start.
+  A later release removes the grace period. To keep these engines
   working, this version still contains espeak-ng (GPL-3.0-or-later) and Open
   JTalk, so the app as distributed is GPL-3.0-or-later, as 1.3.x was; the
   source code stays MIT.
@@ -55,7 +60,8 @@ pack is held back too (#307).
   Until the upgrade's setup is done, an app that asks Marmalade to speak
   brings the notification back, with its sound, if it was swiped away; while
   it shows, nothing more is posted (#302). With a screen reader on it isn't
-  posted again.
+  posted again that way. Until then it also comes back, silently, every 12
+  hours, for as long as no Pocket TTS engine can speak (#342).
 - **An upgrade intro, then setup** (#268). On the first launch after the
   update from 1.3.x (or from the notification), one screen says what happened:
   some previously included speakers didn't agree to having their voices
