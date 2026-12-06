@@ -619,25 +619,45 @@ class ScreenReaderGraceTest {
 
     /**
      * #342: Siwis stood in for the Kokoro voices of the languages she
-     * replaced; her replacement is their Pocket, and what named her moves on
-     * to its first woman, not by her own retirement to French.
+     * replaced; her replacement is their Pocket. #359: the alias on her goes
+     * where its own voice retires (Italian Pocket's first woman), not by her
+     * own retirement to French.
      */
     @Test
-    fun `Siwis kept for an Italian alias ends once Italian Pocket speaks, and moves on to it`() {
+    fun `Siwis kept for an Italian alias ends once Italian Pocket speaks, and the alias moves on to it`() {
         val files = dir().withEngines(KokoroDirectVoiceCatalog.ENGINE)
-        assertEquals(setOf(siwis), ScreenReaderGrace.updateAtStart(files, setOf(sara), { talkBack }, siwisCleared = true).kept)
+        val start = ScreenReaderGrace.updateAtStart(files, setOf(sara), { talkBack }, siwisCleared = true)
+        assertEquals(setOf(siwis), start.kept)
+        ScreenReaderGrace.recordSiwisOrigins(files, mapOf("a1" to sara), defaultVoice = null, start.moves)
+        assertEquals(mapOf("a1" to sara), ScreenReaderGrace.siwisOrigins(files))
         // French Pocket is no replacement for her Italian.
         speakingPocket(files, PocketLanguages.FRENCH.engine)
         assertTrue(ScreenReaderGrace.isKept(files, siwis, siwisCleared = true))
+        assertEquals(emptyMap<String, String>(), ScreenReaderGrace.siwisStandInEnds(files, setOf("a1"), siwisCleared = true))
         assertEquals(setOf(siwis), ScreenReaderGrace.updateAtStart(files, setOf(siwis), { talkBack }, siwisCleared = true).kept)
         speakingPocket(files, PocketLanguages.ITALIAN.engine)
         assertFalse(ScreenReaderGrace.isKept(files, siwis, siwisCleared = true))
         val italianWoman = PocketLanguages.ITALIAN.voiceId(PocketLanguages.fallbackKeysFor(PocketLanguages.ITALIAN.engine, "female").first())
+        assertEquals(mapOf("a1" to italianWoman), ScreenReaderGrace.siwisStandInEnds(files, setOf("a1"), siwisCleared = true))
+        // An alias no longer on her isn't moved.
+        assertEquals(emptyMap<String, String>(), ScreenReaderGrace.siwisStandInEnds(files, emptySet(), siwisCleared = true))
         assertEquals(
-            ScreenReaderGrace.Start(emptySet(), mapOf(siwis to italianWoman)),
+            ScreenReaderGrace.Start(emptySet(), emptyMap()),
             ScreenReaderGrace.updateAtStart(files, setOf(siwis), { talkBack }, siwisCleared = true),
         )
         assertEquals(emptySet<String>(), ScreenReaderGrace.read(files))
+    }
+
+    /** #359: a hidden language's retirement is held (#264), so its alias goes back to the Kokoro voice it had, as a non-grace user's stays. */
+    @Test
+    fun `a Hindi alias on Siwis goes back to its own Kokoro voice once she is kept no more`() {
+        val files = dir().withEngines(KokoroDirectVoiceCatalog.ENGINE)
+        val hindi = KokoroDirectVoiceCatalog.voiceId("hf_alpha")
+        val start = ScreenReaderGrace.updateAtStart(files, setOf(hindi), { talkBack }, siwisCleared = true)
+        assertEquals(setOf(siwis), start.kept)
+        ScreenReaderGrace.recordSiwisOrigins(files, mapOf("a1" to hindi), defaultVoice = null, start.moves)
+        assertEquals(emptyMap<String, String>(), ScreenReaderGrace.siwisStandInEnds(files, setOf("a1"), siwisCleared = true))
+        assertEquals(mapOf("a1" to hindi), ScreenReaderGrace.siwisStandInEnds(files, setOf("a1"), siwisCleared = false))
     }
 
     // ---- #272: Siwis held (SIWIS_CLEARED = false) --------------------------
@@ -695,12 +715,15 @@ class ScreenReaderGraceTest {
         // The cleared build (an RC): Sara kept as Siwis, the alias moved onto her.
         assertEquals(setOf(bella, siwis), ScreenReaderGrace.updateAtStart(files, setOf(bella, sara), { talkBack }, siwisCleared = true).kept)
         assertTrue(File(files, ScreenReaderGrace.SIWIS_LANGUAGES_FILE).exists())
+        ScreenReaderGrace.recordSiwisOrigins(files, mapOf("a1" to sara), defaultVoice = null, mapOf(sara to siwis))
         // The held build's first start, TalkBack off: Siwis drops; Bella stays.
         val next = ScreenReaderGrace.updateAtStart(files, setOf(bella, siwis), { false }, siwisCleared = false)
+        // The alias recorded on her goes where Sara retires for everyone (#359), installed or not.
+        assertEquals(mapOf("a1" to RetiredKokoro.retirements.getValue(sara).target), ScreenReaderGrace.siwisStandInEnds(files, setOf("a1"), siwisCleared = false))
         assertEquals(ScreenReaderGrace.Start(setOf(bella), emptyMap()), next)
         assertEquals(setOf(bella), ScreenReaderGrace.read(files))
         assertFalse(File(files, ScreenReaderGrace.SIWIS_LANGUAGES_FILE).exists())
-        // Start-up's retirements move her alias as for any Kokoro user: to French's first woman, since
+        // Anything else naming her retires as for any Kokoro user: to French's first woman, since
         // Pocket French's Siwis is withheld (#274), never onto Pocket's Siwis.
         assertTrue(siwis in movableRetirements)
         assertEquals(PocketLanguages.FRENCH.voiceId(PocketLanguages.fallbackKeysFor(PocketLanguages.FRENCH.engine, "female").first()),

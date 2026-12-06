@@ -13,6 +13,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -37,6 +38,8 @@ data class VoiceChangeUi(
  * before it moves the aliases (`migrateRetiredVoices`), so a screen that
  * reads in between sees moves no alias uses yet; clearing then would lose
  * them. A move the user has since undone just drops off the card.
+ *
+ * Not shown in 2.0.0 ([SHOWN]): the screens read [shown].
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -89,6 +92,9 @@ class VoiceChangeViewModel @Inject constructor(
         )?.let { VoiceChangeUi(it, states) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    /** What Speak and Aliases show: [ui] while the card is shown at all ([SHOWN]), else nothing. */
+    val shown: StateFlow<VoiceChangeUi?> = if (SHOWN) ui else MutableStateFlow(null)
+
     /** OK: the user has seen it. */
     fun dismiss() {
         viewModelScope.launch { settings.clearRetiredVoiceMoves() }
@@ -100,4 +106,15 @@ class VoiceChangeViewModel @Inject constructor(
     // to its intended voice as it finishes (the installer's
     // EngineFilesChanged hook runs promoteRetiredVoiceFallbacks), and its line
     // follows the record.
+
+    companion object {
+        /**
+         * The card is shown at all. False in 2.0.0 (#359): Max hasn't seen it
+         * in a lab yet (2026-11-29, #286 Q4; its redesign is #289), no card for
+         * upgraders (2026-11-28 Q3), and no release ships UI he hasn't
+         * approved (2026-12-05). The record is still kept and [ui] still
+         * computed, so turning it on is this one line.
+         */
+        const val SHOWN = false
+    }
 }

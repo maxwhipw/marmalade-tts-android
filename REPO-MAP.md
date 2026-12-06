@@ -557,9 +557,23 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     French without them); empty = over, the normal retirement and deletion
     run. `isKept` asks `replacementSpeaks` per request too, so speech moves
     to the retirement at once after the install, before the next start
-    deletes the files. Siwis ended that way moves on (`Start.moves`) to her
-    first language's Pocket woman (`genderRetirement`), not by her own
-    retirement to French.
+    deletes the files.
+  - **Siwis's stand-ins (#359)**: start-up records what each alias (and the
+    default voice, key `*default`) moving onto Siwis had,
+    `files/screen-reader-grace-siwis-origins.txt` (`recordSiwisOrigins`,
+    written before `migrateRetiredVoices(grace.moves)`). The record gives the
+    alias its old voice's language (`PrimaryAliasRepository.languageOf` →
+    `siwisOriginOf`), so Aliases, the primaries and `AppVoices` list it there,
+    not as fr-FR. `endSiwisStandIns` (`RetiredEngines.kt`; at start after
+    the grace moves and before the retirements, and in the install hook
+    `engineFilesChanged`) moves an alias off her when its OWN language's
+    Pocket speaks (`retiresToSpeakingVoice`, Max q1) or she is kept no more,
+    to where that voice retires for everyone (`movableRetirements`: its
+    language's Pocket by gender, English women Kathleen, men Alba; a hidden
+    language's held retirement gives the Kokoro voice back), and records no
+    card move. Siwis herself stays kept while a language she answers (a
+    system voice) lacks Pocket. An alias on her with no record (a build
+    before #359) retires with her, to French's first woman.
   - **Warning**: `GraceWarning.wrap` prepends `R.string.grace_warning`
     (`strings_grace.xml`, approved, all 8 locales, #287) + 500 ms of silence, same
     engine and voice, through the normal pipeline, when due (≥10 min since
@@ -1056,8 +1070,10 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   3 or 4 fields) is appended to `SettingsRepository.retiredVoiceMoves` for a
   one-time notice; nothing is written when nothing moved. The notice is the **voices-changed card**
   (#170, `ui/screen/VoiceChangeCard.kt`, text a draft until Max signs it
-  off, English only till then; in no release yet, and not shown for the
-  2.0.0 upgrade's moves, "Upgrade flow" under Navigation): at the top of Speak and of the Aliases tab,
+  off, English only till then; in no release yet: `VoiceChangeViewModel.SHOWN`
+  is false in 2.0.0 (#359), so the screens' `shown` flow stays null whatever
+  writes the record, a grace period's end included; the record is still
+  kept and `ui` computed for #289): at the top of Speak and of the Aliases tab,
   one `VoiceChangeViewModel` each over the same record, so OK on either
   clears it. `voiceChangeNotice` (`VoiceChangeNotice.kt`) decides the lines:
   a move stays only while its alias (by name) still uses the replacement,

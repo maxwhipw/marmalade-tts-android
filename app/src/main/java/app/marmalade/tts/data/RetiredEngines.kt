@@ -297,6 +297,31 @@ internal suspend fun promoteRetiredVoiceFallbacks(
     settings.finishRetiredVoicePromotions(done = ready, applied = applied)
 }
 
+/**
+ * A screen-reader grace user's aliases, and default voice, that Siwis stands
+ * in for leave her one by one as their grace ends
+ * ([ScreenReaderGrace.siwisStandInEnds], #359): each goes where the Kokoro
+ * voice it had retires, its own language's Pocket by gender. The record of
+ * what they had ([ScreenReaderGrace.SIWIS_ORIGINS_FILE]) keeps only those
+ * still on her. Runs every start, after the grace moves and before the
+ * retirements (which would otherwise move what is on her to her own, French),
+ * and after every engine install, so an alias speaks its new Pocket as soon as
+ * it is there. Records no move for the voices-changed card. Idempotent.
+ */
+internal suspend fun endSiwisStandIns(filesDir: File, aliases: VoiceAliasDao, settings: SettingsRepository) {
+    if (ScreenReaderGrace.siwisOrigins(filesDir).isEmpty()) return
+    val siwis = ScreenReaderGrace.SIWIS
+    val all = aliases.getAll().first()
+    val defaultOnHer = settings.defaultVoiceId.first() == siwis
+    val onSiwis = all.filter { it.voiceId == siwis }.mapTo(HashSet()) { it.id } +
+        listOfNotNull(ScreenReaderGrace.DEFAULT_ORIGIN.takeIf { defaultOnHer })
+    val ends = ScreenReaderGrace.siwisStandInEnds(filesDir, onSiwis)
+    for (alias in all) ends[alias.id]?.let { aliases.upsert(alias.copy(voiceId = it, engine = engineOf(it))) }
+    ends[ScreenReaderGrace.DEFAULT_ORIGIN]?.let { settings.setDefaultVoiceId(it) }
+    // Written after the moves: one cut short repeats them next time, from the same record.
+    ScreenReaderGrace.writeSiwisOrigins(filesDir, ScreenReaderGrace.siwisOrigins(filesDir).filterKeys { it in onSiwis && it !in ends })
+}
+
 private fun engineOf(voiceId: String): String = voiceId.substringBefore(':')
 
 /**

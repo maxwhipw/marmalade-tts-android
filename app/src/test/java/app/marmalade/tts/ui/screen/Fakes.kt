@@ -556,7 +556,8 @@ internal fun fakePrimaryAliases(
     home: () -> String = { "en" },
     live: (String) -> String = { it },
     oneLanguageMarker: java.io.File? = null,
+    siwisOrigin: (String) -> String? = { null },
 ) = PrimaryAliasRepository(
-    settings, aliasDao, mappingDao, voiceDao, signal, works, live = live, home = home, spokenByUser = { spokenByUser },
+    settings, aliasDao, mappingDao, voiceDao, signal, works, live = live, siwisOrigin = siwisOrigin, home = home, spokenByUser = { spokenByUser },
     oneLanguageMarker = oneLanguageMarker,
 )
