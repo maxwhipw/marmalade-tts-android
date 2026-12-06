@@ -1,14 +1,22 @@
 package app.marmalade.tts.ui
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
 /**
@@ -85,4 +93,36 @@ fun MarmaladeFilterChip(
             null
         },
     )
+}
+
+/**
+ * A single choice among [options] (value to label), drawn as a wrapping row of
+ * [MarmaladeFilterChip]s. A FilterChip is a check box to TalkBack; here each
+ * chip is a radio button in a group, read "Selected, Light, Radio button,
+ * 2 of 3" (#352). The look is the plain chip row's.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun <T> MarmaladeChoiceChips(
+    options: List<Pair<T, String>>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    verticalArrangement: Arrangement.Vertical = Arrangement.Top,
+) {
+    FlowRow(
+        modifier = modifier.selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = verticalArrangement,
+    ) {
+        options.forEach { (value, label) ->
+            MarmaladeFilterChip(
+                selected = value == selected,
+                onClick = { onSelect(value) },
+                label = { Text(label) },
+                // Outside the chip's own Checkbox role, so it takes precedence.
+                modifier = Modifier.semantics { role = Role.RadioButton },
+            )
+        }
+    }
 }

@@ -4,8 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,7 +30,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.marmalade.tts.R
-import app.marmalade.tts.ui.MarmaladeFilterChip
+import app.marmalade.tts.ui.MarmaladeChoiceChips
 import app.marmalade.tts.ui.components.MarmaladeSheet
 import app.marmalade.tts.ui.theme.depth
 
@@ -48,7 +46,6 @@ import app.marmalade.tts.ui.theme.depth
 /** Diameter of a background swatch — big enough to be a comfortable tap target. */
 private val SWATCH_SIZE = 44.dp
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ReaderTypographySheet(
     prefs: ReaderDisplayPrefs,
@@ -82,15 +79,11 @@ fun ReaderTypographySheet(
 
             SectionLabel(R.string.reader_display_font)
             // Wraps: French's three labels outrun one line even at 1×.
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (font in ReaderFont.entries) {
-                    MarmaladeFilterChip(
-                        selected = prefs.font == font,
-                        onClick = { onFontChange(font) },
-                        label = { Text(stringResource(font.labelRes())) },
-                    )
-                }
-            }
+            MarmaladeChoiceChips(
+                options = ReaderFont.entries.map { it to stringResource(it.labelRes()) },
+                selected = prefs.font,
+                onSelect = onFontChange,
+            )
 
             SectionLabel(R.string.reader_display_text_size)
             TextSizeStepper(sizeSp = prefs.fontSizeSp, onStep = onFontSizeStep)

@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -149,7 +150,7 @@ private fun PostureSection(onOpenSource: () -> Unit) {
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
     )
     MarmaladeListItem(
-        modifier = Modifier.clickable(onClick = onOpenSource),
+        modifier = Modifier.clickable(role = Role.Button, onClick = onOpenSource),
         headlineContent = { Text(LicenseCatalog.POSTURE.CORRESPONDING_SOURCE_LABEL) },
         supportingContent = { Text(LicenseCatalog.POSTURE.CORRESPONDING_SOURCE_URL) },
         trailingContent = {
@@ -171,7 +172,7 @@ private fun ComponentRow(
     onClick: () -> Unit,
 ) {
     MarmaladeListItem(
-        modifier = Modifier.clickable(onClick = onClick),
+        modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
         headlineContent = { Text(component.name) },
         supportingContent = {
             Column {
