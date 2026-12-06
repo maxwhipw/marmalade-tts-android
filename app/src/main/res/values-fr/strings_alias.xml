@@ -68,12 +68,6 @@
     <string name="alias_offline_fallback">Repli hors ligne</string>
     <string name="alias_fallback_automatic">Automatique</string>
 
-    <!-- Phonemization language -->
-    <string name="alias_phonemization_language">Langue de phonémisation</string>
-    <string name="alias_pick_phonemization_language">Choisir la langue de phonémisation</string>
-    <string name="alias_lang_en_us">Anglais (US)</string>
-    <string name="alias_lang_engine_english_only">Ce moteur ne parle qu’anglais.</string>
-
     <!-- Per-alias app routing sheet -->
     <string name="alias_routing_title">Applis qui utilisent %1$s</string>
     <string name="alias_routing_subtitle">Tout ce que vous ne cochez pas ici bascule sur votre alias principal.</string>

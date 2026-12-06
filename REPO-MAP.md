@@ -3213,8 +3213,8 @@ and `MarmaladeSynthService` is its foreground host. System TTS
 - `data/db/VoiceAlias.kt` + DAO — user "personas" (name + engine +
   voiceId + speed + effectId + phonemizationLanguage + expressiveness).
   `phonemizationLanguage` is **vestigial since #235** (only Kitten acted on
-  it): the editor saves null and shows a disabled "English (US)" field for
-  English-only engines. In 2.0.0 the screen-reader grace period's Kitten
+  it): the editor saves null and shows no language field for an on-device
+  voice (#346 removed English Pocket's disabled one). In 2.0.0 the screen-reader grace period's Kitten
   acts on it again (#266): `UtteranceLanguage.espeakFor` and
   `renderLanguage` have their 1.3.4 Kitten branch back (#306 L10), so a kept
   Kitten alias on auto reads the detected language, accented, and
