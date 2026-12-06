@@ -3910,7 +3910,12 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   (#281), so TalkBack announces its arrival and how it ended. Every setup step
   does the same (#308 M7): its root carries `semantics { paneTitle = title }`
   and its title Text `heading()`, the title string reused, so `AnimatedContent`
-  swapping steps under a TalkBack user's finger is announced. **System Back (#148)** is one `BackHandler`
+  swapping steps under a TalkBack user's finger is announced. **A
+  downloading row has the Engines tab's Cancel** (#346 q15, the same ✕ and
+  `engines_cancel_download`): `vm.cancelInstall` runs
+  `EngineInstaller.cancelInstall` (partial download deleted), then unpicks
+  the engine; with no row left the step goes back to EnginePick, to pick
+  again or Skip. **System Back (#148)** is one `BackHandler`
   in `OnboardingScreen` calling `vm.back()`, the on-screen Back's path, off
   on Welcome so Back leaves the app there. So `back()` must be right from
   every step, including those with no Back button: Installing stays put

@@ -89,7 +89,7 @@ import kotlinx.coroutines.launch
 //     ├── previewState   ◄────── VoicePreviewer (the row speakers)
 //     │
 //     └── actions ──► next() / back() / toggle(name) / installSelected()
-//                  retry(name) / removeDownload(name)
+//                  retry(name) / removeDownload(name) / cancelInstall(name)
 //                  pickVoice(id) / togglePreview(voice) / useVoice() / finish()
 //
 //   installSelected()
@@ -98,6 +98,9 @@ import kotlinx.coroutines.launch
 //     │     ├── installStates.update { it + (name -> Downloading(0,…)) }
 //     │     ├── installer.install(name) { progress -> updateState(name, progress) }
 //     │     └── installStates.update { it + (name -> Installed | Failed) }  (latest run only, #150)
+//     │
+//     ├── cancelInstall(name) (#346): installer.cancelInstall, the engine
+//     │     unpicked; none left → EnginePick
 //     │
 //     └── (UI calls next() once all-done to advance to ChooseVoice; an
 //          upgrader goes on to the missing permission steps instead, and
@@ -801,6 +804,23 @@ class OnboardingViewModel internal constructor(
         leftWithoutVoiceFrom = _step.value
         _withoutVoice.value = true
         goPast(_step.value)
+    }
+
+    /**
+     * Cancel on a row of the progress step (#346 q15, Max 2026-12-05): the
+     * Engines tab's cancel ([EngineInstaller.cancelInstall], which deletes the
+     * partial download), and the engine leaves the selection as if it had
+     * never been picked. With no row left the step goes back to the engine
+     * picker, to pick again or Skip.
+     */
+    fun cancelInstall(engineName: String) {
+        viewModelScope.launch {
+            installer.cancelInstall(engineName)
+            _selectedEngineIds.update { it - engineName }
+            if (_step.value == OnboardingStep.Installing && _selectedEngineIds.value.isEmpty()) {
+                _step.value = OnboardingStep.EnginePick
+            }
+        }
     }
 
     /**

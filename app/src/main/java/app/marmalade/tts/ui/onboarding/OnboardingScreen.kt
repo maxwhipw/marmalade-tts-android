@@ -34,10 +34,14 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -117,9 +121,12 @@ import java.util.Locale
 //     │    │      → "Continue" → vm.next() (advances to ChooseVoice; an
 //     │    │      upgrader skips it, and needs one Installed, #290)
 //     │    │
-//     │    └── Failed engine row offers retry → vm.retry(name), plus
-//     │        "Remove download" → vm.removeDownload(name) while a partial
-//     │        archive is kept for resume
+//     │    ├── Failed engine row offers retry → vm.retry(name), plus
+//     │    │   "Remove download" → vm.removeDownload(name) while a partial
+//     │    │   archive is kept for resume
+//     │    │
+//     │    └── a downloading row's Cancel → vm.cancelInstall(name) (#346):
+//     │        the engine is unpicked; none left → back to EnginePick
 //     │
 //     ├── ChooseVoice step (VoiceStep.kt, #87): the installed voices with a
 //     │    speaker each, one picked → "Use Alba" → vm.useVoice() (saves the
@@ -250,6 +257,7 @@ fun OnboardingScreen(
                         selectedIds = selected,
                         onRetry = viewModel::retry,
                         onRemoveDownload = viewModel::removeDownload,
+                        onCancel = viewModel::cancelInstall,
                         // An upgrader goes on only with the new engine (#287, #290).
                         needsAnInstall = upgrading,
                         onContinue = {
@@ -654,6 +662,8 @@ internal fun InstallingStep(
     selectedIds: Set<String>,
     onRetry: (String) -> Unit,
     onRemoveDownload: (String) -> Unit,
+    /** A downloading row's Cancel (#346 q15). */
+    onCancel: (String) -> Unit,
     onContinue: () -> Unit,
     /**
      * An upgrader (#290): Continue needs one row Installed
@@ -709,6 +719,7 @@ internal fun InstallingStep(
                         state = installStates[engine.name] ?: InstallState.NotInstalled,
                         onRetry = { onRetry(engine.name) },
                         onRemoveDownload = { onRemoveDownload(engine.name) },
+                        onCancel = { onCancel(engine.name) },
                     )
                     HorizontalDivider(color = MaterialTheme.depth.line)
                 }
@@ -734,6 +745,7 @@ private fun InstallRow(
     state: InstallState,
     onRetry: () -> Unit,
     onRemoveDownload: () -> Unit,
+    onCancel: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -755,6 +767,17 @@ private fun InstallRow(
                     else -> MaterialTheme.colorScheme.onSurfaceVariant
                 },
             )
+            // The Engines tab's Cancel (#346 q15): the partial download is
+            // deleted and the engine unpicked (OnboardingViewModel.cancelInstall).
+            if (state is InstallState.Downloading || state is InstallState.Extracting) {
+                IconButton(onClick = onCancel) {
+                    Icon(
+                        Icons.Filled.Close,
+                        contentDescription = stringResource(R.string.engines_cancel_download),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
         Spacer(Modifier.height(8.dp))
         when (state) {
