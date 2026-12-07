@@ -387,9 +387,9 @@ internal fun WelcomeStep(
 // -- step 2 -----------------------------------------------------------------
 
 /**
- * "Update voice engines automatically on Wi-Fi" (#270, Max 2026-11-28): the
- * Settings switch, also offered here under the engines, off by default. It
- * only ever updates what is already downloaded, never on mobile data.
+ * "Update automatically on Wi-Fi" (#270, Max 2026-11-28; the short wording,
+ * #367): the Settings switch, also offered here under the engines, off by
+ * default. It only ever updates what is already downloaded, never on mobile data.
  */
 @Composable
 private fun AutoUpdateRow(
@@ -404,7 +404,7 @@ private fun AutoUpdateRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = stringResource(R.string.auto_update_title),
+            text = stringResource(R.string.onboarding_auto_update),
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.weight(1f),
         )

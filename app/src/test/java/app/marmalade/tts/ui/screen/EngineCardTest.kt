@@ -146,6 +146,13 @@ class EngineCardTest {
         assertTrue("48 dp: $cancel", cancel.width >= 48f && cancel.height >= 48f)
     }
 
+    @Test
+    fun `setup's Wi-Fi switch says the short label`() {
+        val words = texts { Setup(italian) }
+        assertTrue(words.toString(), "Update automatically on Wi-Fi" in words)
+        assertTrue(words.toString(), "Update voice engines automatically on Wi-Fi" !in words)
+    }
+
     // -- the Recommended chip ---------------------------------------------------
 
     @Test
