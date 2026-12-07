@@ -35,19 +35,20 @@ import app.marmalade.tts.ui.theme.depth
  * A download's bar (#367, Max's pick A): 8 dp, the indicator in the accent on a
  * faint ink track (12% light, 16% dark). Material's default track is
  * secondaryContainer, which in light mode is the page colour, so only the
- * orange part showed. [fraction] is 0..1.
+ * orange part showed. [fraction] is 0..1; null while the size is unknown
+ * (an indeterminate bar).
  */
 @Composable
-fun DownloadProgressBar(fraction: () -> Float, modifier: Modifier = Modifier) {
-    val ink = MaterialTheme.colorScheme.onSurface
-    LinearProgressIndicator(
-        progress = fraction,
-        modifier = modifier
-            .fillMaxWidth()
-            .height(8.dp),
-        trackColor = ink.copy(alpha = if (MaterialTheme.depth.isDark) 0.16f else 0.12f),
-        strokeCap = StrokeCap.Round,
-    )
+fun DownloadProgressBar(fraction: (() -> Float)?, modifier: Modifier = Modifier) {
+    val track = MaterialTheme.colorScheme.onSurface.copy(alpha = if (MaterialTheme.depth.isDark) 0.16f else 0.12f)
+    val bar = modifier
+        .fillMaxWidth()
+        .height(8.dp)
+    if (fraction != null) {
+        LinearProgressIndicator(progress = fraction, modifier = bar, trackColor = track, strokeCap = StrokeCap.Round)
+    } else {
+        LinearProgressIndicator(modifier = bar, trackColor = track, strokeCap = StrokeCap.Round)
+    }
 }
 
 /**

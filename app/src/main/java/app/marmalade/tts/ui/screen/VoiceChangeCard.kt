@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -45,6 +44,7 @@ import app.marmalade.tts.R
 import app.marmalade.tts.install.InstallState
 import app.marmalade.tts.install.isInFlight
 import app.marmalade.tts.ui.MarmaladeIcons
+import app.marmalade.tts.ui.components.DownloadProgressBar
 import app.marmalade.tts.ui.components.MarmaladeCard
 import app.marmalade.tts.ui.formatBytes
 import app.marmalade.tts.ui.theme.MarmaladeMotion
@@ -261,8 +261,8 @@ internal fun InstallProgress(state: InstallState) {
 @Composable
 private fun Progress(fetched: Long, total: Long, label: Int) {
     val fraction = if (total > 0L) (fetched.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f
-    LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
-    Spacer(Modifier.height(2.dp))
+    DownloadProgressBar(fraction = { fraction })
+    Spacer(Modifier.height(4.dp))
     Text(
         text = stringResource(label, formatBytes(fetched), formatBytes(total)),
         style = MaterialTheme.typography.labelSmall,

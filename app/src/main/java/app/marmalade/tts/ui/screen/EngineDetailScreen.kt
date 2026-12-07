@@ -28,7 +28,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -70,6 +69,7 @@ import app.marmalade.tts.install.VoicePackRow
 import app.marmalade.tts.install.VoicePackSummary
 import app.marmalade.tts.install.isUsableOnDisk
 import app.marmalade.tts.preprocessing.PreprocessingRules
+import app.marmalade.tts.ui.components.DownloadProgressBar
 import app.marmalade.tts.ui.components.QualityMeter
 import app.marmalade.tts.ui.components.engineDescription
 import app.marmalade.tts.ui.components.languageDisplayName
@@ -392,20 +392,13 @@ private fun VoicePackRowView(
             PackActionButton(row = row, onInstall = onInstall, onUninstall = onUninstall, onCancel = onCancel)
         }
 
-        // Progress mirrors the engine card's strip: determinate while we know
-        // the byte count, indeterminate when we don't.
+        // The engine card's bar (#367): determinate while we know the byte
+        // count, indeterminate when we don't.
         if (row.isBusy) {
             Spacer(Modifier.height(6.dp))
             val fraction = row.progress
-            if (fraction != null) {
-                LinearProgressIndicator(
-                    progress = { fraction },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            } else {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-            }
-            Spacer(Modifier.height(2.dp))
+            DownloadProgressBar(fraction = fraction?.let { f -> { f } })
+            Spacer(Modifier.height(4.dp))
             Text(
                 text = packProgressLabel(row),
                 style = MaterialTheme.typography.labelSmall,
