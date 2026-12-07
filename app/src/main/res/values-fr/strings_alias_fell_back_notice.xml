@@ -11,5 +11,8 @@
 <resources>
     <string name="alias_fell_back_notice_title">%2$s parle à la place de %1$s</string>
     <string name="alias_fell_back_notice_text">%1$s n\'a pas de voix, alors %2$s a parlé à sa place. Touchez pour choisir une voix pour %1$s.</string>
-    <string name="cloud_failed_notice_title">%1$s n\'a pas pu parler</string>
+    <string name="voice_failed_cloud_title">Échec de la voix cloud de %1$s</string>
+    <string name="voice_failed_offline_title">Échec de la voix hors ligne de %1$s</string>
+    <string name="voice_failed_spoke_instead">%1$s a parlé à la place.</string>
+    <string name="voice_failed_nobody">Aucune autre voix n\'a pu le lire.</string>
 </resources>

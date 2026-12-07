@@ -906,7 +906,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     `alias_empty_not_downloaded`) as its text, and a "Download" action; both
     it and the tap open Engines on that engine (`openEnginesTap`). Its extras
     still name the alias, so an install takes it down. #302C's "is speaking
-    for" does the same; a failed voice's "couldn't speak" never. It replaces engine-missing for that request
+    for" does the same; a failed voice's notice never. It replaces engine-missing for that request
     (`engineMissingMayPost`), except with no voice installed at all, where
     engine-missing's Engines tab is the fix. Tap: `ACTION_OPEN_ALIAS` +
     `EXTRA_ALIAS_ID` through `FirstVoiceEntry` (`aliasToOpen`) →
@@ -932,12 +932,15 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     screen-reader grace user's kept voice in any language (`graceStandIn`:
     one of the language, then one that reads it, Siwis's set, then Bella),
     reading the text's language (#306 L10; Max 2026-11-30: grace accents are
-    acceptable). With none, the request fails with "has no voice". A cloud
-    alias whose provider failed before any audio gets the same notice, title
-    only, unless the phone was offline (`NetworkState.looksOffline`, #317).
-    An alias whose voice failed (cloud, or an on-device engine that wouldn't
-    load, q11) with nobody to speak for it (no stand-in, or it failed too)
-    still fails, with "<alias> couldn't speak" (`speakInstead`'s not-closed
+    acceptable). With none, the request fails with "has no voice". An alias
+    whose voice failed before any audio, a cloud provider's call or an
+    on-device engine that wouldn't load (q11), gets its own wording (#371,
+    `FellBack.failed` = `FailedVoice.CLOUD` / `ON_DEVICE`,
+    `SpeechNotices.failedVoiceNotice`): "Cloud voice for Nova failed" or
+    "Offline voice for Nova failed", text "Alba spoke instead.", unless the
+    phone was offline (`NetworkState.looksOffline`, #317). With nobody to
+    speak for it (no stand-in, or it failed too) the request still fails,
+    the same title with "Nothing else could read it." (`speakInstead`'s not-closed
     `Instead`, #354 F3), on the failed voice's clock; not offline, and not
     for an alias whose "has no voice" posted (`emptyAlias`). The warning on a Kitten voice reads its English text as English
     whatever the request's reading (`warningReading`). A grace voice standing
@@ -3070,10 +3073,10 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   2026-12-05): `EngineDescriptor.intro` (`install/EngineIntro.kt`) is an
   `EngineIntro.Pitch` (tagline on the card, description in the install and
   details dialogs and on the engine page) or an `EngineIntro.Credit` of two
-  plurals of the voice count (q21, Max 2026-12-05, lab option C): the card's
-  `cardRes`, under its "Pocket TTS" family line, "by Kyutai with 10 voices",
-  and `fullRes` for the dialogs and the page, "Pocket TTS by Kyutai with 10
-  voices". After the fine-tune credit a comma goes before "with" ("…by
+  plurals of the voice count (q21, Max 2026-12-07, #371): the card's
+  `cardRes`, under its "Pocket TTS" family line, "Text to speech engine by
+  Kyutai with 10 voices", and `fullRes` for the dialogs and the page,
+  "Pocket TTS, a text to speech engine by Kyutai with 10 voices". After the fine-tune credit a comma goes before "with" ("…by
   takuma104 and Marmalade, with 4 voices"). Each is a whole sentence per
   locale (`engine_pocket[_de|_ja]_card_line` / `_line`), so each language
   orders it and applies its plural rules; no " · " for a speech engine to
@@ -3892,8 +3895,8 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   the line, in its own (`LineChoice.ifCloudFails` returns a whole
   `LineChoice`; the service's line params carry their `text`, and
   `speakInstead` speaks a stand-in's own `text`, review F4). After a failed
-  call (not offline) the line's notice is "<alias> couldn't speak"
-  (`FellBack.to` null, `cloud_failed_notice_title`), never "is speaking
+  call (not offline) the line's notice is "Cloud voice for <alias> failed",
+  "Nothing else could read it." (`FellBack.to` null), never "is speaking
   for", the same whether the line was rendered or replayed (review F5).
   Other apps are as before: row e's stand-in still reads for them.
 - An alias's voice failing: `SynthParams.ifFails` (asked only then) speaks
@@ -3901,7 +3904,8 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   delivered: a cloud provider's failure, or an on-device engine that won't
   load (q11, Max 2026-12-05: "in accordance with the other rules"; the
   failed engine's voices count as not working, so the stand-in is on
-  another engine; the notice is the title-only one, `FellBack.voiceFailed`).
+  another engine; the notice is "Offline voice for <alias> failed",
+  `FailedVoice.ON_DEVICE`, #371).
   `service/StartAtFirstAudio` holds `callback.start()` back until the first
   audio for every alias request, so the stand-in can have another sample
   rate. #335's line is a cloud failure's only. With no network at all (`NetworkState.none`)

@@ -71,9 +71,12 @@ import java.util.Locale
  * the editor. Screen-reader users get the same silent notice and no spoken
  * warning (Max: "we don't want to double up screen reader speech"). An
  * alias whose voice failed (a cloud provider, an on-device engine that
- * wouldn't load: q11) gets it too, title only, but not when the phone
- * was offline (Max 2026-12-02, [NetworkState.looksOffline]), at most once
- * every [FELL_BACK_INTERVAL_MS] on its own clock ([CLOUD_FAILED_FILE], review
+ * wouldn't load: q11) gets its own wording (#371, Max 2026-12-07): "Cloud
+ * voice for Nova failed" or "Offline voice for Nova failed", then "Alba
+ * spoke instead." or, when nothing else could, "Nothing else could read
+ * it." ([failedVoiceNotice]); not when the phone was offline (Max
+ * 2026-12-02, [NetworkState.looksOffline]), at most once every
+ * [FELL_BACK_INTERVAL_MS] on its own clock ([CLOUD_FAILED_FILE], review
  * L21): a stand-in for an alias with no voice doesn't keep a provider's
  * failure unannounced.
  *
@@ -216,20 +219,24 @@ object SpeechNotices {
      * #302E): [to] is its name, an alias's (the primary, the user's alias of
      * the text's language, or [from]'s offline fallback alias) or a
      * voice's display name (an engine's default voice, a grace voice).
-     * Null [to]: [from]'s voice failed and nobody spoke for it (a screen
-     * reader heard #335's line instead, review F5; or nobody could, #354 F3):
-     * "[from] couldn't speak".
+     * Null [to] only with [failed]: nobody spoke for it (a screen reader
+     * heard #335's line instead, review F5; or nobody could, #354 F3).
      */
     data class FellBack(
         val from: VoiceAlias,
         val to: String?,
         /**
-         * [from]'s voice failed: a cloud provider (#317), or an on-device
-         * engine that wouldn't load (q11). The notice is its title only,
-         * because its text says "has no voice".
+         * Which of [from]'s voices failed: a cloud provider's call (#317), or
+         * an on-device engine that wouldn't load (q11). Null: [from] has no
+         * voice ("is speaking for", whose text says so).
          */
-        val voiceFailed: Boolean = false,
-    )
+        val failed: FailedVoice? = null,
+    ) {
+        val voiceFailed: Boolean get() = failed != null
+    }
+
+    /** The kind of voice whose failure a [FellBack] reports (#371): its notice's title names it. */
+    enum class FailedVoice { CLOUD, ON_DEVICE }
 
     /** The phone's state at one speech attempt, as far as [decide] needs it. */
     data class Attempt(
@@ -390,7 +397,7 @@ object SpeechNotices {
             }
             is Notice.SpokeInstead -> postSpokeInstead(context, notice.fellBack).also { posted ->
                 if (posted) runCatching { File(context.filesDir, fellBackFile(notice.fellBack)).writeText(nowMs.toString()) }
-                // Null "to": nobody spoke for a voice that failed ("couldn't speak").
+                // Null "to": nobody spoke for a voice that failed ("Nothing else could read it.").
                 Log.i(TAG, "speech attempt: ${notice.fellBack.to ?: "nobody"} spoke for ${notice.fellBack.from.id}, silent notice posted=$posted")
             }
             is Notice.Unread -> postUnread(context, notice.about, nowMs).also { posted ->
@@ -447,18 +454,28 @@ object SpeechNotices {
             silent = false,
         )
 
-    /** Post the silent "[FellBack.to] is speaking for [FellBack.from]" (#302C), or "[FellBack.from] couldn't speak" when nobody did. */
-    private fun postSpokeInstead(context: Context, fellBack: FellBack): Boolean =
-        post(
-            context,
-            FELL_BACK_ID,
-            fellBack.from,
-            fellBack.to?.let { context.getString(R.string.alias_fell_back_notice_title, fellBack.from.name, it) }
-                ?: context.getString(R.string.cloud_failed_notice_title, fellBack.from.name),
-            if (fellBack.voiceFailed || fellBack.to == null) null else context.getString(R.string.alias_fell_back_notice_text, fellBack.from.name, fellBack.to),
-            silent = true,
-            offerDownload = !fellBack.voiceFailed,
-        )
+    /** Post the silent "[FellBack.to] is speaking for [FellBack.from]" (#302C), or a failed voice's notice ([failedVoiceNotice]). */
+    private fun postSpokeInstead(context: Context, fellBack: FellBack): Boolean {
+        val (title, text) = fellBack.failed?.let { failedVoiceNotice(context, fellBack.from, it, fellBack.to) }
+            ?: (context.getString(R.string.alias_fell_back_notice_title, fellBack.from.name, fellBack.to) to
+                context.getString(R.string.alias_fell_back_notice_text, fellBack.from.name, fellBack.to))
+        return post(context, FELL_BACK_ID, fellBack.from, title, text, silent = true, offerDownload = !fellBack.voiceFailed)
+    }
+
+    /**
+     * A failed voice's notice, title and text (#371, Max 2026-12-07): "Cloud
+     * voice for Nova failed" ([FailedVoice.CLOUD]) or "Offline voice for Nova
+     * failed" ([FailedVoice.ON_DEVICE]), then "Alba spoke instead." ([to]) or
+     * "Nothing else could read it." (null [to]).
+     */
+    internal fun failedVoiceNotice(context: Context, alias: VoiceAlias, failed: FailedVoice, to: String?): Pair<String, String> {
+        val title = when (failed) {
+            FailedVoice.CLOUD -> R.string.voice_failed_cloud_title
+            FailedVoice.ON_DEVICE -> R.string.voice_failed_offline_title
+        }
+        val text = to?.let { context.getString(R.string.voice_failed_spoke_instead, it) } ?: context.getString(R.string.voice_failed_nobody)
+        return context.getString(title, alias.name) to text
+    }
 
     /**
      * Post notification [id] about [alias], whose tap opens it in the editor.

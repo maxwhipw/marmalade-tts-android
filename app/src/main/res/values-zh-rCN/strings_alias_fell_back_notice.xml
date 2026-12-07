@@ -11,5 +11,8 @@
 <resources>
     <string name="alias_fell_back_notice_title">%2$s 正在代替 %1$s 说话</string>
     <string name="alias_fell_back_notice_text">%1$s 没有语音，所以由 %2$s 代为朗读。点按即可为 %1$s 选择语音。</string>
-    <string name="cloud_failed_notice_title">%1$s 无法朗读</string>
+    <string name="voice_failed_cloud_title">%1$s 的云端语音失败</string>
+    <string name="voice_failed_offline_title">%1$s 的离线语音失败</string>
+    <string name="voice_failed_spoke_instead">已由 %1$s 代为朗读。</string>
+    <string name="voice_failed_nobody">没有其他语音能朗读。</string>
 </resources>

@@ -1285,7 +1285,8 @@ class MarmaladeTtsServiceTest {
      * q11 (Max 2026-12-05): an on-device engine that fails to load is handled
      * "in accordance with the other rules", as a failed cloud voice is: its
      * alias's stand-in (here the primary's offline fallback) speaks the whole
-     * utterance, never on the engine that failed, with the title-only notice.
+     * utterance, never on the engine that failed, with the failed voice's
+     * notice (#371: "Offline voice for primary failed", "offline spoke instead.").
      */
     @Test
     fun q11_anOnDeviceEngineThatFailsToLoad_itsAliasesStandInSpeaks_withTheNotice() {
@@ -1309,8 +1310,28 @@ class MarmaladeTtsServiceTest {
         assertEquals(1, callback.events.count { it is FakeSynthesisCallback.Event.Start })
         assertEquals(FakeSynthesisCallback.Event.Done, callback.events.last())
         val posted = shade.allNotifications.single()
-        assertEquals("offline is speaking for primary", org.robolectric.Shadows.shadowOf(posted).contentTitle)
-        assertTrue(org.robolectric.Shadows.shadowOf(posted).contentText.isNullOrEmpty())
+        assertEquals("Offline voice for primary failed", org.robolectric.Shadows.shadowOf(posted).contentTitle)
+        assertEquals("offline spoke instead.", org.robolectric.Shadows.shadowOf(posted).contentText)
+    }
+
+    /** #371: the on-device engine and its stand-in both fail: the request fails, and the notice says nothing else could read it. */
+    @Test
+    fun q11_anOnDeviceEngineThatFailsToLoad_itsStandInFailsToo_nothingElseCouldReadIt() {
+        systemLocale = Locale.GERMANY // the alias is the phone language's primary
+        val ctx: Context = ApplicationProvider.getApplicationContext()
+        installPocket(PocketLanguages.GERMAN.engine)
+        register(
+            FakePocketEngine(ctx, fakeSettings, PocketLanguages.GERMAN.engine)
+                .apply { synthesizeException = IllegalStateException("the model failed to load") },
+        )
+        installPrimary(engine = PocketLanguages.GERMAN.engine, voiceId = PocketLanguages.GERMAN.defaultVoiceId, phonemizationLanguage = null, fallbackTo = pocketFallback)
+        fakeEngine.synthesizeException = IllegalStateException("the stand-in failed to load too")
+
+        val callback = speak(SynthesisRequest("hello", Bundle()))
+
+        assertTrue(callback.events.toString(), callback.events.any { it is FakeSynthesisCallback.Event.Error })
+        assertEquals(listOf("Offline voice for primary failed"), shade())
+        assertEquals("Nothing else could read it.", noticeText(SpeechNotices.FELL_BACK_ID))
     }
 
     /** An alias still on a voice retired for consent (start-up's migration not run yet) speaks its replacement, on every engine. */
@@ -2749,7 +2770,7 @@ class MarmaladeTtsServiceTest {
 
     private val connectivity get() = ApplicationProvider.getApplicationContext<Context>().getSystemService(android.net.ConnectivityManager::class.java)
 
-    /** #317.1: the provider answered with an error: the fallback speaks, with the silent notice, its title only ("has no voice" would be wrong). */
+    /** #317.1: the provider answered with an error: the fallback speaks, with the silent notice (#371: "Cloud voice for primary failed", "offline spoke instead."; "has no voice" would be wrong). */
     @Test
     fun cloudFailure_anErrorFromTheProvider_theFallbackSpeaksWithTheSilentTitleOnlyNotice() {
         val ctx: Context = ApplicationProvider.getApplicationContext()
@@ -2761,8 +2782,8 @@ class MarmaladeTtsServiceTest {
 
         assertEquals(englishDefault, fakeEngine.calls.single().second)
         val posted = org.robolectric.Shadows.shadowOf(ctx.getSystemService(android.app.NotificationManager::class.java)).allNotifications.single()
-        assertEquals("offline is speaking for primary", org.robolectric.Shadows.shadowOf(posted).contentTitle)
-        assertTrue(org.robolectric.Shadows.shadowOf(posted).contentText.isNullOrEmpty())
+        assertEquals("Cloud voice for primary failed", org.robolectric.Shadows.shadowOf(posted).contentTitle)
+        assertEquals("offline spoke instead.", org.robolectric.Shadows.shadowOf(posted).contentText)
         assertNull(posted.sound)
     }
 
@@ -2843,7 +2864,7 @@ class MarmaladeTtsServiceTest {
         assertTrue(audioBytes(speak(SynthesisRequest(spanishText, Bundle()))) > 0)
         assertEquals(1, cloud.calls)
         assertEquals(englishDefault, fakeEngine.calls.single().second)
-        assertEquals(listOf("offline is speaking for primary"), shade())
+        assertEquals(listOf("Cloud voice for primary failed"), shade())
         assertNull(org.robolectric.Shadows.shadowOf(ctx.getSystemService(android.app.NotificationManager::class.java)).allNotifications.single().sound)
     }
 
@@ -4075,7 +4096,8 @@ class MarmaladeTtsServiceTest {
         cloud.synthesizeException = app.marmalade.tts.engine.api.CloudHttpException(401)
         assertSpokeWithoutError(speak(fromScreenReader(spanishText)))
         assertTrue(fakeEngine.calls.single().first, fakeEngine.calls.single().first.startsWith("La descarga"))
-        assertEquals(listOf("offline is speaking for primary"), shade())
+        assertEquals(listOf("Cloud voice for primary failed"), shade())
+        assertEquals("offline spoke instead.", noticeText(SpeechNotices.FELL_BACK_ID))
     }
 
     /** Japanese text Alba can't read: the same line; any other app is quiet with the notice, as before. */
@@ -4092,8 +4114,8 @@ class MarmaladeTtsServiceTest {
         assertEquals(0, cloud.calls)
     }
 
-    /** The silent notice of a cloud alias whose provider failed with nobody speaking for it (review F5). */
-    private val cloudFailedTitle = "primary couldn't speak"
+    /** The silent notice of a cloud alias whose provider failed with nobody speaking for it (review F5, #371's wording). */
+    private val cloudFailedTitle = "Cloud voice for primary failed"
 
     /**
      * Online, its call fails (a made-up key), and Alba can't read Japanese:
@@ -4113,6 +4135,7 @@ class MarmaladeTtsServiceTest {
         assertEquals(1, cloud.calls)
         assertTrue(cloud.texts.toString(), cloud.texts.none { "TalkBack" in it })
         assertEquals(listOf(cloudFailedTitle), shade())
+        assertEquals("Nothing else could read it.", noticeText(SpeechNotices.FELL_BACK_ID))
         // Again, its six hours over: the line from memory, the same notice.
         ctx.getSystemService(android.app.NotificationManager::class.java).cancelAll()
         java.io.File(ctx.filesDir, SpeechNotices.CLOUD_FAILED_FILE).delete()
@@ -4141,7 +4164,7 @@ class MarmaladeTtsServiceTest {
         assertSpokeWithoutError(speak(fromScreenReader(spanishText)))
         assertEquals(2, cloud.calls)
         assertTrue(cloud.texts.toString(), cloud.texts.last().startsWith("TalkBack requested a language whose online voice"))
-        assertEquals(listOf("es-cloud couldn't speak"), shade())
+        assertEquals(listOf("Cloud voice for es-cloud failed"), shade())
     }
 
     // -- #354: speech notices from the #326 battery (B3) -----------------------
@@ -4176,6 +4199,7 @@ class MarmaladeTtsServiceTest {
         assertEquals(1, cloud.calls)
         assertTrue(callback.events.toString(), callback.events.any { it is FakeSynthesisCallback.Event.Error })
         assertEquals(listOf(cloudFailedTitle), shade())
+        assertEquals("Nothing else could read it.", noticeText(SpeechNotices.FELL_BACK_ID))
     }
 
     /** #354 F3, offline (Max 2026-12-02: "when it's just offline ... I don't think it needs notification"): no notice. */
