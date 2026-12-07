@@ -146,8 +146,9 @@ class InstallingStepAnnouncementTest {
         val retried = mutableListOf<String>()
         val removed = mutableListOf<String>()
         withStep(failed, onRetry = { retried += it }, onRemoveDownload = { removed += it }, merged = true) { nodes ->
-            val texts = nodes.flatMap { node -> node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } }
-            assertTrue(texts.toString(), string(R.string.engines_install_failed) in texts)
+            // The error box is its own polite live region (the step's title says "Install failed" too).
+            val error = nodes.single { SemanticsProperties.LiveRegion in it.config }
+            assertEquals(listOf(string(R.string.engines_install_failed)), error.config[SemanticsProperties.Text].map { it.text })
             for (word in listOf(R.string.onboarding_retry, R.string.engines_remove_download)) {
                 nodes.single { it.config.getOrNull(SemanticsProperties.Text)?.map { t -> t.text } == listOf(string(word)) }
                     .config[SemanticsActions.OnClick].action!!.invoke()

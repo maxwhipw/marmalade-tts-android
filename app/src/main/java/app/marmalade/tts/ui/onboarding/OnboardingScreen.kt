@@ -814,7 +814,7 @@ private fun InstallRow(
                 is InstallState.Downloading -> {
                     val fraction = animatedFraction(state.bytesFetched, state.totalBytes, "downloadProgress")
                     Spacer(Modifier.height(12.dp))
-                    DownloadProgressBar(fraction = { fraction })
+                    DownloadProgressBar(fraction = fraction?.let { f -> { f } })
                     Spacer(Modifier.height(8.dp))
                     Text(
                         text = stringResource(
@@ -834,7 +834,7 @@ private fun InstallRow(
                 is InstallState.Extracting -> {
                     val fraction = animatedFraction(state.bytesExtracted, state.totalBytes, "extractProgress")
                     Spacer(Modifier.height(12.dp))
-                    DownloadProgressBar(fraction = { fraction })
+                    DownloadProgressBar(fraction = fraction?.let { f -> { f } })
                     Spacer(Modifier.height(8.dp))
                     Text(
                         text = stringResource(R.string.onboarding_status_finishing_up),
@@ -901,12 +901,15 @@ private fun InstallRow(
     }
 }
 
-/** [done] of [total] as 0..1, gliding between progress reports instead of jumping (#83). */
+/**
+ * [done] of [total] as 0..1, gliding between progress reports instead of
+ * jumping (#83); null while the total is unknown (an indeterminate bar).
+ */
 @Composable
-private fun animatedFraction(done: Long, total: Long, label: String): Float {
+private fun animatedFraction(done: Long, total: Long, label: String): Float? {
     val target = if (total > 0L) (done.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f
     val fraction by animateFloatAsState(targetValue = target, animationSpec = MarmaladeMotion.slow(), label = label)
-    return fraction
+    return if (total > 0L) fraction else null
 }
 
 /**

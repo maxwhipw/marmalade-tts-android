@@ -496,9 +496,9 @@ internal fun EngineCard(
                 val fraction = if (state.totalBytes > 0L) {
                     (state.bytesFetched.toFloat() / state.totalBytes.toFloat()).coerceIn(0f, 1f)
                 } else {
-                    0f
+                    null
                 }
-                DownloadProgressBar(fraction = { fraction })
+                DownloadProgressBar(fraction = fraction?.let { f -> { f } })
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = stringResource(
@@ -516,9 +516,9 @@ internal fun EngineCard(
                 val fraction = if (state.totalBytes > 0L) {
                     (state.bytesExtracted.toFloat() / state.totalBytes.toFloat()).coerceIn(0f, 1f)
                 } else {
-                    0f
+                    null
                 }
-                DownloadProgressBar(fraction = { fraction })
+                DownloadProgressBar(fraction = fraction?.let { f -> { f } })
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = stringResource(
