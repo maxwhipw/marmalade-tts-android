@@ -3,4 +3,5 @@
     <string name="auto_update_section">अपडेट</string>
     <string name="auto_update_label">अपने-आप अपडेट</string>
     <string name="auto_update_title">वाई-फ़ाई पर वॉइस इंजन अपने-आप अपडेट करें</string>
+    <string name="onboarding_auto_update">वाई-फ़ाई पर अपने-आप अपडेट करें</string>
 </resources>

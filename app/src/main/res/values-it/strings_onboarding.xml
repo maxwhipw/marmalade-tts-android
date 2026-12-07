@@ -31,8 +31,6 @@
     <string name="onboarding_status_corrupt">Danneggiato</string>
     <string name="onboarding_status_outdated">Aggiornamento disponibile</string>
 
-    <string name="onboarding_download_detail">%1$s / %2$s</string>
-    <string name="onboarding_download_detail_file">%1$s / %2$s — %3$s</string>
     <string name="onboarding_download_size_unknown">?</string>
 
     <!-- The voice step (#87) -->

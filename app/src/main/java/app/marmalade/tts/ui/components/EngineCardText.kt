@@ -28,6 +28,15 @@ val EngineDescriptor.titleLanguage: String?
 fun engineCardTitle(engine: EngineDescriptor): String =
     engine.titleLanguage?.let { languageDisplayName(it) } ?: engine.displayName
 
+/** The line under an engine card's title: the engine's name, or the languages of a card titled with that name. */
+@Composable
+fun engineCardSubtitle(engine: EngineDescriptor): String =
+    if (engine.titleLanguage != null) {
+        engine.familyName
+    } else {
+        engine.languageCodes.map { languageDisplayName(it) }.joinToString(", ")
+    }
+
 /**
  * What an engine's card says, on the Engines tab and in setup alike (#315,
  * Max's pick R2): the title with the Recommended pill at the end of its line
@@ -67,11 +76,7 @@ fun EngineCardText(
             },
         )
         Text(
-            text = if (engine.titleLanguage != null) {
-                engine.familyName
-            } else {
-                engine.languageCodes.map { languageDisplayName(it) }.joinToString(", ")
-            },
+            text = engineCardSubtitle(engine),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

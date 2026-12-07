@@ -334,7 +334,8 @@ private fun KeepaliveSection(
  * downloaded, and never on mobile data; off, an update waits for a tap on
  * Update. The title is Max's approved wording (strings_auto_update.xml),
  * here the muted line under the short label "Automatic updates", like the
- * other rows (Max 2026-12-05, #332; setup's engine step shows the title alone).
+ * other rows (Max 2026-12-05, #332; setup's engine step says the shorter "Update
+ * automatically on Wi-Fi", #367).
  */
 @Composable
 private fun UpdatesSection(

@@ -12,6 +12,7 @@ import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -34,15 +36,10 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -59,14 +56,21 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -81,6 +85,11 @@ import app.marmalade.tts.install.EngineDescriptor
 import app.marmalade.tts.install.InstallState
 import app.marmalade.tts.perf.LocaleRecommendation
 import app.marmalade.tts.ui.components.EngineCardText
+import app.marmalade.tts.ui.components.CancelDownloadButton
+import app.marmalade.tts.ui.components.DownloadProgressBar
+import app.marmalade.tts.ui.components.InstalledBadge
+import app.marmalade.tts.ui.components.engineCardSubtitle
+import app.marmalade.tts.ui.components.engineCardTitle
 import app.marmalade.tts.ui.components.RecommendedLabel
 import app.marmalade.tts.ui.components.LanguagesLine
 import app.marmalade.tts.ui.components.ShowMoreEnginesButton
@@ -92,6 +101,8 @@ import app.marmalade.tts.ui.components.JarMascotState
 import app.marmalade.tts.ui.components.MarmaladeCard
 import app.marmalade.tts.ui.components.WorkingDots
 import app.marmalade.tts.ui.screen.installFailureText
+import app.marmalade.tts.ui.screen.progressAnnouncement
+import app.marmalade.tts.install.isInFlight
 import app.marmalade.tts.ui.formatBytes
 import app.marmalade.tts.ui.theme.MarmaladeMotion
 import app.marmalade.tts.ui.theme.MarmaladeToast
@@ -376,9 +387,9 @@ internal fun WelcomeStep(
 // -- step 2 -----------------------------------------------------------------
 
 /**
- * "Update voice engines automatically on Wi-Fi" (#270, Max 2026-11-28): the
- * Settings switch, also offered here under the engines, off by default. It
- * only ever updates what is already downloaded, never on mobile data.
+ * "Update automatically on Wi-Fi" (#270, Max 2026-11-28; the short wording,
+ * #367): the Settings switch, also offered here under the engines, off by
+ * default. It only ever updates what is already downloaded, never on mobile data.
  */
 @Composable
 private fun AutoUpdateRow(
@@ -393,7 +404,7 @@ private fun AutoUpdateRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = stringResource(R.string.auto_update_title),
+            text = stringResource(R.string.onboarding_auto_update),
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.weight(1f),
         )
@@ -722,8 +733,8 @@ internal fun InstallingStep(
                         onRetry = { onRetry(engine.name) },
                         onRemoveDownload = { onRemoveDownload(engine.name) },
                         onCancel = { onCancel(engine.name) },
+                        modifier = Modifier.padding(bottom = 12.dp),
                     )
-                    HorizontalDivider(color = MaterialTheme.depth.line)
                 }
             }
         }
@@ -740,7 +751,15 @@ internal fun InstallingStep(
     }
 }
 
-/** One engine's progress line. */
+/**
+ * One engine's download, as a card like the Engines tab's (#367, Max's pick
+ * A): the language first with the engine's name under it, Cancel at the top
+ * right while it downloads, the tab's bar and size line, then an Installed
+ * badge, or the failure in an error box with Remove download and Retry.
+ * TalkBack hears one stop per card, as on the tab: its text merges, the
+ * progress line announces only its phase, and Cancel is a custom action on
+ * the card as well as the next stop.
+ */
 @Composable
 private fun InstallRow(
     engine: EngineDescriptor,
@@ -748,110 +767,149 @@ private fun InstallRow(
     onRetry: () -> Unit,
     onRemoveDownload: () -> Unit,
     onCancel: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = Modifier
+    val cancelLabel = stringResource(R.string.engines_cancel_download)
+    MarmaladeCard(
+        modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 12.dp),
+            .semantics(mergeDescendants = true) {
+                if (state.isInFlight) {
+                    customActions = listOf(
+                        CustomAccessibilityAction(cancelLabel) {
+                            onCancel()
+                            true
+                        },
+                    )
+                }
+            },
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = engine.displayName,
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                text = stringResource(statusLabelRes(state)),
-                style = MaterialTheme.typography.labelMedium,
-                color = when (state) {
-                    is InstallState.Failed -> MaterialTheme.colorScheme.error
-                    is InstallState.Installed -> MaterialTheme.colorScheme.primary
-                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                },
-            )
-            // The Engines tab's Cancel (#346 q15): the partial download is
-            // deleted and the engine unpicked (OnboardingViewModel.cancelInstall).
-            if (state is InstallState.Downloading || state is InstallState.Extracting) {
-                IconButton(onClick = onCancel) {
-                    Icon(
-                        Icons.Filled.Close,
-                        contentDescription = stringResource(R.string.engines_cancel_download),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp)) {
+            Row(
+                modifier = Modifier.heightIn(min = 48.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = engineCardTitle(engine),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = engineCardSubtitle(engine),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                when (state) {
+                    // Cancel deletes the partial download and unpicks the
+                    // engine (OnboardingViewModel.cancelInstall, #346 q15).
+                    is InstallState.Downloading, is InstallState.Extracting ->
+                        CancelDownloadButton(onClick = onCancel, modifier = Modifier.offset(x = 8.dp))
+                    InstallState.Installed -> InstalledBadge()
+                    else -> Unit
+                }
+            }
+            when (state) {
+                is InstallState.Downloading -> {
+                    val fraction = animatedFraction(state.bytesFetched, state.totalBytes, "downloadProgress")
+                    Spacer(Modifier.height(12.dp))
+                    DownloadProgressBar(fraction = fraction?.let { f -> { f } })
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = stringResource(
+                            R.string.engines_downloading_progress,
+                            formatBytes(state.bytesFetched),
+                            if (state.totalBytes > 0L) {
+                                formatBytes(state.totalBytes)
+                            } else {
+                                stringResource(R.string.onboarding_download_size_unknown)
+                            },
+                        ),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.progressAnnouncement(stringResource(R.string.engines_downloading_spoken)),
+                    )
+                }
+                is InstallState.Extracting -> {
+                    val fraction = animatedFraction(state.bytesExtracted, state.totalBytes, "extractProgress")
+                    Spacer(Modifier.height(12.dp))
+                    DownloadProgressBar(fraction = fraction?.let { f -> { f } })
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = stringResource(R.string.onboarding_status_finishing_up),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.progressAnnouncement(stringResource(R.string.onboarding_status_finishing_up)),
+                    )
+                }
+                is InstallState.Failed -> {
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(MaterialTheme.shapes.small)
+                            .background(MaterialTheme.colorScheme.errorContainer)
+                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            ImageVector.vectorResource(R.drawable.ic_failed_mark),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = installFailureText(state),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    // Same pairing as the Engines tab: a kept partial archive can
+                    // be deleted rather than left holding space the user can't
+                    // otherwise reclaim.
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (state.partialDownloadBytes > 0L) {
+                            TextButton(onClick = onRemoveDownload) {
+                                Text(stringResource(R.string.engines_remove_download))
+                            }
+                            Spacer(Modifier.weight(1f))
+                        }
+                        OutlinedButton(onClick = onRetry) {
+                            Text(stringResource(R.string.onboarding_retry))
+                        }
+                    }
+                }
+                InstallState.Installed -> Unit
+                // Waiting its turn, or a state setup doesn't start from: the word alone.
+                else -> {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(statusLabelRes(state)),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
         }
-        Spacer(Modifier.height(8.dp))
-        when (state) {
-            is InstallState.Downloading -> {
-                val target = if (state.totalBytes > 0L) {
-                    (state.bytesFetched.toFloat() / state.totalBytes.toFloat())
-                        .coerceIn(0f, 1f)
-                } else {
-                    0f
-                }
-                // Glides between progress reports instead of jumping (#83).
-                val fraction by animateFloatAsState(
-                    targetValue = target,
-                    animationSpec = MarmaladeMotion.slow(),
-                    label = "downloadProgress",
-                )
-                LinearProgressIndicator(
-                    progress = { fraction },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = downloadDetail(state),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            is InstallState.Extracting -> {
-                val extractTarget = if (state.totalBytes > 0L) {
-                    (state.bytesExtracted.toFloat() / state.totalBytes.toFloat()).coerceIn(0f, 1f)
-                } else {
-                    0f
-                }
-                val extractFraction by animateFloatAsState(
-                    targetValue = extractTarget,
-                    animationSpec = MarmaladeMotion.slow(),
-                    label = "extractProgress",
-                )
-                LinearProgressIndicator(
-                    progress = { extractFraction },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            is InstallState.Failed -> {
-                Text(
-                    text = installFailureText(state),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                )
-                Spacer(Modifier.height(4.dp))
-                // Same pairing as the Engines tab: a kept partial archive can
-                // be deleted rather than left holding space the user can't
-                // otherwise reclaim.
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (state.partialDownloadBytes > 0L) {
-                        TextButton(onClick = onRemoveDownload) {
-                            Text(stringResource(R.string.engines_remove_download))
-                        }
-                        Spacer(Modifier.weight(1f))
-                    }
-                    OutlinedButton(onClick = onRetry) {
-                        Text(stringResource(R.string.onboarding_retry))
-                    }
-                }
-            }
-            else -> Unit
-        }
     }
+}
+
+/**
+ * [done] of [total] as 0..1, gliding between progress reports instead of
+ * jumping (#83); null while the total is unknown (an indeterminate bar).
+ */
+@Composable
+private fun animatedFraction(done: Long, total: Long, label: String): Float? {
+    val target = if (total > 0L) (done.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f
+    val fraction by animateFloatAsState(targetValue = target, animationSpec = MarmaladeMotion.slow(), label = label)
+    return if (total > 0L) fraction else null
 }
 
 /**
@@ -885,20 +943,6 @@ private fun statusLabelRes(state: InstallState): Int = when (state) {
     is InstallState.Outdated -> R.string.onboarding_status_outdated
 }
 
-@Composable
-private fun downloadDetail(state: InstallState.Downloading): String {
-    val fetched = formatBytes(state.bytesFetched)
-    val total = if (state.totalBytes > 0L) {
-        formatBytes(state.totalBytes)
-    } else {
-        stringResource(R.string.onboarding_download_size_unknown)
-    }
-    return if (state.currentFile.isNotBlank()) {
-        stringResource(R.string.onboarding_download_detail_file, fetched, total, state.currentFile)
-    } else {
-        stringResource(R.string.onboarding_download_detail, fetched, total)
-    }
-}
 
 /**
  * P-J — onboarding step that asks the user to exempt Marmalade from

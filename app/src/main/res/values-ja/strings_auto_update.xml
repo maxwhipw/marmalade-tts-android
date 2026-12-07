@@ -3,4 +3,5 @@
     <string name="auto_update_section">アップデート</string>
     <string name="auto_update_label">自動更新</string>
     <string name="auto_update_title">Wi-Fi接続時に音声エンジンを自動更新</string>
+    <string name="onboarding_auto_update">Wi-Fi接続時に自動更新</string>
 </resources>

@@ -3,4 +3,5 @@
     <string name="auto_update_section">Mises à jour</string>
     <string name="auto_update_label">Mises à jour automatiques</string>
     <string name="auto_update_title">Mettre à jour les moteurs vocaux automatiquement en Wi-Fi</string>
+    <string name="onboarding_auto_update">Mettre à jour automatiquement en Wi-Fi</string>
 </resources>

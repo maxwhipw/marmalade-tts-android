@@ -5,14 +5,17 @@
     engine step (ui/onboarding/OnboardingScreen.kt). The title is APPROVED
     (Max, 2026-11-28, #268 lab C22), with no further description (Max,
     2026-11-28 10:39 PM: "Never on mobile data" is implied by "on Wi-Fi").
-    Setup's engine step shows the title alone. Settings shows the short label
-    "Automatic updates" with the title as the muted line under it, like its
-    other rows (Max, 2026-12-05, #332: the long title wrapped to two lines in
-    the big label text). The section name "Updates" follows Settings' other
-    section names.
+    Setup's engine step says "Update automatically on Wi-Fi" (Max, 2026-12-06,
+    #367: so it doesn't wrap; the step is about engines already). Settings
+    shows the short label "Automatic updates" with the full title as the muted
+    line under it, like its other rows (Max, 2026-12-05, #332: the long title
+    wrapped to two lines in the big label text); it keeps the full title
+    because its section name "Updates", which follows Settings' other section
+    names, doesn't say what updates.
 -->
 <resources>
     <string name="auto_update_section">Updates</string>
     <string name="auto_update_label">Automatic updates</string>
     <string name="auto_update_title">Update voice engines automatically on Wi-Fi</string>
+    <string name="onboarding_auto_update">Update automatically on Wi-Fi</string>
 </resources>

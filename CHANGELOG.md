@@ -220,6 +220,13 @@ pack is held back too (#307).
   install with no prompt; it reads nothing else about the network.
 
 ### Changed
+- **Setup's downloads are cards like the Engines tab's** (#367): each names
+  its language first, with the engine under it, shows a progress bar that is
+  visible in the light theme too, and ends with an Installed badge, or with
+  the reason it failed and Retry. The size line no longer ends with the
+  download's file name, and the Cancel button looks the same here and on the
+  Engines tab. The Wi-Fi switch on the engine step now reads "Update
+  automatically on Wi-Fi", on one line.
 - **Every downloaded engine has an alias of its own** (#357). Downloading an
   engine, in setup or on the Engines tab, makes an alias for it, named after
   its first voice, unless one of your aliases already uses it, and it becomes

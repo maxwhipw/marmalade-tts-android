@@ -1084,8 +1084,11 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   DownloadManager); without it, it would report metered for good. The
   switch ships in two places (Max, 2026-11-28), both writing the one
   setting: Settings' "Updates" row (`UpdatesSection`) and setup's engine step
-  (`AutoUpdateRow` in `OnboardingScreen`, under the engine list). Both show
-  only the approved title (`strings_auto_update.xml`, all 8 locales).
+  (`AutoUpdateRow` in `OnboardingScreen`, under the engine list). Settings
+  shows the approved title (`auto_update_title`) under its label, setup the
+  short `onboarding_auto_update` ("Update automatically on Wi-Fi", #367, so
+  it fits one line); Settings keeps the long one because its "Updates"
+  header doesn't say what updates (`strings_auto_update.xml`, all 8 locales).
 
   The voices-changed card (`ui/screen/VoiceChangeNotice.kt`) names what a
   waiting voice needs, and that the Engines tab downloads it (no Download
@@ -3064,7 +3067,8 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   whose TalkBack label names the card's title; Update, Retry and Reinstall
   keep their word. No Speed or Quality on engines: `SpeedTier` and
   `EngineDescriptor.quality` are gone. Tested by `EngineCardTest`. Dialogs,
-  the download step and the detail screen still say `displayName`.
+  the detail screen still say `displayName`; setup's download step uses the
+  card title and `engineCardSubtitle` too (#367).
 - **Engine intro: a tagline and description, or a credit line** (#301, Max
   2026-12-05): `EngineDescriptor.intro` (`install/EngineIntro.kt`) is an
   `EngineIntro.Pitch` (tagline on the card, description in the install and
@@ -4180,9 +4184,19 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   (#281), so TalkBack announces its arrival and how it ended. Every setup step
   does the same (#308 M7): its root carries `semantics { paneTitle = title }`
   and its title Text `heading()`, the title string reused, so `AnimatedContent`
-  swapping steps under a TalkBack user's finger is announced. **A
-  downloading row has the Engines tab's Cancel** (#346 q15, the same ✕ and
-  `engines_cancel_download`): `vm.cancelInstall` runs
+  swapping steps under a TalkBack user's finger is announced. **Each row is
+  a card like the Engines tab's** (#367, Max's lab pick A, `InstallRow`): a
+  `MarmaladeCard` titled language first, the shared `DownloadProgressBar`
+  (8 dp, a faint ink track: Material's default track is secondaryContainer,
+  the light page colour, so it was invisible) with the tab's
+  `engines_downloading_progress` line and no file name, then
+  `InstalledBadge`, or the failure in an errorContainer box with Remove
+  download / Retry. TalkBack hears it as the tab's cards: one merged stop,
+  the progress line saying only its phase (`progressAnnouncement`), Cancel
+  as a custom action and as the next stop. **A downloading row has the
+  Engines tab's Cancel** (#346 q15; since #367 the shared
+  `CancelDownloadButton` in `ui/components/DownloadProgress.kt`, used by the
+  tab's `EngineCard` too, and `engines_cancel_download`): `vm.cancelInstall` runs
   `EngineInstaller.cancelInstall` (partial download deleted), then unpicks
   the engine; with no row left the step goes back to EnginePick, to pick
   again or Skip. **System Back (#148)** is one `BackHandler`
