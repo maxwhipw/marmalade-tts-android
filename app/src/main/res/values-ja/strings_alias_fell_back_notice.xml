@@ -11,5 +11,8 @@
 <resources>
     <string name="alias_fell_back_notice_title">%1$s の代わりに %2$s が話しています</string>
     <string name="alias_fell_back_notice_text">%1$s には声がないため、代わりに %2$s が話しました。タップして %1$s の声を選んでください。</string>
-    <string name="cloud_failed_notice_title">%1$sが話せませんでした</string>
+    <string name="voice_failed_cloud_title">%1$s のクラウドボイスが失敗しました</string>
+    <string name="voice_failed_offline_title">%1$s のオフラインボイスが失敗しました</string>
+    <string name="voice_failed_spoke_instead">代わりに %1$s が話しました。</string>
+    <string name="voice_failed_nobody">ほかに読み上げられるものはありませんでした。</string>
 </resources>
