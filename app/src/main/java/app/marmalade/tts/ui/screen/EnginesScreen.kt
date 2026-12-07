@@ -37,7 +37,6 @@ import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -79,6 +78,8 @@ import app.marmalade.tts.install.InstallState
 import app.marmalade.tts.install.VoicePackSummary
 import app.marmalade.tts.install.isInFlight
 import app.marmalade.tts.ui.components.EngineCardText
+import app.marmalade.tts.ui.components.CancelDownloadButton
+import app.marmalade.tts.ui.components.DownloadProgressBar
 import app.marmalade.tts.ui.components.MarmaladeCard
 import app.marmalade.tts.ui.components.RecommendedLabel
 import app.marmalade.tts.ui.components.LanguagesLine
@@ -488,9 +489,8 @@ internal fun EngineCard(
                 )
             }
 
-            // In-progress strip + label. Kept identical to the v0.1.10
-            // implementation — determinate while we know the byte count,
-            // indeterminate during the tar.bz2 unpack.
+            // The bar and size line, the same as setup's download cards
+            // (DownloadProgressBar, #367): bytes fetched, then bytes unpacked.
             if (state is InstallState.Downloading) {
                 Spacer(Modifier.height(8.dp))
                 val fraction = if (state.totalBytes > 0L) {
@@ -498,11 +498,8 @@ internal fun EngineCard(
                 } else {
                     0f
                 }
-                LinearProgressIndicator(
-                    progress = { fraction },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(2.dp))
+                DownloadProgressBar(fraction = { fraction })
+                Spacer(Modifier.height(8.dp))
                 Text(
                     text = stringResource(
                         R.string.engines_downloading_progress,
@@ -521,11 +518,8 @@ internal fun EngineCard(
                 } else {
                     0f
                 }
-                LinearProgressIndicator(
-                    progress = { fraction },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(2.dp))
+                DownloadProgressBar(fraction = { fraction })
+                Spacer(Modifier.height(8.dp))
                 Text(
                     text = stringResource(
                         R.string.engines_installing_progress,
@@ -682,7 +676,7 @@ private fun EngineActions(
             // Cancelling deletes the partial download and the card returns to
             // the download icon (#131).
             is InstallState.Downloading, is InstallState.Extracting ->
-                ActionIcon(Icons.Filled.Close, stringResource(R.string.engines_cancel_download), quiet, onCancel)
+                CancelDownloadButton(onClick = onCancel)
             InstallState.Installed -> {
                 // Cancelling the uninstall dialog hands TalkBack's focus back
                 // to this button (#352): it landed at the top of the screen.

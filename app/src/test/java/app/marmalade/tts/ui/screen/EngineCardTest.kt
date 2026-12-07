@@ -140,6 +140,12 @@ class EngineCardTest {
         assertTrue("48 dp: $cog", cog.width >= 48f && cog.height >= 48f)
     }
 
+    @Test
+    fun `Cancel is a full-size touch target`() {
+        val cancel = semanticsOf(merged = true) { Card(italian, InstallState.Downloading(1L, 2L, "x")) }.boundsOf("Cancel download")
+        assertTrue("48 dp: $cancel", cancel.width >= 48f && cancel.height >= 48f)
+    }
+
     // -- the Recommended chip ---------------------------------------------------
 
     @Test
