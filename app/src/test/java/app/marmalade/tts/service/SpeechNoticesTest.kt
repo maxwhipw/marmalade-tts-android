@@ -374,9 +374,10 @@ class SpeechNoticesTest {
         assertOffers(SpeechNotices.FELL_BACK_ID, "Rosie is speaking for Frida")
 
         manager.cancelAll()
-        assertTrue(SpeechNotices.onSpeechAttempt(context, fellBack = SpeechNotices.FellBack(frida, to = null, voiceFailed = true)))
+        assertTrue(SpeechNotices.onSpeechAttempt(context, fellBack = SpeechNotices.FellBack(frida, to = null, SpeechNotices.FailedVoice.ON_DEVICE)))
         val failed = shadowOf(manager).getNotification(SpeechNotices.FELL_BACK_ID)
-        assertNull(shadowOf(failed).contentText)
+        // A failed voice's notice offers no download: its own text stays.
+        assertEquals("Nothing else could read it.", shadowOf(failed).contentText)
         assertNull(failed.actions)
         // Hidden Hindi: no download fixes it, so the card's "Pick a voice" text stays.
         assertTrue(SpeechNotices.onSpeechAttempt(context, emptyAlias = priya))
@@ -392,10 +393,54 @@ class SpeechNoticesTest {
         val cloudAlias = priya.copy(engine = CloudApiVoiceCatalog.ENGINE, voiceId = cloudVoice)
         assertTrue(SpeechNotices.onSpeechAttempt(context, fellBack = SpeechNotices.FellBack(ravi, alba.name), nowMs = t0))
         // An hour later a provider fails: announced, though the stand-in's six hours aren't over.
-        assertTrue(SpeechNotices.onSpeechAttempt(context, fellBack = SpeechNotices.FellBack(cloudAlias, alba.name, voiceFailed = true), nowMs = t0 + 60 * 60_000L))
+        assertTrue(SpeechNotices.onSpeechAttempt(context, fellBack = SpeechNotices.FellBack(cloudAlias, alba.name, SpeechNotices.FailedVoice.CLOUD), nowMs = t0 + 60 * 60_000L))
         // Its own six hours hold: not again within them, and the stand-in's still hold too.
-        assertFalse(SpeechNotices.onSpeechAttempt(context, fellBack = SpeechNotices.FellBack(cloudAlias, alba.name, voiceFailed = true), nowMs = t0 + 2 * 60 * 60_000L))
+        assertFalse(SpeechNotices.onSpeechAttempt(context, fellBack = SpeechNotices.FellBack(cloudAlias, alba.name, SpeechNotices.FailedVoice.CLOUD), nowMs = t0 + 2 * 60 * 60_000L))
         assertFalse(SpeechNotices.onSpeechAttempt(context, fellBack = SpeechNotices.FellBack(priya, alba.name), nowMs = t0 + 2 * 60 * 60_000L))
+    }
+
+    /** #371 (Max 2026-12-07): a failed voice's notice says which kind failed, then who spoke or that nothing else could. */
+    @Test
+    fun `a failed voice's notice names its kind, then who spoke instead or that nothing else could`() {
+        val nova = alba.copy(id = "n1", name = "Nova")
+        fun shown(failed: SpeechNotices.FailedVoice, to: String?): Pair<String, String> {
+            manager.cancelAll()
+            java.io.File(files, SpeechNotices.CLOUD_FAILED_FILE).delete()
+            assertTrue(SpeechNotices.onSpeechAttempt(context, fellBack = SpeechNotices.FellBack(nova, to, failed)))
+            val notice = shadowOf(manager).getNotification(SpeechNotices.FELL_BACK_ID)
+            return shadowOf(notice).contentTitle.toString() to shadowOf(notice).contentText.toString()
+        }
+        assertEquals("Cloud voice for Nova failed" to "Alba spoke instead.", shown(SpeechNotices.FailedVoice.CLOUD, "Alba"))
+        assertEquals("Cloud voice for Nova failed" to "Nothing else could read it.", shown(SpeechNotices.FailedVoice.CLOUD, null))
+        assertEquals("Offline voice for Nova failed" to "Alba spoke instead.", shown(SpeechNotices.FailedVoice.ON_DEVICE, "Alba"))
+        assertEquals("Offline voice for Nova failed" to "Nothing else could read it.", shown(SpeechNotices.FailedVoice.ON_DEVICE, null))
+        // The "has no voice" stand-in's notice is unchanged.
+        manager.cancelAll()
+        assertTrue(SpeechNotices.onSpeechAttempt(context, fellBack = SpeechNotices.FellBack(priya, "Alba")))
+        val standIn = shadowOf(manager).getNotification(SpeechNotices.FELL_BACK_ID)
+        assertEquals("Alba is speaking for Priya", shadowOf(standIn).contentTitle)
+    }
+
+    /** #371: every locale has its own failed-voice wording, with the names in it. */
+    @Test
+    fun `every locale words a failed voice's notice in its own language`() {
+        val nova = alba.copy(id = "n1", name = "Nova")
+        val english = SpeechNotices.failedVoiceNotice(context, nova, SpeechNotices.FailedVoice.CLOUD, "Alba")
+        for (locale in listOf("es", "fr", "hi", "it", "ja", "pt-rBR", "zh-rCN")) {
+            org.robolectric.RuntimeEnvironment.setQualifiers(locale)
+            val localized = androidx.test.core.app.ApplicationProvider.getApplicationContext<Context>()
+            val seen = mutableSetOf<String>()
+            for (failed in SpeechNotices.FailedVoice.entries) for (to in listOf("Alba", null)) {
+                val (title, text) = SpeechNotices.failedVoiceNotice(localized, nova, failed, to)
+                assertTrue("$locale: $title", "Nova" in title && title != english.first)
+                if (to != null) assertTrue("$locale: $text", "Alba" in text && text != english.second)
+                seen += title
+                seen += text
+            }
+            // Two titles and two texts, each its own.
+            assertEquals(locale, 4, seen.size)
+        }
+        org.robolectric.RuntimeEnvironment.setQualifiers("en")
     }
 
     /** Review L22: Select to Speak declares spoken feedback but explores nothing by touch: no screen reader for the notices. */

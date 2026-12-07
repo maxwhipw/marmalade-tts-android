@@ -260,11 +260,13 @@ pack is held back too (#307).
   shows Failed. When it still can't connect, the card and setup say "Couldn't
   reach the download server. Check your connection and try again." instead of
   "Install failed".
-- **Each Pocket TTS engine credits who made it, with its voice count** (#301),
-  in place of its tagline and description: "by Kyutai with 4 voices" on its
-  card, under "Pocket TTS", and "Pocket TTS by Kyutai with 4 voices" in its
-  install and details dialogs and on its page. Japanese reads "Pocket TTS by
-  Kyutai, fine-tuned for Japanese by takuma104 and Marmalade, with 4 voices".
+- **Each Pocket TTS engine credits who made it, with its voice count** (#301,
+  #371), in place of its tagline and description: "Text to speech engine by
+  Kyutai with 4 voices" on its card, under "Pocket TTS", and "Pocket TTS, a
+  text to speech engine by Kyutai with 4 voices" in its install and details
+  dialogs and on its page. Japanese reads "Pocket TTS, a text to speech
+  engine by Kyutai, fine-tuned for Japanese by takuma104 and Marmalade, with
+  4 voices".
   The count is the number of voices the engine offers.
 - **A voice skips the letters it can't read** (#295). An English voice used
   to make noise out of Hindi, Russian or Japanese letters. Now a voice on the
@@ -707,8 +709,10 @@ pack is held back too (#307).
   language no on-device voice speaks, an on-device alias anyway. With no network the fallback
   speaks at once instead of after a timeout, and nothing is posted; when the
   provider refuses (key, credit, limits, its servers), the silent
-  notification says who is speaking for the alias, and with nobody to speak
-  for it, "<alias> couldn't speak" (#354). Choosing a cloud voice no
+  notification says "Cloud voice for <alias> failed" and who spoke instead,
+  or, with nobody to speak for it, "Nothing else could read it." (#354,
+  #371). An on-device voice that won't load gets the same, as "Offline voice
+  for <alias> failed". Choosing a cloud voice no
   longer fills the field in by itself. In the app itself (Speak, the reader)
   there is no fallback yet.
 - **An alias's offline fallback voice reads text with its own engine's

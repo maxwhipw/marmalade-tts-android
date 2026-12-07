@@ -11,5 +11,8 @@
 <resources>
     <string name="alias_fell_back_notice_title">%1$s की जगह %2$s बोल रहा है</string>
     <string name="alias_fell_back_notice_text">%1$s के पास कोई आवाज़ नहीं है, इसलिए उसकी जगह %2$s बोला। %1$s के लिए आवाज़ चुनने के लिए टैप करें।</string>
-    <string name="cloud_failed_notice_title">%1$s से बोला नहीं जा सका</string>
+    <string name="voice_failed_cloud_title">%1$s की क्लाउड वॉइस विफल रही</string>
+    <string name="voice_failed_offline_title">%1$s की ऑफ़लाइन वॉइस विफल रही</string>
+    <string name="voice_failed_spoke_instead">इसके बजाय %1$s ने बोला।</string>
+    <string name="voice_failed_nobody">कोई और इसे नहीं पढ़ सका।</string>
 </resources>
