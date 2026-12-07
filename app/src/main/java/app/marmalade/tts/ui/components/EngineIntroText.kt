@@ -11,8 +11,8 @@ import app.marmalade.tts.install.EngineVoiceCount
 
 /**
  * The engine card's line under its family line: the tagline, or the credit
- * with its voice count, without the family name (#301, q21: "by Kyutai with
- * 10 voices").
+ * with its voice count, without the family name (#301, q21: "Text to speech
+ * engine by Kyutai with 10 voices").
  */
 @Composable
 fun engineTagline(engine: EngineDescriptor): String = when (val intro = engine.intro) {
@@ -22,7 +22,8 @@ fun engineTagline(engine: EngineDescriptor): String = when (val intro = engine.i
 
 /**
  * The install and details dialogs' and the engine page's text: the
- * description, or the full credit line ("Pocket TTS by Kyutai with 10 voices").
+ * description, or the full credit line ("Pocket TTS, a text to speech engine by
+ * Kyutai with 10 voices").
  */
 @Composable
 fun engineDescription(engine: EngineDescriptor): String = when (val intro = engine.intro) {

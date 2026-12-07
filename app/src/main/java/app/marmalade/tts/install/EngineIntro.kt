@@ -20,10 +20,11 @@ sealed interface EngineIntro {
     /**
      * Who made the model, with the engine's voice count ([EngineVoiceCount])
      * (#301, Max 2026-12-05: the Pocket engines make no claim about what they
-     * speak or how well). Two plurals of the count (q21, lab option C): the
-     * card's [cardRes], under its family line, without the family name ("by
-     * Kyutai with 10 voices"), and [fullRes] for the dialogs and the engine
-     * page ("Pocket TTS by Kyutai with 10 voices").
+     * speak or how well). Two plurals of the count (q21, #371): the card's
+     * [cardRes], under its family line, without the family name ("Text to
+     * speech engine by Kyutai with 10 voices"), and [fullRes] for the dialogs
+     * and the engine page ("Pocket TTS, a text to speech engine by Kyutai
+     * with 10 voices").
      */
     data class Credit(@PluralsRes val cardRes: Int, @PluralsRes val fullRes: Int) : EngineIntro
 }

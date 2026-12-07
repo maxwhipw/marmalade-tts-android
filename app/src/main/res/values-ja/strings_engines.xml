@@ -197,22 +197,22 @@
     <!-- #301 (Max 2026-12-05): each Pocket engine shows one credit line with its voice count, in place of a tagline and a description.
          German has its own string, the same text for now. Names stay as they are. -->
     <plurals name="engine_pocket_card_line">
-        <item quantity="other">Kyutai 製、%1$d ボイス搭載</item>
+        <item quantity="other">Kyutai 製のテキスト読み上げエンジン、%1$d ボイス搭載</item>
     </plurals>
     <plurals name="engine_pocket_line">
-        <item quantity="other">Kyutai の Pocket TTS、%1$d ボイス搭載</item>
+        <item quantity="other">Pocket TTS：Kyutai 製のテキスト読み上げエンジン、%1$d ボイス搭載</item>
     </plurals>
     <plurals name="engine_pocket_de_card_line">
-        <item quantity="other">Kyutai 製、%1$d ボイス搭載</item>
+        <item quantity="other">Kyutai 製のテキスト読み上げエンジン、%1$d ボイス搭載</item>
     </plurals>
     <plurals name="engine_pocket_de_line">
-        <item quantity="other">Kyutai の Pocket TTS、%1$d ボイス搭載</item>
+        <item quantity="other">Pocket TTS：Kyutai 製のテキスト読み上げエンジン、%1$d ボイス搭載</item>
     </plurals>
     <plurals name="engine_pocket_ja_card_line">
-        <item quantity="other">Kyutai 製、takuma104 と Marmalade が日本語向けにファインチューニング、%1$d ボイス搭載</item>
+        <item quantity="other">Kyutai 製のテキスト読み上げエンジン（takuma104 と Marmalade が日本語向けにファインチューニング）、%1$d ボイス搭載</item>
     </plurals>
     <plurals name="engine_pocket_ja_line">
-        <item quantity="other">Kyutai の Pocket TTS（takuma104 と Marmalade が日本語向けにファインチューニング）、%1$d ボイス搭載</item>
+        <item quantity="other">Pocket TTS：Kyutai 製のテキスト読み上げエンジン（takuma104 と Marmalade が日本語向けにファインチューニング）、%1$d ボイス搭載</item>
     </plurals>
     <string name="engine_pocket_license">モデルの重みは CC-BY-4.0、モデルのコードは MIT、ランタイム（onnxruntime-android）も MIT。ボイスは CC0 / CC-BY-4.0。</string>
     <string name="engine_pocket_language_license">モデルの重みは CC-BY-4.0、モデルのコードは MIT、ランタイム（onnxruntime-android）も MIT。ボイスは CC0。</string>
