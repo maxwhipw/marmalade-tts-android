@@ -3577,7 +3577,12 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     request's own language counts, as before: `setVoice(Thorsten)` and our
     echo of him are the same request, so a reader app set to Thorsten for a
     German book keeps its short German lines after English is installed or
-    another stand-in would be told (review finding 3). Without the memory,
+    another stand-in would be told (review finding 3). The check shares the
+    request's primaries, resolver and its one lazy scan of the installed
+    voices (`resolveSpeaker`'s `onPhone`, passed to `defaultFor`/`appVoices`):
+    on the 6a (R8) it cost 16.5 ms median on the stand-in path with its own
+    scans, 7.2 ms shared (one scan the stand-in path makes anyway), 0.2 ms
+    where the asked language has its own voice (#370 review D). Without the memory,
     short lines (under `MIN_EVIDENCE_LETTERS`) followed the stamp: the
     stand-in's own language, no "speaking for" notice. The memory is read
     when the request is spoken, so an utterance queued before the app asks
