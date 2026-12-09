@@ -111,7 +111,8 @@ private val DUTCH_NOT_ENGLISH = setOf("de", "van", "en", "te", "je")
  *  4. With no alias in it: an installed on-device voice of it, then a grace
  *     user's Siwis for a language she reads (her alias if there is one).
  *  5. Otherwise the language's stand-in ([standInFor], #370): one voice for
- *     all of a language's text, short or long. Never a cloud one: the text
+ *     all of a language's text, short or long, which stays in its own
+ *     language (the choice's, for the notices and lines). Never a cloud one: the text
  *     isn't in a language it is primary for (rows 3 and 4 had it), and a
  *     cloud voice is never a fallback (Max 2026-12-03, #325).
  *  6. Nobody reads the letters: the phone language's on-device primary, or
@@ -158,11 +159,8 @@ internal class SpeakerResolver(
         val inText = languageOfText(ask)
         val language = inText.code
         ofLanguage(language, ask)?.let { return it }
-        // 5
-        standInFor(language, ask.text)?.let { (its, alias) ->
-            // Unclear text is then in that primary's language.
-            return asked(alias, ask, if (inText.clear) language else its)
-        }
+        // 5: the stand-in reads it with its own voice; the text stays in its own language (#370).
+        standInFor(language, ask.text)?.let { (_, alias) -> return asked(alias, ask, language) }
         // 6: never a cloud voice (Max 2026-12-03, #325)
         val ofHome = primaries.byLanguage[home]?.takeUnless(::isCloud)
             ?: primaries.ordered.firstOrNull { !isCloud(it) && languageOf(it) == home && speaks(it) }

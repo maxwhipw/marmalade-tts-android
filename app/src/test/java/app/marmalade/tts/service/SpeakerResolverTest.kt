@@ -1038,6 +1038,28 @@ class SpeakerResolverTest {
         assertNull(rig(en, fr, silent = setOf(en)).standInFor("ru", russian))
     }
 
+    /**
+     * With no English alias at all, the stand-in reads English with its own
+     * voice, and the text stays English: the choice's language (its notices,
+     * its lines) and the download hint, "Tap to download English", which a
+     * short line doesn't get. Until the head's review of #370, text that
+     * matched the expected language counted as unclear and took the
+     * stand-in's (text=fr on the 6a).
+     */
+    @Test
+    fun `370 - the stand-in reads the text in the text's own language`() {
+        val rig = rig(fr, de, ja, phone = listOf("en", "ja"))
+        for (text in listOf(english, "ok, thanks", name)) {
+            val choice = rig.choose(ask(text))
+            assertEquals(text, "fr", who(choice))
+            assertEquals(text, "en", choice.language)
+        }
+        assertEquals("en", rig.hint(ask(english)))
+        assertNull(rig.hint(ask("ok, thanks")))
+        // A request that asks for nothing: the phone's language, English, still.
+        assertEquals("en", rig.choose(ask(english, language = null)).language)
+    }
+
     /** "Text clearly in another language that has its own voice still goes to that voice." */
     @Test
     fun `370 - text in a language with a voice still goes to it`() {
