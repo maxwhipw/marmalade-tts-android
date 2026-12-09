@@ -461,7 +461,7 @@ class SpeakViewModelTest {
         val loading = vm.playbackState.value
         assertTrue("Expected Loading, got $loading", loading is PlaybackState.Loading)
         assertEquals(
-            "Pocket TTS",
+            "Pocket TTS English",
             (loading as PlaybackState.Loading).engineDisplayName,
         )
         assertTrue("Player must not be asked to speak mid-load", player.calls.isEmpty())

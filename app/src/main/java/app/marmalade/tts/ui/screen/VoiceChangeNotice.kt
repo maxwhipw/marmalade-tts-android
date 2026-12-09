@@ -162,7 +162,7 @@ internal fun voiceChangeNotice(
                 )
             } ?: EngineCatalog.byName(key)?.let { descriptor ->
                 VoiceChangeDownload(
-                    key, descriptor.displayName, descriptor.downloadSizeBytes, needing.size,
+                    key, descriptor.fullName, descriptor.downloadSizeBytes, needing.size,
                     speaksMeanwhile = speaksMeanwhile,
                 )
             }
@@ -178,6 +178,6 @@ internal fun voiceChangeNotice(
 
 /** How the card names the [voiceChangeDownloadKey] [key]: the pack's or the engine's name. */
 private fun downloadName(key: String): String =
-    VoicePackCatalog.byId(key)?.displayName ?: EngineCatalog.byName(key)?.displayName ?: key
+    VoicePackCatalog.byId(key)?.displayName ?: EngineCatalog.byName(key)?.fullName ?: key
 
 private fun engineOf(voiceId: String): String = voiceId.substringBefore(':')

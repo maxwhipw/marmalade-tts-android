@@ -623,11 +623,11 @@ class ReaderViewModel @Inject constructor(
         /** The engine the Narrator reads with when there is no alias. */
         private val DEFAULT_ENGINE = EngineRegistry.engineNameFor(NarratorResolver.DEFAULT_VOICE.voiceId)
 
-        /** User-facing name for [engine], as the engine list shows it. */
+        /** User-facing name for [engine], which isn't installed: with its language (#370, "Pocket TTS English"). */
         private fun engineLabelOf(engine: String): String = when (engine) {
             // Not in EngineCatalog — hosted engine with no installable bundle.
             CloudApiVoiceCatalog.ENGINE -> CloudApiVoiceCatalog.DISPLAY_NAME
-            else -> EngineCatalog.byName(engine)?.displayName ?: engine
+            else -> EngineCatalog.byName(engine)?.fullName ?: engine
         }
 
         /** Host of [url], falling back to the raw string if it won't parse. */

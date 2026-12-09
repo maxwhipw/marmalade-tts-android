@@ -148,6 +148,18 @@ class SettingsRepositoryTest {
         assertEquals(null, store.data.first()[old])
     }
 
+    /** #370: the language an app asked for with each named default: one per app and name, the latest, kept on disk. */
+    @Test
+    fun namedDefaultAsks_keepTheLatestPerAppAndName() = runTest {
+        val store = newDataStore()
+        val repo = SettingsRepository(store)
+        assertEquals(emptySet<String>(), repo.namedDefaultAsks.first())
+        repo.setNamedDefaultAsk("10999:Thorsten", "en-US")
+        repo.setNamedDefaultAsk("10888:Thorsten", "de")
+        repo.setNamedDefaultAsk("10999:Thorsten", "de-DE")
+        assertEquals(setOf("de-DE 10999:Thorsten", "de 10888:Thorsten"), SettingsRepository(store).namedDefaultAsks.first())
+    }
+
     /** #334: "Don't remind me for <language>" is kept per language, across restarts (a new repository on the same file). */
     @Test
     fun downloadHintMutedLanguages_areKeptPerLanguage() = runTest {

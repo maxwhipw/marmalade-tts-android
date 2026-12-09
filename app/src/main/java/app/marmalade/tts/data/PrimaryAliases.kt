@@ -34,12 +34,15 @@ data class PrimaryPointers(
  *   "is speaking for" notice names it (#302).
  * @property ordered    every alias in the order the Aliases page shows.
  * @property home       the phone's language, or English when no voice knows it.
+ * @property phoneLanguages the phone's languages in its order, [home] first:
+ *   who stands in for a language with no voice is looked for in this order (#370).
  */
 data class PrimaryAliases(
     val byLanguage: Map<String, VoiceAlias>,
     val replaced: Map<String, VoiceAlias>,
     val ordered: List<VoiceAlias>,
     val home: String,
+    val phoneLanguages: List<String> = listOf(home),
 ) {
     /**
      * The alias for what carries no language (Speak's opening alias, an
@@ -68,6 +71,7 @@ data class PrimaryAliases(
          * @param works         whether its voice can speak here ([emptyVoiceOf]).
          * @param userLanguages the languages a cloud voice taken over from
          *   before #319 stays primary for; asked only then.
+         * @param phoneLanguages the phone's languages in its order ([PrimaryAliases.phoneLanguages]).
          */
         suspend fun of(
             pointers: PrimaryPointers,
@@ -77,6 +81,7 @@ data class PrimaryAliases(
             languageOf: (VoiceAlias) -> String?,
             works: (VoiceAlias) -> Boolean,
             userLanguages: suspend () -> Set<String>,
+            phoneLanguages: List<String> = listOf(home),
         ): PrimaryAliases {
             val byPage = aliasCardOrder(aliases, emptySet(), routedIds)
             val onDevice = byPage.filterNot(::isCloud)
@@ -96,7 +101,7 @@ data class PrimaryAliases(
                 (next ?: pointed ?: own.firstOrNull())?.let { byLanguage[language] = it }
             }
             val ids = byLanguage.values.mapTo(HashSet()) { it.id }
-            return PrimaryAliases(byLanguage, replaced, aliasCardOrder(aliases, ids, routedIds), home)
+            return PrimaryAliases(byLanguage, replaced, aliasCardOrder(aliases, ids, routedIds), home, (listOf(home) + phoneLanguages).distinct())
         }
 
         /**

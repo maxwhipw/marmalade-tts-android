@@ -172,6 +172,23 @@ open class SettingsRepository internal constructor(
     }
 
     /**
+     * The language each app last asked for when it was given a
+     * [namedDefaults] name, as `<language tag> <app uid>:<alias name>` (#370):
+     * Android stamps the named alias's own locale on the app's requests,
+     * which then count as asking for this one. One entry per name and app,
+     * replaced when the app asks for another language; kept on disk like
+     * [namedDefaults].
+     */
+    open val namedDefaultAsks: Flow<Set<String>> = dataStore.data.map { it[KEY_NAMED_DEFAULT_ASKS].orEmpty() }
+
+    /** Record that the app of [entry] (`<uid>:<name>`, as in [namedDefaults]) was given it for [tag]. */
+    open suspend fun setNamedDefaultAsk(entry: String, tag: String) {
+        dataStore.edit { prefs ->
+            prefs[KEY_NAMED_DEFAULT_ASKS] = prefs[KEY_NAMED_DEFAULT_ASKS].orEmpty().filterNot { it.substringAfter(' ') == entry }.toSet() + "$tag $entry"
+        }
+    }
+
+    /**
      * The languages whose download hint the user turned off with "Don't
      * remind me for <language>" (#334, Max 2026-12-05), as ISO-639-1 codes.
      * Only grows, a language at a time.
@@ -887,6 +904,7 @@ open class SettingsRepository internal constructor(
         // One primary alias per language (#319), as "<language>=<alias id>".
         private val KEY_PRIMARY_ALIAS_IDS = stringSetPreferencesKey("primary_alias_ids")
         private val KEY_NAMED_DEFAULTS = stringSetPreferencesKey("named_default_aliases")
+        private val KEY_NAMED_DEFAULT_ASKS = stringSetPreferencesKey("named_default_asks")
 
         /** Test builds of 2.0.0 only: replaced by [KEY_NAMED_DEFAULTS], removed on its first write. */
         private val KEY_CLOUD_DEFAULT_VOICES = stringSetPreferencesKey("cloud_default_voices")

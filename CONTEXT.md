@@ -257,7 +257,9 @@ its entry here in the same change.
   missing" after an import is the same state. A system-TTS request routed
   to one is spoken by a *stand-in* (#302C, #302E, a *fall-back*, with a silent
   notice at most every 6 h), always on-device: `SpeakerResolver`'s rows a to
-  e. With none, the request fails and posts "<alias> has no voice" (#302B).
+  e. Text in a language with no voice of its own has ONE stand-in for
+  all of it, short or long, the same voice apps are told reads it (#370:
+  the phone's languages' primaries first, same alphabet first). With none, the request fails and posts "<alias> has no voice" (#302B).
 - **Speech attempt** (#302). A system-TTS synthesis request with text, from
   another app. What makes the speech notices come back: the upgrade notice
   while the upgrade intro is due, "<alias> has no voice", and the silent

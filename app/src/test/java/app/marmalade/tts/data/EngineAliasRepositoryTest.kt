@@ -140,7 +140,7 @@ class EngineAliasRepositoryTest {
         val aliases = listOf(alias("k", "Kathleen", kathleen), alias("b", "Bella", bella), alias("s", "Small", smallPocket))
         val rows = rows + voice(smallPocket, "Alba")
         val plain = fakeEngineAliases(FakeAliasDao(aliases), FakeDao(rows), graceKept = { setOf(bella) }, flavor = "fdroid")
-        assertEquals(mapOf("k" to "Pocket TTS"), plain.lastOnEngine(aliases))
+        assertEquals(mapOf("k" to "Pocket TTS English"), plain.lastOnEngine(aliases))
         val developer = fakeEngineAliases(FakeAliasDao(aliases), FakeDao(rows), graceKept = { setOf(bella) }, showDeveloper = true, flavor = "fdroid")
         assertEquals(setOf("k", "s"), developer.lastOnEngine(aliases).keys)
     }
