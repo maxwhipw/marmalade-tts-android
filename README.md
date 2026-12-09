@@ -13,8 +13,9 @@
 </p>
 
 <p align="center">
-  <img alt="status" src="https://img.shields.io/badge/status-1.0.0-F5A623">
+  <img alt="status" src="https://img.shields.io/badge/status-2.0.0-F5A623">
   &nbsp;<img alt="source" src="https://img.shields.io/badge/source-MIT-3DA639">
+  &nbsp;<img alt="binary" src="https://img.shields.io/badge/APK-GPL--3.0--or--later-blue">
   &nbsp;<img alt="privacy" src="https://img.shields.io/badge/privacy-on--device_by_default-2EA44F">
 </p>
 
@@ -35,12 +36,12 @@ human, private by default.
 
 ## Features
 
-- **Natural neural voices.** Ready to speak the moment you install
+- **Natural neural voices.** High quality voices from speakers who agreed to speech synthesis
 - **Fast.** Speech responds quickly even on modest phones
 - **Private by default.** Everything runs on your device
 - **Optional cloud voices.** From private third parties with your own API key (Venice.ai)
 - **Per app voices.** Route each app to its own voice
-- **Speaks 8 languages.** Auto detects what language is being read on the Kokoro TTS engine
+- **Speaks 8 languages.** Detects what language is being read.
 - **Accessible.** TalkBack supported and designed to meet WCAG 2.1 AA
 - **Voice effects.** 22 voice effect presets plus an editor to make your own
 - **Free, open source, no ads, no accounts**
@@ -56,9 +57,9 @@ selection" action.
 ## Screenshots
 
 <p align="center">
-  <img src="docs/screenshots/01-speak.png" alt="Speak screen" width="240">
-  &nbsp;<img src="docs/screenshots/02-aliases.png" alt="Voice aliases with per-app routing" width="240">
-  &nbsp;<img src="docs/screenshots/03-effects.png" alt="Effects screen" width="240">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/01-speak.png" alt="Speak screen" width="240">
+  &nbsp;<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/02-reader.png" alt="Reader mode" width="240">
+  &nbsp;<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/06-effects.png" alt="Effect editor" width="240">
 </p>
 
 ## Install
