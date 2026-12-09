@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The silent notification when an app sent text the voice could read none of
+    (#295, #376). Wording approved by Max (2026-12-08); see values/.
+-->
+<resources>
+    <string name="unread_notice_title">Marmalade TTS कुछ टेक्स्ट नहीं पढ़ सका</string>
+    <string name="unread_notice_unsupported">%1$s अभी समर्थित नहीं है।</string>
+    <string name="unread_notice_downloadable">टैप करके %1$s के लिए आवाज़ (%2$s) डाउनलोड करें।</string>
+    <string name="unread_notice_unclear">इसमें ऐसे अक्षर हैं जिन्हें यह आवाज़ नहीं पढ़ सकती।</string>
+</resources>

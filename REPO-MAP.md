@@ -159,6 +159,23 @@ in an rc without the property); the rc logs `rc download base: …` once at
 start when it's set. Pass the base on the command line only: it names a
 private host and must never land in a tracked file.
 
+**Speed-claim numbers (#373):** `scripts/release-smoke/latency.py` times
+first sound (cold start and warm, through `speak()`: the probe's `-e play 1`)
+and × real time (a ~1 min render) through system TTS, one locked block per
+language (README, "Numbers for a speed claim"). 2.0.0 on the Pixel 6a
+(R8 build of 90130015, Android 14, Pocket English Alba, German Thorsten,
+Japanese Mahiro, 1.0×, defaults, 4 intra-op threads auto, stream mode;
+5 runs each, skin 34–39.5 °C, warming as it ran): warm first sound median
+0.39–0.49 s, worst 0.54 s; cold start (process killed: start + model +
+watermark load) median 1.52–1.75 s, worst 1.91 s, plus ~0.27 s for the
+client's bind; render median 2.45–2.76×, worst 2.43× (Japanese at 39.5 °C;
+English worst 2.49×, 3.07× on a cool phone). The 6a's Tailscale is off, so
+an rc with `-PrcDownloadBase` can't reach a tailnet mirror from it: stage
+downloads with `staged-downloads.py` instead (edit the rc's
+`applicationIdSuffix` in the scratch checkout for a throwaway package; its
+`--suffix` only edits the debug one). Its setup creates one alias per
+downloaded language, which is what the probe speaks through.
+
 **Headless emulator on the build machine (#34):** `scripts/emulator/emulator.sh`
 (`provision` / `start` / `stop`, piped over ssh:
 `ssh "$BUILD_HOST" 'bash -s' -- start < scripts/emulator/emulator.sh`) boots
@@ -1000,7 +1017,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     engine-missing (235) offers the same download or did within its own 6 h
     (`FirstVoiceNotification.offers`; its extras carry the engine). Fresh
     installs get it, the offer too: `OFFER_DOWNLOAD_ON_FRESH_INSTALLS`, asked
-    of Max. Strings DRAFT, English only (`strings_unread_notice.xml`).
+    of Max. Strings signed off (Max 2026-12-08), all 8 locales (`strings_unread_notice.xml`, #376).
   - **"Looks like you're reading Italian" (#334, Max 2026-12-05)**: the
     download hint. `SpeakerResolver.downloadHint` (asked in `resolveSpeaker`,
     carried as `SynthParams.foreignLanguage`) names the language when the text
@@ -1333,8 +1350,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   `canSpeakOnDisk`. View models take it as the injectable `EmptyVoiceCheck`
   (bound in `AppModule` to the files dir; tests pass a lambda). Users:
   `AliasViewModel.emptyVoices` and `editorVoice` (card + editor note,
-  `ui/screen/EmptyVoiceNote.kt`, lab option b, strings DRAFT in
-  `strings_empty_voice.xml`, English only until Max signs them off; read on
+  `ui/screen/EmptyVoiceNote.kt`, lab option b, strings in
+  `strings_empty_voice.xml`, all 8 locales (#376); read on
   IO, re-read on screen entry and on every install via `EngineFilesSignal`,
   which `engineFilesChanged` ticks), `AliasTabViewModel` (the Aliases tab's
   dot, same triggers plus every tab change), **the alias pickers** (#346
@@ -3101,9 +3118,9 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   name, so TalkBack reads the Text as is. Every Pocket engine has a credit
   (Small Pocket borrows English's, `POCKET_CREDIT`); only hidden Hindi (its
   #172 draft, `engine_pocket_language_tagline` + `engine_pocket_hi_desc`) and
-  VITS keep a pitch. German has its own pair, the same text as English's
-  until Max decides whether it credits the Thorsten fine-tune; Japanese's
-  names takuma104 and Marmalade. The count is `EngineVoiceCount.of(engine)`:
+  VITS keep a pitch. German has its own pair, crediting Marmalade's fine-tune
+  in the Japanese pattern (#376, Max 2026-12-08: "…by Kyutai, fine-tuned for
+  German by Marmalade, with 1 voice"); Japanese's names takuma104 and Marmalade. The count is `EngineVoiceCount.of(engine)`:
   `PocketVoiceFiles.offeredKeys` (the pickers' own set, so withheld and
   held-back voices are already out), 0 for an `fdroidOnly` engine on Play or a
   hidden language; never hand-typed. Rendered by
@@ -4526,6 +4543,11 @@ flip their `isInstalled` flag.
   TalkBack's focus on a `testTag`ged node (the Engines Uninstall button
   after its dialog is cancelled). Tests read semantics through
   `withSemantics` (test `ui/ComposeSemanticsHarness.kt`).
+- **Every translatable string is in all 8 locales**: `TranslationCoverageTest`
+  (#376) fails on any `values/` string, plural or array missing from a locale,
+  or a translation that drops one of the English placeholders. Its
+  `UNTRANSLATED` set holds the English-only drafts (wording not signed off,
+  not shown in 2.0.0); translating one means taking it off the set.
 - **`@string/app_name` is "Marmalade TTS"** (proper case since
   v0.1.17). Package names and applicationId stay lowercase
   (`app.marmalade.tts`).
@@ -5136,6 +5158,24 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   `kokoro-de.md` and `open-jtalk.md` describe what grace users keep.
   2.0.1 drops them and the APK goes back to a permissive licence.
   NOTICE.md is the authority on the licensing posture.
+- `fastlane/metadata/android/<locale>/` — store text in 8 locales, one
+  version for both stores: F-Droid reads it from here, and the Play push
+  copies `full_description.txt` into its own listing dir (Play's title and
+  short description differ from these; Play's es-419 listing gets es-ES's
+  text). F-Droid keeps only the first 4,000 characters of the file, **HTML
+  tags and newlines included** (fdroidserver `update.py`,
+  `char_limits['description']`), and silently drops the rest; its website
+  strips `<p>` and turns every newline into `<br>`, and its apps do the
+  same. So the files use the lightest HTML that renders right everywhere:
+  `<b>` on headings and bullet labels only, "• " bullet lines, the heading
+  on its own line above its paragraph, a blank line between sections.
+  `scripts/test_fastlane_metadata.py` is the gate (≤ 4,000 raw characters,
+  only `<b>`, title and short limits): the end of the file, the
+  open-source/GPL paragraph, is what an over-long file loses. Keep every
+  locale's sections and bullets in the same order as en-US (ja-JP and
+  zh-CN keep sentences the others cut for length), and use the app's own
+  terms for that locale (alias, primary alias, effect preset names, the
+  share action's label).
 - `.review/*.md` — historical review artifacts from multi-agent
   audits. Useful for context on past decisions; don't treat as
   current truth.

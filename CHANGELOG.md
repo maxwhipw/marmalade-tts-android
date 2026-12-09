@@ -7,7 +7,8 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 Pocket TTS becomes the engine for every language, each voice on the engine
 of its own language. Kokoro, Kokoro German and Kitten are gone (screen-reader
-users who speak with them keep them for a short grace period), and speech made
+users who speak with them keep them until they install the new engine for
+that language), and speech made
 on the phone carries a watermark. Under a
 stricter consent check (#214), a voice ships only when its speaker's own
 words or signed donor terms name voice reproduction; voices still under
@@ -220,6 +221,11 @@ pack is held back too (#307).
   install with no prompt; it reads nothing else about the network.
 
 ### Changed
+- **The privacy policy is shorter, with a summary on top** (#375), and
+  covers what 2.0.0 changes: the watermark, encrypted API keys that stay out
+  of backups and phone-to-phone transfers, what the playback notification
+  shows, automatic updates, the reader's checks on links, and the new
+  notices. It no longer mentions a stored history: the app keeps none.
 - **Setup's downloads are cards like the Engines tab's** (#367): each names
   its language first, with the engine under it, shows a progress bar that is
   visible in the light theme too, and ends with an Installed badge, or with
@@ -273,7 +279,8 @@ pack is held back too (#307).
   text to speech engine by Kyutai with 4 voices" in its install and details
   dialogs and on its page. Japanese reads "Pocket TTS, a text to speech
   engine by Kyutai, fine-tuned for Japanese by takuma104 and Marmalade, with
-  4 voices".
+  4 voices", and German "…by Kyutai, fine-tuned for German by Marmalade, with
+  1 voice" (#376).
   The count is the number of voices the engine offers.
 - **A voice skips the letters it can't read** (#295). An English voice used
   to make noise out of Hindi, Russian or Japanese letters. Now a voice on the
