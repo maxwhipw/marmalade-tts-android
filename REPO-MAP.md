@@ -4779,6 +4779,10 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   with a name in `languageNameResOrNull` (`en-GB` → "English (UK)"), else the
   bare language ("English" for `en`, `en-DE`, `en-IE`, no tag).
   `VoiceLanguageTagTest` pins it.
+  The row's gender is the subtitle's first word, capitalised ("Male · English (UK)"; es/fr/it/pt-BR
+  too, hi/ja/zh have no case), with no symbol beside the name (#381, Max 2026-12-08). It's the only
+  place a voice's gender shows (the alias sheet's row and setup's voice step have none);
+  `VoiceRowGenderTest` checks TalkBack reads it.
 
 - **`EngineResidency.awaitRelease` (and `beginSynth`, which calls it) can
   block (#119).** The sweep marks an engine `evicting` in the same locked

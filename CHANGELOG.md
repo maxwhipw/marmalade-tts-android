@@ -230,6 +230,9 @@ pack is held back too (#307).
   install with no prompt; it reads nothing else about the network.
 
 ### Changed
+- **The voice list shows a voice's gender as a word only** (#381): no man
+  or woman symbol beside the name, and "Male" and "Female" start with a
+  capital letter.
 - **The privacy policy is shorter, with a summary on top** (#375), and
   covers what 2.0.0 changes: the watermark, encrypted API keys that stay out
   of backups and phone-to-phone transfers, what the playback notification

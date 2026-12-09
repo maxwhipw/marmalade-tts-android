@@ -43,8 +43,8 @@ import app.marmalade.tts.ui.theme.depth
 // -----------------------------------------------------------------------------
 // The source and model lists are identical on every voice-browsing surface, so
 // they live here. The LEAF rows are not shared: the alias sheet's voice row is
-// a name and a checkmark, while the full-screen picker adds a gender glyph and
-// a preview button. Forcing one row to serve both would mean a row with four
+// a name and a checkmark, while the full-screen picker adds the gender and
+// language subtitle, the credit and a preview button. Forcing one row to serve both would mean a row with four
 // optional slots, which is worse than two short composables.
 //
 // [horizontalPadding] differs because a bottom sheet and a full screen have

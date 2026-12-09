@@ -26,8 +26,8 @@
     <string name="voice_credit_model_by">modello di %1$s</string>
     <string name="voice_accent">Accento %1$s</string>
     <string name="voices_gender_unknown">—</string>
-    <string name="voices_gender_female">femminile</string>
-    <string name="voices_gender_male">maschile</string>
+    <string name="voices_gender_female">Femminile</string>
+    <string name="voices_gender_male">Maschile</string>
     <string name="voices_preview">Ascolta l\'anteprima di %1$s</string>
 
     <!-- Livelli di navigazione -->
