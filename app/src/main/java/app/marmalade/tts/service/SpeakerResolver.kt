@@ -159,7 +159,7 @@ internal class SpeakerResolver(
         // 1
         ask.appAlias?.let { return routed(it, ask) }
         // 3 and 4
-        val inText = languageOfText(ask)
+        val inText = languageOfText(ask, voicelessToo = true)
         val language = inText.code
         ofLanguage(language, ask)?.let { return it }
         // 5: the stand-in reads it with its own voice; the text stays in its own language (#370).
@@ -484,19 +484,20 @@ internal class SpeakerResolver(
     private class TextLanguage(val code: String, val clear: Boolean)
 
     /**
-     * The language of a text whose app has no alias of its own: the one it is
-     * clearly in, else the request's, else the phone's (Max 2026-12-03: "yes
-     * the phones language"; Android stamps the phone's language on a request
-     * that asks for none). The request's language decides unclear text
-     * whether or not it has a voice. Max (2026-12-03 21:40): "if the app
-     * asked for a specific language, then that's probably what we air
-     * towards". With no voice of its own its stand-in reads it (row 5), as it
-     * reads the language's longer text (#370, Max 2026-12-08: "one voice must
-     * read all of it"; before, short text there went to the phone language's
-     * primary, a cloud one too).
+     * The language of a text: the one it is clearly in, else the request's,
+     * else the phone's (Max 2026-12-03: "yes the phones language"; Android
+     * stamps the phone's language on a request that asks for none). Max
+     * (2026-12-03 21:40): "if the app asked for a specific language, then
+     * that's probably what we air towards". The request's language counts
+     * when the user has a voice for it, and for an app with no alias of its
+     * own ([voicelessToo], rows 3 to 6) also when it has none: its stand-in
+     * then reads it (row 5), as it reads the language's longer text (#370,
+     * Max 2026-12-08: "one voice must read all of it"; before, short text
+     * there went to the phone language's primary, a cloud one too). A routed
+     * alias's stand-in and the no-voice line keep the phone's language there.
      */
-    private fun languageOfText(ask: SpeechAsk): TextLanguage {
-        val unclear = TtsLocales.toIso2Language(ask.language) ?: home
+    private fun languageOfText(ask: SpeechAsk, voicelessToo: Boolean = false): TextLanguage {
+        val unclear = TtsLocales.toIso2Language(ask.language)?.takeIf { voicelessToo || hasVoiceFor(it, ask) } ?: home
         val language = clearLanguage(ask.text, unclear)
         return TextLanguage(language, clear = language != unclear)
     }

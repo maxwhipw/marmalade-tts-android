@@ -3848,7 +3848,7 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   language's short lines, names and numbers go to its stand-in as well,
   never the phone language's primary (a cloud one included; review findings
   1 and 2); the older "unclear = the phone's language" holds when the request
-  asks for none. The text keeps its own language as the choice's.
+  asks for none, and for a routed alias's stand-in and the no-voice line. The text keeps its own language as the choice's.
   Replaced the detector's `mostProbable` choice, which split #366's English
   between German (long) and French (short).
   **The script veto** (#335 A, Max 2026-12-05: "a script can rule a language
