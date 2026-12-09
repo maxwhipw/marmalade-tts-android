@@ -1,44 +1,48 @@
-<p>Marmalade TTS donne à votre téléphone une voix qu'on a envie d'écouter. Choisissez-le comme moteur de synthèse vocale : lecteurs d'écran, lecteurs d'ebooks, messageries, toutes les applis qui lisent à voix haute parlent alors avec Marmalade et ses voix naturelles qui fonctionnent hors ligne.</p>
+<p>Marmalade TTS remplace la synthèse vocale de votre téléphone par des voix naturelles. Rapide, privé, il fonctionne hors ligne. Et éthique : chaque voix vient d'une vraie personne qui a accepté que sa voix serve à la synthèse vocale.</p>
 
 <ul>
-<li><b>Voix neuronales naturelles.</b> Plus de 70, dont une voix anglaise rapide prête dès l'installation</li>
+<li><b>Voix neuronales naturelles.</b> Voix de haute qualité, de locuteurs ayant accepté la synthèse vocale</li>
 <li><b>Écoutez avant de choisir.</b> Chaque voix sur l'appareil a un court extrait</li>
 <li><b>Rapide.</b> Réactif, même sur les téléphones modestes</li>
 <li><b>Privé par défaut.</b> Tout fonctionne sur votre appareil</li>
 <li><b>Une voix par appli.</b> Dirigez chaque appli vers sa propre voix</li>
-<li><b>Parle 9 langues.</b> Kokoro TTS détecte la langue lue</li>
+<li><b>Parle 8 langues.</b> Marmalade détecte la langue lue</li>
+<li><b>Voix expressives.</b> Pocket TTS : des voix vivantes et naturelles, sur votre téléphone</li>
 <li><b>Accessible.</b> Compatible avec TalkBack et conçu pour respecter les WCAG 2.1 AA</li>
 <li><b>Effets vocaux.</b> Plus de 20 préréglages et un éditeur pour créer les vôtres</li>
-<li><b>Voix cloud en option.</b> De fournisseurs cloud comme Venice.ai, avec votre clé API</li>
+<li><b>Voix cloud en option.</b> De fournisseurs comme Venice.ai, avec votre clé API</li>
 <li><b>Gratuit, open source, sans publicité, sans compte</b></li>
 </ul>
 
-<p><b>PARLE 9 LANGUES</b></p>
-<p>Le moteur multilingue Kokoro parle anglais (américain et britannique), espagnol, français, italien, portugais (Brésil), hindi, japonais et chinois mandarin. Il détecte la langue en lisant et adapte la prononciation à la volée. Kokoro German ajoute une voix allemande native.</p>
+<p><b>PARLE 8 LANGUES</b></p>
+<p>Marmalade parle anglais, allemand, français, espagnol, portugais, italien, néerlandais et japonais, avec des voix enregistrées dans chaque langue. Il détecte la langue en lisant et confie chaque paragraphe à votre voix de cette langue.</p>
 
 <p><b>FONCTIONNE PARTOUT</b></p>
-<p>Marmalade s'intègre au réglage standard de synthèse vocale d'Android : toute appli qui l'utilise parle avec Marmalade. Choisissez-le une fois comme moteur TTS dans les Paramètres.</p>
+<p>Marmalade s'intègre au réglage standard de synthèse vocale d'Android : toute appli qui l'utilise parle avec Marmalade. Choisissez-le une fois comme moteur TTS dans les Paramètres.</p>
 
-<p><b>PRÊT À L'EMPLOI</b></p>
-<p>Une voix anglaise rapide est intégrée : la synthèse vocale fonctionne hors ligne dès le premier lancement. Les autres langues demandent un seul téléchargement. Les moteurs plus gros, de meilleure qualité, ne se téléchargent que si vous les choisissez, puis tournent aussi hors ligne.</p>
+<p><b>UN TÉLÉCHARGEMENT, PUIS HORS LIGNE</b></p>
+<p>La configuration recommande le moteur de votre langue et le télécharge d'un appui. Ensuite, Marmalade parle hors ligne. Rien ne se télécharge sans votre accord, et les mises à jour automatiques en Wi-Fi sont désactivées par défaut.</p>
 
 <p><b>UNE VOIX POUR CHAQUE APPLI</b></p>
-<p>Marmalade repose sur les alias. Composez votre voix préférée : vitesse et effet. Dirigez des applis vers des alias : votre liseuse parle avec une voix, votre messagerie avec une autre. Tout le reste suit votre alias principal.</p>
+<p>Marmalade repose sur les alias. Composez votre voix préférée : vitesse et effet. Dirigez des applis vers des alias : votre liseuse parle avec une voix, votre messagerie avec une autre. Tout le reste suit votre alias principal pour sa langue.</p>
+
+<p><b>VOIX EXPRESSIVES</b></p>
+<p>Pocket TTS, de Kyutai, donne à Marmalade ses voix : rythme et intonation naturels, générés sur votre téléphone pendant qu'il parle.</p>
 
 <p><b>PRIVÉ, AVEC OU SANS CLOUD</b></p>
-<p>Aucun outil d'analyse, aucune télémétrie, aucun compte, aucun serveur chez nous. Les voix sur l'appareil n'utilisent le réseau que pour télécharger les moteurs choisis. Pour des voix au-delà des capacités de votre téléphone, ajoutez celles d'un fournisseur cloud avec votre propre clé API. Certains fournisseurs, comme Venice.ai, indiquent ne pas stocker ni journaliser les requêtes ; d'autres peuvent le faire : consultez leur politique de confidentialité. Tant qu'aucun n'est configuré, rien de ce que vous lisez ne quitte votre téléphone.</p>
+<p>Ni analyse, ni télémétrie, ni compte, ni serveur chez nous. Les voix sur l'appareil n'utilisent le réseau que pour télécharger les moteurs choisis. Pour aller au-delà de ce que peut votre téléphone, ajoutez un fournisseur cloud avec votre clé API. Certains, comme Venice.ai, disent ne pas stocker ni journaliser les requêtes ; d'autres peut-être : lisez leur politique de confidentialité. Tant qu'aucun n'est configuré, rien de ce que vous lisez ne quitte votre téléphone.</p>
 
 <p><b>LIRE LE WEB</b></p>
-<p>Partagez un lien avec Marmalade : l'article s'ouvre dans une vue de lecture épurée et il est lu à voix haute, le paragraphe en cours surligné. Choisissez la voix et la vitesse de chaque article. Seule la page partagée est contactée, sans images ni traqueurs, et rien n'est conservé.</p>
+<p>Partagez un lien avec Marmalade : l'article s'ouvre en vue lecture épurée et il est lu à voix haute, paragraphe en cours surligné. Choisissez la voix et la vitesse de chaque article. Seule la page partagée est contactée, sans images ni traqueurs, et rien n'est conservé.</p>
 
 <p><b>CONÇU POUR LES LECTEURS D'ÉCRAN</b></p>
-<p>Utilisez Marmalade comme moteur de synthèse vocale de TalkBack et des autres lecteurs d'écran. L'appli est compatible avec TalkBack et conçue pour respecter les WCAG 2.1 AA, avec un thème sombre au contraste AA. Progression et erreurs sont annoncées à voix haute quand TalkBack est activé.</p>
+<p>Utilisez Marmalade comme moteur TTS de TalkBack et d'autres lecteurs d'écran. L'appli est compatible avec TalkBack et conçue pour respecter les WCAG 2.1 AA, avec un thème sombre au contraste AA. Avec TalkBack, progression et erreurs sont annoncées à voix haute.</p>
 
 <p><b>À VOTRE IMAGE</b></p>
-<p>Plus de 20 préréglages d'effets intégrés, comme « 8-bit », « Cyborg », « Megaphone » ou « Vintage radio », donnent du caractère à la voix. Ou créez vos propres chaînes d'effets dans l'éditeur. Vitesse réglable de la moitié au double, et les voix gardent leur son naturel.</p>
+<p>Plus de 20 effets intégrés, comme 8 bits, cyborg, mégaphone ou radio vintage, donnent du caractère à la voix. Ou créez vos propres chaînes d'effets dans l'éditeur. Vitesse réglable de la moitié au double, et les voix gardent leur son naturel.</p>
 
 <p><b>POUR LES TEXTES LONGS</b></p>
-<p>Marmalade continue de lire les longs textes écran éteint, avec commandes sur l'écran de verrouillage et en Bluetooth. Partagez du texte de n'importe quelle appli, ou sélectionnez-le et choisissez « Lire avec Marmalade ».</p>
+<p>Marmalade continue de lire les longs textes écran éteint, avec commandes sur l'écran verrouillé et en Bluetooth. Partagez du texte depuis toute appli, ou sélectionnez-le et choisissez « Lire avec Marmalade ».</p>
 
 <p><b>OPEN SOURCE</b></p>
-<p>Le code de Marmalade est sous licence MIT et ne contient aucun code GPL. L'appli installée inclut espeak-ng, compilé depuis ses sources, et est donc distribuée sous GPL-3.0-or-later. Le détail des licences figure dans l'appli.</p>
+<p>Le code propre à Marmalade est sous licence MIT et ne contient aucun code GPL. L'appli publiée inclut aussi le phonémiseur espeak-ng, compilé depuis ses sources : elle est donc distribuée sous GPL-3.0-or-later. L'appli détaille la licence de chaque composant.</p>
