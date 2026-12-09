@@ -159,6 +159,23 @@ in an rc without the property); the rc logs `rc download base: …` once at
 start when it's set. Pass the base on the command line only: it names a
 private host and must never land in a tracked file.
 
+**Speed-claim numbers (#373):** `scripts/release-smoke/latency.py` times
+first sound (cold start and warm, through `speak()`: the probe's `-e play 1`)
+and × real time (a ~1 min render) through system TTS, one locked block per
+language (README, "Numbers for a speed claim"). 2.0.0 on the Pixel 6a
+(R8 build of 90130015, Android 14, Pocket English Alba, German Thorsten,
+Japanese Mahiro, 1.0×, defaults, 4 intra-op threads auto, stream mode;
+5 runs each, skin 34–39.5 °C, warming as it ran): warm first sound median
+0.39–0.49 s, worst 0.54 s; cold start (process killed: start + model +
+watermark load) median 1.52–1.75 s, worst 1.91 s, plus ~0.27 s for the
+client's bind; render median 2.45–2.76×, worst 2.43× (Japanese at 39.5 °C;
+English worst 2.49×, 3.07× on a cool phone). The 6a's Tailscale is off, so
+an rc with `-PrcDownloadBase` can't reach a tailnet mirror from it: stage
+downloads with `staged-downloads.py` instead (edit the rc's
+`applicationIdSuffix` in the scratch checkout for a throwaway package; its
+`--suffix` only edits the debug one). Its setup creates one alias per
+downloaded language, which is what the probe speaks through.
+
 **Headless emulator on the build machine (#34):** `scripts/emulator/emulator.sh`
 (`provision` / `start` / `stop`, piped over ssh:
 `ssh "$BUILD_HOST" 'bash -s' -- start < scripts/emulator/emulator.sh`) boots
