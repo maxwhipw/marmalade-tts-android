@@ -492,7 +492,14 @@ its entry here in the same change.
   without one, or whose engine isn't installed, previews live. Code:
   `VoiceSamples` in `data/`, `assets/voice-samples/`.
 - **RTF (real-time factor).** Seconds of compute per second of audio. Below 1
-  keeps up; the app warns above 0.6 at the chosen speed.
+  keeps up; the app warns above 0.6 at the chosen speed. **× real time**
+  is its inverse, the form user-facing text uses: an RTF of 0.33 is 3×
+  real time (a minute of speech rendered in 20 s).
+- **First sound.** How long after a request the first audio reaches
+  Android's player: for system TTS, from `speak()` to the first chunk the
+  engine hands over. **Warm** when the engine is loaded (keep-alive holds it
+  10 minutes after each speak); **cold start** when the app's process had to
+  start and load the model first (`scripts/release-smoke/latency.py`, #373).
 - **Chunk mode.** What an engine that can't keep up switches to: it renders
   whole pieces before playing them, so the listener hears short pauses
   between sentences instead of stutter inside them.
