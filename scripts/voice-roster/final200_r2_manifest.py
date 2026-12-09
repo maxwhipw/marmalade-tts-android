@@ -29,7 +29,8 @@ RATED = {
 CHANGES = {"temperature": "the voice's locked temperature (PocketVoiceTemperatureData)",
            "gentle": "a lower gain for this voice (PocketVoiceGainData via gains.py: a per-voice limit on limiting)",
            "seed": "nothing: the app samples a new take every time",
-           "base-ja": "the Japanese engine: 2.0.0 ships one for all four Japanese voices (the head's call)",
+           "base-ja": "nothing in 2.0.0: it ships one Japanese engine for all four voices; shown so you can hear the "
+                      "difference (a per-voice engine would be later work)",
            "cut": "his reference clip (data-curator re-cuts it) and a new latent (the head rebuilds it)"}
 
 
@@ -51,7 +52,7 @@ def opt(o, r):
     if o["id"].startswith("seed"):
         return f"Another take at {t} (seed {o['seed']}), random variation (not a fix)", "seed"
     if o["id"] == "base-ja":
-        return f"Base Japanese engine, temperature {t}", "base-ja"
+        return f"Base Japanese engine, temperature {t} (not a 2.0.0 option)", "base-ja"
     if o["id"].startswith("cut-"):
         return f"Clip cut to start at \"There\", temperature {t}", "cut"
     raise ValueError(o["id"])
