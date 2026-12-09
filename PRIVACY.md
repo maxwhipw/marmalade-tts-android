@@ -50,7 +50,8 @@ trains models on it. Please read them before you use a cloud voice:
 - OpenAI — <https://openai.com/policies/privacy-policy> and <https://openai.com/policies/terms-of-use>
 
 **We are not affiliated with or endorsed by these providers.** Marmalade
-connects to them with your key and your account. We receive nothing from
+connects to them with your key and your account. Their names and trademarks
+are used only to identify the service you are connecting to. We receive nothing from
 them, can't see how you use them, and can't ask them to delete data for
 you: ask the provider.
 
@@ -78,7 +79,8 @@ article aloud. Nothing else starts a fetch: nothing loads in the background,
 and links inside an article are never followed unless you share one.
 
 - **Only the page you shared is contacted**: that host, and any host it
-  redirects to, as a browser would. No other service sits in between.
+  redirects to, as a browser would. No favicon service, no image proxy, no
+  link unshortener, no third-party "reader" or parsing API.
 - **Text only.** The page's HTML is downloaded and the article text is
   pulled out on your phone. Images, videos, fonts, ads and trackers in the
   page are never fetched.
