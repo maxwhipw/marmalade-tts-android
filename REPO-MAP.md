@@ -5123,16 +5123,24 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   `kokoro-de.md` and `open-jtalk.md` describe what grace users keep.
   2.0.1 drops them and the APK goes back to a permissive licence.
   NOTICE.md is the authority on the licensing posture.
-- `fastlane/metadata/android/<locale>/` — store text in 8 locales (F-Droid
-  reads it from here; Play gets the same text flattened to plain text,
-  pushed separately). Two different 4,000-character limits apply to
-  `full_description.txt`: Play counts the visible text with the tags
-  stripped; F-Droid keeps only the first 4,000 characters of the file,
-  **HTML tags and newlines included** (fdroidserver `update.py`,
-  `char_limits['description']`), and silently drops the rest. Keep every
-  locale's sections and bullets in the same order as en-US, and use the
-  app's own terms for that locale (alias, primary alias, effect preset
-  names, the share action's label).
+- `fastlane/metadata/android/<locale>/` — store text in 8 locales, one
+  version for both stores: F-Droid reads it from here, and the Play push
+  copies `full_description.txt` into its own listing dir (Play's title and
+  short description differ from these; Play's es-419 listing gets es-ES's
+  text). F-Droid keeps only the first 4,000 characters of the file, **HTML
+  tags and newlines included** (fdroidserver `update.py`,
+  `char_limits['description']`), and silently drops the rest; its website
+  strips `<p>` and turns every newline into `<br>`, and its apps do the
+  same. So the files use the lightest HTML that renders right everywhere:
+  `<b>` on headings and bullet labels only, "• " bullet lines, the heading
+  on its own line above its paragraph, a blank line between sections.
+  `scripts/test_fastlane_metadata.py` is the gate (≤ 4,000 raw characters,
+  only `<b>`, title and short limits): the end of the file, the
+  open-source/GPL paragraph, is what an over-long file loses. Keep every
+  locale's sections and bullets in the same order as en-US (ja-JP and
+  zh-CN keep sentences the others cut for length), and use the app's own
+  terms for that locale (alias, primary alias, effect preset names, the
+  share action's label).
 - `.review/*.md` — historical review artifacts from multi-agent
   audits. Useful for context on past decisions; don't treat as
   current truth.
