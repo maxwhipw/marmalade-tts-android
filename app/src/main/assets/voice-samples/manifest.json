@@ -168,36 +168,6 @@
    "lufs": -20.78,
    "lufsPlayed": -15.02
   },
-  "pocket-tts-es:zerocool": {
-   "file": "pocket-tts-es/zerocool.opus",
-   "text": "Hola, soy Zerocool.",
-   "sha256": "edd13081bccfa37eca91e6f72b838435c052afc2afc976d2fba45cb1b772d9c2",
-   "durationMs": 1690,
-   "headCutMs": 500,
-   "bytes": 6240,
-   "watermark": {
-    "frames": 0.923,
-    "bits": 16
-   },
-   "gainDb": 13.0,
-   "lufs": -25.27,
-   "lufsPlayed": -15.07
-  },
-  "pocket-tts-fr:2181": {
-   "file": "pocket-tts-fr/2181.opus",
-   "text": "Bonjour, voici ma voix.",
-   "sha256": "7602c8e9045ca81ac39fb8dbf3c6818924402c399f2b137b1cbbc1c5a3c85dd8",
-   "durationMs": 1380,
-   "headCutMs": 0,
-   "bytes": 5306,
-   "watermark": {
-    "frames": 1.0,
-    "bits": 16
-   },
-   "gainDb": -1.9,
-   "lufs": -13.11,
-   "lufsPlayed": -15.01
-  },
   "pocket-tts-fr:erick": {
    "file": "pocket-tts-fr/erick.opus",
    "text": "Bonjour, je m'appelle Erick.",
@@ -227,21 +197,6 @@
    "gainDb": 4.2,
    "lufs": -19.2,
    "lufsPlayed": -15.04
-  },
-  "pocket-tts-fr:ssa150803": {
-   "file": "pocket-tts-fr/ssa150803.opus",
-   "text": "Bonjour, je m'appelle SSA.",
-   "sha256": "4ec0c6a2d139a9860ff697abc31111c1ae311094049c4d4418d2081451c807a2",
-   "durationMs": 1290,
-   "headCutMs": 280,
-   "bytes": 4975,
-   "watermark": {
-    "frames": 0.964,
-    "bits": 16
-   },
-   "gainDb": 7.8,
-   "lufs": -21.25,
-   "lufsPlayed": -14.96
   },
   "pocket-tts-it:paola": {
    "file": "pocket-tts-it/paola.opus",
