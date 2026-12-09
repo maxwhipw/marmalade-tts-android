@@ -1,44 +1,46 @@
-<p>O Marmalade TTS dá ao seu celular uma voz que vale a pena ouvir. Defina-o como seu motor de texto para fala e todo app que lê em voz alta, de leitores de tela a leitores de e-book e apps de mensagens, fala pelo Marmalade, com vozes naturais que funcionam offline no seu celular.</p>
+O Marmalade TTS troca a conversão de texto em fala do sistema do seu celular por vozes naturais. É rápido, privado e funciona offline. E é ético: cada voz vem de uma pessoa real que aceitou que sua voz fosse usada para a síntese de voz.
 
-<ul>
-<li><b>Vozes neurais naturais.</b> Mais de 70, com uma voz rápida em inglês pronta assim que você instala</li>
-<li><b>Ouça antes de escolher.</b> Cada voz no dispositivo toca uma pequena amostra</li>
-<li><b>Rápido.</b> A fala responde logo, mesmo em celulares simples</li>
-<li><b>Privado por padrão.</b> Tudo roda no seu dispositivo</li>
-<li><b>Vozes por app.</b> Direcione cada app para sua própria voz</li>
-<li><b>Fala 9 idiomas.</b> O Kokoro TTS detecta o idioma que está sendo lido</li>
-<li><b>Acessível.</b> Compatível com o TalkBack e projetado para atender à WCAG 2.1 AA</li>
-<li><b>Efeitos de voz.</b> Mais de 20 predefinições e um editor para criar os seus</li>
-<li><b>Vozes na nuvem opcionais.</b> De provedores de nuvem como a Venice.ai, com sua própria chave de API</li>
-<li><b>Gratuito, código aberto, sem anúncios, sem contas</b></li>
-</ul>
+• <b>Vozes neurais naturais.</b> Vozes de alta qualidade de pessoas que aceitaram a síntese de voz
+• <b>Ouça antes de escolher.</b> Cada voz no dispositivo toca uma pequena amostra
+• <b>Rápido.</b> Começa a falar quase instantaneamente
+• <b>Privado por padrão.</b> Tudo roda no seu dispositivo
+• <b>Vozes por app.</b> Dê a cada app uma voz própria
+• <b>Fala 8 idiomas.</b> O Marmalade detecta o idioma que está sendo lido
+• <b>Vozes expressivas.</b> Pocket TTS: vozes vivas e naturais no seu celular
+• <b>Acessível.</b> Compatível com o TalkBack e projetado para atender à WCAG 2.1 AA
+• <b>Efeitos de voz.</b> Mais de 20 predefinições e um editor para criar os seus
+• <b>Vozes na nuvem opcionais.</b> De provedores como a Venice.ai, com sua própria chave de API
+• <b>Gratuito, código aberto, sem anúncios, sem contas</b>
 
-<p><b>FALA 9 IDIOMAS</b></p>
-<p>O motor multilíngue Kokoro fala inglês (EUA e Reino Unido), espanhol, francês, italiano, português (Brasil), híndi, japonês e chinês mandarim. Ele detecta o idioma enquanto lê e troca a pronúncia na hora. O Kokoro German acrescenta uma voz alemã nativa.</p>
+<b>FALA 8 IDIOMAS</b>
+O Marmalade fala inglês, alemão, francês, espanhol, português, italiano, holandês e japonês, cada um com vozes gravadas nesse idioma.
 
-<p><b>FUNCIONA EM TODO LUGAR</b></p>
-<p>O Marmalade se integra à configuração padrão de conversão de texto em voz do Android, então todo app que fala por ela fala com o Marmalade. Escolha-o uma vez como seu motor de TTS nas Configurações.</p>
+<b>FUNCIONA EM TODO LUGAR</b>
+O Marmalade se integra à configuração padrão de conversão de texto em fala do Android, então todo app que fala por ela fala com o Marmalade.
 
-<p><b>PRONTO PARA USAR</b></p>
-<p>O Marmalade já vem com uma voz rápida em inglês, então o texto para fala funciona offline desde a primeira abertura. Os outros idiomas precisam de um único download. Motores maiores e melhores só são baixados quando você os escolhe e depois também rodam offline.</p>
+<b>UM DOWNLOAD, DEPOIS OFFLINE</b>
+A configuração recomenda o motor do seu idioma e o baixa quando você toca. Nada é baixado sem um toque seu, e as atualizações automáticas por Wi-Fi ficam desligadas até você ativá-las.
 
-<p><b>UMA VOZ PARA CADA APP</b></p>
-<p>O Marmalade gira em torno de apelidos. Monte sua voz favorita com ajustes de velocidade e efeito. Direcione apps para apelidos e seu leitor de e-book pode falar com uma voz enquanto o app de mensagens usa outra. O que não for direcionado segue seu apelido principal.</p>
+<b>UMA VOZ PARA CADA APP</b>
+O Marmalade gira em torno de apelidos. Monte sua voz favorita com velocidade e efeito. Direcione apps para apelidos e seu leitor de e-book pode usar uma voz e o app de mensagens, outra. O que não for direcionado segue seu apelido principal do idioma.
 
-<p><b>PRIVADO, COM OU SEM NUVEM</b></p>
-<p>Sem analytics, sem telemetria, sem contas e nenhum servidor nosso. As vozes no dispositivo só usam a rede para baixar os motores que você escolher. Para vozes além do que seu celular consegue rodar, adicione um provedor de nuvem com sua própria chave de API. Alguns provedores, como a Venice.ai, dizem que não armazenam nem registram as solicitações; outros podem registrar, então confira a política de privacidade de cada um. Até você configurar um, nada do que você lê sai do seu celular.</p>
+<b>VOZES EXPRESSIVAS</b>
+O Pocket TTS, da Kyutai, dá ao Marmalade as suas vozes: ritmo e entonação naturais, gerados no seu celular enquanto ele fala.
 
-<p><b>LEIA A WEB</b></p>
-<p>Compartilhe um link com o Marmalade: ele abre o artigo numa tela de leitura limpa e o lê em voz alta, destacando o parágrafo atual. Escolha qual voz lê cada artigo e em que velocidade. Só a página que você compartilhou é acessada, nenhuma imagem ou rastreador é carregado e nada é armazenado.</p>
+<b>PRIVADO, COM OU SEM NUVEM</b>
+Sem analytics, telemetria, contas ou servidor nosso. As vozes no dispositivo só usam a rede para baixar os motores que você escolher. Para vozes além do que seu celular consegue rodar, adicione um provedor de nuvem com sua própria chave de API. Alguns provedores, como a Venice.ai, dizem não armazenar nem registrar as solicitações; outros podem, então confira a política de privacidade de cada um. Até você configurar um, nada do que você lê sai do seu celular.
 
-<p><b>FEITO PARA LEITORES DE TELA</b></p>
-<p>Use o Marmalade como motor de texto para fala por trás do TalkBack e de outros leitores de tela. O próprio app é compatível com o TalkBack e projetado para atender à WCAG 2.1 AA, com um tema escuro que atende ao contraste AA. Progresso e erros são anunciados em voz alta quando o TalkBack está ativado.</p>
+<b>LEIA A WEB</b>
+Compartilhe um link com o Marmalade: ele abre o artigo numa tela de leitura limpa e o lê em voz alta, destacando o parágrafo atual. Escolha qual voz lê cada artigo e em que velocidade. Só a página compartilhada é acessada, nenhuma imagem ou rastreador é carregado e nada é armazenado.
 
-<p><b>DO SEU JEITO</b></p>
-<p>Mais de 20 predefinições de efeito integradas, como 8-bit, Cyborg, Megaphone e Vintage radio, dão personalidade à fala. Ou monte suas próprias cadeias de efeitos no editor. Escolha qualquer velocidade, da metade ao dobro, e as vozes mantêm o som natural.</p>
+<b>FEITO PARA LEITORES DE TELA</b>
+Use o Marmalade como motor de TTS por trás do TalkBack e de outros leitores de tela. O próprio app é compatível com o TalkBack e projetado para atender à WCAG 2.1 AA, com um tema escuro que atende ao contraste AA. Com o TalkBack ativado, progresso e erros são anunciados em voz alta.
 
-<p><b>LÊ TEXTOS LONGOS</b></p>
-<p>O Marmalade continua lendo textos longos com a tela desligada, com controles na tela de bloqueio e por Bluetooth. Compartilhe texto de qualquer app, ou selecione um texto e escolha "Falar com o Marmalade".</p>
+<b>DO SEU JEITO</b>
+Mais de 20 predefinições de efeito integradas, como 8 bits, ciborgue, megafone e rádio antigo, dão personalidade à fala. Escolha a velocidade, da metade ao dobro, e as vozes mantêm o som natural.
 
-<p><b>CÓDIGO ABERTO</b></p>
-<p>O código-fonte do próprio Marmalade usa a licença MIT e não contém código GPL. O app publicado também inclui o fonemizador espeak-ng, compilado a partir do código-fonte, então o app que você instala é distribuído sob GPL-3.0-or-later. O app mostra a licença de cada componente.</p>
+<b>LÊ TEXTOS LONGOS</b>
+O Marmalade continua lendo textos longos com a tela desligada, com controles na tela de bloqueio e por Bluetooth. Compartilhe texto de qualquer app, ou selecione-o e escolha "Falar com o Marmalade".
+
+<b>CÓDIGO ABERTO</b>
+O código-fonte do próprio Marmalade usa a licença MIT e não contém código GPL. O app publicado também inclui o fonemizador espeak-ng, compilado do código-fonte, então o app que você instala é distribuído sob GPL-3.0-or-later. O app mostra a licença de cada componente.
