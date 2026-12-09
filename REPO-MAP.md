@@ -1306,7 +1306,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   column) English also Ethan (brokenhypocrite), Mitch (dwp), Bertram (midlands_bedfordshire_dialect),
   Robert, Toby (sp46) and Tyler (youfied), after Ramone in library order: 26 voices. #385 (Max 2026-12-09,
   final listening pass; data-curator dc35130) withheld Greggy, Nicolas (ssa150803), Ronnie and Pim; their
-  temperature locks and gains stay in code, so clearing one is a data flip, and start-up moves their aliases
+  latents, gain rows and temperature locks left with them (clearing one: drop its withheld entry, resync, rebuild
+  the latents, rerun temperatures.py and the gains), and start-up moves their aliases
   like any withheld voice's (Greggy's to Alba, Nicolas's to Julien, Dutch's to Alex). So Spanish's only woman
   is Rita and its first man Chujus; Dutch has no man, so its men get its default, Alex; Japanese is the one
   language with a second woman. `ClearedVoicesTest` pins the lists and targets. The latent golden

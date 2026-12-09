@@ -129,21 +129,20 @@ class ClearedVoicesTest {
 
     @Test
     fun `every offered voice Max picked a level for is locked at it, and only those`() {
-        // #284 (data-curator, 2026-11-29): his shortlist-lab level picks are rulings, 0.3 included. Fifteen voices
-        // have one (~/labs/_state/shortlist-lab.json, _at 2026-11-23T06:50:56Z; Siwis and d_29da have picks too but
-        // no Pocket voice here). Greggy's, Ronnie's and Nicolas's stay while they're held (#385), so clearing one is
-        // a data flip; the 26 offered voices' other fourteen sample at the default.
+        // #284 (data-curator, 2026-11-29): his shortlist-lab level picks are rulings, 0.3 included. Twelve of the
+        // 26 offered voices have one (~/labs/_state/shortlist-lab.json, _at 2026-11-23T06:50:56Z; Siwis and d_29da
+        // have picks too but no Pocket voice here, and Greggy's, Ronnie's and Nicolas's left the table with their
+        // latents when #385 held them: temperatures.py takes only shipped voices); the other fourteen sample at the
+        // default.
         val picks = mapOf(
             "2181" to 0.7f, "brokenhypocrite" to 0.7f, "cadu" to 0.3f, "dwp" to 0.3f, "erick" to 0.3f,
-            "greggy" to 0.5f, "midlands_bedfordshire_dialect" to 0.3f, "paola" to 0.3f, "robert" to 0.3f,
-            "ronnie" to 0.3f, "sp46" to 0.5f, "ssa150803" to 0.3f, "yesid" to 0.5f, "youfied" to 1.0f,
-            "zerocool" to 0.3f,
+            "midlands_bedfordshire_dialect" to 0.3f, "paola" to 0.3f, "robert" to 0.3f,
+            "sp46" to 0.5f, "yesid" to 0.5f, "youfied" to 1.0f, "zerocool" to 0.3f,
         )
         assertEquals(picks, PocketVoiceTemperatureData.byVoice)
         val visible = SharedVoices.engines.filter { SharedVoices.languageOf(it) !in HiddenLanguages.CODES }
         val offered = visible.flatMap { engine -> SharedVoices.forEngine(engine).map { it.key } }.toSet()
-        assertTrue(offered.containsAll(picks.keys - VoiceLibraryData.withheld))
-        assertEquals(setOf("greggy", "ronnie", "ssa150803"), picks.keys intersect VoiceLibraryData.withheld)
+        assertTrue(offered.containsAll(picks.keys))
         for (key in offered - picks.keys) {
             assertEquals(key, PocketTemperature.Choice(PocketTemperature.DEFAULT, PocketTemperature.Source.DEFAULT), PocketTemperature.forVoice(key))
         }
