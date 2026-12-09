@@ -540,8 +540,9 @@ private fun statusText(state: PlaybackState, installCta: String): String = when 
  */
 @Composable
 private fun installCtaFor(voice: VoiceMeta?): String {
+    // The missing engine with its language ("Pocket TTS English", #370).
     val displayName = voice?.engine
-        ?.let { EngineCatalog.byName(it)?.displayName }
+        ?.let { EngineCatalog.byName(it)?.fullName }
     return if (displayName != null) {
         stringResource(R.string.speak_install_cta_engine, displayName)
     } else {

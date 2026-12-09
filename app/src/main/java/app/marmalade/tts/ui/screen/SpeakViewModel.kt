@@ -684,7 +684,7 @@ class SpeakViewModel @Inject constructor(
      * doesn't know.
      */
     private fun engineLabelFor(voice: VoiceMeta): String =
-        EngineCatalog.byName(voice.engine)?.displayName ?: voice.engine
+        EngineCatalog.byName(voice.engine)?.fullName ?: voice.engine
 
     /** Stop any in-flight playback and return to Idle. Used by the UI's stop affordance. */
     fun cancel() {
