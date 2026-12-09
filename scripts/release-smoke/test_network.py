@@ -111,6 +111,37 @@ class RecordedTest(unittest.TestCase):
         self.assertTrue(v.ok, v.lines)
 
 
+class OpenSocketsTest(unittest.TestCase):
+    """The window waits until the app's UID holds no TCP socket that could still send (#380: the download's
+    pooled github.com connection, closed by GitHub 30 s idle, sent the phone's ACK inside the window)."""
+    HEADER = "  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode"
+    # 10.0.2.15:40486 -> 140.82.114.4:443, owned by uid 10148, in the given state.
+    V4 = "   0: 0F02000A:9E26 0472528C:01BB {st} 00000000:00000000 00:00000000 00000000 {uid}        0 4242 1"
+    # [::ffff:10.0.2.15]:41000 -> [::ffff:185.199.111.133]:443 (an IPv4 peer on an IPv6 socket).
+    V6 = ("   0: 0000000000000000FFFF00000F02000A:A028 0000000000000000FFFF0000856FC7B9:01BB {st} "
+          "00000000:00000000 00:00000000 00000000 {uid}        0 4343 1")
+
+    def sockets(self, *lines: str) -> list[str]:
+        return network.open_tcp_sockets("\n".join([self.HEADER, *lines]), "10148")
+
+    def test_an_open_connection_is_named_with_its_remote_and_state(self):
+        self.assertEqual(self.sockets(self.V4.format(st="01", uid=10148)), ["140.82.114.4:443 ESTABLISHED"])
+
+    def test_close_wait_still_counts(self):
+        # The server closed it; the app's FIN comes when its pool evicts the connection.
+        self.assertEqual(self.sockets(self.V4.format(st="08", uid=10148)), ["140.82.114.4:443 CLOSE_WAIT"])
+
+    def test_ipv4_mapped_peers_on_tcp6_are_read(self):
+        self.assertEqual(self.sockets(self.V6.format(st="01", uid=10148)), ["185.199.111.133:443 ESTABLISHED"])
+
+    def test_listen_time_wait_and_other_uids_are_quiet(self):
+        self.assertEqual(self.sockets(self.V4.format(st="0A", uid=10148), self.V4.format(st="06", uid=0),
+                                      self.V4.format(st="06", uid=10148), self.V6.format(st="01", uid=10149)), [])
+
+    def test_no_sockets(self):
+        self.assertEqual(self.sockets(), [])
+
+
 class JudgeTest(unittest.TestCase):
     def test_clean_run_passes(self):
         ok, lines = network.judge(run())

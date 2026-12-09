@@ -57,6 +57,38 @@ def marked_flows(conntrack: str) -> set[tuple[str, str, str | None, str, str | N
     return flows
 
 
+# TCP states in /proc/net/tcp{,6} that hold no socket able to send: LISTEN, and TIME_WAIT (a kernel
+# minisocket with no owner, so the owner match and CONNMARK never see its packets).
+_QUIET_TCP_STATES = {"0A", "06"}
+_TCP_STATE_NAMES = {"01": "ESTABLISHED", "02": "SYN_SENT", "03": "SYN_RECV", "04": "FIN_WAIT1",
+                    "05": "FIN_WAIT2", "07": "CLOSE", "08": "CLOSE_WAIT", "09": "LAST_ACK", "0B": "CLOSING"}
+
+
+def _proc_net_address(hex_addr: str) -> str:
+    """`0472528C:01BB` (an address in host order per 32-bit word, little-endian here) as `140.82.114.4:443`."""
+    addr, port = hex_addr.split(":")
+    raw = b"".join(bytes.fromhex(addr[i:i + 8])[::-1] for i in range(0, len(addr), 8))
+    ip = ipaddress.ip_address(raw)
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
+        ip = ip.ipv4_mapped
+    return f"{ip}:{int(port, 16)}"
+
+
+def open_tcp_sockets(proc_net_tcp: str, uid: str) -> list[str]:
+    """The [uid]'s TCP sockets in `/proc/net/tcp` and `/proc/net/tcp6` text that could still send a packet
+    (any state but LISTEN and TIME_WAIT), as `remote STATE`. A download leaves pooled keep-alive
+    connections behind: when the server closes one, the phone's ACK, and the app's FIN when its pool
+    evicts the connection (Android's HttpURLConnection keeps idle ones 5 min), count as the app's packets.
+    So the judged window opens only once this is empty."""
+    out = []
+    for line in proc_net_tcp.splitlines():
+        f = line.split()
+        if len(f) < 8 or not f[0].endswith(":") or f[7] != uid or f[3] in _QUIET_TCP_STATES:
+            continue
+        out.append(f"{_proc_net_address(f[2])} {_TCP_STATE_NAMES.get(f[3], f[3])}")
+    return out
+
+
 def in_app_plays(logcat: str) -> int:
     """In-app plays started: each holds a TTS session to the app's own engine (TopAppHold, #52)."""
     return sum("self session bound" in line for line in logcat.splitlines())
