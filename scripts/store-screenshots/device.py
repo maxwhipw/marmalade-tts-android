@@ -79,10 +79,9 @@ class Device:
 
     # ------------------------------------------------------------ plumbing
     def _cmd(self, args: list[str]) -> list[str]:
-        cmd = [self.adb, "-s", self.serial, *args]
-        if self.ssh:
-            return ["ssh", self.ssh, " ".join(shlex.quote(c) for c in cmd)]
-        return cmd
+        if self.ssh:   # the adb path stays unquoted, so the remote shell expands $HOME or ~ in it
+            return ["ssh", self.ssh, " ".join([self.adb, *(shlex.quote(c) for c in ["-s", self.serial, *args])])]
+        return [self.adb, "-s", self.serial, *args]
 
     def run(self, *args: str, timeout: int | None = None, check: bool = True, binary: bool = False):
         p = subprocess.run(self._cmd(list(args)), capture_output=True, timeout=timeout or self.timeout)
@@ -171,14 +170,14 @@ class Device:
         """Swipes the list until a label shows with its centre on screen."""
         for _ in range(max_swipes + 1):
             n = self.find(label, contains=contains)
-            if n and 300 < n.center[1] < 2150:
+            if n and 250 < n.center[1] < 2290:   # 2400 tall, minus the gesture strip
                 return n
             if up:
                 self.swipe(540, 700, 540, 1700)
             else:
                 self.swipe(540, 1700, 540, 900)
             time.sleep(1.0)
-        raise TimeoutError(f"couldn't scroll to {label or contains!r}")
+        raise TimeoutError(f"couldn't scroll to {label or contains!r}; saw {self.labels()[:25]}")
 
     def screencap(self, path: str) -> None:
         png = self.run("exec-out", "screencap", "-p", binary=True)

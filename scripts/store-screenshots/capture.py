@@ -18,7 +18,8 @@ are paths on the machine adb runs on (the emulator host with --ssh). The run:
 
 Captures land in <out>/<capture>.png (1080x2400), named as shots.json's
 "capture" fields. Each capture function starts from a fresh launch of the app,
-so --only can redo one (phase 1/2 seeding still runs unless --no-seed).
+so --only can redo one. Phase 1 seeding runs unless --no-seed; phase 2's is
+idempotent and runs whenever engines is captured.
 """
 from __future__ import annotations
 
@@ -49,6 +50,8 @@ class Capture:
         d = self.d
         self.saved["night"] = d.shell("cmd uimode night").strip().split(":")[-1].strip()
         self.saved["nav"] = d.shell("settings get secure navigation_mode").strip()
+        self.saved["ime"] = d.shell("settings get secure show_ime_with_hard_keyboard").strip()
+        d.shell("settings put secure show_ime_with_hard_keyboard 0")   # no soft keyboard over the shots
         d.shell("cmd overlay enable com.android.internal.systemui.navbar.gestural", check=False)
         self.night(False)
         d.shell("settings put global sysui_demo_allowed 1")
@@ -66,6 +69,10 @@ class Capture:
         overlay = {"0": "threebutton", "1": "twobutton"}.get(self.saved.get("nav", "2"))
         if overlay:
             d.shell(f"cmd overlay enable com.android.internal.systemui.navbar.{overlay}", check=False)
+        if self.saved.get("ime") in ("0", "1"):
+            d.shell(f"settings put secure show_ime_with_hard_keyboard {self.saved['ime']}", check=False)
+        elif "ime" in self.saved:
+            d.shell("settings delete secure show_ime_with_hard_keyboard", check=False)
         if uninstall:
             d.run("uninstall", self.pkg, check=False)
         else:
@@ -130,20 +137,52 @@ class Capture:
             d.tap_label(a["engine"], settle=2)
             d.tap_node(d.scroll_to(a["voice"]), 2)
             d.tap_label("Effect: No effect", settle=2)
-            d.tap_node(d.scroll_to(a["effect"]), 2)
+            d.tap_node(self._list_row(a["effect"]), 2)
             d.tap_label("Save", settle=3)
             if a.get("apps"):
-                d.tap_node(d.scroll_to(f"Route apps to {a['name']}"), 3)
+                self._open_routing(a["name"])
                 for app in a["apps"]:
                     d.tap_node(d.scroll_to(app), 1)
-                d.tap_label("Save routing", settle=2)
+                d.tap_node(d.scroll_to("Save routing"), 2)
             print(f"alias {a['name']}: {a['voice']}, {a['effect']}, apps {a.get('apps', [])}")
+
+    def _list_row(self, label: str):
+        """A row of a picker dialog, dragged fully into view first (a row clipped at the
+        dialog's edge doesn't take the tap)."""
+        d = self.d
+        n = d.scroll_to(label)
+        if n.bounds[3] - n.bounds[1] < 100:
+            d.swipe(540, 1800, 540, 1200, 600)
+            time.sleep(1)
+            n = d.wait_for(label)
+        return n
+
+    def _open_routing(self, name: str) -> None:
+        """Taps the alias card's routing strip until its app sheet is up (a tap while the
+        editor sheet is still closing is lost)."""
+        for _ in range(3):
+            if not self.d.find(contains="Apps that use"):
+                self.d.tap_node(self.d.scroll_to(f"Route apps to {name}"), 2)
+            try:
+                # The sheet opens half-expanded: its title shows, "Save routing" is below the fold.
+                self.d.wait_for(contains="Apps that use", timeout=30)
+                self.d.wait_for("Search apps", timeout=120)   # the app list loads slowly on a niced emulator
+                return
+            except TimeoutError:
+                continue
+        raise TimeoutError(f"the routing sheet for {name} didn't open")
 
     def set_languages(self) -> None:
         d = self.d
         self.launch("Engines")
+        title = d.wait_for("LANGUAGES YOU SPEAK")
+        summary = next((n.label for n in d.dump() if n.bounds[1] >= title.bounds[3] - 5
+                        and n.bounds[1] < title.bounds[3] + 80 and n.label), "")
+        missing = [l for l in self.demo["languages_you_speak"] if l not in summary.split(", ")]
+        if not missing:
+            return                      # already picked (a rerun): tapping again would untick them
         d.tap_label("Change", settle=2)
-        for lang in self.demo["languages_you_speak"]:
+        for lang in missing:
             d.tap_node(d.scroll_to(lang), 0.7)
         d.tap_label("Done", settle=2)
 
@@ -194,13 +233,15 @@ class Capture:
         time.sleep(1)
         for block in self.demo["effect_blocks"]:
             d.tap_node(d.scroll_to("Add block"), 2)
-            d.tap_node(d.scroll_to(block), 2)
-        d.scroll_to("Name", up=True)
+            d.tap_node(self._list_row(block), 2)
+        d.key("KEYCODE_ESCAPE")      # no keyboard over the chain
+        d.scroll_to(self.demo["effect_name"], up=True)
+        time.sleep(1)
         pitch = [n for n in d.dump() if n.label == "Pitch"]
         if len(pitch) >= 2:   # the block title, then its slider
             d.tap(self.demo["effect_pitch_tap_x"], pitch[1].center[1])
-        d.tap_label("Name", settle=1)     # focus the name, as a person editing it would
-        d.key("KEYCODE_MOVE_END")
+        d.tap_label(self.demo["effect_name"], settle=1)   # focus the name, as a person editing it would
+        d.key("KEYCODE_MOVE_END", "KEYCODE_SPACE", "KEYCODE_DEL")   # typing clears the tap's selection handle
         self.shot("effect-editor")
         d.key("KEYCODE_BACK")
 
@@ -253,7 +294,8 @@ def main(argv=None) -> int:
     ap.add_argument("--out", default=os.path.join(HERE, "out", "raw"))
     ap.add_argument("--demo", default=os.path.join(HERE, "demo.json"))
     ap.add_argument("--only", nargs="*", help="capture names (shots.json 'capture')")
-    ap.add_argument("--no-seed", action="store_true", help="reuse the app state already on the device")
+    ap.add_argument("--no-seed", action="store_true",
+                    help="reuse the app and aliases already on the device (phase 1); phase 2 always runs")
     ap.add_argument("--uninstall", action="store_true", help="uninstall the app at the end (throwaway package)")
     a = ap.parse_args(argv)
 
@@ -280,9 +322,8 @@ def main(argv=None) -> int:
             if name in wanted:
                 getattr(c, fn)()
         if wanted & set(PHASE2):
-            if not a.no_seed:
-                c.sideload(2)
-                c.set_languages()
+            c.sideload(2)          # both idempotent, so they run with --no-seed too
+            c.set_languages()
             for name, fn in PHASE2.items():
                 if name in wanted:
                     getattr(c, fn)()

@@ -45,7 +45,9 @@ Output goes to `out/` (gitignored): `out/raw/<capture>.png` (1080x2400) and
   (their sha256 must match `PocketBundleReleases.kt`).
 - For the default target, ssh to the build machine (`$STORE_SHOTS_HOST`, else
   `$BUILD_HOST`, the heavy-work box's ssh name) with KVM and the SDK's platform-tools. **Clear the run with that
-  machine's gatekeeper first** and don't start while a game runs (run.sh refuses).
+  machine's gatekeeper first** and don't start while a game runs (run.sh refuses;
+  `--during-game` overrides that only when Max has OK'd that run). The emulator
+  runs pinned to half the cores (`$STORE_SHOTS_CPUS`, default `0-7,16-23`) at nice 19.
   It boots its own AVD (`mtts-store-shots`, emulator-5592, Android 15, Pixel 6
   size) with `scripts/emulator/emulator.sh`, holding `~/.cache/tts-heavy.lock` while
   it runs, and stops and deletes it, plus its copies under `~/build/tts/store-shots`,
@@ -75,8 +77,8 @@ status bar, and the app's per-app locale.
 ## Change the set
 
 - **Caption:** edit `headline` / `subline` in `shots.json` and set `caption` to
-  `proposed` (or `pending <why>`); it goes back to `kept` only for text Max has
-  signed off. `run.sh frame`.
+  `proposed` (or `pending <why>`). Once Max signs the exact text off it becomes
+  `approved`; `kept` means unchanged from the last signed-off set. `run.sh frame`.
 - **Add a shot:** add a capture function to `capture.py` (`cap_<name>`, starting
   with `self.launch(<tab>)`, ending with `self.shot("<name>")`) and list it in
   `PHASE1` (or `PHASE2` if it needs every language installed); add its demo data

@@ -21,11 +21,12 @@
 #           --only ID...      shot ids or file names from shots.json
 #           --out DIR         default scripts/store-screenshots/out (raw/ and framed/ under it)
 #           --keep-emulator   leave the AVD running (and the lock held) for more captures
+#           --during-game     run even while a game runs on the build machine: only with Max's OK for that run
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
 target=${1:?usage: run.sh emulator|<serial>|frame [options]}; shift
-apk="" only=() keep=0
+apk="" only=() keep=0 during_game=0
 bundles=${STORE_SHOTS_BUNDLES:-$HOME/.cache/marmalade-store-shots/bundles}
 out=$here/out
 while (($#)); do
@@ -34,6 +35,7 @@ while (($#)); do
         --bundles) bundles=$2; shift 2 ;;
         --out) out=$2; shift 2 ;;
         --keep-emulator) keep=1; shift ;;
+        --during-game) during_game=1; shift ;;
         --only) shift; while (($#)) && [[ $1 != --* ]]; do only+=("$1"); shift; done ;;
         *) echo "unknown option $1" >&2; exit 2 ;;
     esac
@@ -59,7 +61,10 @@ emulator)
     avd=mtts-store-shots port=5592 serial=emulator-5592
     sdk='$HOME/Android/Sdk'
     remote='build/tts/store-shots'      # outside the build helper's mirrors
-    if ssh "$host" '~/.local/bin/game-running'; then echo "$host is running a game; try later" >&2; exit 1; fi
+    cpus=${STORE_SHOTS_CPUS:-0-7,16-23}   # half the build machine's cores, as its builds use
+    if ((!during_game)) && ssh "$host" '~/.local/bin/game-running'; then
+        echo "$host is running a game; try later (or --during-game, with Max's OK for this run)" >&2; exit 1
+    fi
     python3 "$here/bundles.py" "$bundles"
     ssh "$host" "mkdir -p $remote/bundles"
     rsync -a --info=progress0 "$bundles/" "$host:$remote/bundles/"
@@ -74,7 +79,7 @@ emulator)
     emu 'bash -s provision' >/dev/null
     ssh "$host" "$sdk/platform-tools/adb start-server"   # outside the lock, so the server never holds it
     # Plain flock (no -o): the emulator inherits the lock and holds it until it exits.
-    emu 'flock ~/.cache/tts-heavy.lock choom -n 500 -- bash -s start --wipe' | tail -1
+    emu "flock ~/.cache/tts-heavy.lock choom -n 500 -- taskset -c $cpus nice -n 19 bash -s start --wipe" | tail -1
     python3 "$here/capture.py" --serial $serial --ssh "$host" --adb "$sdk/platform-tools/adb" \
         ${apk:+--apk "$remote/app.apk"} --bundles "$remote/bundles" --out "$raw" --only $captures
     ;;
