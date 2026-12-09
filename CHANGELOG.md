@@ -273,7 +273,8 @@ pack is held back too (#307).
   text to speech engine by Kyutai with 4 voices" in its install and details
   dialogs and on its page. Japanese reads "Pocket TTS, a text to speech
   engine by Kyutai, fine-tuned for Japanese by takuma104 and Marmalade, with
-  4 voices".
+  4 voices", and German "…by Kyutai, fine-tuned for German by Marmalade, with
+  1 voice" (#376).
   The count is the number of voices the engine offers.
 - **A voice skips the letters it can't read** (#295). An English voice used
   to make noise out of Hindi, Russian or Japanese letters. Now a voice on the

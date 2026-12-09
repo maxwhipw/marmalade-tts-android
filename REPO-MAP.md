@@ -3083,9 +3083,9 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   name, so TalkBack reads the Text as is. Every Pocket engine has a credit
   (Small Pocket borrows English's, `POCKET_CREDIT`); only hidden Hindi (its
   #172 draft, `engine_pocket_language_tagline` + `engine_pocket_hi_desc`) and
-  VITS keep a pitch. German has its own pair, the same text as English's
-  until Max decides whether it credits the Thorsten fine-tune; Japanese's
-  names takuma104 and Marmalade. The count is `EngineVoiceCount.of(engine)`:
+  VITS keep a pitch. German has its own pair, crediting Marmalade's fine-tune
+  in the Japanese pattern (#376, Max 2026-12-08: "…by Kyutai, fine-tuned for
+  German by Marmalade, with 1 voice"); Japanese's names takuma104 and Marmalade. The count is `EngineVoiceCount.of(engine)`:
   `PocketVoiceFiles.offeredKeys` (the pickers' own set, so withheld and
   held-back voices are already out), 0 for an `fdroidOnly` engine on Play or a
   hidden language; never hand-typed. Rendered by
