@@ -3,7 +3,7 @@
 <ul>
 <li><b>Vozes neurais naturais.</b> Vozes de alta qualidade de pessoas que aceitaram a síntese de voz</li>
 <li><b>Ouça antes de escolher.</b> Cada voz no dispositivo toca uma pequena amostra</li>
-<li><b>Rápido.</b> A fala responde logo, mesmo em celulares simples</li>
+<li><b>Rápido.</b> Começa a falar quase instantaneamente</li>
 <li><b>Privado por padrão.</b> Tudo roda no seu dispositivo</li>
 <li><b>Vozes por app.</b> Dê a cada app uma voz própria</li>
 <li><b>Fala 8 idiomas.</b> O Marmalade detecta o idioma que está sendo lido</li>

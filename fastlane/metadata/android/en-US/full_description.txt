@@ -3,7 +3,7 @@
 <ul>
 <li><b>Natural neural voices.</b> High quality voices from speakers who agreed to speech synthesis</li>
 <li><b>Hear before you pick.</b> Every on-device voice plays a short sample</li>
-<li><b>Fast.</b> Speech responds quickly even on modest phones</li>
+<li><b>Fast.</b> Starts speaking almost instantly</li>
 <li><b>Private by default.</b> Everything runs on your device</li>
 <li><b>Per app voices.</b> Route each app to its own voice</li>
 <li><b>Speaks 8 languages.</b> Marmalade detects what language is being read</li>
