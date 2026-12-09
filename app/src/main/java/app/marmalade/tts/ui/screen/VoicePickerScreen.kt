@@ -53,6 +53,7 @@ import app.marmalade.tts.data.latencyKeyFor
 import app.marmalade.tts.install.EngineCatalog
 import app.marmalade.tts.ui.MarmaladeIcons
 import app.marmalade.tts.ui.components.languageDisplayName
+import app.marmalade.tts.ui.components.voiceLanguageTag
 import app.marmalade.tts.ui.components.qualityGradeLabelRes
 import app.marmalade.tts.ui.theme.MarmaladeMotion
 import app.marmalade.tts.ui.theme.depth
@@ -522,14 +523,15 @@ private fun genderGlyph(gender: String?): String = when (gender) {
  * it is the thing a listener most wants to know before picking one.
  *
  * The language is the localized name where we have one, falling back to the raw
- * tag for a cloud voice whose language we don't have a string for.
+ * tag for a cloud voice whose language we don't have a string for; a Pocket
+ * voice names its speaker's own variety ([voiceLanguageTag], #382).
  */
 @Composable
 private fun supportingText(voice: VoiceMeta): String {
     val base = stringResource(
         R.string.voices_row_subtitle,
         genderLabel(voice.gender),
-        languageDisplayName(voice.languageCode),
+        languageDisplayName(voiceLanguageTag(voice)),
     )
     val quality = VitsVoiceCatalog.packVoiceOf(voice.id)?.quality ?: return base
     return "$base · ${stringResource(qualityGradeLabelRes(quality))}"
