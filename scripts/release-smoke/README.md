@@ -405,6 +405,28 @@ request, listed or not, as a long-lived client still carrying a 1.3.x voice id
 or a renamed alias's name does: the app routes it as naming nothing (#343 q10),
 and its `asked=` log field shows the name.
 
+## Numbers for a speed claim (#373)
+
+Not part of the gate: `latency.py` measures what a user of system TTS gets,
+for store text like the "Fast." bullet. One locked block per language, screen
+off, after the phone cools to `--cool-skin-c`; every request at 1.0× through
+an alias the app lists (it auto-creates one per language at setup), default
+settings. Per run it times **first sound** (the first chunk the engine hands
+Android after `speak()`, which the framework writes to the speaker at once):
+cold (the app force-stopped first, so the request pays process start and
+model load) and warm (the engine loaded, as keep-alive leaves it for 10 min
+after each speak), for the smoke line and a ~20 s paragraph; then renders a
+~1 min text to a file for **× real time** (audio seconds ÷ wall seconds). The
+played rows use the probe's `-e play 1` (`speak()` instead of
+`synthesizeToFile`). It writes `runs.json` (each run's skin temperature,
+battery, the voices and thread count the app logged) and `table.md` (median
+and worst per row) under `build/latency/<time>/`.
+
+```bash
+scripts/release-smoke/latency.py --package app.marmalade.tts.rc \
+    --voices en=Alba,de=Thorsten,ja=Mahiro --runs 5
+```
+
 ## Not covered
 
 - How the audio sounds. Ear tests stay manual (`docs/release/device-test-lab.html`);

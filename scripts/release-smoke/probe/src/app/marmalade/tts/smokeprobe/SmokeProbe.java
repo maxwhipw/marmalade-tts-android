@@ -55,6 +55,13 @@ import java.util.concurrent.TimeUnit;
  * the same text and stops each after that long, as fast TalkBack swiping
  * does; the timed request follows at once.
  *
+ * {@code -e play 1} plays the text through {@code speak()} instead of
+ * rendering it to a file, as an app reading aloud does: the chunks are timed
+ * the same way ("chunks", "beginMs"), but no WAV is written, the framework's
+ * playback paces the engine (so "synthMs" is about the audio's length), and
+ * "sampleRate", "samples" and "durationMs" come from onBeginSynthesis and
+ * the bytes received.
+ *
  * "speak" also times the render without playing it: every chunk the engine
  * hands the framework reaches {@code onAudioAvailable} as it is produced, so
  * "chunks" lists {@code <ms since the request>:<bytes>} per chunk, joined by
@@ -228,11 +235,15 @@ public class SmokeProbe extends Instrumentation {
         final String[] failure = {null};
         final long[] t0 = {0};
         final long[] beginMs = {-1};
+        final int[] rateHz = {0};
         final StringBuilder chunks = new StringBuilder();
         tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
             @Override public void onStart(String id) { }
             @Override public void onBeginSynthesis(String id, int sampleRate, int format, int channels) {
-                synchronized (chunks) { beginMs[0] = SystemClock.elapsedRealtime() - t0[0]; }
+                synchronized (chunks) {
+                    beginMs[0] = SystemClock.elapsedRealtime() - t0[0];
+                    rateHz[0] = sampleRate;
+                }
             }
             @Override public void onAudioAvailable(String id, byte[] audio) {
                 long at = SystemClock.elapsedRealtime() - t0[0];
@@ -253,17 +264,32 @@ public class SmokeProbe extends Instrumentation {
             }
         });
 
+        boolean play = "1".equals(args.getString("play"));
         synchronized (chunks) { t0[0] = SystemClock.elapsedRealtime(); }
-        int queued = tts.synthesizeToFile(text, params, wav, "smoke");
-        if (queued != TextToSpeech.SUCCESS) throw new IllegalStateException("synthesizeToFile returned " + queued);
+        int queued = play ? tts.speak(text, TextToSpeech.QUEUE_FLUSH, params, "smoke")
+                : tts.synthesizeToFile(text, params, wav, "smoke");
+        if (queued != TextToSpeech.SUCCESS) throw new IllegalStateException((play ? "speak" : "synthesizeToFile") + " returned " + queued);
         if (!done.await(timeoutS, TimeUnit.SECONDS)) throw new IllegalStateException("no result in " + timeoutS + " s");
         out.putString("synthMs", Long.toString(SystemClock.elapsedRealtime() - t0[0]));
         synchronized (chunks) {
             out.putString("beginMs", Long.toString(beginMs[0]));
             out.putString("chunks", chunks.toString());
         }
-        out.putString("file", wav.getAbsolutePath());
         if (failure[0] != null) throw new IllegalStateException(failure[0]);
+        if (play) {
+            long bytes = 0;
+            synchronized (chunks) {
+                for (String c : chunks.toString().split(";")) {
+                    if (!c.isEmpty()) bytes += Long.parseLong(c.substring(c.indexOf(':') + 1));
+                }
+            }
+            long samples = bytes / 2; // PCM16 mono, as the app sends
+            out.putString("sampleRate", Integer.toString(rateHz[0]));
+            out.putString("samples", Long.toString(samples));
+            out.putString("durationMs", Long.toString(rateHz[0] > 0 ? samples * 1000L / rateHz[0] : 0));
+            return;
+        }
+        out.putString("file", wav.getAbsolutePath());
         describeWav(wav, out);
     }
 
