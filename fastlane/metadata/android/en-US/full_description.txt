@@ -13,13 +13,13 @@ Marmalade TTS replaces your phone's system text-to-speech with natural-sounding 
 • <b>Free, open source, no ads, no accounts</b>
 
 <b>SPEAKS 8 LANGUAGES</b>
-Marmalade speaks English, German, French, Spanish, Portuguese, Italian, Dutch and Japanese, each with voices recorded in that language. It detects the language as it reads and hands each paragraph to your voice for that language.
+Marmalade speaks English, German, French, Spanish, Portuguese, Italian, Dutch and Japanese, each with voices recorded in that language.
 
 <b>WORKS EVERYWHERE</b>
-Marmalade plugs into Android's standard text-to-speech setting, so any app that speaks through it speaks with Marmalade. Pick it once as your TTS engine in Settings.
+Marmalade plugs into Android's standard text-to-speech setting, so any app that speaks through it speaks with Marmalade.
 
 <b>ONE DOWNLOAD, THEN OFFLINE</b>
-Setup recommends the engine for your language and downloads it when you tap. From then on Marmalade speaks offline. Nothing downloads without your tap, and automatic updates on Wi-Fi are off unless you turn them on.
+Setup recommends the engine for your language and downloads it when you tap. Nothing downloads without your tap, and automatic updates on Wi-Fi are off unless you turn them on.
 
 <b>A VOICE FOR EVERY APP</b>
 Marmalade is built around aliases. Build your favorite voice with speed and effect settings. Route apps to aliases and your e-reader can speak in one voice while your chat app uses another. Anything unrouted follows your primary alias for its language.
@@ -37,7 +37,7 @@ Share a link to Marmalade and it opens the article in a clean reader view, then 
 Use Marmalade as the TTS engine behind TalkBack and other screen readers. The app itself is TalkBack supported and designed to meet WCAG 2.1 AA, with a dark theme that meets AA contrast. Progress and errors are announced aloud when TalkBack is enabled.
 
 <b>MAKE IT YOURS</b>
-Over 20 built-in effect presets like 8-bit, cyborg, megaphone, and vintage radio give spoken output character. Or build your own effect chains in the editor. Set any speed from half to double, and voices keep their natural sound.
+Over 20 built-in effect presets like 8-bit, cyborg, megaphone, and vintage radio give spoken output character. Set any speed from half to double, and voices keep their natural sound.
 
 <b>READS THE LONG STUFF</b>
 Marmalade keeps reading long text with the screen off, with lock-screen and Bluetooth controls. Share text from any app, or select text and choose "Speak with Marmalade".

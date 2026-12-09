@@ -13,13 +13,13 @@ O Marmalade TTS troca a conversão de texto em fala do sistema do seu celular po
 • <b>Gratuito, código aberto, sem anúncios, sem contas</b>
 
 <b>FALA 8 IDIOMAS</b>
-O Marmalade fala inglês, alemão, francês, espanhol, português, italiano, holandês e japonês, cada um com vozes gravadas nesse idioma. Ele detecta o idioma enquanto lê e passa cada parágrafo à sua voz desse idioma.
+O Marmalade fala inglês, alemão, francês, espanhol, português, italiano, holandês e japonês, cada um com vozes gravadas nesse idioma.
 
 <b>FUNCIONA EM TODO LUGAR</b>
-O Marmalade se integra à configuração padrão de conversão de texto em fala do Android, então todo app que fala por ela fala com o Marmalade. Escolha-o uma vez como motor de TTS nas Configurações.
+O Marmalade se integra à configuração padrão de conversão de texto em fala do Android, então todo app que fala por ela fala com o Marmalade.
 
 <b>UM DOWNLOAD, DEPOIS OFFLINE</b>
-A configuração recomenda o motor do seu idioma e o baixa quando você toca. Daí em diante, o Marmalade fala offline. Nada é baixado sem um toque seu, e as atualizações automáticas por Wi-Fi ficam desligadas até você ativá-las.
+A configuração recomenda o motor do seu idioma e o baixa quando você toca. Nada é baixado sem um toque seu, e as atualizações automáticas por Wi-Fi ficam desligadas até você ativá-las.
 
 <b>UMA VOZ PARA CADA APP</b>
 O Marmalade gira em torno de apelidos. Monte sua voz favorita com velocidade e efeito. Direcione apps para apelidos e seu leitor de e-book pode usar uma voz e o app de mensagens, outra. O que não for direcionado segue seu apelido principal do idioma.
@@ -37,7 +37,7 @@ Compartilhe um link com o Marmalade: ele abre o artigo numa tela de leitura limp
 Use o Marmalade como motor de TTS por trás do TalkBack e de outros leitores de tela. O próprio app é compatível com o TalkBack e projetado para atender à WCAG 2.1 AA, com um tema escuro que atende ao contraste AA. Com o TalkBack ativado, progresso e erros são anunciados em voz alta.
 
 <b>DO SEU JEITO</b>
-Mais de 20 predefinições de efeito integradas, como 8 bits, ciborgue, megafone e rádio antigo, dão personalidade à fala. Ou monte suas próprias cadeias de efeitos no editor. Escolha a velocidade, da metade ao dobro, e as vozes mantêm o som natural.
+Mais de 20 predefinições de efeito integradas, como 8 bits, ciborgue, megafone e rádio antigo, dão personalidade à fala. Escolha a velocidade, da metade ao dobro, e as vozes mantêm o som natural.
 
 <b>LÊ TEXTOS LONGOS</b>
 O Marmalade continua lendo textos longos com a tela desligada, com controles na tela de bloqueio e por Bluetooth. Compartilhe texto de qualquer app, ou selecione-o e escolha "Falar com o Marmalade".

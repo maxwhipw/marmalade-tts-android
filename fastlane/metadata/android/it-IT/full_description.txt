@@ -13,13 +13,13 @@ Marmalade TTS sostituisce la sintesi vocale di sistema del telefono con voci nat
 • <b>Gratis, open source, senza pubblicità, senza account</b>
 
 <b>PARLA 8 LINGUE</b>
-Marmalade parla inglese, tedesco, francese, spagnolo, portoghese, italiano, olandese e giapponese, con voci registrate in ciascuna lingua. Riconosce la lingua mentre legge e passa ogni paragrafo alla tua voce di quella lingua.
+Marmalade parla inglese, tedesco, francese, spagnolo, portoghese, italiano, olandese e giapponese, con voci registrate in ciascuna lingua.
 
 <b>FUNZIONA OVUNQUE</b>
-Marmalade si collega all'impostazione standard di sintesi vocale di Android: ogni app che la usa parla con Marmalade. Sceglilo una volta come motore TTS nelle Impostazioni.
+Marmalade si collega all'impostazione standard di sintesi vocale di Android: ogni app che la usa parla con Marmalade.
 
 <b>UN DOWNLOAD, POI OFFLINE</b>
-La configurazione consiglia il motore per la tua lingua e lo scarica al tuo tocco. Poi Marmalade parla offline. Niente si scarica senza un tuo tocco, e gli aggiornamenti automatici via Wi-Fi sono disattivati finché non li attivi.
+La configurazione consiglia il motore per la tua lingua e lo scarica al tuo tocco. Niente si scarica senza un tuo tocco, e gli aggiornamenti automatici via Wi-Fi sono disattivati finché non li attivi.
 
 <b>UNA VOCE PER OGNI APP</b>
 Marmalade è costruito attorno agli alias. Crea la tua voce preferita con velocità ed effetto. Assegna le app agli alias: il lettore di ebook può usare una voce e l'app di chat un'altra. Ciò che non è assegnato segue il tuo alias principale per la sua lingua.
@@ -37,7 +37,7 @@ Condividi un link con Marmalade e l'articolo si apre in una vista di lettura pul
 Usa Marmalade come motore TTS di TalkBack e degli altri screen reader. L'app supporta TalkBack ed è progettata per rispettare le WCAG 2.1 AA, con un tema scuro dal contrasto conforme AA. Con TalkBack attivo, avanzamento ed errori vengono annunciati ad alta voce.
 
 <b>SU MISURA</b>
-Oltre 20 effetti integrati, come 8 bit, cyborg, megafono e radio d'epoca, danno carattere alla voce. Oppure crea le tue catene di effetti nell'editor. Imposta la velocità dalla metà al doppio e le voci mantengono il loro suono naturale.
+Oltre 20 effetti integrati, come 8 bit, cyborg, megafono e radio d'epoca, danno carattere alla voce. Imposta la velocità dalla metà al doppio e le voci mantengono il loro suono naturale.
 
 <b>PER I TESTI LUNGHI</b>
 Marmalade continua a leggere i testi lunghi anche a schermo spento, con i controlli sulla schermata di blocco e via Bluetooth. Condividi un testo da qualsiasi app, o selezionalo e scegli "Leggi con Marmalade".
