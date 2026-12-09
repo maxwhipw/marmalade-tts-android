@@ -92,8 +92,7 @@ setting, and the app's per-app locale.
   to `demo.json`; add an entry to `shots.json` with that `capture`. File names
   start with the id, because fastlane orders by name.
 - **Drop a shot:** delete its `shots.json` entry (and its capture if nothing else
-  uses it). Gaps in the numbers are fine, since fastlane only sorts by name: the 2.0.0
-  set has no 05 while the voice list waits on the voice renames (#381).
+  uses it). Gaps in the numbers are fine, since fastlane only sorts by name.
 - **Move the jar:** `jar.base` is the y of its base in the 1080x1920 image,
   `jar.nudge` pushes it away from the card; pick values where it covers no app
   content, and check at full size.

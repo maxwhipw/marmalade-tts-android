@@ -344,8 +344,14 @@ provision` installs; its disk images are deleted afterwards) it:
    Pocket is the static English pick, since this emulator reports no CPU
    frequencies, and any other download stops the run; Kitten, the small
    download this used, left in #235). That is
-   network use the app is meant to make, so it happens before the window:
-   then it looks up a marker name and starts counting the app UID's packets
+   network use the app is meant to make, so it happens before the window.
+   The window opens only once the app's UID holds no TCP connection that
+   could still send (`/proc/net/tcp{,6}`, any state but LISTEN and
+   TIME_WAIT; up to 330 s, else no verdict naming the remote): the
+   download's github.com hop stays in HttpURLConnection's pool after the
+   redirect, GitHub closes it after 30 s idle, and the phone's ACK (and the
+   app's FIN when the pool lets go of it, 5 min after its last use) would
+   count as the app's packets (#380). Then it looks up a marker name and starts counting the app UID's packets
    and connections;
 2. walks the app as a new user would, offline: the rest of the setup guide
    (a voice preview through `MarmaladeSynthService`), a typed sentence spoken
@@ -377,7 +383,7 @@ scripts/release-smoke/build-probe.sh
 scripts/release-smoke/network-smoke.py --apk app/build/outputs/apk/fdroid/release/app-fdroid-release.apk
 ```
 
-A run takes about two minutes. To see it fail,
+A run takes about seven minutes, mostly that wait. To see it fail,
 `--during 'su {uid},{uid},3003 ping -c 1 -W 2 example.org'` runs a command
 as the app's UID inside the window. The judging logic is in `network.py`,
 tested by `test_network.py` (fixtures: a recorded clean run's DNS, iptables

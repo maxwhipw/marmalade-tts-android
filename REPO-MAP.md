@@ -158,7 +158,10 @@ too, and `REFERENCE_COST` predicts that path. README next to the script.
 **Network smoke (#127), also per release:** `scripts/release-smoke/network-smoke.py`
 runs the rc on a fresh emulator (root: iptables owner counter, CONNMARK, packet
 capture; the 6a can't, DNS leaves from netd, not the app's UID): setup downloads
-English Pocket first, then the setup guide, the Speak tab and three English
+English Pocket first, the window waits until the app's UID holds no TCP socket
+that could still send (#380: the download's pooled github.com hop, closed by
+GitHub after 30 s idle, put the phone's ACK in the window; HttpURLConnection's
+pool keeps it up to 5 min), then the setup guide, the Speak tab and three English
 Pocket voices run offline, and it fails on any packet or
 connection from the app's UID or any non-system DNS lookup in that window.
 `-PsmokeRelease` builds carry x86_64 for it.

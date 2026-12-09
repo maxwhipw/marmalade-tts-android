@@ -8,7 +8,8 @@ Play services), booted and wiped by this script in an AVD of its own:
      setup's engine step downloads English Pocket (the static English recommendation; this emulator
      reports no CPU frequencies, so there is no speed verdict), before the judged window: that download
      is network use the app is meant to make. (Kitten, the small download this used, left in #235.)
-     Then looks up a marker name and starts counting the app UID's packets (an iptables owner match)
+     It waits until the app's UID holds no TCP connection that could still send (the download's pooled
+     github.com hop lingers up to 5 min, #380), then looks up a marker name and starts counting the app UID's packets (an iptables owner match)
      and marking its connections (CONNMARK, sampled from conntrack every second).
   2. Offline use: the rest of the setup guide (a voice preview plays through MarmaladeSynthService),
      a sentence typed and spoken from the Speak tab (both plays must show in logcat), every tab, then
@@ -64,6 +65,9 @@ PROBE_APK = HERE / "build" / "probe.apk"
 POCKET = "pocket-tts-en-v2026_04"
 # How many of the listed aliases the probe speaks at most (setup makes one).
 PROBE_VOICES = 3
+# How long the window waits for the download's connections to close (wait_for_closed_sockets): the
+# HttpURLConnection pool's 5 min keep-alive, plus margin.
+SOCKETS_CLOSED_TIMEOUT_S = 330
 IMAGE = "system-images/android-35/default/x86_64"
 # The AVD: emulator.sh's phone (Pixel 6 size, 4 GB, 4 cores) on the same system image.
 AVD_CONFIG = f"""avd.ini.encoding=UTF-8
@@ -215,6 +219,20 @@ class ConntrackSampler(threading.Thread):
             time.sleep(1)
 
 
+def wait_for_closed_sockets(dev: Device, uid: str) -> None:
+    """Hold the window shut until the download's connections are gone (network.open_tcp_sockets). The
+    github.com hop of a release download stays in HttpURLConnection's pool after the redirect; GitHub closes
+    it after 30 s idle and the pool only lets go of it 5 min after its last use, so this can take that long."""
+    deadline, left = time.time() + SOCKETS_CLOSED_TIMEOUT_S, []
+    while time.time() < deadline:
+        left = network.open_tcp_sockets(dev.sh("cat /proc/net/tcp /proc/net/tcp6", check=False), uid)
+        if not left:
+            return
+        time.sleep(2)
+    raise NoVerdict(f"the app's UID still holds TCP connections {SOCKETS_CLOSED_TIMEOUT_S} s after the "
+                    f"download, so the offline window can't open clean: {', '.join(left)}")
+
+
 def watch_uid(dev: Device, uid: str) -> None:
     for ipt in ("iptables", "ip6tables"):
         dev.sh(f"{ipt} -w -I OUTPUT 1 -m owner --uid-owner {uid} -m comment --comment {network.COUNTER_COMMENT}")
@@ -320,7 +338,8 @@ def main() -> None:
         uid = re.search(rf"^package:{re.escape(pkg)} uid:(\d+)", dev.sh(f"pm list packages -U {pkg}"), re.M).group(1)
         report.append(f"package {pkg}, uid {uid}; markers {markers['start']}, {markers['end']}")
         download_pocket(dev, pkg)
-        time.sleep(10)  # the download's connections close before the window opens
+        log("waiting for the download's connections to close")
+        wait_for_closed_sockets(dev, uid)
         look_up(dev, markers["start"])
         watch_uid(dev, uid)
         sampler = ConntrackSampler(dev)
