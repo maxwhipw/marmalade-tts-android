@@ -4754,6 +4754,15 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
   "English"** on its card (Pocket Dutch did, #68). `EngineLanguageNamesTest`
   fails until every catalog language has a name and a flag.
 
+- **A Pocket voice's `VoiceMeta.languageCode` is its engine's, not the
+  speaker's** (`en-US` for every English Pocket voice). Routing and Android's
+  voice list use it; a voice row's label goes through `voiceLanguageTag`
+  (`ui/components/LanguageNames.kt`, #382): the speaker's own tag from the
+  library (`SharedVoice.accent`) when it is a variety of the engine's language
+  with a name in `languageNameResOrNull` (`en-GB` → "English (UK)"), else the
+  bare language ("English" for `en`, `en-DE`, `en-IE`, no tag).
+  `VoiceLanguageTagTest` pins it.
+
 - **`EngineResidency.awaitRelease` (and `beginSynth`, which calls it) can
   block (#119).** The sweep marks an engine `evicting` in the same locked
   section where it decides the engine is idle, and `awaitRelease` waits until
