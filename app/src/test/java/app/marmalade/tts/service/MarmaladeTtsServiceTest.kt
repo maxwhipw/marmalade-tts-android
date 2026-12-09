@@ -123,6 +123,9 @@ class MarmaladeTtsServiceTest {
     /** The system locale [LanguageRoute] reads (#134); English unless a test sets it. */
     private var systemLocale: Locale = Locale.ENGLISH
 
+    /** The phone's languages in its order, [systemLocale] first; empty: only it. */
+    private var phoneLocales: List<Locale> = emptyList()
+
     @Before
     fun setUp() {
         val ctx: Context = ApplicationProvider.getApplicationContext()
@@ -234,6 +237,7 @@ class MarmaladeTtsServiceTest {
             live = { liveVoiceId(it, files) },
             home = languageRoute::localeLanguage,
             spokenByUser = { setOf(languageRoute.localeLanguage()) },
+            phoneLanguages = { phoneLocales.ifEmpty { listOf(systemLocale) }.map { it.language } },
         )
         setField(service, "primaryAliases", primaryAliases)
     }
@@ -1503,6 +1507,65 @@ class MarmaladeTtsServiceTest {
         // An app that picked it itself still has it.
         speak(named("Heart", text, uid = CALLER_UID + 1))
         assertEquals(2, cloud.calls)
+    }
+
+    /**
+     * #370 (Max's rule, 2026-12-08), on #366's phone: English (and Japanese)
+     * set on the phone, English's engine uninstalled, so Alba has no voice;
+     * French Estelle, German Thorsten and Japanese Mahiro do. A TalkBack-like
+     * client calls setLanguage(en-US): Android asks the default, stamps that
+     * alias's name and locale on every request. The voice apps are told for
+     * English is the one that reads all English, short or long, as English
+     * for Alba (the silent notice), not as French: Pocket reads the same
+     * either way, so the notice is what shows it. Before #370 short lines
+     * went to Estelle as French (no notice) and long ones to Thorsten.
+     */
+    @Test
+    fun aLanguageWithNoVoiceHasOneStandIn_theOneAppsAreTold() {
+        uninstallEverything()
+        phoneLocales = listOf(Locale.US, Locale.JAPAN)
+        installPocket(PocketLanguages.FRENCH.engine, PocketLanguages.GERMAN.engine, PocketLanguages.JAPANESE.engine)
+        val alba = alias("Alba", englishDefault)
+        aliasesOn(
+            alba, alias("Estelle", PocketLanguages.FRENCH.defaultVoiceId),
+            alias("Thorsten", PocketLanguages.GERMAN.defaultVoiceId), alias("Mahiro", PocketLanguages.JAPANESE.defaultVoiceId),
+        )
+        assertEquals(TextToSpeech.LANG_COUNTRY_AVAILABLE, service.onIsLanguageAvailable("eng", "USA", ""))
+        val told = service.onGetDefaultVoiceNameFor("eng", "USA", "")
+        assertEquals("Estelle", told)
+        val stamp = service.onGetVoices().single { it.name == told }.locale
+        assertEquals("fr", stamp.language)
+        for (text in listOf("ok, thanks", "the weather is nice today and we are going to the park with the children")) {
+            val request = named(told, text).also { setLanguage(it, stamp.isO3Language, runCatching { stamp.isO3Country }.getOrDefault("")) }
+            val params = resolve(request)
+            assertEquals(text, PocketLanguages.FRENCH.defaultVoiceId, params.voiceId)
+            assertEquals(text, SpeechNotices.FellBack(alba, "Estelle"), params.fellBack)
+        }
+        // The asked language outlives the process, like the name.
+        assertEquals(setOf("en-US $CALLER_UID:Estelle"), fakeSettings.namedDefaultAsksOnDisk.value)
+    }
+
+    /** #370: the phone language's voice stands in first: German on a German phone, for apps and for the text. */
+    @Test
+    fun aLanguageWithNoVoice_onAGermanPhone_isReadByTheGermanVoice() {
+        uninstallEverything()
+        systemLocale = Locale.GERMANY
+        phoneLocales = listOf(Locale.GERMANY, Locale.US)
+        installPocket(PocketLanguages.FRENCH.engine, PocketLanguages.GERMAN.engine)
+        aliasesOn(alias("Alba", englishDefault), alias("Estelle", PocketLanguages.FRENCH.defaultVoiceId), alias("Thorsten", PocketLanguages.GERMAN.defaultVoiceId))
+        val told = service.onGetDefaultVoiceNameFor("eng", "USA", "")
+        assertEquals("Thorsten", told)
+        for (text in listOf("ok, thanks", "the weather is nice today and we are going to the park with the children")) {
+            val request = named(told, text).also { setLanguage(it, "deu", "DEU") }
+            val params = resolve(request)
+            assertEquals(text, PocketLanguages.GERMAN.defaultVoiceId, params.voiceId)
+            assertEquals(text, "Alba", params.fellBack?.from?.name)
+        }
+        // The same app asking for German now: its own voice, reading German.
+        assertEquals("Thorsten", service.onGetDefaultVoiceNameFor("deu", "DEU", ""))
+        val german = resolve(named("Thorsten", "guten Tag").also { setLanguage(it, "deu", "DEU") })
+        assertEquals(PocketLanguages.GERMAN.defaultVoiceId, german.voiceId)
+        assertNull(german.fellBack)
     }
 
     /** Review N1, kept: the defaults named before the service process died still count (a client keeps its name). */
@@ -4711,6 +4774,13 @@ internal class FakePreprocessSettings(
     override val namedDefaults: Flow<Set<String>> = namedDefaultsOnDisk
     override suspend fun addNamedDefault(entry: String) {
         namedDefaultsOnDisk.value = namedDefaultsOnDisk.value + entry
+    }
+
+    /** The languages asked for with them (#370), on "disk". */
+    val namedDefaultAsksOnDisk = MutableStateFlow(emptySet<String>())
+    override val namedDefaultAsks: Flow<Set<String>> = namedDefaultAsksOnDisk
+    override suspend fun setNamedDefaultAsk(entry: String, tag: String) {
+        namedDefaultAsksOnDisk.value = namedDefaultAsksOnDisk.value.filterNot { it.substringAfter(' ') == entry }.toSet() + "$tag $entry"
     }
 
     // In memory: the parent's flow is on the no-op DataStore, which never emits.

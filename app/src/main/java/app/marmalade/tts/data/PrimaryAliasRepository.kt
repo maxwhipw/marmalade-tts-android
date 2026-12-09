@@ -73,6 +73,8 @@ class PrimaryAliasRepository internal constructor(
     private val engineAliasesReady: suspend () -> Unit = {},
     /** Whether this is the main thread, where [stored] never waits for [engineAliasesReady]. */
     private val onMainThread: () -> Boolean = { false },
+    /** The phone's languages in its order, [home]'s first ([PrimaryAliases.phoneLanguages], #370). */
+    private val phoneLanguages: () -> List<String> = { listOf(home()) },
 ) {
 
     @Inject
@@ -102,6 +104,8 @@ class PrimaryAliasRepository internal constructor(
         oneLanguageMarker = File(context.filesDir, ONE_LANGUAGE_MARKER),
         engineAliasesReady = { engineAliases.awaitStartup() },
         onMainThread = { Looper.myLooper() == Looper.getMainLooper() },
+        // Android's list with the process's own locale first, the one [home] is read from.
+        phoneLanguages = { ScreenReaderGrace.phoneLocales().map { it.language } },
     )
 
     /**
@@ -137,6 +141,7 @@ class PrimaryAliasRepository internal constructor(
             languageOf = { languages.getOrPut(it.id) { languageOf(it) } },
             works = { working.getOrPut(it.voiceId) { works(it.voiceId) } },
             userLanguages = { userLanguages(stored.aliases) },
+            phoneLanguages = phoneLanguages(),
         )
     }
 
@@ -303,7 +308,8 @@ class PrimaryAliasRepository internal constructor(
         val worksOf = { alias: VoiceAlias -> works(alias.voiceId) }
         val before = PrimaryAliases.of(
             pointers, aliases, routes.mapTo(HashSet()) { it.aliasId }, home(), asItWas, worksOf,
-        ) { userLanguages(aliases) }
+            userLanguages = { userLanguages(aliases) },
+        )
         val byLanguage = PrimaryAliases.settled(pointers, before, asItWas, worksOf) { userLanguages(aliases) }
             .byLanguage.orEmpty().toMutableMap()
         val taken = aliases.mapTo(HashSet()) { it.name }

@@ -3539,7 +3539,15 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     of binder calls, and a client's `getDefaultVoice()` asks the same thing
     without stamping it; the cost is the language's routed voice instead of
     the pick, never silence or a provider). Per app, so
-    one app's echo never cancels another's pick. Any other name is no name:
+    one app's echo never cancels another's pick. **The echo's locale is ours
+    too (#370 rule d):** Android stamps the named alias's own locale with the
+    name (Thorsten's de-DE when he stands in for English), so the language
+    each entry was asked for is kept beside it (`named_default_asks`,
+    `<tag> <uid>:<alias name>`, the latest per entry, outliving the process)
+    and an echoed request asks for that language instead. Without it, short
+    lines (under `MIN_EVIDENCE_LETTERS`) followed the stamp: the stand-in's
+    own language, no "speaking for" notice. One app with two TTS instances
+    in two languages that got the same name shares the latest ask. Any other name is no name:
     normal routing, no gender-matched stand-in (q10). A plain availability
     check posts no "voice not installed" (q9); a speech attempt does.
   - **Warm-up follows the loaded language** (#240): `onLoadLanguage` warms
@@ -3786,6 +3794,19 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   with no minimum) is Forgejo #319's. A routed alias, cloud or on-device,
   keeps its own language only (`keeps`): clearly other-language text goes to
   that language's primary.
+  **The stand-in (#370, Max 2026-12-08)**: text in a language with no
+  on-device voice of its own (row 5, row d) is read by ONE voice, short or
+  long, never switching: `standInFor`, which `defaultFor` also names to apps.
+  Order: the primaries of the phone's languages (`PrimaryAliases.phoneLanguages`:
+  `LocaleList.getAdjustedDefault()`, the process locale `home` comes from
+  first, then Android's list; not the app's "Languages you speak"), then the
+  other primaries in alias-list order; on-device, working, reading the
+  letters; a cloud primary's slot goes to its language's first on-device
+  alias. Same alphabet first (pass 1: the candidate's language is written in
+  the text's main script, or the asked language's own letters for text with
+  none); pass 2 any that reads the letters (a Japanese voice reads ABC).
+  Replaced the detector's `mostProbable` choice, which split #366's English
+  between German (long) and French (short).
   **The script veto** (#335 A, Max 2026-12-05: "a script can rule a language
   out even when it can't confirm one"; `SpeakerResolver.ruledOut`). Text with
   letters, none Latin and none in a script its language is written in
@@ -3825,7 +3846,9 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   an app's route, a voice an app picks by name) is a choice, not a fallback.
 - `onGetDefaultVoiceNameFor` answers with an alias's name (#343; the TTS
   service surface section): the language's primary when listed, never a
-  cloud alias that is no primary (#325 review H1). Android stamps that into
+  cloud alias that is no primary (#325 review H1). English with no voice of
+  its own (the baseline) gets its stand-in, `SpeakerResolver.standInFor`,
+  the voice that then reads it (#370 rule c). Android stamps that into
   `voiceName` for any client that calls `setLanguage`; the service records
   it per calling uid (`named_default_aliases`, outliving the process), so a
   request from that app naming it is an echo, routed as no name, even once

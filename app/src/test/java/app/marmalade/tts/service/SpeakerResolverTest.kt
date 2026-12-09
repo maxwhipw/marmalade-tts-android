@@ -308,12 +308,18 @@ class SpeakerResolverTest {
         assertEquals("ja", rig(ja, en).said(ask(japanese)))
     }
 
-    /** No primary of the phone's language: the most probable one, and on a tie the first in the list. */
+    /**
+     * No primary of the phone's language: the first primary in the alias
+     * list reads it (#370, Max 2026-12-08, replacing the voice the text
+     * sounded closest to). Text clearly in a language with a voice still
+     * goes to that voice (row 3).
+     */
     @Test
-    fun `row 5 - with no primary of the phone's language the most probable one reads it`() {
+    fun `row 5 - with no primary of the phone's language the first in the list reads it`() {
         val rig = rig(de, fr, home = "it")
         assertEquals("fr", rig.said(ask("nous sommes très contents avec vous", language = null)))
-        assertEquals("a tie", "de", rig.said(ask(name, language = null)))
+        assertEquals("de", rig.said(ask(name, language = null)))
+        assertEquals("fr", rig(fr, de, home = "it").said(ask(name, language = null)))
     }
 
     /** The head's privacy rule: German made primary on a cloud voice doesn't send it Russian or unclear text. */
@@ -979,6 +985,67 @@ class SpeakerResolverTest {
         assertEquals("it", rig.hint(routed))
     }
 
+    // -- #370: one stand-in for a language with no voice ---------------------------
+
+    /**
+     * #366's phone (Max's rule, approved 2026-12-08): English's alias has no
+     * voice; French, German and Japanese ones do. The phone's languages are
+     * English and Japanese, and Japanese isn't written in ABC, so the alias
+     * list decides: its first primary, French here. Short and long English
+     * both go to her, for the English alias (its notice), in English.
+     */
+    @Test
+    fun `370 - one voice reads all of a language with no voice, short or long`() {
+        val rig = rig(en, fr, de, ja, silent = setOf(en), phone = listOf("en", "ja"))
+        for (text in listOf(english, "ok, thanks", name, "42")) {
+            val choice = rig.choose(ask(text))
+            assertEquals(text, "fr", who(choice))
+            assertEquals(text, en, choice.standsFor)
+            assertEquals(text, "en", choice.language)
+        }
+        // The alias list's order decides, not the voice the text sounds closest to.
+        assertEquals("de", rig(en, de, fr, ja, silent = setOf(en), phone = listOf("en", "ja")).said(ask(english)))
+    }
+
+    /** "prefer the voice for the phone's system locale (German if the phone is set to German)". */
+    @Test
+    fun `370 - the phone language's voice stands in first`() {
+        val rig = rig(en, fr, de, ja, silent = setOf(en), home = "de", phone = listOf("de", "en"))
+        for (text in listOf(english, "ok, thanks", name)) assertEquals(text, "de", rig.said(ask(text)))
+        assertEquals("de", rig.standInFor("en", ""))
+    }
+
+    /** The phone's other languages, all of them in its order; a voice of a language written in the text's letters first. */
+    @Test
+    fun `370 - the phone's other languages next, the same alphabet first`() {
+        val rig = rig(en, fr, de, ja, silent = setOf(en), home = "ja", phone = listOf("ja", "es", "de", "fr"))
+        assertEquals("de", rig.said(ask(english)))
+        assertEquals("de", rig.said(ask("ok, thanks")))
+        assertEquals("an app's question, in English's own letters", "de", rig.standInFor("en", ""))
+        // Only a voice that merely reads the letters: it does.
+        assertEquals("ja", rig(en, ja, silent = setOf(en), phone = listOf("en")).said(ask(english)))
+    }
+
+    /** "cloud voices never stand in"; nobody when no on-device voice reads the letters. */
+    @Test
+    fun `370 - never a cloud voice, and nobody when no voice reads the letters`() {
+        val rig = rig(en, cloudDe, fr, silent = setOf(en), pointers = mapOf("de" to cloudDe), home = "de", phone = listOf("de", "en"))
+        assertEquals("fr", rig.said(ask(english)))
+        assertEquals("fr", rig.standInFor("en", ""))
+        val cloudOnly = rig(en, cloudDe, silent = setOf(en), pointers = mapOf("de" to cloudDe), phone = listOf("en", "de"))
+        assertNull(cloudOnly.standInFor("en", english))
+        assertEquals(en, cloudOnly.choose(ask(english)).empty)
+        assertNull(rig(en, fr, silent = setOf(en)).standInFor("ru", russian))
+    }
+
+    /** "Text clearly in another language that has its own voice still goes to that voice." */
+    @Test
+    fun `370 - text in a language with a voice still goes to it`() {
+        val rig = rig(en, fr, de, ja, silent = setOf(en), phone = listOf("en", "ja"))
+        assertEquals("de", rig.said(ask(german)))
+        assertEquals("ja", rig.said(ask(japanese)))
+    }
+
     // -- Helpers -------------------------------------------------------------------
 
     private class Rig(val resolver: SpeakerResolver) {
@@ -987,6 +1054,7 @@ class SpeakerResolverTest {
         fun hint(ask: SpeechAsk) = resolver.downloadHint(ask, resolver.choose(ask))
         fun standIn(alias: VoiceAlias, ask: SpeechAsk, language: String) =
             (resolver.standIn(alias, ask, language) as? Speaker.OfAlias)?.alias?.id
+        fun standInFor(language: String?, text: String) = resolver.standInFor(language, text)?.second?.id
     }
 
     private fun rig(
@@ -996,6 +1064,7 @@ class SpeakerResolverTest {
         installed: List<VoiceMeta> = emptyList(),
         home: String = "en",
         offline: Boolean = false,
+        phone: List<String> = listOf(home),
     ): Rig {
         val works = { voiceId: String -> silent.none { it.voiceId == voiceId } }
         // As PrimaryAliasRepository.languageOf: every alias speaks one language.
@@ -1006,7 +1075,7 @@ class SpeakerResolverTest {
         val primaries = kotlinx.coroutines.runBlocking {
             PrimaryAliases.of(
                 app.marmalade.tts.data.PrimaryPointers(pointers.mapValues { it.value.id }.takeIf { it.isNotEmpty() }),
-                aliases.toList(), emptySet(), home, languageOf, { works(it.voiceId) }, { setOf(home) },
+                aliases.toList(), emptySet(), home, languageOf, { works(it.voiceId) }, { setOf(home) }, phone,
             )
         }
         val route = LanguageRoute(detector) { Locale.forLanguageTag(home) }

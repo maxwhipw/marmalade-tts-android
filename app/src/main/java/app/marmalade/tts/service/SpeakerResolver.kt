@@ -110,14 +110,10 @@ private val DUTCH_NOT_ENGLISH = setOf("de", "van", "en", "te", "je")
  *     clearly in, else the request's, else the phone's).
  *  4. With no alias in it: an installed on-device voice of it, then a grace
  *     user's Siwis for a language she reads (her alias if there is one).
- *  5. Otherwise the phone language's primary, if its voice reads the letters
- *     and the language is written in them (ABC text never goes to a Japanese
- *     primary when there's an English one); else the primary of the most
- *     probable language among those that do, on a tie the first in the list;
- *     else any primary whose voice reads them. Never a cloud one: the text
+ *  5. Otherwise the language's stand-in ([standInFor], #370): one voice for
+ *     all of a language's text, short or long. Never a cloud one: the text
  *     isn't in a language it is primary for (rows 3 and 4 had it), and a
- *     cloud voice is never a fallback (Max 2026-12-03, #325). The first
- *     on-device alias of a cloud primary's language takes its place.
+ *     cloud voice is never a fallback (Max 2026-12-03, #325).
  *  6. Nobody reads the letters: the phone language's on-device primary, or
  *     that place's taker, else another on-device primary, else an installed
  *     on-device voice, and #295 keeps it quiet. Never a cloud voice: with no
@@ -129,8 +125,8 @@ private val DUTCH_NOT_ENGLISH = setOf("de", "van", "en", "te", "je")
  *  b. the language's primary if on-device, else the first working on-device
  *     alias in the list that speaks it;
  *  c. an installed voice that speaks it (an engine's default), or Siwis;
- *  d. for an on-device alias: another on-device primary that reads the
- *     letters (row 5's order), then a grace user's kept voice;
+ *  d. for an on-device alias: the language's stand-in ([standInFor], row 5's),
+ *     else another on-device primary, then a grace user's kept voice;
  *  e. for a cloud alias, in a language no on-device voice speaks (#320): its
  *     picked fallback, whatever it speaks, else who speaks the phone's
  *     language (rows b and c), else the first working on-device alias in the
@@ -163,7 +159,7 @@ internal class SpeakerResolver(
         val language = inText.code
         ofLanguage(language, ask)?.let { return it }
         // 5
-        anyPrimary(ask.text)?.let { (its, alias) ->
+        standInFor(language, ask.text)?.let { (its, alias) ->
             // Unclear text is then in that primary's language.
             return asked(alias, ask, if (inText.clear) language else its)
         }
@@ -311,7 +307,7 @@ internal class SpeakerResolver(
         }
         if (language == null || keeps(own, language)) {
             if (!reads(own, ask.text)) {
-                anyPrimary(ask.text, except = own)?.let { (its, alias) -> return asked(alias, ask, its) }
+                standInFor(null, ask.text, except = own)?.let { (its, alias) -> return asked(alias, ask, its) }
             }
             // For its stand-in: the request's language where nobody else speaks the alias's own.
             val its = language?.takeIf { (!isCloud(own) && speaks(own)) || inItsLanguage(own, ask, it) != null }
@@ -401,7 +397,7 @@ internal class SpeakerResolver(
                 ?: anyInstalledVoice(ask)?.let { Speaker.OfVoice(it, nameOf(it), like = alias) }
         }
         val others = primaries.byLanguage.values.filter { it.id != alias.id && !isCloud(it) && speaks(it) }
-        (anyPrimary(ask.text, except = alias)?.second ?: others.firstOrNull { it.id == primaries.main?.id } ?: others.firstOrNull())
+        (standInFor(language, ask.text, except = alias)?.second ?: others.firstOrNull { it.id == primaries.main?.id } ?: others.firstOrNull())
             ?.let { return Speaker.OfAlias(it) }
         return MarmaladeTtsService.graceStandIn(language, advertised, works)
             ?.let { Speaker.OfVoice(it.id, it.displayName, like = alias, anyLanguage = true) }
@@ -454,26 +450,33 @@ internal class SpeakerResolver(
     }
 
     /**
-     * Row 5: the on-device primary for a text whose own language has nobody,
-     * with the language it is primary of; null when none reads the letters.
-     * A cloud primary's place goes to the first on-device alias of its
-     * language: a cloud voice is never a fallback (Max 2026-12-03, #325).
-     * [except]: the alias another one is looked for.
+     * The stand-in for [language], which has no on-device voice of its own
+     * (#370, Max 2026-12-08): the one voice that reads all of its text, short
+     * or long, with its own accent, and the one apps are told reads it
+     * ([MarmaladeTtsService]'s default name); with the language it is primary
+     * of. Null when no on-device voice reads [text]'s letters.
+     *
+     * The primaries of the phone's languages in the phone's order, the system
+     * language's first; then the other primaries in the alias list's order
+     * (Max: "a super rare edge case"). Each only if its voice works and reads
+     * the letters, never a cloud one: the first on-device alias of a cloud
+     * primary's language takes its place. A voice whose language is written
+     * in the text's letters comes first, the language's own letters for text
+     * with none ([text] empty: an app asking which voice reads it): a German
+     * voice reads English before a Japanese one. [except]: the alias another
+     * one is looked for.
      */
-    private fun anyPrimary(text: String, except: VoiceAlias? = null): Pair<String, VoiceAlias>? {
+    fun standInFor(language: String?, text: String, except: VoiceAlias? = null): Pair<String, VoiceAlias>? {
         val others = primaries.ordered.filter { it.id != except?.id }
-        val all = primaries.byLanguage.mapNotNull { (language, alias) ->
-            val who = if (isCloud(alias)) firstOnDevice(others, language, text) else alias.takeIf { it.id != except?.id && speaks(it) && reads(it, text) }
-            who?.let { language to it }
-        }.toMap()
-        val readers = all.filterKeys { isWrittenIn(it, text) }.ifEmpty { all }
-        val language = when {
-            home in readers -> home
-            readers.size < 2 -> readers.keys.firstOrNull() ?: return null
-            mainScripts(text).let { it.isEmpty() || it == LATIN } -> route.mostProbable(judgedPart(text), readers.keys)
-            else -> null
-        } ?: primaries.ordered.firstNotNullOf { alias -> readers.entries.firstOrNull { it.value.id == alias.id }?.key }
-        return language to readers.getValue(language)
+        val inOrder = primaries.phoneLanguages + primaries.ordered.filter { it.id in primaries.ids }.flatMap { primaries.languagesOf(it.id) }
+        val readers = inOrder.distinct().mapNotNull { its ->
+            val alias = primaries.byLanguage[its] ?: return@mapNotNull null
+            val who = if (isCloud(alias)) firstOnDevice(others, its, text) else alias.takeIf { it.id != except?.id && speaks(it) && reads(it, text) }
+            who?.let { its to it }
+        }
+        val letters = mainScripts(text).ifEmpty { language?.let(ReadableText::lettersOfLanguage).orEmpty() }
+        return readers.firstOrNull { (its, _) -> letters.isEmpty() || letters.any { it in ReadableText.lettersOfLanguage(its) } }
+            ?: readers.firstOrNull()
     }
 
     /** @property clear the text itself says so; else the request or the phone does. */

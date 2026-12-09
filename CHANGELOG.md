@@ -100,7 +100,12 @@ pack is held back too (#307).
   speaks it; an installed voice of the language (a screen-reader user's kept
   Kitten voice counts); another on-device primary alias that can read the
   letters; or, for a screen-reader user who kept a Kitten or Kokoro voice,
-  that voice, with its accent. A
+  that voice, with its accent. Text in a language with no voice of its own is
+  read by one voice, short lines and long, with its own accent (#370): the
+  main alias of the phone's language, else of the phone's other languages in
+  order, else the first main alias in your list, a voice whose language uses
+  the same alphabet first, never a cloud voice. It's also the voice other apps
+  are told reads that language. A
   silent notification says which voice spoke for which alias, at most once
   every six hours; tapping it
   opens that alias to pick a voice. When nothing can stand in, the request
