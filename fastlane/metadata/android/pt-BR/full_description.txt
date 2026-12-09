@@ -1,11 +1,11 @@
-<p>O Marmalade TTS troca o texto para fala do sistema do seu celular por vozes naturais. É rápido, privado e funciona offline. E é ético: cada voz vem de uma pessoa real que aceitou ceder sua voz para texto para fala.</p>
+<p>O Marmalade TTS troca a conversão de texto em fala do sistema do seu celular por vozes naturais. É rápido, privado e funciona offline. E é ético: cada voz vem de uma pessoa real que aceitou que sua voz fosse usada para a síntese de voz.</p>
 
 <ul>
 <li><b>Vozes neurais naturais.</b> Vozes de alta qualidade de pessoas que aceitaram a síntese de voz</li>
 <li><b>Ouça antes de escolher.</b> Cada voz no dispositivo toca uma pequena amostra</li>
 <li><b>Rápido.</b> A fala responde logo, mesmo em celulares simples</li>
 <li><b>Privado por padrão.</b> Tudo roda no seu dispositivo</li>
-<li><b>Vozes por app.</b> Direcione cada app para sua própria voz</li>
+<li><b>Vozes por app.</b> Dê a cada app uma voz própria</li>
 <li><b>Fala 8 idiomas.</b> O Marmalade detecta o idioma que está sendo lido</li>
 <li><b>Vozes expressivas.</b> Pocket TTS: vozes vivas e naturais no seu celular</li>
 <li><b>Acessível.</b> Compatível com o TalkBack e projetado para atender à WCAG 2.1 AA</li>
@@ -15,10 +15,10 @@
 </ul>
 
 <p><b>FALA 8 IDIOMAS</b></p>
-<p>O Marmalade fala inglês, alemão, francês, espanhol, português, italiano, holandês e japonês, cada um com vozes gravadas nesse idioma. Ele detecta o idioma enquanto lê e passa cada parágrafo para a sua voz desse idioma.</p>
+<p>O Marmalade fala inglês, alemão, francês, espanhol, português, italiano, holandês e japonês, cada um com vozes gravadas nesse idioma. Ele detecta o idioma enquanto lê e passa cada parágrafo à sua voz desse idioma.</p>
 
 <p><b>FUNCIONA EM TODO LUGAR</b></p>
-<p>O Marmalade se integra à configuração padrão de texto para fala do Android, então todo app que fala por ela fala com o Marmalade. Escolha-o uma vez como motor de TTS nas Configurações.</p>
+<p>O Marmalade se integra à configuração padrão de conversão de texto em fala do Android, então todo app que fala por ela fala com o Marmalade. Escolha-o uma vez como motor de TTS nas Configurações.</p>
 
 <p><b>UM DOWNLOAD, DEPOIS OFFLINE</b></p>
 <p>A configuração recomenda o motor do seu idioma e o baixa quando você toca. Daí em diante, o Marmalade fala offline. Nada é baixado sem um toque seu, e as atualizações automáticas por Wi-Fi ficam desligadas até você ativá-las.</p>
@@ -30,7 +30,7 @@
 <p>O Pocket TTS, da Kyutai, dá ao Marmalade as suas vozes: ritmo e entonação naturais, gerados no seu celular enquanto ele fala.</p>
 
 <p><b>PRIVADO, COM OU SEM NUVEM</b></p>
-<p>Sem analytics, telemetria, contas ou servidor nosso. As vozes no dispositivo só usam a rede para baixar os motores que você escolher. Para vozes além do que seu celular consegue rodar, adicione um provedor de nuvem com sua própria chave de API. Alguns provedores, como a Venice.ai, dizem que não armazenam nem registram as solicitações; outros podem, então confira a política de privacidade de cada um. Até você configurar um, nada do que você lê sai do seu celular.</p>
+<p>Sem analytics, telemetria, contas ou servidor nosso. As vozes no dispositivo só usam a rede para baixar os motores que você escolher. Para vozes além do que seu celular consegue rodar, adicione um provedor de nuvem com sua própria chave de API. Alguns provedores, como a Venice.ai, dizem não armazenar nem registrar as solicitações; outros podem, então confira a política de privacidade de cada um. Até você configurar um, nada do que você lê sai do seu celular.</p>
 
 <p><b>LEIA A WEB</b></p>
 <p>Compartilhe um link com o Marmalade: ele abre o artigo numa tela de leitura limpa e o lê em voz alta, destacando o parágrafo atual. Escolha qual voz lê cada artigo e em que velocidade. Só a página compartilhada é acessada, nenhuma imagem ou rastreador é carregado e nada é armazenado.</p>

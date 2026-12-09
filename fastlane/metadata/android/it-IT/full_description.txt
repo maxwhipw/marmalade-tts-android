@@ -1,14 +1,14 @@
 <p>Marmalade TTS sostituisce la sintesi vocale di sistema del telefono con voci naturali. È veloce, privato e funziona offline. Ed è etico: ogni voce viene da una persona reale che ha accettato di prestarla alla sintesi vocale.</p>
 
 <ul>
-<li><b>Voci neurali naturali.</b> Voci di alta qualità da speaker che hanno accettato la sintesi vocale</li>
+<li><b>Voci neurali naturali.</b> Voci di alta qualità di persone che hanno acconsentito alla sintesi vocale</li>
 <li><b>Ascolta prima di scegliere.</b> Ogni voce sul dispositivo ha un breve campione</li>
 <li><b>Veloce.</b> La voce risponde subito anche sui telefoni meno potenti</li>
 <li><b>Privacy di serie.</b> Tutto funziona sul tuo dispositivo</li>
 <li><b>Una voce per ogni app.</b> Assegna a ciascuna app la sua voce</li>
 <li><b>Parla 8 lingue.</b> Marmalade riconosce la lingua del testo che legge</li>
 <li><b>Voci espressive.</b> Pocket TTS: voci vivaci e naturali sul tuo telefono</li>
-<li><b>Accessibile.</b> Supporta TalkBack ed è progettata per rispettare le WCAG 2.1 AA</li>
+<li><b>Accessibile.</b> Supporta TalkBack ed è progettato per rispettare le WCAG 2.1 AA</li>
 <li><b>Effetti vocali.</b> Oltre 20 preset più un editor per creare i tuoi</li>
 <li><b>Voci cloud opzionali.</b> Da fornitori come Venice.ai, con la tua chiave API</li>
 <li><b>Gratis, open source, senza pubblicità, senza account</b></li>
@@ -21,7 +21,7 @@
 <p>Marmalade si collega all'impostazione standard di sintesi vocale di Android: ogni app che la usa parla con Marmalade. Sceglilo una volta come motore TTS nelle Impostazioni.</p>
 
 <p><b>UN DOWNLOAD, POI OFFLINE</b></p>
-<p>La configurazione consiglia il motore per la tua lingua e lo scarica quando tocchi. Poi Marmalade parla offline. Niente si scarica senza un tuo tocco, e gli aggiornamenti automatici via Wi-Fi sono disattivati finché non li attivi.</p>
+<p>La configurazione consiglia il motore per la tua lingua e lo scarica al tuo tocco. Poi Marmalade parla offline. Niente si scarica senza un tuo tocco, e gli aggiornamenti automatici via Wi-Fi sono disattivati finché non li attivi.</p>
 
 <p><b>UNA VOCE PER OGNI APP</b></p>
 <p>Marmalade è costruito attorno agli alias. Crea la tua voce preferita con velocità ed effetto. Assegna le app agli alias: il lettore di ebook può usare una voce e l'app di chat un'altra. Ciò che non è assegnato segue il tuo alias principale per la sua lingua.</p>

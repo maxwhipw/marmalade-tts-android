@@ -1,4 +1,4 @@
-<p>Marmalade TTS sustituye el texto a voz del sistema de tu móvil por voces de sonido natural. Es rápido, privado y funciona sin conexión. Y es ético: cada voz es de una persona real que aceptó cederla para texto a voz.</p>
+<p>Marmalade TTS sustituye el texto a voz del sistema de tu móvil por voces de sonido natural. Es rápido, privado y funciona sin conexión. Y es ético: cada voz es de una persona real que aceptó que su voz se usara para texto a voz.</p>
 
 <ul>
 <li><b>Voces neuronales naturales.</b> Voces de alta calidad de hablantes que aceptaron la síntesis de voz</li>
@@ -21,7 +21,7 @@
 <p>Marmalade se integra en el ajuste estándar de texto a voz de Android, así que toda app que lo use hablará con Marmalade. Elígelo una vez como motor TTS en Ajustes.</p>
 
 <p><b>UNA DESCARGA Y LUEGO SIN CONEXIÓN</b></p>
-<p>La configuración recomienda el motor de tu idioma y lo descarga cuando tocas. Después, Marmalade habla sin conexión. Nada se descarga sin que lo toques, y las actualizaciones automáticas por Wi-Fi están desactivadas salvo que las actives.</p>
+<p>La configuración recomienda el motor de tu idioma y lo descarga cuando lo tocas. Después, Marmalade habla sin conexión. Nada se descarga sin un toque tuyo, y las actualizaciones automáticas por Wi-Fi están desactivadas salvo que las actives.</p>
 
 <p><b>UNA VOZ PARA CADA APP</b></p>
 <p>Marmalade gira en torno a los alias. Crea tu voz favorita con ajustes de velocidad y efecto. Enruta apps a tus alias: tu lector de libros electrónicos puede usar una voz y tu app de mensajería, otra. Todo lo que no enrutes usará tu alias principal para su idioma.</p>
@@ -30,13 +30,13 @@
 <p>Pocket TTS, de Kyutai, da a Marmalade sus voces: ritmo y entonación naturales, generados en tu móvil mientras habla.</p>
 
 <p><b>PRIVADO, CON O SIN LA NUBE</b></p>
-<p>Sin analíticas, sin telemetría, sin cuentas y sin servidores nuestros. Las voces del dispositivo solo usan la red para descargar los motores que elijas. Para voces que tu móvil no puede mover, añade un proveedor en la nube con tu propia clave de API. Algunos proveedores, como Venice.ai, afirman no almacenar ni registrar las solicitudes; otros podrían: revisa sus políticas de privacidad. Hasta que configures uno, nada de lo que lees sale de tu móvil.</p>
+<p>Sin analíticas, telemetría, cuentas ni servidores nuestros. Las voces del dispositivo solo usan la red para descargar los motores que elijas. Para voces que tu móvil no puede ejecutar, añade un proveedor en la nube con tu propia clave de API. Algunos proveedores, como Venice.ai, afirman no almacenar ni registrar las solicitudes; otros podrían hacerlo, así que revisa sus políticas de privacidad. Hasta que configures uno, nada de lo que lees sale de tu móvil.</p>
 
 <p><b>LEE LA WEB</b></p>
 <p>Comparte un enlace con Marmalade: abrirá el artículo en una vista de lectura limpia y lo leerá en voz alta resaltando el párrafo actual. Elige qué voz lee cada artículo y a qué velocidad. Solo se contacta la página compartida, no se cargan imágenes ni rastreadores y no se guarda nada.</p>
 
 <p><b>PENSADO PARA LECTORES DE PANTALLA</b></p>
-<p>Usa Marmalade como motor de texto a voz de TalkBack y otros lectores de pantalla. La app es compatible con TalkBack y está diseñada para cumplir WCAG 2.1 AA, con un tema oscuro que cumple el contraste AA. Con TalkBack activado, el progreso y los errores se anuncian en voz alta.</p>
+<p>Usa Marmalade como motor TTS de TalkBack y otros lectores de pantalla. La app es compatible con TalkBack y está diseñada para cumplir WCAG 2.1 AA, con un tema oscuro que cumple el contraste AA. Con TalkBack activado, el progreso y los errores se anuncian en voz alta.</p>
 
 <p><b>HAZLO TUYO</b></p>
 <p>Más de 20 efectos integrados, como 8 bits, cíborg, megáfono y radio antigua, dan carácter a la voz. O crea tus propias cadenas de efectos en el editor. Ajusta la velocidad de la mitad al doble y las voces conservan su sonido natural.</p>
