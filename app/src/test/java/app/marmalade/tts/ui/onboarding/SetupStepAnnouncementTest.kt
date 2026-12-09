@@ -4,7 +4,6 @@ import android.app.Application
 import android.content.Context
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.test.core.app.ApplicationProvider
@@ -86,13 +85,11 @@ class SetupStepAnnouncementTest {
 
     private fun assertAnnounced(titleRes: Int, content: @Composable () -> Unit) {
         val title = ApplicationProvider.getApplicationContext<Context>().getString(titleRes)
-        val nodes = semanticsOf(content)
-        assertEquals("pane titles", listOf(title), nodes.mapNotNull { it.config.getOrNull(SemanticsProperties.PaneTitle) })
-        val headings = nodes.filter { it.config.getOrNull(SemanticsProperties.Heading) != null }
-            .map { node -> node.config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString { it.text } }
-        assertEquals("headings", listOf(title), headings)
+        withSemantics(content = content) { nodes ->
+            assertEquals("pane titles", listOf(title), nodes.mapNotNull { it.config.getOrNull(SemanticsProperties.PaneTitle) })
+            val headings = nodes.filter { it.config.getOrNull(SemanticsProperties.Heading) != null }
+                .map { node -> node.config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString { it.text } }
+            assertEquals("headings", listOf(title), headings)
+        }
     }
-
-    /** Every unmerged semantics node of [content], composed in an activity (as InstallingStepAnnouncementTest). */
-    private fun semanticsOf(content: @Composable () -> Unit): List<SemanticsNode> = withSemantics(content = content) { it }
 }
