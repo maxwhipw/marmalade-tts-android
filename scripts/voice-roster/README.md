@@ -333,3 +333,13 @@ it (gitignored; notes under labs state key `english-reads-others`). `--steps ""`
 Tests (no third-party packages beyond numpy): `python3 -m unittest discover scripts/voice-roster`.
 `test_loudness.py`'s measuring tests need scipy and pyloudnorm and skip without them; run them in
 the box's venv (`venv/bin/python -m unittest scripts/voice-roster/test_loudness.py`).
+
+## Final release listening pass (#383)
+
+`final200.py` renders every voice a release offers once, as the app plays it, for data-curator's
+`final-2-0-0-lab.html`: the APK's latent × the release downloads, the clone reading its reference clip's own words
+chunked as `PocketEngine.pocketOuterChunks` does, at the voice's locked temperature, then the whole request through
+`pocketpcm` (gain, EQ, limiter) with the gains, temperatures and EQ parsed from the Kotlin tables on the checkout.
+The original beside it is the exact clip the latent was made from (latents.json `recording_sha256`), at −20 LUFS by
+plain gain. `plan` (hub) → `transcribe` (box, Whisper for clips with no transcript) → `render` (box) → `manifest`
+(hub, joins data-curator's voices.index.json). Its docstring has the commands; it uses a slim venv (no torch).
