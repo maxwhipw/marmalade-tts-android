@@ -22,7 +22,7 @@ Marmalade plugs into Android's standard text-to-speech setting, so any app that 
 Setup recommends the engine for your language and downloads it when you tap. Nothing downloads without your tap, and automatic updates on Wi-Fi are off unless you turn them on.
 
 <b>A VOICE FOR EVERY APP</b>
-Marmalade is built around aliases. Build your favorite voice with speed and effect settings. Route apps to aliases and your e-reader can speak in one voice while your chat app uses another. Anything unrouted follows your primary alias for its language.
+Marmalade is built around aliases. Set up your favorite voice with speed and effect settings. Route apps to aliases and your e-reader can speak in one voice while your chat app uses another. Anything unrouted follows your primary alias for its language.
 
 <b>EXPRESSIVE VOICES</b>
 Pocket TTS, from Kyutai, gives Marmalade its voices: natural rhythm and intonation, generated on your phone as it speaks.

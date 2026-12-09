@@ -1,4 +1,4 @@
-O Marmalade TTS troca a conversão de texto em fala do sistema do seu celular por vozes naturais. É rápido, privado e funciona offline. E é ético: cada voz vem de uma pessoa real que aceitou que sua voz fosse usada para a síntese de voz.
+O Marmalade TTS troca a conversão de texto em fala do sistema do seu celular por vozes naturais. É rápido, privado e funciona offline. E é ético: cada voz vem de uma pessoa real que aceitou ter a própria voz usada para a síntese de voz.
 
 • <b>Vozes neurais naturais.</b> Vozes de alta qualidade de pessoas que aceitaram a síntese de voz
 • <b>Ouça antes de escolher.</b> Cada voz no dispositivo toca uma pequena amostra
@@ -22,7 +22,7 @@ O Marmalade se integra à configuração padrão de conversão de texto em fala 
 A configuração recomenda o motor do seu idioma e o baixa quando você toca. Nada é baixado sem um toque seu, e as atualizações automáticas por Wi-Fi ficam desligadas até você ativá-las.
 
 <b>UMA VOZ PARA CADA APP</b>
-O Marmalade gira em torno de apelidos. Monte sua voz favorita com velocidade e efeito. Direcione apps para apelidos e seu leitor de e-book pode usar uma voz e o app de mensagens, outra. O que não for direcionado segue seu apelido principal do idioma.
+O Marmalade gira em torno de apelidos. Ajuste a voz que preferir com velocidade e efeito. Direcione apps para apelidos e seu leitor de e-book pode usar uma voz e o app de mensagens, outra. O que não for direcionado segue seu apelido principal do idioma.
 
 <b>VOZES EXPRESSIVAS</b>
 O Pocket TTS, da Kyutai, dá ao Marmalade as suas vozes: ritmo e entonação naturais, gerados no seu celular enquanto ele fala.

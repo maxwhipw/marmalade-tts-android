@@ -22,7 +22,7 @@ Marmalade se integra en el ajuste estándar de texto a voz de Android, así que 
 La configuración recomienda el motor de tu idioma y lo descarga cuando lo tocas. Nada se descarga sin un toque tuyo, y las actualizaciones automáticas por Wi-Fi están desactivadas salvo que las actives.
 
 <b>UNA VOZ PARA CADA APP</b>
-Marmalade gira en torno a los alias. Crea tu voz favorita con ajustes de velocidad y efecto. Enruta apps a tus alias: tu lector de libros electrónicos puede usar una voz y tu app de mensajería, otra. Todo lo que no enrutes usará tu alias principal para su idioma.
+Marmalade gira en torno a los alias. Configura la voz que prefieras con ajustes de velocidad y efecto. Enruta apps a tus alias: tu lector de libros electrónicos puede usar una voz y tu app de mensajería, otra. Todo lo que no enrutes usará tu alias principal para su idioma.
 
 <b>VOCES EXPRESIVAS</b>
 Pocket TTS, de Kyutai, da a Marmalade sus voces: ritmo y entonación naturales, generados en tu móvil mientras habla.
