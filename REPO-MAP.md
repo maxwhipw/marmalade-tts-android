@@ -982,7 +982,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     engine-missing (235) offers the same download or did within its own 6 h
     (`FirstVoiceNotification.offers`; its extras carry the engine). Fresh
     installs get it, the offer too: `OFFER_DOWNLOAD_ON_FRESH_INSTALLS`, asked
-    of Max. Strings DRAFT, English only (`strings_unread_notice.xml`).
+    of Max. Strings signed off (Max 2026-12-08), all 8 locales (`strings_unread_notice.xml`, #376).
   - **"Looks like you're reading Italian" (#334, Max 2026-12-05)**: the
     download hint. `SpeakerResolver.downloadHint` (asked in `resolveSpeaker`,
     carried as `SynthParams.foreignLanguage`) names the language when the text
@@ -1315,8 +1315,8 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   `canSpeakOnDisk`. View models take it as the injectable `EmptyVoiceCheck`
   (bound in `AppModule` to the files dir; tests pass a lambda). Users:
   `AliasViewModel.emptyVoices` and `editorVoice` (card + editor note,
-  `ui/screen/EmptyVoiceNote.kt`, lab option b, strings DRAFT in
-  `strings_empty_voice.xml`, English only until Max signs them off; read on
+  `ui/screen/EmptyVoiceNote.kt`, lab option b, strings in
+  `strings_empty_voice.xml`, all 8 locales (#376); read on
   IO, re-read on screen entry and on every install via `EngineFilesSignal`,
   which `engineFilesChanged` ticks), `AliasTabViewModel` (the Aliases tab's
   dot, same triggers plus every tab change), **the alias pickers** (#346
@@ -3083,9 +3083,9 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   name, so TalkBack reads the Text as is. Every Pocket engine has a credit
   (Small Pocket borrows English's, `POCKET_CREDIT`); only hidden Hindi (its
   #172 draft, `engine_pocket_language_tagline` + `engine_pocket_hi_desc`) and
-  VITS keep a pitch. German has its own pair, the same text as English's
-  until Max decides whether it credits the Thorsten fine-tune; Japanese's
-  names takuma104 and Marmalade. The count is `EngineVoiceCount.of(engine)`:
+  VITS keep a pitch. German has its own pair, crediting Marmalade's fine-tune
+  in the Japanese pattern (#376, Max 2026-12-08: "…by Kyutai, fine-tuned for
+  German by Marmalade, with 1 voice"); Japanese's names takuma104 and Marmalade. The count is `EngineVoiceCount.of(engine)`:
   `PocketVoiceFiles.offeredKeys` (the pickers' own set, so withheld and
   held-back voices are already out), 0 for an `fdroidOnly` engine on Play or a
   hidden language; never hand-typed. Rendered by
@@ -4508,6 +4508,11 @@ flip their `isInstalled` flag.
   TalkBack's focus on a `testTag`ged node (the Engines Uninstall button
   after its dialog is cancelled). Tests read semantics through
   `withSemantics` (test `ui/ComposeSemanticsHarness.kt`).
+- **Every translatable string is in all 8 locales**: `TranslationCoverageTest`
+  (#376) fails on any `values/` string, plural or array missing from a locale,
+  or a translation that drops one of the English placeholders. Its
+  `UNTRANSLATED` set holds the English-only drafts (wording not signed off,
+  not shown in 2.0.0); translating one means taking it off the set.
 - **`@string/app_name` is "Marmalade TTS"** (proper case since
   v0.1.17). Package names and applicationId stay lowercase
   (`app.marmalade.tts`).
