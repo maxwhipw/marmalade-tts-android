@@ -231,7 +231,7 @@ class SpeakerResolverTest {
         for (text in listOf(name, "42", "ok", "das ist gut")) {
             assertEquals(text, "en", rig(en, de, fr).said(ask(text, language = null)))
             assertEquals(text, "de", rig(en, de, fr, home = "de").said(ask(text, language = null)))
-            // A language no voice of the user's speaks says nothing.
+            // A language no voice of the user's speaks: its stand-in, the phone language's primary here (#370).
             assertEquals(text, "de", rig(en, de, fr, home = "de").said(ask(text, language = "por")))
         }
     }
