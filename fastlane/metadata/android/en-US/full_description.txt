@@ -1,33 +1,33 @@
-<p>Marmalade TTS gives your phone a voice worth listening to. Set it as your text-to-speech engine and every app that reads aloud, from screen readers to e-book readers to chat apps, speaks through Marmalade, with natural voices that run offline on your phone.</p>
+<p>Marmalade TTS replaces your phone's system text-to-speech with natural-sounding voices. It's fast, private and works offline. And it's ethical: every voice comes from a real speaker who agreed to have their voice used for text-to-speech.</p>
 
 <ul>
-<li><b>Natural neural voices.</b> Over 70, with a fast English voice ready the moment you install</li>
+<li><b>Natural neural voices.</b> High quality voices from speakers who agreed to speech synthesis</li>
 <li><b>Hear before you pick.</b> Every on-device voice plays a short sample</li>
 <li><b>Fast.</b> Speech responds quickly even on modest phones</li>
 <li><b>Private by default.</b> Everything runs on your device</li>
 <li><b>Per app voices.</b> Route each app to its own voice</li>
-<li><b>Speaks 9 languages.</b> Kokoro TTS detects what language is being read</li>
-<li><b>Expressive English voices.</b> Pocket TTS runs lively, natural English voices on your phone</li>
+<li><b>Speaks 8 languages.</b> Marmalade detects what language is being read</li>
+<li><b>Expressive voices.</b> Pocket TTS runs lively, natural voices on your phone</li>
 <li><b>Accessible.</b> TalkBack supported and designed to meet WCAG 2.1 AA</li>
 <li><b>Voice effects.</b> Over 20 presets plus an editor to make your own</li>
 <li><b>Optional cloud voices.</b> From cloud providers such as Venice.ai, with your own API key</li>
 <li><b>Free, open source, no ads, no accounts</b></li>
 </ul>
 
-<p><b>SPEAKS 9 LANGUAGES</b></p>
-<p>The multilingual Kokoro engine speaks English (US and UK), Spanish, French, Italian, Portuguese (Brazil), Hindi, Japanese, and Mandarin Chinese. It detects the language as it reads and switches pronunciation on the fly. Kokoro German adds a native German voice.</p>
+<p><b>SPEAKS 8 LANGUAGES</b></p>
+<p>Marmalade speaks English, German, French, Spanish, Portuguese, Italian, Dutch and Japanese, each with voices recorded in that language. It detects the language as it reads and hands each paragraph to your voice for that language.</p>
 
 <p><b>WORKS EVERYWHERE</b></p>
 <p>Marmalade plugs into Android's standard text-to-speech setting, so any app that speaks through it speaks with Marmalade. Pick it once as your TTS engine in Settings.</p>
 
-<p><b>READY OUT OF THE BOX</b></p>
-<p>Marmalade comes with a fast English voice built in, so text to speech works offline from your very first launch. Bigger and better engines download only when you choose them, then run offline too.</p>
+<p><b>ONE DOWNLOAD, THEN OFFLINE</b></p>
+<p>Setup recommends the engine for your language and downloads it when you tap. From then on Marmalade speaks offline. Nothing downloads without your tap, and automatic updates on Wi-Fi are off unless you turn them on.</p>
 
 <p><b>A VOICE FOR EVERY APP</b></p>
-<p>Marmalade is built around aliases. Build your favorite voice with speed and effect settings. Route apps to aliases and your e-reader can speak in one voice while your chat app uses another. Anything unrouted follows your primary alias.</p>
+<p>Marmalade is built around aliases. Build your favorite voice with speed and effect settings. Route apps to aliases and your e-reader can speak in one voice while your chat app uses another. Anything unrouted follows your primary alias for its language.</p>
 
-<p><b>EXPRESSIVE ENGLISH VOICES</b></p>
-<p>Pocket TTS, from Kyutai Labs, gives English its most expressive voices: natural rhythm and intonation, generated on your phone as it speaks. It keeps up on most mid-range phones, and Marmalade recommends it when your phone can run it comfortably.</p>
+<p><b>EXPRESSIVE VOICES</b></p>
+<p>Pocket TTS, from Kyutai, gives Marmalade its voices: natural rhythm and intonation, generated on your phone as it speaks.</p>
 
 <p><b>PRIVATE, WITH OR WITHOUT THE CLOUD</b></p>
 <p>No analytics, no telemetry, no accounts, and no backend of ours. On-device voices touch the network only to download the engines you pick. If you want voices beyond what your phone can run, add voices from a cloud provider with your own API key. Some cloud providers, such as Venice.ai, say they don't store or log requests; others may, so check their privacy policies. Until you set one up, nothing you read ever leaves your phone.</p>
