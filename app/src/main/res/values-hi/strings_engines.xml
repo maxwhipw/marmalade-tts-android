@@ -200,7 +200,7 @@
     <!-- इंजन कैटलॉग का विवरण (EngineCatalog) -->
 
     <!-- #301 (Max 2026-12-05): each Pocket engine shows one credit line with its voice count, in place of a tagline and a description.
-         German has its own string, the same text for now. Names stay as they are. -->
+         German credits Marmalade's fine-tune (#376), in the Japanese line's pattern. Names stay as they are. -->
     <plurals name="engine_pocket_card_line">
         <item quantity="one">Kyutai का टेक्स्ट-टू-स्पीच इंजन, %1$d वॉइस के साथ</item>
         <item quantity="other">Kyutai का टेक्स्ट-टू-स्पीच इंजन, %1$d वॉइस के साथ</item>
@@ -210,12 +210,12 @@
         <item quantity="other">Pocket TTS, Kyutai का एक टेक्स्ट-टू-स्पीच इंजन, %1$d वॉइस के साथ</item>
     </plurals>
     <plurals name="engine_pocket_de_card_line">
-        <item quantity="one">Kyutai का टेक्स्ट-टू-स्पीच इंजन, %1$d वॉइस के साथ</item>
-        <item quantity="other">Kyutai का टेक्स्ट-टू-स्पीच इंजन, %1$d वॉइस के साथ</item>
+        <item quantity="one">Kyutai का टेक्स्ट-टू-स्पीच इंजन, Marmalade द्वारा जर्मन के लिए फ़ाइन-ट्यून किया गया, %1$d वॉइस के साथ</item>
+        <item quantity="other">Kyutai का टेक्स्ट-टू-स्पीच इंजन, Marmalade द्वारा जर्मन के लिए फ़ाइन-ट्यून किया गया, %1$d वॉइस के साथ</item>
     </plurals>
     <plurals name="engine_pocket_de_line">
-        <item quantity="one">Pocket TTS, Kyutai का एक टेक्स्ट-टू-स्पीच इंजन, %1$d वॉइस के साथ</item>
-        <item quantity="other">Pocket TTS, Kyutai का एक टेक्स्ट-टू-स्पीच इंजन, %1$d वॉइस के साथ</item>
+        <item quantity="one">Pocket TTS, Kyutai का एक टेक्स्ट-टू-स्पीच इंजन, Marmalade द्वारा जर्मन के लिए फ़ाइन-ट्यून किया गया, %1$d वॉइस के साथ</item>
+        <item quantity="other">Pocket TTS, Kyutai का एक टेक्स्ट-टू-स्पीच इंजन, Marmalade द्वारा जर्मन के लिए फ़ाइन-ट्यून किया गया, %1$d वॉइस के साथ</item>
     </plurals>
     <plurals name="engine_pocket_ja_card_line">
         <item quantity="one">Kyutai का टेक्स्ट-टू-स्पीच इंजन, takuma104 और Marmalade द्वारा जापानी के लिए फ़ाइन-ट्यून किया गया, %1$d वॉइस के साथ</item>

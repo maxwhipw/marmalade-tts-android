@@ -327,8 +327,7 @@ object EngineCatalog {
         name = language.engine,
         displayName = language.displayName,
         releaseName = "${language.displayName} (${if (language == PocketLanguages.GERMAN) "2026-11" else "2026-10"})",
-        // German has its own credit string, the same text for now, so whether
-        // it credits Marmalade's Thorsten fine-tune is a one-string change (#301).
+        // German has its own credit string: it credits Marmalade's fine-tune (#376).
         intro = if (language == PocketLanguages.GERMAN) {
             EngineIntro.Credit(R.plurals.engine_pocket_de_card_line, R.plurals.engine_pocket_de_line)
         } else {

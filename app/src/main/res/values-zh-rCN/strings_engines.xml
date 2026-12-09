@@ -195,7 +195,7 @@
     <!-- 引擎目录文案（EngineCatalog） -->
 
     <!-- #301 (Max 2026-12-05): each Pocket engine shows one credit line with its voice count, in place of a tagline and a description.
-         German has its own string, the same text for now. Names stay as they are. -->
+         German credits Marmalade's fine-tune (#376), in the Japanese line's pattern. Names stay as they are. -->
     <plurals name="engine_pocket_card_line">
         <item quantity="other">Kyutai 开发的文字转语音引擎，含 %1$d 个语音</item>
     </plurals>
@@ -203,10 +203,10 @@
         <item quantity="other">Pocket TTS，Kyutai 开发的文字转语音引擎，含 %1$d 个语音</item>
     </plurals>
     <plurals name="engine_pocket_de_card_line">
-        <item quantity="other">Kyutai 开发的文字转语音引擎，含 %1$d 个语音</item>
+        <item quantity="other">Kyutai 开发的文字转语音引擎，由 Marmalade 针对德语微调，含 %1$d 个语音</item>
     </plurals>
     <plurals name="engine_pocket_de_line">
-        <item quantity="other">Pocket TTS，Kyutai 开发的文字转语音引擎，含 %1$d 个语音</item>
+        <item quantity="other">Pocket TTS，Kyutai 开发的文字转语音引擎，由 Marmalade 针对德语微调，含 %1$d 个语音</item>
     </plurals>
     <plurals name="engine_pocket_ja_card_line">
         <item quantity="other">Kyutai 开发的文字转语音引擎，由 takuma104 和 Marmalade 针对日语微调，含 %1$d 个语音</item>

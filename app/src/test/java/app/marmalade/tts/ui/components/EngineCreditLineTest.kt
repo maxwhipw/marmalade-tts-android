@@ -25,7 +25,8 @@ import org.robolectric.annotation.Config
 // computed from the catalog, in place of its tagline and description; q21
 // (Max 2026-12-07, #371): "Text to speech engine by Kyutai with 10 voices" on
 // the card, "Pocket TTS, a text to speech engine by Kyutai with 10 voices"
-// elsewhere.
+// elsewhere. #376 (Max 2026-12-08): German credits Marmalade's fine-tune in
+// the Japanese pattern.
 // Robolectric for the merged resources and each locale's plural rules.
 // -----------------------------------------------------------------------------
 
@@ -52,16 +53,19 @@ class EngineCreditLineTest {
     @Test
     fun `the count is however many voices the engine offers, 1, 4 or 12`() {
         for (n in listOf(1, 4, 12)) assertEquals(n, EngineVoiceCount.of(english, "fdroid", keys(n)))
-        for (res in listOf(R.plurals.engine_pocket_line, R.plurals.engine_pocket_de_line)) {
-            assertEquals("Pocket TTS, a text to speech engine by Kyutai with 1 voice", creditLine(resources, res, 1))
-            assertEquals("Pocket TTS, a text to speech engine by Kyutai with 4 voices", creditLine(resources, res, 4))
-            assertEquals("Pocket TTS, a text to speech engine by Kyutai with 12 voices", creditLine(resources, res, 12))
-        }
-        for (res in listOf(R.plurals.engine_pocket_card_line, R.plurals.engine_pocket_de_card_line)) {
-            assertEquals("Text to speech engine by Kyutai with 1 voice", creditLine(resources, res, 1))
-            assertEquals("Text to speech engine by Kyutai with 4 voices", creditLine(resources, res, 4))
-            assertEquals("Text to speech engine by Kyutai with 12 voices", creditLine(resources, res, 12))
-        }
+        val res = R.plurals.engine_pocket_line
+        assertEquals("Pocket TTS, a text to speech engine by Kyutai with 1 voice", creditLine(resources, res, 1))
+        assertEquals("Pocket TTS, a text to speech engine by Kyutai with 4 voices", creditLine(resources, res, 4))
+        assertEquals("Pocket TTS, a text to speech engine by Kyutai with 12 voices", creditLine(resources, res, 12))
+        val card = R.plurals.engine_pocket_card_line
+        assertEquals("Text to speech engine by Kyutai with 1 voice", creditLine(resources, card, 1))
+        assertEquals("Text to speech engine by Kyutai with 4 voices", creditLine(resources, card, 4))
+        assertEquals("Text to speech engine by Kyutai with 12 voices", creditLine(resources, card, 12))
+        val german = "by Kyutai, fine-tuned for German by Marmalade, with"
+        assertEquals("Text to speech engine $german 1 voice", creditLine(resources, R.plurals.engine_pocket_de_card_line, 1))
+        assertEquals("Text to speech engine $german 12 voices", creditLine(resources, R.plurals.engine_pocket_de_card_line, 12))
+        assertEquals("Pocket TTS, a text to speech engine $german 1 voice", creditLine(resources, R.plurals.engine_pocket_de_line, 1))
+        assertEquals("Pocket TTS, a text to speech engine $german 12 voices", creditLine(resources, R.plurals.engine_pocket_de_line, 12))
         val fineTune = "by Kyutai, fine-tuned for Japanese by takuma104 and Marmalade, with"
         assertEquals("Text to speech engine $fineTune 1 voice", creditLine(resources, R.plurals.engine_pocket_ja_card_line, 1))
         assertEquals("Text to speech engine $fineTune 12 voices", creditLine(resources, R.plurals.engine_pocket_ja_card_line, 12))
@@ -139,13 +143,20 @@ class EngineCreditLineTest {
     fun `the card says what it is and who made it with the count, the dialogs add the family name (q21, #371)`() {
         // Max's exact texts, 2026-12-07.
         assertEquals("Text to speech engine by Kyutai with 10 voices", creditLine(resources, R.plurals.engine_pocket_card_line, 10))
-        assertEquals("Text to speech engine by Kyutai with 1 voice", creditLine(resources, R.plurals.engine_pocket_de_card_line, 1))
+        assertEquals(
+            "Text to speech engine by Kyutai, fine-tuned for German by Marmalade, with 1 voice",
+            creditLine(resources, R.plurals.engine_pocket_de_card_line, 1),
+        )
         assertEquals(
             "Text to speech engine by Kyutai, fine-tuned for Japanese by takuma104 and Marmalade, with 4 voices",
             creditLine(resources, R.plurals.engine_pocket_ja_card_line, 4),
         )
         assertEquals("Pocket TTS, a text to speech engine by Kyutai with 10 voices", creditLine(resources, R.plurals.engine_pocket_line, 10))
-        assertEquals("Pocket TTS, a text to speech engine by Kyutai with 1 voice", creditLine(resources, R.plurals.engine_pocket_de_line, 1))
+        // #376 (Max 2026-12-08).
+        assertEquals(
+            "Pocket TTS, a text to speech engine by Kyutai, fine-tuned for German by Marmalade, with 1 voice",
+            creditLine(resources, R.plurals.engine_pocket_de_line, 1),
+        )
         assertEquals(
             "Pocket TTS, a text to speech engine by Kyutai, fine-tuned for Japanese by takuma104 and Marmalade, with 4 voices",
             creditLine(resources, R.plurals.engine_pocket_ja_line, 4),
@@ -164,7 +175,7 @@ class EngineCreditLineTest {
     fun `Spanish agrees in number`() {
         assertEquals("Motor de síntesis de voz de Kyutai con 1 voz", creditLine(resources, R.plurals.engine_pocket_card_line, 1))
         assertEquals("Pocket TTS, un motor de síntesis de voz de Kyutai con 4 voces", creditLine(resources, R.plurals.engine_pocket_line, 4))
-        assertEquals("Motor de síntesis de voz de Kyutai con 12 voces", creditLine(resources, R.plurals.engine_pocket_de_card_line, 12))
+        assertEquals("Motor de síntesis de voz de Kyutai, ajustado para alemán por Marmalade, con 12 voces", creditLine(resources, R.plurals.engine_pocket_de_card_line, 12))
     }
 
     @Test
@@ -190,6 +201,10 @@ class EngineCreditLineTest {
             "en" to "text to speech engine", "es" to "síntesis de voz", "fr" to "synthèse vocale", "hi" to "टेक्स्ट-टू-स्पीच इंजन",
             "it" to "sintesi vocale", "ja" to "テキスト読み上げエンジン", "pt-rBR" to "texto em fala", "zh-rCN" to "文字转语音引擎",
         )
+        val germanWords = mapOf(
+            "en" to "German", "es" to "alemán", "fr" to "allemand", "hi" to "जर्मन", "it" to "tedesco",
+            "ja" to "ドイツ語", "pt-rBR" to "alemão", "zh-rCN" to "德语",
+        )
         val all = listOf(
             R.plurals.engine_pocket_card_line, R.plurals.engine_pocket_line,
             R.plurals.engine_pocket_de_card_line, R.plurals.engine_pocket_de_line,
@@ -204,14 +219,20 @@ class EngineCreditLineTest {
                 assertFalse("$locale: $line", line.contains("·"))
             }
             // The card leaves the family name to the line above it; the full line has it.
-            for (res in listOf(R.plurals.engine_pocket_card_line, R.plurals.engine_pocket_ja_card_line)) {
+            for (res in listOf(R.plurals.engine_pocket_card_line, R.plurals.engine_pocket_de_card_line, R.plurals.engine_pocket_ja_card_line)) {
                 assertFalse("$locale", creditLine(resources, res, 4).contains("Pocket TTS"))
             }
-            for (res in listOf(R.plurals.engine_pocket_line, R.plurals.engine_pocket_ja_line)) {
+            for (res in listOf(R.plurals.engine_pocket_line, R.plurals.engine_pocket_de_line, R.plurals.engine_pocket_ja_line)) {
                 assertTrue("$locale", creditLine(resources, res, 4).contains("Pocket TTS"))
             }
             for (res in listOf(R.plurals.engine_pocket_ja_card_line, R.plurals.engine_pocket_ja_line)) {
                 assertTrue("$locale", creditLine(resources, res, 4).contains("takuma104"))
+            }
+            // German credits Marmalade alone (#376), naming German in that locale's own word.
+            for (res in listOf(R.plurals.engine_pocket_de_card_line, R.plurals.engine_pocket_de_line)) {
+                val line = creditLine(resources, res, 4)
+                assertTrue("$locale: $line", line.contains("Marmalade") && line.contains(germanWords.getValue(locale)))
+                assertFalse("$locale: $line", line.contains("takuma104"))
             }
         }
         RuntimeEnvironment.setQualifiers("en")
