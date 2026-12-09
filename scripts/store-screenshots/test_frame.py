@@ -77,6 +77,9 @@ class SpecTest(unittest.TestCase):
             "no jar render": lambda d: d["shots"][0]["jar"].update(face="nope"),
             "no shots": lambda d: d.update(shots=[]),
             "canvas": lambda d: d.pop("canvas"),
+            "whole numbers": lambda d: d["shots"][0]["jar"].update(base="1640"),
+            "must be strings": lambda d: d["shots"][0].update(id=1),
+            "must be an object": lambda d: d["shots"].append("03"),
         }
         for needle, mutate in cases.items():
             with self.subTest(needle):
@@ -211,6 +214,19 @@ class BundlesTest(unittest.TestCase):
         self.assertEqual(len(problems), 2)
         with self.assertRaises(ValueError):
             bundles.catalog("nothing here")
+
+
+class CaptureGuardsTest(unittest.TestCase):
+    def test_refuses_to_uninstall_the_shared_debug_package(self):
+        # Fails in argument checking, before any adb call.
+        with self.assertRaises(SystemExit) as ctx:
+            capture.main(["--serial", "x", "--bundles", "b", "--uninstall"])
+        self.assertEqual(ctx.exception.code, 2)
+
+    def test_theme_per_capture_comes_from_the_spec(self):
+        t = capture.themes(frame.SPEC)
+        self.assertEqual(t["reader"], "dark")
+        self.assertEqual(t["speak"], "light")
 
 
 class SpecMatchesCaptureTest(unittest.TestCase):

@@ -75,11 +75,13 @@ def main(argv: list[str]) -> int:
         if not os.path.exists(path):
             url = f"{URL_BASE}/{tag}/{b['file']}"
             print(f"downloading {url}")
-            subprocess.run(["curl", "-fL", "-A", "marmalade-store-shots", "-o", path + ".part", url], check=True)
+            subprocess.run(["curl", "-fL", "--connect-timeout", "30", "--max-time", "1800",
+                            "-A", "marmalade-store-shots", "-o", path + ".part", url], check=True)
             os.replace(path + ".part", path)
         got, want = sha256(path), rows[b["root"]][1]
         if got != want:
-            print(f"{path}: sha256 {got} is not the catalog's {want}", file=sys.stderr)
+            os.replace(path, path + ".bad")   # out of the way, so the next run fetches it again
+            print(f"{path}: sha256 {got} is not the catalog's {want} (moved to .bad)", file=sys.stderr)
             return 1
         print(f"ok {b['file']}")
     return 0

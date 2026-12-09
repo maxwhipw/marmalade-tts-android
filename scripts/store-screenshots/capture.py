@@ -27,6 +27,7 @@ import argparse
 import json
 import os
 import shlex
+import signal
 import sys
 import time
 
@@ -37,6 +38,7 @@ TABS = ("Speak", "Aliases", "Effects", "Engines", "Settings")
 DEV_STATE = "app.marmalade.tts.devbench.DevStateService"
 MAIN = "app.marmalade.tts.MainActivity"
 SHARE = "app.marmalade.tts.ui.intent.ShareIntentActivity"
+SHARED_PACKAGE = "app.marmalade.tts.debug"   # every branch's debug build installs as this
 
 
 class Capture:
@@ -47,10 +49,12 @@ class Capture:
 
     # ------------------------------------------------------------ device state
     def prepare(self) -> None:
+        """Saves each setting before changing it, so restore() puts back exactly what was there."""
         d = self.d
         self.saved["night"] = d.shell("cmd uimode night").strip().split(":")[-1].strip()
         self.saved["nav"] = d.shell("settings get secure navigation_mode").strip()
         self.saved["ime"] = d.shell("settings get secure show_ime_with_hard_keyboard").strip()
+        self.saved["demo"] = d.shell("settings get global sysui_demo_allowed").strip()
         d.shell("settings put secure show_ime_with_hard_keyboard 0")   # no soft keyboard over the shots
         d.shell("cmd overlay enable com.android.internal.systemui.navbar.gestural", check=False)
         self.night(False)
@@ -62,21 +66,33 @@ class Capture:
             d.shell(f"am broadcast -a com.android.systemui.demo {extra}", check=False)
 
     def restore(self, uninstall: bool) -> None:
-        d = self.d
-        d.shell("am broadcast -a com.android.systemui.demo -e command exit", check=False)
-        if self.saved.get("night") in ("yes", "no"):
-            d.shell(f"cmd uimode night {self.saved['night']}", check=False)
-        overlay = {"0": "threebutton", "1": "twobutton"}.get(self.saved.get("nav", "2"))
-        if overlay:
-            d.shell(f"cmd overlay enable com.android.internal.systemui.navbar.{overlay}", check=False)
-        if self.saved.get("ime") in ("0", "1"):
-            d.shell(f"settings put secure show_ime_with_hard_keyboard {self.saved['ime']}", check=False)
-        elif "ime" in self.saved:
-            d.shell("settings delete secure show_ime_with_hard_keyboard", check=False)
+        """Each step on its own, so one failure (or a stuck call) can't skip the rest."""
+        d, saved = self.d, self.saved
+
+        def setting(ns: str, key: str, value: str | None) -> str:
+            if value is None:
+                return ""
+            return f"settings delete {ns} {key}" if value in ("", "null") else f"settings put {ns} {key} {value}"
+
+        overlay = {"0": "threebutton", "1": "twobutton"}.get(saved.get("nav", "2"))
+        steps = [
+            "am broadcast -a com.android.systemui.demo -e command exit",
+            setting("global", "sysui_demo_allowed", saved.get("demo")),
+            f"cmd uimode night {saved['night']}" if saved.get("night") in ("yes", "no", "auto") else "",
+            f"cmd overlay enable com.android.internal.systemui.navbar.{overlay}" if overlay else "",
+            setting("secure", "show_ime_with_hard_keyboard", saved.get("ime")),
+            f"cmd locale set-app-locales {self.pkg} --locales ''" if not uninstall else "",
+        ]
+        for step in filter(None, steps):
+            try:
+                d.shell(step, check=False, timeout=30)
+            except Exception as e:      # noqa: BLE001 - keep restoring whatever else we can
+                print(f"restore: {step!r} failed: {e}", file=sys.stderr)
         if uninstall:
-            d.run("uninstall", self.pkg, check=False)
-        else:
-            d.shell(f"cmd locale set-app-locales {self.pkg} --locales ''", check=False)
+            try:
+                d.run("uninstall", self.pkg, check=False, timeout=60)
+            except Exception as e:      # noqa: BLE001
+                print(f"restore: uninstall {self.pkg} failed: {e}", file=sys.stderr)
 
     def night(self, on: bool) -> None:
         self.d.shell(f"cmd uimode night {'yes' if on else 'no'}")
@@ -255,23 +271,19 @@ class Capture:
 
     def cap_reader(self) -> None:
         d = self.d
-        self.night(True)
-        try:
-            d.shell(f"am force-stop {self.pkg}")
-            d.shell(f"am start -n {self.pkg}/{SHARE} -a android.intent.action.SEND -t text/plain "
-                    f"--es android.intent.extra.TEXT {shlex.quote(self.demo['reader_url'])}")
-            nxt = d.wait_for("Next paragraph", timeout=90)    # the article is fetched and laid out
-            time.sleep(3)
-            play = d.find("Play")
-            if play:
-                d.tap_node(play, 2)
-            for _ in range(self.demo["reader_skip_paragraphs"]):
-                d.tap_node(nxt, 1.2)
-            time.sleep(4)
-            self.shot("reader")
-            d.shell(f"am force-stop {self.pkg}")
-        finally:
-            self.night(False)
+        d.shell(f"am force-stop {self.pkg}")
+        d.shell(f"am start -n {self.pkg}/{SHARE} -a android.intent.action.SEND -t text/plain "
+                f"--es android.intent.extra.TEXT {shlex.quote(self.demo['reader_url'])}")
+        nxt = d.wait_for("Next paragraph", timeout=90)    # the article is fetched and laid out
+        time.sleep(3)
+        play = d.find("Play")
+        if play:
+            d.tap_node(play, 2)
+        for _ in range(self.demo["reader_skip_paragraphs"]):
+            d.tap_node(nxt, 1.2)
+        time.sleep(4)
+        self.shot("reader")
+        d.shell(f"am force-stop {self.pkg}")
 
     def cap_engines(self) -> None:
         self.launch("Engines")
@@ -284,16 +296,24 @@ PHASE1 = {"speak": "cap_speak", "aliases": "cap_aliases", "voices": "cap_voices"
 PHASE2 = {"engines": "cap_engines"}
 
 
+def themes(spec_path: str) -> dict[str, str]:
+    """shots.json's theme per capture: the system night mode each capture runs in."""
+    with open(spec_path, encoding="utf-8") as f:
+        return {s["capture"]: s["theme"] for s in json.load(f)["shots"]}
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--serial", required=True)
     ap.add_argument("--ssh", help="run adb on this host (the emulator's)")
     ap.add_argument("--adb", default="adb", help="adb binary on the adb host")
     ap.add_argument("--apk", help="APK to install -r (on the adb host); omit to keep the installed build")
+    ap.add_argument("--package", help="the APK's application id (default: demo.json's)")
     ap.add_argument("--bundles", required=True, help="dir of the bundle archives (on the adb host)")
     ap.add_argument("--out", default=os.path.join(HERE, "out", "raw"))
     ap.add_argument("--demo", default=os.path.join(HERE, "demo.json"))
-    ap.add_argument("--only", nargs="*", help="capture names (shots.json 'capture')")
+    ap.add_argument("--spec", default=os.path.join(HERE, "shots.json"))
+    ap.add_argument("--only", nargs="+", help="capture names (shots.json 'capture')")
     ap.add_argument("--no-seed", action="store_true",
                     help="reuse the app and aliases already on the device (phase 1); phase 2 always runs")
     ap.add_argument("--uninstall", action="store_true", help="uninstall the app at the end (throwaway package)")
@@ -301,15 +321,28 @@ def main(argv=None) -> int:
 
     with open(a.demo, encoding="utf-8") as f:
         demo = json.load(f)
+    if a.package:
+        demo["package"] = a.package
+    if a.uninstall and demo["package"] == SHARED_PACKAGE:
+        ap.error(f"--uninstall would remove {SHARED_PACKAGE}, which other sessions' builds share; "
+                 "build with a throwaway applicationIdSuffix and pass --package")
+    theme = themes(a.spec)
     wanted = set(a.only or (*PHASE1, *PHASE2))
     unknown = wanted - set(PHASE1) - set(PHASE2)
     if unknown:
         ap.error(f"unknown captures {sorted(unknown)}; known: {sorted({*PHASE1, *PHASE2})}")
     os.makedirs(a.out, exist_ok=True)
+    # timeout(1) sends SIGTERM: turn it into an exception so the finally below restores the device.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
     d = Device(a.serial, ssh=a.ssh, adb=a.adb)
     c = Capture(d, demo, a.out, a.bundles)
-    c.prepare()
+
+    def run(name: str, fn: str) -> None:
+        c.night(theme.get(name) == "dark")
+        getattr(c, fn)()
+
     try:
+        c.prepare()
         if a.apk:
             c.install(a.apk)
         if not a.no_seed:
@@ -320,13 +353,14 @@ def main(argv=None) -> int:
             c.make_aliases()
         for name, fn in PHASE1.items():
             if name in wanted:
-                getattr(c, fn)()
+                run(name, fn)
         if wanted & set(PHASE2):
+            c.night(False)
             c.sideload(2)          # both idempotent, so they run with --no-seed too
             c.set_languages()
             for name, fn in PHASE2.items():
                 if name in wanted:
-                    getattr(c, fn)()
+                    run(name, fn)
     finally:
         c.restore(a.uninstall)
     return 0

@@ -17,7 +17,7 @@ only after his yes.
 | File | What it is |
 |---|---|
 | `run.sh` | The one command: device, capture, frame. |
-| `shots.json` | The set: per shot its id/file name, which capture, theme, caption (and its sign-off state), card side, jar pose and placement. |
+| `shots.json` | The set: per shot its id/file name, which capture, theme (the system dark or light mode the capture runs in), caption (and its sign-off state), card side, jar pose and placement. |
 | `demo.json` | The demo state: speak text, reader URL, aliases and their apps, the effect being edited, which engine bundles are installed, "languages you speak". |
 | `capture.py` | Seeds the app and captures each screen through adb + uiautomator (taps by on-screen label). |
 | `frame.py` | Crops each capture and frames it (HTML rendered by headless Chromium, flattened to RGB). |
@@ -50,7 +50,7 @@ Output goes to `out/` (gitignored): `out/raw/<capture>.png` (1080x2400) and
   runs pinned to half the cores (`$STORE_SHOTS_CPUS`, default `0-7,16-23`) at nice 19.
   It boots its own AVD (`mtts-store-shots`, emulator-5592, Android 15, Pixel 6
   size) with `scripts/emulator/emulator.sh`, holding `~/.cache/tts-heavy.lock` while
-  it runs, and stops and deletes it, plus its copies under `~/build/tts/store-shots`,
+  it runs, and stops and deletes it, plus its copies under `~/build/tts/store-shots-run`,
   at the end. If another build needs the lock, it waits; to free the lock between
   shots, redo the rest later with `--only`.
 
@@ -64,15 +64,21 @@ About 10 minutes. Then look at `out/framed/` and put the set in a lab for Max.
 
 - Redo some shots: `run.sh emulator --apk … --only 03 06` (ids or file names).
   The demo state is seeded again each run (the AVD starts wiped).
+- Iterate on one capture without reseeding: `run.sh emulator --apk … --keep-emulator`,
+  then `python3 capture.py --serial emulator-5592 --ssh "$BUILD_HOST" --adb '$HOME/Android/Sdk/platform-tools/adb'
+  --bundles build/tts/store-shots-run/bundles --no-seed --only <capture>` as often as needed,
+  then `run.sh frame` and **`run.sh emulator-stop`** (the kept emulator holds the heavy lock).
 - Change only a caption or a jar placement: edit `shots.json`, then
   `run.sh frame` (re-frames `out/raw`, no device).
-- The Pixel 6a instead of the emulator: `run.sh 24281JEGR01333 --apk <apk>`. It
-  holds `~/.cache/pixel8a-bench.lock` for the whole run and uninstalls the app at the
-  end, so build with a throwaway, uncommitted `applicationIdSuffix` (other projects'
-  builds share `app.marmalade.tts.debug`). run.sh refuses every other phone.
+- The Pixel 6a instead of the emulator: `run.sh 24281JEGR01333 --apk <apk> --package app.marmalade.tts.<suffix>`.
+  It holds `~/.cache/pixel8a-bench.lock` for the whole run and uninstalls the app at
+  the end, so build with a throwaway, uncommitted `applicationIdSuffix` and name it
+  with `--package`; it refuses `app.marmalade.tts.debug`, which every branch's build
+  shares. run.sh refuses every other phone.
 
-The device is restored at the end: night mode, navigation mode, the demo-mode
-status bar, and the app's per-app locale.
+The device is restored at the end, also after a failure or timeout: night mode,
+navigation mode, the demo-mode status bar and its setting, the soft-keyboard
+setting, and the app's per-app locale.
 
 ## Change the set
 

@@ -109,6 +109,8 @@ def load_spec(path: str = SPEC, check_files: bool = True) -> Spec:
         raise SpecError(f"spec needs canvas [w, h], crop {{top, bottom}} and shots: {e}") from e
     shots, ids, files = [], set(), set()
     for n, item in enumerate(items):
+        if not isinstance(item, dict) or not isinstance(item.get("jar"), dict):
+            raise SpecError(f"shot {n}: must be an object with a jar object")
         where = f"shot {item.get('id', n)}"
         unknown = set(item) - SHOT_KEYS
         if unknown:
@@ -119,10 +121,14 @@ def load_spec(path: str = SPEC, check_files: bool = True) -> Spec:
         j = item["jar"]
         if set(j) != JAR_KEYS:
             raise SpecError(f"{where}: jar needs exactly {sorted(JAR_KEYS)}")
+        if not all(isinstance(j[k], int) for k in ("base", "nudge")):
+            raise SpecError(f"{where}: jar base and nudge must be whole numbers")
+        if not all(isinstance(item[k], str) for k in SHOT_KEYS - {"jar"} if k in item):
+            raise SpecError(f"{where}: text fields must be strings")
         shot = Shot(
-            id=str(item["id"]), file=item["file"], capture=item["capture"], theme=item["theme"],
+            id=item["id"], file=item["file"], capture=item["capture"], theme=item["theme"],
             headline=item["headline"], subline=item["subline"], caption=item["caption"],
-            card=item["card"], jar=Jar(j["face"], j["side"], int(j["base"]), int(j["nudge"])),
+            card=item["card"], jar=Jar(j["face"], j["side"], j["base"], j["nudge"]),
             note=item.get("note", ""),
         )
         if shot.id in ids or shot.file in files:
@@ -338,7 +344,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         spec = load_spec(a.spec)
         if a.check:
-            for s in spec.shots:
+            for s in spec.pick(a.only):
                 print(f"{s.file:14} {s.theme:5} card {s.card:5} jar {s.jar.face}-{s.jar.side}  [{s.caption}]  {s.headline}")
             return 0
         frame(spec, a.raw, a.out, a.only)
