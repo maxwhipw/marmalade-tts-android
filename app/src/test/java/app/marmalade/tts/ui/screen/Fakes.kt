@@ -169,6 +169,12 @@ internal class FakeSettings(
         onboardedState.value = value
     }
 
+    val renamesApplied = MutableStateFlow<Set<String>>(emptySet())
+    override val voiceRenamesApplied: Flow<Set<String>> = renamesApplied
+    override suspend fun addVoiceRenamesApplied(keys: Set<String>) {
+        renamesApplied.value = renamesApplied.value + keys
+    }
+
     val autoUpdate = MutableStateFlow(false)
     override val autoUpdateOnWifi: Flow<Boolean> = autoUpdate
     override suspend fun setAutoUpdateOnWifi(value: Boolean) {

@@ -20,6 +20,7 @@ class VoiceNamesTest {
         val picks = mapOf(
             "2181" to "Julien", "brokenhypocrite" to "Ethan", "dwp" to "Mitch", "midlands_bedfordshire_dialect" to "Bertram",
             "sp46" to "Toby", "youfied" to "Tyler", "ssa150803" to "Nicolas", "zerocool" to "Javier",
+            "ramone" to "Lukas",   // #385 (Max, 2026-12-09)
         )
         for ((key, name) in picks) assertEquals(key, name, shown(key))
     }
@@ -27,7 +28,7 @@ class VoiceNamesTest {
     @Test
     fun `Greggy, Chujus and the others keep their names, and Robert keeps his capital`() {
         val kept = mapOf(
-            "greggy" to "Greggy", "chujus" to "Chujus", "robert" to "Robert", "ramone" to "Ramone", "rita" to "Rita",
+            "greggy" to "Greggy", "chujus" to "Chujus", "robert" to "Robert", "rita" to "Rita",
             "erick" to "Erick", "manahen" to "Manahen", "yesid" to "Yesid", "kathleen" to "Kathleen", "alba" to "Alba",
         )
         for ((key, name) in kept) assertEquals(key, name, shown(key))
@@ -39,6 +40,7 @@ class VoiceNamesTest {
             "2181" to "2181", "brokenhypocrite" to "BrokenHypocrite", "dwp" to "dwp",
             "midlands_bedfordshire_dialect" to "Midlands Bedfordshire Dialect", "sp46" to "Sp46", "youfied" to "Youfied",
             "ssa150803" to "SSA150803", "zerocool" to "Zerocool", "robert" to "robert", "greggy" to "Greggy", "alba" to "Alba",
+            "ramone" to "floyd2026",
         )
         for ((key, name) in published) assertEquals(key, name, SharedVoices.byKey(key)!!.publishedName)
     }
@@ -49,6 +51,7 @@ class VoiceNamesTest {
         for (credit in listOf(
             "BrokenHypocrite (shown as Ethan)", "dwp (shown as Mitch)", "Midlands Bedfordshire Dialect (shown as Bertram)",
             "Sp46 (shown as Toby)", "Youfied (shown as Tyler)", "Zerocool (shown as Javier)", "2181 (shown as Julien)",
+            "floyd2026 (shown as Lukas)",
         )) {
             assertTrue(credit, "Unmute voice donation (Kyutai) (" in lines && credit in lines)
             assertTrue("$credit: source ", "$credit: source https://" in lines)
@@ -70,6 +73,13 @@ class VoiceNamesTest {
         )
         assertEquals(listOf("estelle", "2181", "erick"), keys(PocketLanguages.FRENCH.engine))
         assertEquals(listOf("rita", "chujus", "manahen", "yesid", "zerocool"), keys(PocketLanguages.SPANISH.engine))
+    }
+
+    @Test
+    fun `Lukas, Ramone until #385, keeps Ramone's place though his published name is floyd2026`() {
+        // config.json sort_names: published names sort, and floyd2026 would put him after Mitch (dwp).
+        assertEquals(2, keys(PocketVoiceCatalog.ENGINE).indexOf("ramone"))
+        assertEquals("en-DE", SharedVoices.byKey("ramone")!!.accent)   // accent unchanged
     }
 
     @Test

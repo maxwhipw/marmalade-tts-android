@@ -349,6 +349,17 @@ open class SettingsRepository internal constructor(
         }
     }
 
+    /** The renamed voices whose auto-named aliases already took the new name ([renameAutoNamedAliases], #385). */
+    open val voiceRenamesApplied: Flow<Set<String>> = dataStore.data.map { prefs ->
+        prefs[KEY_VOICE_RENAMES_APPLIED] ?: emptySet()
+    }
+
+    open suspend fun addVoiceRenamesApplied(keys: Set<String>) {
+        dataStore.edit { prefs ->
+            prefs[KEY_VOICE_RENAMES_APPLIED] = (prefs[KEY_VOICE_RENAMES_APPLIED] ?: emptySet()) + keys
+        }
+    }
+
     /**
      * The notes version (a versionCode, see
      * [app.marmalade.tts.ui.whatsnew.WhatsNew.Notes.version]) of the last
@@ -930,6 +941,7 @@ open class SettingsRepository internal constructor(
         // still has the pre-expansion rows.
         private val KEY_CATALOG_VERSION = intPreferencesKey("catalog_version")
         private val KEY_VOICE_LIBRARY_SEEDED = stringPreferencesKey("voice_library_seeded")
+        private val KEY_VOICE_RENAMES_APPLIED = stringSetPreferencesKey("voice_renames_applied")
 
         // Last "What's new" notes version seen (#41, 1.2). Absent on every
         // install from before 1.2. Stable key: renaming it would show the

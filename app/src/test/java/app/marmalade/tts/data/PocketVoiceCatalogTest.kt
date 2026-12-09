@@ -92,7 +92,7 @@ class PocketVoiceCatalogTest {
         val byKey = (PocketVoiceCatalog.voices + PocketLanguages.SPANISH.voices).associateBy { it.id.substringAfter(':') }
         for ((key, name, gender) in listOf(
             Triple("rita", "Rita", "female"),
-            Triple("ramone", "Ramone", "male"),
+            Triple("ramone", "Lukas", "male"),   // Ramone until #385
         )) {
             assertEquals(name, byKey.getValue(key).displayName)
             assertEquals(gender, byKey.getValue(key).gender)

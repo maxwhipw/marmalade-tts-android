@@ -71,7 +71,7 @@ class SyncFixture(unittest.TestCase):
         shutil.copy(HERE / "sync_library.py", tool)
         shutil.copy(HERE / "licences.py", tool)
         config = json.loads((HERE / "config.json").read_text())
-        config.update(exclude={}, featured={}, retired={}, kept={}, withheld={}, recording_overrides={}, held={}, add=[], name_overrides={}, published_names={},
+        config.update(exclude={}, featured={}, retired={}, kept={}, withheld={}, recording_overrides={}, held={}, add=[], name_overrides={}, published_names={}, sort_names={},
                       attribution_table="notices.md", release_list="release.tsv", consent_exceptions={})
         (tool / "config.json").write_text(json.dumps(config))
         data = self.tmp / "repo/app/src/main/java/app/marmalade/tts/data"
@@ -384,6 +384,22 @@ class NameOverridesTest(SyncFixture):
         self.assertEqual(r.returncode, 0, r.stderr)
         order = re.findall(r'SharedVoice\("([a-z]+)"', self.kotlin())
         self.assertEqual(order, ["bert", "carl", "zed"])
+
+    def test_a_sort_name_keeps_a_voice_whose_published_name_changed_where_it_was(self):
+        # #385: ramone, shown as Ramone since 1.x, is Lukas published as floyd2026; he still sorts as Ramone.
+        self.configure(published_names={"rob": "aaa2026"}, sort_names={"rob": "Rob"})
+        r = self.sync([{**manifest("rob"), "display_name_proposed": "Lukas"}, manifest("bert"), manifest("carl")], CONSENTED)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(re.findall(r'SharedVoice\("([a-z]+)"', self.kotlin()), ["bert", "carl", "rob"])
+        self.assertRegex(self.kotlin(), r'SharedVoice\("rob", "Lukas", .*, publishedName = "aaa2026"\),')
+        self.assertIn("| `rob` | aaa2026 (shown as Lukas) |", self.credits())
+
+    def test_a_sort_name_for_a_voice_the_sync_doesnt_ship_or_an_empty_one_stops_it(self):
+        for names, why in [({"zed": "Zed"}, "zed"), ({"anna": " "}, "anna")]:
+            self.configure(sort_names=names)
+            r = self.sync([manifest("anna")], CONSENTED)
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn(f"sort_names for voices the sync doesn't ship, or empty: {why}", r.stderr)
 
     def test_published_names_give_the_credit_its_full_name(self):
         # ssa150803: data-curator's proposed name is already "SSA"; the credits keep "SSA150803" (#381).

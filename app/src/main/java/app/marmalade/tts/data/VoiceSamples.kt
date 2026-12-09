@@ -28,10 +28,10 @@ object VoiceSampleSet {
 
     /**
      * Voices that get no sample, with why; they still preview live. The voices
-     * Max renamed in #381 (2026-12-08): a sample says the voice's name ("Hello,
-     * I'm Toby."), and theirs said the old one or none (#283's English handles
-     * never had one), so they preview live until `render.py emulator --only`
-     * renders them under their new names.
+     * Max renamed in #381 (2026-12-08) and #385 (Ramone -> Lukas, 2026-12-09): a
+     * sample says the voice's name ("Hello, I'm Toby."), and theirs said the old
+     * one or none (#283's English handles never had one), so they preview live
+     * until `render.py emulator --only` renders them under their new names.
      */
     val EXCLUDED: Map<String, String> = run {
         val renamed = mapOf(
@@ -39,7 +39,8 @@ object VoiceSampleSet {
             PocketLanguages.FRENCH.engine to listOf("2181", "ssa150803"),
             PocketLanguages.SPANISH.engine to listOf("zerocool"),
         )
-        renamed.flatMap { (engine, keys) -> keys.map { "$engine:$it" to "renamed in #381; its sample isn't rendered under the new name yet" } }.toMap()
+        renamed.flatMap { (engine, keys) -> keys.map { "$engine:$it" to "renamed in #381; its sample isn't rendered under the new name yet" } }.toMap() +
+            ("${PocketVoiceCatalog.ENGINE}:ramone" to "renamed Lukas in #385; its sample isn't rendered under the new name yet")
     }
 
     /**

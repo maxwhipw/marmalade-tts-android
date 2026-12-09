@@ -63,21 +63,6 @@
    "lufs": -23.15,
    "lufsPlayed": -15.05
   },
-  "pocket-tts-en-v2026_04:ramone": {
-   "file": "pocket-tts-en-v2026_04/ramone.opus",
-   "text": "Hello, I'm Ramone.",
-   "sha256": "f73565541eb2ee9f265501d56bfa0e22ec1eb75cb5fad8f2e728890e59138f59",
-   "durationMs": 1460,
-   "headCutMs": 0,
-   "bytes": 5788,
-   "watermark": {
-    "frames": 1.0,
-    "bits": 16
-   },
-   "gainDb": 3.1,
-   "lufs": -17.85,
-   "lufsPlayed": -15.08
-  },
   "pocket-tts-en-v2026_04:robert": {
    "file": "pocket-tts-en-v2026_04/robert.opus",
    "text": "Hello, I'm Robert.",
