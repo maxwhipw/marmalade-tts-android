@@ -46,6 +46,9 @@ class ClearedVoicesTest {
         "john_triguero", "richard_cuban", "rony", "tugao",
     )
 
+    /** The voices #385 holds out of 2.0.0 (Max 2026-12-09, final listening pass; data-curator dc35130). */
+    private val heldAfterListening = setOf("greggy", "pim", "ronnie", "ssa150803")
+
     /** Withheld voices outside a hidden language ([HiddenLanguages]: Hindi's Rasa stays on hidden Hindi). */
     private val notOffered = VoiceLibraryData.withheld.filter { SharedVoices.byKey(it)!!.language !in HiddenLanguages.CODES }
 
@@ -65,7 +68,7 @@ class ClearedVoicesTest {
     @Test
     fun `the app withholds every voice config_json holds, and nothing ships of them`() {
         assertTrue(held.all { it in VoiceLibraryData.withheld })
-        assertEquals(held + ratedNo + setOf("jenny", "ritsu", "rasa_female", "rasa_male"), VoiceLibraryData.withheld)
+        assertEquals(held + ratedNo + heldAfterListening + setOf("jenny", "ritsu", "rasa_female", "rasa_male"), VoiceLibraryData.withheld)
         // Rated "no" too, but cleared by Max afterwards (#276): they ship.
         for (key in listOf("kathleen", "kurage", "ei")) assertFalse(key, key in VoiceLibraryData.withheld)
         for (key in VoiceLibraryData.withheld) {
@@ -75,7 +78,7 @@ class ClearedVoicesTest {
         assertTrue(VoiceSampleSet.voices.none { it.id.substringAfter(':') in VoiceLibraryData.withheld })
         // The licence screen's Pocket voice entries credit none of them: no source line, no name in a credit's list.
         val licenceLines = LicenseCatalog.components.filter { it.key.startsWith("pocket-") }.flatMap { it.copyright }
-        for (key in held + ratedNo) {
+        for (key in held + ratedNo + heldAfterListening) {
             val name = Regex.escape(SharedVoices.byKey(key)!!.displayName)
             val named = Regex("""(^$name: source |[(,] ?$name[,)])""")
             assertTrue("$key credited", licenceLines.none { named.containsMatchIn(it) })
