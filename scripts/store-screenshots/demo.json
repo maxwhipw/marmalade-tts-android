@@ -1,0 +1,24 @@
+{
+ "_comment": "The demo state capture.py puts on the device. Only public-domain text, only voices the build ships, no real keys.",
+ "package": "app.marmalade.tts.debug",
+ "locale": "en-US",
+ "speak_text": "She took down a jar from one of the shelves as she passed; it was labelled \"ORANGE MARMALADE\", but to her great disappointment it was empty.",
+ "reader_url": "https://en.wikisource.org/wiki/Alice%27s_Adventures_in_Wonderland_(1866)/Chapter_1",
+ "reader_skip_paragraphs": 7,
+ "bundles": [
+  {"file": "pocket-tts-en-v2026_11b.tar.gz", "root": "pocket-tts-en", "engine_dir": "pocket-tts-en-v2026_04", "phase": 1},
+  {"file": "pocket-tts-de-v2026_11c.tar.gz", "root": "pocket-tts-de", "engine_dir": "pocket-tts-de", "phase": 2},
+  {"file": "pocket-tts-fr-v2026_11b.tar.gz", "root": "pocket-tts-fr", "engine_dir": "pocket-tts-fr", "phase": 2},
+  {"file": "pocket-tts-es-v2026_11b.tar.gz", "root": "pocket-tts-es", "engine_dir": "pocket-tts-es", "phase": 2}
+ ],
+ "aliases": [
+  {"name": "Storyteller", "engine": "Pocket TTS", "voice": "Kathleen", "effect": "Audiobook", "apps": ["Calendar", "Gallery"]},
+  {"name": "Robot", "engine": "Pocket TTS", "voice": "Ramone", "effect": "Cyborg", "apps": ["Clock", "Messaging"]},
+  {"name": "Announcer", "engine": "Pocket TTS", "voice": "Greggy", "effect": "Broadcaster", "apps": ["Contacts"]}
+ ],
+ "voices_engine": "Pocket TTS",
+ "effect_name": "Space station",
+ "effect_blocks": ["Pitch", "Phaser", "Flanger"],
+ "effect_pitch_tap_x": 597,
+ "languages_you_speak": ["French", "Japanese", "Spanish"]
+}
