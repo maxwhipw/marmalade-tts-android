@@ -23,7 +23,8 @@ it under its own privacy policy.
 - **The playback notification:** while Marmalade reads aloud itself (the
   Speak screen, reader mode, shared text), its notification shows the first
   40 characters of the text, only while it plays and the phone is unlocked.
-  Paused, or on the lock screen, it shows only "Paused" or "Speaking".
+  Paused, or on the lock screen, it shows only its status, such as
+  "Speaking" or "Paused".
 
 ## Cloud voice providers (optional)
 
