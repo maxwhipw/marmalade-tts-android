@@ -87,7 +87,7 @@ object EngineAliases {
     /**
      * The name the app shows for [slot]'s engine, as the "isn't on this
      * phone" note names it ([downloadName]): a VITS pack's, else the
-     * engine's ("Pocket TTS", "Pocket TTS Japanese"), a grace engine's
+     * engine's ("Pocket TTS English", "Pocket TTS Japanese"), a grace engine's
      * included.
      */
     fun slotName(slot: String): String {

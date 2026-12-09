@@ -158,11 +158,13 @@ class EngineRegistryTest {
 
     @Test
     fun `display names for notification copy`() {
-        assertEquals("Pocket TTS", EngineRegistry.displayName(PocketVoiceCatalog.ENGINE))
+        // The missing engine with its language (#370): not just the family name.
+        assertEquals("Pocket TTS English", EngineRegistry.displayName(PocketVoiceCatalog.ENGINE))
         assertEquals("Cloud", EngineRegistry.displayName(CloudApiVoiceCatalog.ENGINE))
         assertEquals("mystery", EngineRegistry.displayName("mystery"))
-        // Notifications name an engine as the rest of the UI does (#85).
-        EngineCatalog.all.forEach { assertEquals(it.displayName, EngineRegistry.displayName(it.name)) }
+        // Every other engine as the rest of the UI names it (#85).
+        EngineCatalog.all.forEach { assertEquals(it.fullName, EngineRegistry.displayName(it.name)) }
+        EngineCatalog.all.filter { it.name != PocketVoiceCatalog.ENGINE }.forEach { assertEquals(it.displayName, it.fullName) }
         // The grace engines (#266), in no catalog, by the names 1.3.4's catalog gave them (#278).
         assertEquals("Kitten TTS Nano", EngineRegistry.displayName(KittenDirectVoiceCatalog.ENGINE))
         assertEquals("Kokoro", EngineRegistry.displayName(KokoroDirectVoiceCatalog.ENGINE))

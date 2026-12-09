@@ -85,7 +85,7 @@ fun downloadEngineFor(empty: EmptyVoice?, visibleEngines: Set<String>): String? 
 /** What isn't on the phone, by name: the voice pack's, else the engine's ("Pocket TTS French"). */
 fun EmptyVoice.NotDownloaded.downloadName(): String =
     packId?.let { VoicePackCatalog.byId(it)?.displayName }
-        ?: EngineCatalog.byName(engine)?.displayName
+        ?: EngineCatalog.byName(engine)?.fullName
         ?: ScreenReaderGrace.engineDisplayName(engine)
         ?: engine
 

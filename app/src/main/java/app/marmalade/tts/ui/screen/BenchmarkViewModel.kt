@@ -76,7 +76,8 @@ class BenchmarkViewModel @Inject constructor(
         val handle = engineHandles[descriptor.name] ?: return@mapNotNull null
         EngineProfile(
             engineName = descriptor.name,
-            displayName = descriptor.displayName,
+            // With its language: the list names English Pocket among its siblings (#370).
+            displayName = descriptor.fullName,
             defaultVoiceId = handle.second,
             engine = handle.first,
         )

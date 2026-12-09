@@ -3060,7 +3060,15 @@ and `MarmaladeSynthService` is its foreground host. System TTS
   `ui/components/EngineCardText.kt`. The title is the engine's language
   (`titleLanguage`, the translated `language_*` string) with
   `EngineDescriptor.familyName` under it; a developer, pack-based or
-  multi-language engine is titled with its name, its languages under it. The
+  multi-language engine is titled with its name, its languages under it. A
+  missing engine is named by `EngineDescriptor.fullName` (#370): its
+  `displayName`, except English Pocket, whose display name is the bare
+  family "Pocket TTS": "Pocket TTS English" in "<engine> isn't on this
+  phone" (alias card, the stand-in and has-no-voice notices via
+  `EmptyVoice.downloadName`), the delete dialog's "last alias for <engine>"
+  (`EngineAliases.slotName`), the voice-change card's downloads and intended
+  engine, "<engine> engine not installed" (`EngineRegistry.displayName`), the
+  reader's not-installed error and the dev Benchmark list. The
   Recommended pill ends the title line, or goes below it when the two don't
   fit (`ui/components/SplitLine.kt`, which also lays out the "Show more" line
   with the action icons). Install, Uninstall, Configure and Cancel are icons

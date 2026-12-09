@@ -286,7 +286,7 @@ class ReaderViewModelTest {
         h.run(3_000)
 
         assertEquals(
-            ReaderPlaybackError.EngineNotInstalled(EngineCatalog.byName(PocketVoiceCatalog.ENGINE)!!.displayName),
+            ReaderPlaybackError.EngineNotInstalled("Pocket TTS English"),
             vm.playbackError.first(),
         )
     }

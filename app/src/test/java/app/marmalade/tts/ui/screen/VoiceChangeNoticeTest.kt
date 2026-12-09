@@ -97,13 +97,14 @@ class VoiceChangeNoticeTest {
     fun `a move onto a missing engine offers that engine's download with its size`() {
         val moves = listOf(RetiredVoiceMove("Reading", nicole, alba), RetiredVoiceMove("News", heart, kathleen))
         val pocket = EngineCatalog.byName(PocketVoiceCatalog.ENGINE)!!
+        assertEquals("the missing engine with its language (#370)", "Pocket TTS English", pocket.fullName)
         val shown = notice(
             moves,
             listOf(alias("Reading", alba), alias("News", kathleen)),
             installed = { it != PocketVoiceCatalog.ENGINE },
         )
         assertEquals(
-            listOf(VoiceChangeDownload(pocket.name, pocket.displayName, pocket.downloadSizeBytes, voiceCount = 2)),
+            listOf(VoiceChangeDownload(pocket.name, pocket.fullName, pocket.downloadSizeBytes, voiceCount = 2)),
             shown?.downloads,
         )
         assertEquals(2, shown?.lines?.size)
@@ -134,11 +135,11 @@ class VoiceChangeNoticeTest {
         val pocket = EngineCatalog.byName(PocketVoiceCatalog.ENGINE)!!
         val shown = notice(moves, listOf(alias("Reading", rosie)), defaultVoiceId = rosie, installed = { it != pocket.name })
         assertEquals(
-            listOf(VoiceChangeLine("id-Reading", "Reading", rosie, "Rosie", intendedVoiceName = "Kathleen", intendedEngineName = pocket.displayName)),
+            listOf(VoiceChangeLine("id-Reading", "Reading", rosie, "Rosie", intendedVoiceName = "Kathleen", intendedEngineName = pocket.fullName)),
             shown?.lines,
         )
         assertEquals(
-            listOf(VoiceChangeDownload(pocket.name, pocket.displayName, pocket.downloadSizeBytes, voiceCount = 1, speaksMeanwhile = true)),
+            listOf(VoiceChangeDownload(pocket.name, pocket.fullName, pocket.downloadSizeBytes, voiceCount = 1, speaksMeanwhile = true)),
             shown?.downloads,
         )
     }

@@ -563,7 +563,7 @@ class AliasViewModelTest {
         val vm = newViewModel(aliasDao = aliasDao, settings = settings, engineAliasUpkeep = engine.upkeep)
         vm.aliases.first { it.isNotEmpty() }
         // The delete confirmation says a new one will be made, naming the engine.
-        assertEquals(mapOf("id-narrator" to "Pocket TTS"), vm.lastOnEngine.first { it.isNotEmpty() })
+        assertEquals(mapOf("id-narrator" to "Pocket TTS English"), vm.lastOnEngine.first { it.isNotEmpty() })
 
         vm.delete("id-narrator")
 
@@ -584,7 +584,7 @@ class AliasViewModelTest {
         vm.aliases.first { it.size == 3 }
         assertEquals(emptyMap<String, String>(), vm.lastOnEngine.value)
         aliasDao.delete("id-storyteller")
-        assertEquals(mapOf("id-narrator" to "Pocket TTS"), vm.lastOnEngine.first { it.isNotEmpty() })
+        assertEquals(mapOf("id-narrator" to "Pocket TTS English"), vm.lastOnEngine.first { it.isNotEmpty() })
     }
 
     @Test

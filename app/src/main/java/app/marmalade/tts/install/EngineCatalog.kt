@@ -128,6 +128,10 @@ data class EngineArchive(
  * @property familyName        The name without its language ("Pocket TTS" for
  *                             "Pocket TTS German"), shown under a card title
  *                             that is the language (#315).
+ * @property fullName          The name with its language, for naming this engine
+ *                             where it is missing ("Pocket TTS English isn't on
+ *                             this phone", #370): [displayName], except English
+ *                             Pocket's, which is the bare family name.
  */
 data class EngineDescriptor(
     val name: String,
@@ -142,6 +146,7 @@ data class EngineDescriptor(
     @StringRes val licenseSummaryRes: Int,
     val languageCodes: List<String>,
     val familyName: String = displayName,
+    val fullName: String = displayName,
     val developerOnly: Boolean = false,
     /**
      * F-Droid-flavor exclusive: hidden from every user-facing list in the
@@ -275,6 +280,7 @@ object EngineCatalog {
     private val POCKET_TTS_EN: EngineDescriptor = EngineDescriptor(
         name = "pocket-tts-en-v2026_04",
         displayName = POCKET_FAMILY,
+        fullName = "$POCKET_FAMILY English",
         releaseName = "Pocket TTS (English, 2026-09)",
         intro = POCKET_CREDIT,
         downloadSizeBytes = PocketBundleReleases.byRoot.getValue("pocket-tts-en").sizeBytes,

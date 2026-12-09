@@ -146,11 +146,13 @@ class EngineRegistry internal constructor(engines: List<TtsEngine>) {
             enginePrefixOf(voiceId)?.let(::systemTtsEngineOrDefault) ?: DEFAULT_ENGINE
 
         /**
-         * Human-friendly engine label for notification copy: the catalog's
-         * short name, as everywhere else in the UI (#85). Unknown → the raw name.
+         * Human-friendly engine label for "not installed" copy: the catalog's
+         * name with its language ([EngineDescriptor.fullName], #370: "Pocket
+         * TTS English", the one that's missing, not just "Pocket TTS").
+         * Unknown → the raw name.
          */
         fun displayName(engineName: String): String =
-            EngineCatalog.byName(engineName)?.displayName
+            EngineCatalog.byName(engineName)?.fullName
                 ?: ScreenReaderGrace.engineDisplayName(engineName)
                 ?: if (engineName == CloudApiVoiceCatalog.ENGINE) "Cloud" else engineName
     }
