@@ -1,28 +1,20 @@
 package app.marmalade.tts.ui.components
 
 import android.content.Context
-import android.os.Looper
-import android.view.View
-import android.view.ViewGroup
-import androidx.activity.ComponentActivity
-import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.AnnotatedString
 import androidx.test.core.app.ApplicationProvider
 import app.marmalade.tts.R
+import app.marmalade.tts.ui.composeInActivity
 import app.marmalade.tts.ui.theme.MarmaladeTtsTheme
-import java.time.Duration
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows.shadowOf
 
 /**
  * An alias with no voice can't be picked (#346 q14, Max 2026-12-05): its row
@@ -51,27 +43,12 @@ class PersonaRowTest {
     private fun string(id: Int): String = ApplicationProvider.getApplicationContext<Context>().getString(id)
 
     /** What TalkBack gets from [p]'s row (the merged, selectable node): whether it is disabled, and its texts. */
-    private fun row(p: Persona): Pair<Boolean, List<String>> {
-        val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
-        try {
-            val view = ComposeView(controller.get()).apply {
-                setContent { MarmaladeTtsTheme { PersonaRow(persona = p, active = false, onClick = {}) } }
-            }
-            controller.get().setContentView(view)
-            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
-            val node: SemanticsNode = composeRoot(view)!!.semanticsOwner.rootSemanticsNode
+    private fun row(p: Persona): Pair<Boolean, List<String>> =
+        composeInActivity({ MarmaladeTtsTheme { PersonaRow(persona = p, active = false, onClick = {}) } }) {
+            val node: SemanticsNode = root.semanticsOwner.rootSemanticsNode
                 .let { root -> generateSequence(listOf(root)) { level -> level.flatMap { it.children }.ifEmpty { null } }.flatten() }
                 .single { it.config.contains(SemanticsProperties.Selected) }
-            return node.config.contains(SemanticsProperties.Disabled) to
+            node.config.contains(SemanticsProperties.Disabled) to
                 node.config.getOrNull(SemanticsProperties.Text).orEmpty().map(AnnotatedString::text)
-        } finally {
-            controller.pause().stop().destroy()
         }
-    }
-
-    private fun composeRoot(view: View): ViewRootForTest? = when {
-        view is ViewRootForTest -> view
-        view is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { composeRoot(view.getChildAt(it)) }
-        else -> null
-    }
 }
