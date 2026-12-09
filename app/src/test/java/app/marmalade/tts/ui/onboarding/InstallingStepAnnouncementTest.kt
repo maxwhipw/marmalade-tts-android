@@ -1,5 +1,6 @@
 package app.marmalade.tts.ui.onboarding
 
+import android.app.Application
 import android.content.Context
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.semantics.SemanticsActions
@@ -19,6 +20,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * Setup's download step announces itself to a screen reader (#281). On the
@@ -30,6 +32,9 @@ import org.robolectric.RobolectricTestRunner
  * one TalkBack stop, the language first, no file name.
  */
 @RunWith(RobolectricTestRunner::class)
+// A plain application: the step needs none of MarmaladeTtsApplication's start-up work, whose
+// background collectors outlive each test (#363).
+@Config(application = Application::class)
 class InstallingStepAnnouncementTest {
 
     private val engine = EngineCatalog.byName(PocketVoiceCatalog.ENGINE)!!

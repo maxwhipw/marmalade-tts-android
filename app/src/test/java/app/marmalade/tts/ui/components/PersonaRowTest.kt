@@ -1,5 +1,6 @@
 package app.marmalade.tts.ui.components
 
+import android.app.Application
 import android.content.Context
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -15,6 +16,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * An alias with no voice can't be picked (#346 q14, Max 2026-12-05): its row
@@ -22,6 +24,9 @@ import org.robolectric.RobolectricTestRunner
  * does, and is disabled, which TalkBack reads out.
  */
 @RunWith(RobolectricTestRunner::class)
+// A plain application: none of MarmaladeTtsApplication's start-up work, whose background
+// collectors outlive each test (#363).
+@Config(application = Application::class)
 class PersonaRowTest {
 
     private val persona = Persona(id = "id-gone", name = "Gone", subtitle = "Pocket TTS · Alba", isCloud = false, isPrimary = false)

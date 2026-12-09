@@ -1,5 +1,6 @@
 package app.marmalade.tts.ui
 
+import android.app.Application
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
@@ -26,12 +27,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * What TalkBack is told about the controls #352 fixed (battery B5's U3-U11),
  * read from Compose semantics. The on-device readings are in the #352 report.
  */
 @RunWith(RobolectricTestRunner::class)
+// A plain application: none of MarmaladeTtsApplication's start-up work, whose background
+// collectors outlive each test (#363).
+@Config(application = Application::class)
 class TalkBackPolishTest {
 
     // U4: a single choice is a radio group, not check boxes.

@@ -1,5 +1,6 @@
 package app.marmalade.tts.ui.components
 
+import android.app.Application
 import android.view.View
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +26,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * A list row measured at width 0 doesn't crash (#298). Settings crashed once
@@ -34,6 +36,9 @@ import org.robolectric.RobolectricTestRunner
  * narrower than its fixed parts.
  */
 @RunWith(RobolectricTestRunner::class)
+// A plain application: none of MarmaladeTtsApplication's start-up work, whose background
+// collectors outlive each test (#363).
+@Config(application = Application::class)
 class ListItemWidthGuardTest {
 
     @Test

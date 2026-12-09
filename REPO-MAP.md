@@ -80,6 +80,8 @@ before it builds the activity. Second, `AndroidUiDispatcher.Main` is one per
 process and dead from the second test on, so a Recomposer on it never
 recomposed and its queue grew without end. The host runs its own main-looper
 dispatcher and frame clock instead, and `settle(n)` steps frames of 16 ms.
+Compose tests that don't need the real Application use a plain one, so they
+leave no collectors behind.
 
 **Release smoke gate (#28), before every release:**
 `scripts/release-smoke/release-smoke.py --apk <-PsmokeRelease APK>` makes

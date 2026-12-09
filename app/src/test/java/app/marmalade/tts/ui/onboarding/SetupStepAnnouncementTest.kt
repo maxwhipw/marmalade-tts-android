@@ -1,5 +1,6 @@
 package app.marmalade.tts.ui.onboarding
 
+import android.app.Application
 import android.content.Context
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
@@ -14,6 +15,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * Every setup step announces itself to a screen reader (#308 M7), as the
@@ -22,6 +24,9 @@ import org.robolectric.RobolectricTestRunner
  * heading. Before, only the download step was a pane.
  */
 @RunWith(RobolectricTestRunner::class)
+// A plain application: none of MarmaladeTtsApplication's start-up work, whose background
+// collectors outlive each test (#363).
+@Config(application = Application::class)
 class SetupStepAnnouncementTest {
 
     @Test
