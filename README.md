@@ -1,10 +1,11 @@
-# Language review branch
+# Website branch
 
-Audio samples and status pages for adding new languages to marmalade-tts.
-This branch is intentionally separate from the app source so the audio files
-don't weigh down normal clones.
+The source of Marmalade TTS's project website, served by GitHub Pages from
+this branch's root: https://maxwhipw.github.io/marmalade-tts-android/
 
-- **[Language support status](LANGUAGES.md)** — where each requested language stands.
-- **[German voice review](german/)** — samples for German speakers to evaluate.
+The app's source is on the `main` branch.
 
-Discussion: [issue #1](https://github.com/maxwhipw/marmalade-tts-android/issues/1).
+- `index.html`: the whole page (styles and script inline).
+- `assets/`: the icon, mascot, voice sample (`audio/hello.*`) and screenshots.
+- `german/`: redirects to the main page's languages section. The German voice
+  review it held ended when German shipped on Pocket TTS in 2.0.0.
