@@ -1299,7 +1299,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   an older clip; ref8 kept) and Kurage and Ei (rated on the stock Japanese
   engine; cleared on the #154 fine-tune). Offered in 2.0.0 (shown names; key in brackets where it
   differs, "Display names" below): English Alba,
-  Kathleen, Ramone; German Thorsten; French Estelle, Julien (2181), Erick;
+  Kathleen, Lukas (ramone); German Thorsten; French Estelle, Julien (2181), Erick;
   Spanish Rita, Chujus, Manahen, Yesid, Javier (zerocool); Portuguese Cadu; Italian
   Paola; Dutch Alex, Nathalie; Japanese Mahiro, Kurage, Ei,
   Matsukaze; and since #283 (Max 2026-11-29, data-curator 23d7164, its release list's `offer`
@@ -1330,6 +1330,16 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   renamed voices' audition samples said the old name (or, for the five English handles, didn't exist),
   so the eight are in `VoiceSampleSet.EXCLUDED` and preview live until `render.py emulator --only`
   renders them; the 2.0.0 store shot 05 (the English list) is reshot after the rename.
+  **Lukas** (#385, Max 2026-12-09): ramone, shown as Ramone since 1.x, shows as Lukas; data-curator's
+  `display_name_proposed` is Lukas (600da3b) and config.json `published_names` gives floyd2026, so the
+  credits print "floyd2026 (shown as Lukas)". Accent en-DE unchanged, no nationality claimed. Sorting by
+  floyd2026 would move him after Mitch, so config.json `sort_names` (ramone -> Ramone) keeps his place
+  (`sync_library.py`; `VoiceNamesTest`). Unlike #381's voices he had aliases named after him: start-up's
+  `renameAutoNamedAliases` (`data/VoiceRenames.kt`, `RENAMED_VOICES`), once per renamed voice
+  (`SettingsRepository.voiceRenamesApplied`), renames a Pocket alias on him still called "Ramone" (or
+  "Ramone 2"...) to "Lukas", unique among the aliases, and leaves any other name; it runs before
+  `EngineAliasRepository.ensure`, whose `untouched` check compares an alias's name with its voice's.
+  His sample said the old name, so he is in `VoiceSampleSet.EXCLUDED` (#384 re-renders the renamed).
 - **Consent trail** (#276, Max 2026-11-27: data-curator curates the voices;
   the app makes no consent or clearance judgment): what ships is exactly
   the `ship` rows of data-curator's release list (config.json's

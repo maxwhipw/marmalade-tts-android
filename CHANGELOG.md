@@ -143,6 +143,10 @@ pack is held back too (#307).
   English Ethan, Mitch, Bertram, Toby and Tyler, French Julien, and Spanish
   Javier. The licence screen credits each by the name its
   recording was published under, e.g. "Sp46 (shown as Toby)".
+- **Ramone is now called Lukas** (#385). The licence screen credits him as
+  "floyd2026 (shown as Lukas)", the name his recording was published under.
+  An alias the app named "Ramone" is renamed "Lukas"; an alias you named
+  yourself keeps its name.
 - **Kurage reads from a new reference recording** (#269): two lines of her
   ITA corpus recitation, in place of the MANA corpus lines (picked by ear
   among five references).
