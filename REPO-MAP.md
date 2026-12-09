@@ -208,6 +208,24 @@ screenrecord records 0 frames). A hand-written config.ini with
 `hw.gpu.enabled=yes`, `hw.gpu.mode=swiftshader_indirect` and no skin works
 (found on #153's UI lab; the API 36 image is fine either way).
 
+**Store screenshots (#372):** `scripts/store-screenshots/run.sh emulator --apk
+<play debug APK>` reshoots the phone screenshots in one go: it boots its own
+AVD through `scripts/emulator/emulator.sh` (`mtts-store-shots`, emulator-5592,
+under the build machine's heavy-job lock), sideloads the engine bundles
+`demo.json` lists (sha256-checked against `PocketBundleReleases.kt`), marks setup
+done with the debug-only `DevStateService`, makes the demo aliases and app routes
+through the UI, captures each screen by tapping on-screen labels (`capture.py`),
+and frames each capture with its caption and the 3D jar in #79's S2 style
+(`frame.py`, from `shots.json`; HTML rendered by headless Chromium). English is
+sideloaded first and the other languages only before the Engines shot, so the
+Aliases tab shows the English primary and the custom aliases rather than four
+languages' primaries. Output stays in `scripts/store-screenshots/out/`
+(gitignored); nothing goes to `fastlane/` until Max signs the images and captions
+off in a lab. Gotchas: English Pocket's engine directory is
+`pocket-tts-en-v2026_04` (its legacy name), not the tarball's `pocket-tts-en`, so
+a sideload must rename it; the app makes a primary alias for each installed
+language on start. README next to the script.
+
 ## Distribution flavours (`play` vs `fdroid`)
 
 The rules are in CLAUDE.md, "Product rules". Both flavours share one
