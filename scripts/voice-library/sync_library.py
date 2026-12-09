@@ -69,9 +69,16 @@ recording everywhere the sync writes it (library.json, so build_latents.py
 checks and ships the pinned file; the Kotlin sha; the licence table). A pin
 for a voice the sync doesn't ship stops it.
 
-config.json's name_overrides (#283) gives a library voice a display name other than its
-manifest's `display_name_proposed` (key -> name), e.g. a capital letter for a lowercase handle until Max picks
-names; one for a voice the sync doesn't ship stops it.
+config.json's name_overrides (#283, #381) gives a library voice a display name other than its
+manifest's `display_name_proposed` (key -> name): Max's human names for donors published under a handle or a
+code (#381), and Robert's capital letter. The pickers show it; the credits keep the published name.
+config.json's published_names (#381) gives the published name where data-curator's `display_name_proposed`
+already shortened it (ssa150803 -> SSA150803); otherwise the published name is `display_name_proposed`. The
+lists are sorted by the published name, so a rename moves no voice and no fallback (the first man of a
+language is its men's fallback, #381 q2). A voice whose shown name differs from its published one gets
+`publishedName` in the Kotlin; the licence screen prints the published name, as "<published> (shown as
+<name>)" when they differ beyond letter case (Max, #381 q3), and pocket-voices.md does the same. An override of either kind
+for a voice the sync doesn't ship, or an empty one, stops it.
 
 config.json's accent_regions is the table the app's accent-region tier reads
 (`SharedVoices`, #184): a speaker whose accent region belongs to an engine's
@@ -225,6 +232,7 @@ def entry(m, config):
     return {
         "key": m["key"],
         "name": config.get("name_overrides", {}).get(m["key"], m["display_name_proposed"]),
+        "published": config.get("published_names", {}).get(m["key"], m["display_name_proposed"]),
         "gender": None if m["gender"] == "unknown" else m["gender"],
         "language": m["language"],
         "accent": m["accent"] or None,
@@ -263,12 +271,23 @@ def release_list(tsv):
     return {r["key"]: r for r in csv.DictReader(io.StringIO(tsv), delimiter="\t")}
 
 
+def renamed(v):
+    """True when the voice shows a name other than its published one (letter case aside: robert -> Robert)."""
+    return v["name"].lower() != v["published"].lower()
+
+
+def credit_name(v):
+    """The voice's name in the credits (#381 q3): the published name, and the shown one when it differs."""
+    return f"{v['published']} (shown as {v['name']})" if renamed(v) else v["published"]
+
+
 def kt_voice_line(v):
     """The voice's line in VoiceLibraryData.voices."""
     c = v["credit"]
     credit = f"VoiceCredit(source = {kt(c['source'])}, license = {kt(c['license'])}, donor = {'true' if c['donor'] else 'false'})"
+    published = f", publishedName = {kt(v['published'])}" if v["published"] != v["name"] else ""
     return (f"        SharedVoice({kt(v['key'])}, {kt(v['name'])}, {kt(v['gender'])}, {kt(v['language'])}, "
-            f"{kt(v['accent'])}, {credit}, {kt(v['attribution'])}, {kt(v['licence_id'])}, {kt(v['sha256'])}),")
+            f"{kt(v['accent'])}, {credit}, {kt(v['attribution'])}, {kt(v['licence_id'])}, {kt(v['sha256'])}{published}),")
 
 
 LINE_KEY = {
@@ -447,7 +466,8 @@ def main():
         voices.append(entry(m, config))
     if failed and not args.dry_run:
         sys.exit("config.json add: these voices can't ship (fix the list, or ask data-curator):\n  " + "\n  ".join(failed))
-    voices.sort(key=lambda v: (v["language"], v["name"].lower(), v["key"]))
+    # By the published name, so a display-name override moves nothing (#381 q2).
+    voices.sort(key=lambda v: (v["language"], v["published"].lower(), v["key"]))
     keys = [v["key"] for v in voices]
     # A dry run goes on without the add voices that can't ship; the checks below leave out what got a WOULD FAIL line.
     listed = new - set(keys)
@@ -457,6 +477,9 @@ def main():
     names = config.get("name_overrides", {})
     stray_names = sorted(k for k, n in names.items() if k not in keys and k not in listed or not str(n).strip())
     check(not stray_names, f"name_overrides for voices the sync doesn't ship, or empty: {', '.join(stray_names)}")
+    published = config.get("published_names", {})
+    stray_published = sorted(k for k, n in published.items() if k not in keys and k not in listed or not str(n).strip())
+    check(not stray_published, f"published_names for voices the sync doesn't ship, or empty: {', '.join(stray_published)}")
     featured = config["featured"]
     for lang, key in featured.items():
         check(key in listed or any(v["key"] == key and v["language"] == lang for v in voices), f"featured {lang}: {key} isn't a ready {lang} voice")
@@ -643,7 +666,7 @@ def main():
         "| Key | Name | Speaker's language | Licence | Credit | Source | Changes | Recording sha256 |",
         "|---|---|---|---|---|---|---|---|",
     ]
-    rows_md = [(v["key"], v["name"], v["accent"] or v["language"], v["licence"], v["attribution"], v["sha256"]) for v in voices]
+    rows_md = [(v["key"], credit_name(v), v["accent"] or v["language"], v["licence"], v["attribution"], v["sha256"]) for v in voices]
     for key, m in kept.items():
         lic = config["licences"].get(m["licence"], {"short": None})
         rows_md.append((key, m["display_name_proposed"] + " *", m["accent"] or m["language"], m["licence"],
