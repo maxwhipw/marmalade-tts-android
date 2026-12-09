@@ -13,8 +13,8 @@
  ],
  "aliases": [
   {"name": "Storyteller", "engine": "Pocket TTS", "voice": "Kathleen", "effect": "Audiobook", "apps": ["Calendar", "Gallery"]},
-  {"name": "Robot", "engine": "Pocket TTS", "voice": "Ramone", "effect": "Cyborg", "apps": ["Clock", "Messaging"]},
-  {"name": "Announcer", "engine": "Pocket TTS", "voice": "Greggy", "effect": "Broadcaster", "apps": ["Contacts"]}
+  {"name": "Robot", "engine": "Pocket TTS", "voice": "Lukas", "effect": "Cyborg", "apps": ["Clock", "Messaging"]},
+  {"name": "Announcer", "engine": "Pocket TTS", "voice": "Ethan", "effect": "Broadcaster", "apps": ["Contacts"]}
  ],
  "voices_engine": "Pocket TTS",
  "effect_name": "Space station",
