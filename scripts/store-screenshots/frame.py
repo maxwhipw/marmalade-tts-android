@@ -43,7 +43,7 @@ JAR_BODY_FRACTION = 768 / 1600
 JAR_BASE_FRACTION = 1562 / 1920
 JAR_ASPECT = 1920 / 1600
 
-CAPTION_STATES = ("kept", "proposed")      # or "pending <reason>", e.g. "pending #373"
+CAPTION_STATES = ("kept", "approved", "proposed")   # or "pending <reason>", e.g. "pending #373"
 SHOT_KEYS = {"id", "file", "capture", "theme", "headline", "subline", "caption", "card", "jar", "note"}
 JAR_KEYS = {"face", "side", "base", "nudge"}
 
@@ -72,7 +72,7 @@ class Shot:
     theme: str       # "light" | "dark": the app theme capture.py sets
     headline: str
     subline: str
-    caption: str     # "kept" | "proposed" | "pending ..."
+    caption: str     # "kept" | "approved" | "proposed" | "pending ..."
     card: str        # "left" | "right": the screen card's side; the jar takes the other
     jar: Jar
     note: str = ""
@@ -136,7 +136,7 @@ def load_spec(path: str = SPEC, check_files: bool = True) -> Spec:
         if shot.jar.side not in ("L", "R"):
             raise SpecError(f"{where}: jar side must be L or R")
         if not (shot.caption in CAPTION_STATES or shot.caption.startswith("pending")):
-            raise SpecError(f"{where}: caption must be kept, proposed or pending <reason>")
+            raise SpecError(f"{where}: caption must be kept, approved, proposed or pending <reason>")
         if not shot.headline.strip():
             raise SpecError(f"{where}: empty headline")
         if check_files and not os.path.exists(shot.jar.render):
@@ -233,7 +233,7 @@ img {{ position: absolute; display: block; }}
 .cap {{ position: absolute; left: {MARGIN}px; right: {MARGIN}px; top: 0; height: {CARD_TOP - 2 * RING}px;
   text-align: center; display: flex; flex-direction: column; justify-content: center; }}
 .cap h1 {{ font: 600 74px/1.06 Fredoka; letter-spacing: -0.5px; color: #FFFFFF; text-shadow: 0 3px 14px rgba(124,45,18,.30); }}
-.cap p {{ font: 600 36px/1.3 Manrope; margin-top: 16px; color: #FFF1E2; }}
+.cap p {{ font: 600 36px/1.3 Manrope; margin-top: 16px; color: #FFF1E2; text-wrap: balance; }}
 .scr {{ border-radius: 46px; box-shadow: 0 0 0 {RING}px #FFF7ED, 0 50px 100px rgba(67,20,7,.45); }}
 .jar {{ filter: drop-shadow(0 20px 30px rgba(67,20,7,.30)); }}
 """
