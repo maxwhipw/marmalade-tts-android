@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>marmalade tts — fast, natural, private text-to-speech for Android</title>
-<meta name="description" content="Fast, natural, private text-to-speech for your whole phone. Works offline. Free and open source.">
+<meta name="description" content="Marmalade TTS replaces your phone&#39;s system text-to-speech with natural-sounding voices. It&#39;s fast, private and works offline.">
 <meta property="og:title" content="marmalade tts">
-<meta property="og:description" content="Fast, natural, private text-to-speech for your whole phone. Works offline. Free and open source.">
+<meta property="og:description" content="Marmalade TTS replaces your phone&#39;s system text-to-speech with natural-sounding voices. It&#39;s fast, private and works offline.">
 <meta property="og:image" content="https://maxwhipw.github.io/marmalade-tts-android/assets/icon.png">
 <link rel="icon" type="image/png" href="assets/icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -318,6 +318,8 @@
     .js .reveal { opacity: 1; transform: none; transition: none; }
     .btn, .cta-row .badge img, .phone, .step, .features li, .card, .support-card { transition: none; }
   }
+  /* TODO(#373): marks the pending Fast bullet; goes with it. */
+  .todo-373 { background: #FDE047; color: #1c1917; padding: 0 4px; border-radius: 4px; }
 </style>
 </head>
 <body>
@@ -348,7 +350,7 @@
   <div>
     <span class="eyebrow">Open-source text-to-speech for Android</span>
     <h1>Give your phone a voice worth listening to.</h1>
-    <p class="lede">Fast, natural, private text-to-speech for your whole phone. Works offline. Set it once and every app that reads aloud speaks through it.</p>
+    <p class="lede">Marmalade TTS replaces your phone's system text-to-speech with natural-sounding voices. It's fast, private and works offline. And it's ethical: every voice comes from a real speaker who agreed to have their voice used for text-to-speech.</p>
     <div class="cta-row">
       <a class="badge" href="https://f-droid.org/packages/app.marmalade.tts/"><img src="https://f-droid.org/badge/get-it-on.svg" alt="Get it on F-Droid"></a>
       <a class="btn btn-outlined" href="https://github.com/maxwhipw/marmalade-tts-android/releases">
@@ -389,9 +391,9 @@
 
 <section id="how">
   <h2>Works everywhere</h2>
-  <p class="sub">Marmalade implements Android's standard text-to-speech interface, so it is a drop-in replacement for Google or Samsung TTS.</p>
+  <p class="sub">Marmalade plugs into Android's standard text-to-speech setting, so any app that speaks through it speaks with Marmalade. Pick it once as your TTS engine in Settings.</p>
   <div class="steps">
-    <div class="step"><div class="n">1</div><div><b>Install</b><span>From F-Droid or the APK. A fast English voice is built in and works offline immediately.</span></div></div>
+    <div class="step"><div class="n">1</div><div><b>Install</b><span>From F-Droid or the APK. Setup recommends the engine for your language and downloads it when you tap. From then on Marmalade speaks offline.</span></div></div>
     <div class="step"><div class="n">2</div><div><b>Pick it once</b><span>Settings › Accessibility › Text-to-speech output › choose Marmalade.</span></div></div>
     <div class="step"><div class="n">3</div><div><b>Everything speaks</b><span>Screen readers, e-readers, chat apps, browsers. Anything that reads aloud now uses Marmalade.</span></div></div>
   </div>
@@ -401,15 +403,16 @@
   <h2>What you get</h2>
   <p class="sub">Everything runs on your device unless you decide otherwise.</p>
   <ul class="features">
-    <li><div class="ico"><svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z"/><path d="M19 11a7 7 0 0 1-14 0"/><path d="M12 18v3"/></svg></div><div><b>Natural neural voices</b><p>Ready to speak the moment you install. Bigger and better engines download only when you choose them.</p></div></li>
-    <li><div class="ico"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/></svg></div><div><b>Fast</b><p>Speech responds quickly even on modest phones. Streaming synthesis starts talking before the sentence is done.</p></div></li>
+    <li><div class="ico"><svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z"/><path d="M19 11a7 7 0 0 1-14 0"/><path d="M12 18v3"/></svg></div><div><b>Natural neural voices</b><p>High quality voices from speakers who agreed to speech synthesis. Every on-device voice plays a short sample, so you can hear it before you pick.</p></div></li>
+    <li><div class="ico"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/></svg></div><div><b>Fast</b><!-- TODO(#373): the Fast bullet's wording is pending #373's measurements; replace this placeholder before publishing. -->
+        <p class="todo-373">[Fast: wording pending #373]</p></div></li>
     <li><div class="ico"><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div><div><b>Private by default</b><p>No analytics, no telemetry, no accounts, no backend of ours. Text read by on-device voices never leaves your phone.</p></div></li>
     <li><div class="ico"><svg viewBox="0 0 24 24"><path d="M4 12h5"/><path d="M9 12c4 0 4-6 8-6"/><path d="M9 12c4 0 4 6 8 6"/><circle cx="19.5" cy="6" r="1.7"/><circle cx="19.5" cy="12" r="1.7"/><circle cx="19.5" cy="18" r="1.7"/><path d="M9 12h8"/></svg></div><div><b>A voice for every app</b><p>Build aliases with a voice, speed, and effects. Route your e-reader to one and your chat app to another.</p></div></li>
-    <li><div class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18"/><path d="M12 3a14 14 0 0 0 0 18"/></svg></div><div><b>Speaks 8 languages</b><p>The Kokoro engine detects the language as it reads and switches pronunciation on the fly.</p></div></li>
+    <li><div class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18"/><path d="M12 3a14 14 0 0 0 0 18"/></svg></div><div><b>Speaks 8 languages</b><p>Marmalade detects what language is being read and hands each paragraph to your voice for that language.</p></div></li>
     <li><div class="ico"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></div><div><b>Reads the web</b><p>Share a link and Marmalade opens a clean reader view, then reads it aloud with the current paragraph highlighted.</p></div></li>
-    <li><div class="ico"><svg viewBox="0 0 24 24"><path d="M4 7h10"/><path d="M18 7h2"/><circle cx="16" cy="7" r="2"/><path d="M4 17h4"/><path d="M12 17h8"/><circle cx="10" cy="17" r="2"/></svg></div><div><b>Voice effects</b><p>22 built-in presets plus an editor to build your own effect chains.</p></div></li>
-    <li><div class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><path d="M5 9h14"/><path d="M12 9v5"/><path d="m9 20 3-6 3 6"/></svg></div><div><b>Accessible</b><p>Rich TalkBack support, designed to meet WCAG 2.1 AA. Every control is labeled, progress and errors are announced.</p></div></li>
-    <li><div class="ico"><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M11 18h2"/></svg></div><div><b>Reads the long stuff</b><p>Long text plays reliably with the screen off, with lock-screen and Bluetooth controls, a Quick Settings tile, and share-to-speak.</p></div></li>
+    <li><div class="ico"><svg viewBox="0 0 24 24"><path d="M4 7h10"/><path d="M18 7h2"/><circle cx="16" cy="7" r="2"/><path d="M4 17h4"/><path d="M12 17h8"/><circle cx="10" cy="17" r="2"/></svg></div><div><b>Voice effects</b><p>Over 20 presets plus an editor to make your own.</p></div></li>
+    <li><div class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><path d="M5 9h14"/><path d="M12 9v5"/><path d="m9 20 3-6 3 6"/></svg></div><div><b>Accessible</b><p>TalkBack supported and designed to meet WCAG 2.1 AA, with a dark theme that meets AA contrast. Progress and errors are announced aloud when TalkBack is enabled.</p></div></li>
+    <li><div class="ico"><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M11 18h2"/></svg></div><div><b>Reads the long stuff</b><p>Marmalade keeps reading long text with the screen off, with lock-screen and Bluetooth controls. Share text from any app, or select text and choose "Speak with Marmalade".</p></div></li>
   </ul>
 </section>
 
@@ -426,28 +429,30 @@
 
 <section id="engines">
   <h2>Built on open speech models</h2>
-  <p class="sub">Marmalade runs open models directly on your phone. Kitten is built in. The others download only if you choose them.</p>
+  <p class="sub">Marmalade runs open models directly on your phone. Setup downloads the engine for your language when you tap.</p>
   <ul class="engines">
     <li>
-      <b>Kitten TTS</b><span class="by">KittenML · Apache-2.0</span>
-      <p>The built-in voice. Tiny and fast, so speech works offline from your first launch.</p>
-      <span class="links"><a href="https://github.com/KittenML/KittenTTS">GitHub</a><a href="https://huggingface.co/KittenML/kitten-tts-nano-0.8-fp32">Hugging Face</a></span>
-    </li>
-    <li>
-      <b>Kokoro</b><span class="by">hexgrad · Apache-2.0</span>
-      <p>Natural multilingual voices across 8 languages, with automatic language detection.</p>
-      <span class="links"><a href="https://github.com/hexgrad/kokoro">GitHub</a><a href="https://huggingface.co/hexgrad/Kokoro-82M">Hugging Face</a></span>
-    </li>
-    <li>
-      <b>Pocket TTS</b><span class="by">Kyutai · MIT</span>
-      <p>Expressive English character voices. Voice data is CC BY 4.0 and CC0, credited in the app.</p>
+      <b>Pocket TTS</b><span class="by">Kyutai · weights CC BY 4.0, code MIT</span>
+      <p>Pocket TTS, from Kyutai, gives Marmalade its voices: natural rhythm and intonation, generated on your phone as it speaks. Kyutai's models speak English, French, Spanish, Portuguese, Italian and Dutch.</p>
       <span class="links"><a href="https://github.com/kyutai-labs/pocket-tts">GitHub</a><a href="https://huggingface.co/kyutai/pocket-tts">Hugging Face</a></span>
     </li>
+    <li>
+      <b>Pocket TTS German</b><span class="by">Kyutai, fine-tuned by Marmalade · CC BY 4.0</span>
+      <p>Fine-tuned by Marmalade on Thorsten-Voice recordings by Thorsten Müller (CC0) and CML-TTS German (CC BY 4.0).</p>
+      <span class="links"><a href="https://huggingface.co/datasets/Thorsten-Voice/TV-44kHz-Full">Thorsten-Voice</a><a href="https://github.com/freds0/CML-TTS-Dataset">CML-TTS</a></span>
+    </li>
+    <li>
+      <b>Pocket TTS Japanese</b><span class="by">takuma104, fine-tuned by Marmalade · CC BY 4.0</span>
+      <p>takuma104's Japanese Pocket TTS, based on Kyutai's, fine-tuned by Marmalade on Japanese voice recordings.</p>
+      <span class="links"><a href="https://huggingface.co/takuma104/pocket-tts-ja-cc">Hugging Face</a></span>
+    </li>
   </ul>
-  <p class="note-line">Pronunciation for Kitten and Kokoro comes from <a href="https://github.com/espeak-ng/espeak-ng">espeak-ng</a> (GPL-3.0-or-later). Full credits and license texts are in the app and in the <a href="https://github.com/maxwhipw/marmalade-tts-android/blob/main/CREDITS.md">repository</a>.</p>
+  <p class="note-line">The voice sample at the top of this page is Alba, recorded by Alba MacKenna (CC BY 4.0). Full credits and license texts are in the app and in the <a href="https://github.com/maxwhipw/marmalade-tts-android/blob/main/CREDITS.md">repository</a>.</p>
 </section>
 
 <section id="screenshots">
+  <!-- TODO(#372): placeholders. These are the 1.x screenshots (04 still shows Kokoro); the head drops in
+       #372's 2.0.0 set, with captions and alt text to match, once Max approves it. Don't publish before. -->
   <h2>Screenshots</h2>
   <p class="sub">Warm in the light, calm in the dark.</p>
   <div class="shots">
@@ -463,7 +468,7 @@
 
 <section id="languages">
   <h2>Speaks 8 languages</h2>
-  <p class="sub">The multilingual Kokoro engine speaks all of these with native voices, and switches pronunciation mid-text when the language changes.</p>
+  <p class="sub">Marmalade speaks English, German, French, Spanish, Portuguese, Italian, Dutch and Japanese, each with voices recorded in that language. It detects the language as it reads and hands each paragraph to your voice for that language.</p>
   <div class="langs">
     <div class="live">
       <span class="tag"><i></i>Language detected automatically</span>
@@ -475,18 +480,18 @@
     </div>
     <ul class="tiles">
       <li><b lang="en">English</b><span>US and UK voices</span></li>
-      <li><b lang="es">Español</b><span>Spanish</span></li>
+      <li><b lang="de">Deutsch</b><span>German</span></li>
       <li><b lang="fr">Français</b><span>French</span></li>
-      <li><b lang="it">Italiano</b><span>Italian</span></li>
+      <li><b lang="es">Español</b><span>Spanish</span></li>
       <li><b lang="pt-BR">Português</b><span>Portuguese (Brazil)</span></li>
-      <li><b lang="hi">हिन्दी</b><span>Hindi</span></li>
+      <li><b lang="it">Italiano</b><span>Italian</span></li>
+      <li><b lang="nl">Nederlands</b><span>Dutch</span></li>
       <li><b lang="ja">日本語</b><span>Japanese</span></li>
-      <li><b lang="zh">中文</b><span>Mandarin Chinese</span></li>
     </ul>
   </div>
   <div class="card">
     <p><b>More languages are in the works</b>, with an emphasis on ethically trained voices: clear licenses, consenting speakers, disclosed training data.</p>
-    <p>See the <a href="https://github.com/maxwhipw/marmalade-tts-android/blob/website/LANGUAGES.md">language support status page</a> for where each requested language stands. If you speak German, please <a href="german/">review our German voice samples</a>. Your feedback decides whether the German voice ships.</p>
+    <p>Hindi and Chinese voices are held back for now. To ask for a language, join the discussion in <a href="https://github.com/maxwhipw/marmalade-tts-android/issues/1">issue #1</a>.</p>
   </div>
 </section>
 
@@ -494,14 +499,14 @@
   <div class="two">
     <div>
       <h2>Make it yours</h2>
-      <p class="sub">22 built-in effect presets give spoken output character. Or build your own chains in the editor.</p>
+      <p class="sub">Over 20 built-in effect presets give spoken output character. Or build your own effect chains in the editor. Set any speed from half to double, and voices keep their natural sound.</p>
       <ul class="chips">
         <li>8-bit</li><li>Cyborg</li><li>Megaphone</li><li>Vintage radio</li><li>Trailer</li><li>Audiobook</li><li>Podcast</li><li>Walkie-talkie</li><li>Underwater</li><li>Dragon</li><li>Ethereal</li><li>Glitch</li><li class="more">+10 more</li>
       </ul>
     </div>
     <div>
       <h2>Private, with or without the cloud</h2>
-      <p class="sub">On-device voices touch the network only to download the engines you pick. If you add a cloud engine, it uses your own API key with a provider you choose. Until you set one up, nothing you read ever leaves your phone.</p>
+      <p class="sub">No analytics, no telemetry, no accounts, and no backend of ours. On-device voices touch the network only to download the engines you pick. If you want voices beyond what your phone can run, add voices from a cloud provider with your own API key. Some cloud providers, such as Venice.ai, say they don't store or log requests; others may, so check their privacy policies. Until you set one up, nothing you read ever leaves your phone.</p>
     </div>
   </div>
 </section>
@@ -509,13 +514,13 @@
 <section id="license">
   <h2>Open source</h2>
   <div class="card">
-    <p>Marmalade's own source code is MIT licensed and its repository contains no GPL code. The published app also contains the espeak-ng phonemizer, compiled from source at build time, so the app you install is distributed under GPL-3.0-or-later. The exact espeak-ng version used is pinned from the project repository, and license details for every component are shown inside the app.</p>
+    <p>Marmalade's own source code is MIT licensed and contains no GPL code. To keep Kitten and Kokoro working for screen-reader users until they install the new engine, the app also includes espeak-ng (GPL-3.0-or-later) and Open JTalk with MeCab (BSD-3-Clause), compiled from source, so the app you install is distributed under GPL-3.0-or-later. License details for every component are shown in the app.</p>
     <p><a href="https://github.com/maxwhipw/marmalade-tts-android">Source code on GitHub</a> · <a href="https://github.com/maxwhipw/marmalade-tts-android/issues">Issues</a></p>
   </div>
 </section>
 
 <footer>
-  <p><a href="https://github.com/maxwhipw/marmalade-tts-android">Source</a> · <a href="https://github.com/maxwhipw/marmalade-tts-android/issues">Issues</a> · <a href="https://f-droid.org/packages/app.marmalade.tts/">F-Droid</a> · <a href="german/">German voice review</a></p>
+  <p><a href="https://github.com/maxwhipw/marmalade-tts-android">Source</a> · <a href="https://github.com/maxwhipw/marmalade-tts-android/issues">Issues</a> · <a href="https://f-droid.org/packages/app.marmalade.tts/">F-Droid</a></p>
   <p>F-Droid badge © F-Droid, <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>.</p>
 </footer>
 
@@ -530,9 +535,9 @@
     });
     var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     var greetings = [
-      ['Hello!', 'English', 'en'], ['¡Hola!', 'Spanish', 'es'], ['Bonjour !', 'French', 'fr'],
-      ['Ciao!', 'Italian', 'it'], ['Olá!', 'Portuguese (Brazil)', 'pt-BR'], ['नमस्ते!', 'Hindi', 'hi'],
-      ['こんにちは！', 'Japanese', 'ja'], ['你好！', 'Mandarin Chinese', 'zh']
+      ['Hello!', 'English', 'en'], ['Hallo!', 'German', 'de'], ['Bonjour !', 'French', 'fr'],
+      ['¡Hola!', 'Spanish', 'es'], ['Olá!', 'Portuguese (Brazil)', 'pt-BR'], ['Ciao!', 'Italian', 'it'],
+      ['Hoi!', 'Dutch', 'nl'], ['こんにちは！', 'Japanese', 'ja']
     ];
     if (!reduce) {
       var gi = 0, hello = document.getElementById('hello'), which = document.getElementById('which');
