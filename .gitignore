@@ -59,6 +59,7 @@ docs/release/*-lab.html
 docs/release/*.drafts.json
 docs/release/ui-*/
 docs/release/website-*/
+docs/release/store-shots-*/
 # docs/design is local planning (labs, mockups, recordings), except the launcher-icon
 # sources below; a new design file needs no rule of its own.
 docs/design/*
