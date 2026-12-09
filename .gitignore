@@ -58,9 +58,14 @@ docs/release/PLAY-CONSOLE-RESPONSES.md
 docs/release/*-lab.html
 docs/release/*.drafts.json
 docs/release/ui-*/
+# Store-screenshot reshoots: framed images wait in the lab folder for Max's sign-off.
+docs/release/store-shots-*/
 # docs/design is local planning (labs, mockups, recordings), except the launcher-icon
 # sources below; a new design file needs no rule of its own.
 docs/design/*
 !docs/design/assets/
 !docs/design/build-launcher-icon.mjs
 !docs/design/icon-art.js
+
+# scripts/store-screenshots run output (raw captures, framed shots)
+scripts/store-screenshots/out/
