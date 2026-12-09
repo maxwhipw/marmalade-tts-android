@@ -27,14 +27,20 @@ object VoiceSampleSet {
     const val MANIFEST = "$ASSET_DIR/manifest.json"
 
     /**
-     * Voices that get no sample, with why; they still preview live. #283's
-     * English handles: their sample would say a name ("Hello, I'm Sp46.") that
-     * Max is still picking in #271; render theirs once he has.
+     * Voices that get no sample, with why; they still preview live. The voices
+     * Max renamed in #381 (2026-12-08): a sample says the voice's name ("Hello,
+     * I'm Toby."), and theirs said the old one or none (#283's English handles
+     * never had one), so they preview live until `render.py emulator --only`
+     * renders them under their new names.
      */
-    val EXCLUDED: Map<String, String> =
-        listOf("brokenhypocrite", "dwp", "midlands_bedfordshire_dialect", "sp46", "youfied").associate {
-            "${PocketVoiceCatalog.ENGINE}:$it" to "its display name is Max's pick in #271, and the sample says it"
-        }
+    val EXCLUDED: Map<String, String> = run {
+        val renamed = mapOf(
+            PocketVoiceCatalog.ENGINE to listOf("brokenhypocrite", "dwp", "midlands_bedfordshire_dialect", "sp46", "youfied"),
+            PocketLanguages.FRENCH.engine to listOf("2181", "ssa150803"),
+            PocketLanguages.SPANISH.engine to listOf("zerocool"),
+        )
+        renamed.flatMap { (engine, keys) -> keys.map { "$engine:$it" to "renamed in #381; its sample isn't rendered under the new name yet" } }.toMap()
+    }
 
     /**
      * Every voice a regular user is offered in either flavor: no

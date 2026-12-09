@@ -4,7 +4,7 @@ through never writes into the repo.
 
 python3 -m unittest discover scripts/voice-library
 """
-import json, shutil, subprocess, sys, tempfile, unittest
+import json, re, shutil, subprocess, sys, tempfile, unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -71,7 +71,7 @@ class SyncFixture(unittest.TestCase):
         shutil.copy(HERE / "sync_library.py", tool)
         shutil.copy(HERE / "licences.py", tool)
         config = json.loads((HERE / "config.json").read_text())
-        config.update(exclude={}, featured={}, retired={}, kept={}, withheld={}, recording_overrides={}, held={}, add=[], name_overrides={},
+        config.update(exclude={}, featured={}, retired={}, kept={}, withheld={}, recording_overrides={}, held={}, add=[], name_overrides={}, published_names={},
                       attribution_table="notices.md", release_list="release.tsv", consent_exceptions={})
         (tool / "config.json").write_text(json.dumps(config))
         data = self.tmp / "repo/app/src/main/java/app/marmalade/tts/data"
@@ -357,14 +357,48 @@ class UpdateRecordingsTest(SyncFixture):
 class NameOverridesTest(SyncFixture):
     """config.json's name_overrides (#283): a display name other than the manifest's."""
 
-    def test_the_override_names_the_voice_everywhere_and_nothing_else_changes(self):
-        self.configure(name_overrides={"anna": "Annie"})
-        r = self.sync([{**manifest("anna"), "display_name_proposed": "anna"}, manifest("bert")], CONSENTED)
+    def kotlin(self):
+        return (self.tmp / "repo/app/src/main/java/app/marmalade/tts/data/VoiceLibraryData.kt").read_text()
+
+    def credits(self):
+        return (self.tmp / "repo/LICENSES/pocket-voices.md").read_text()
+
+    def test_the_override_names_the_voice_and_the_credits_keep_the_published_name(self):
+        # A capital letter only (robert -> Robert): the credit stays exactly as published, with no "shown as".
+        self.configure(name_overrides={"anna": "Annie", "bert": "Bert"})
+        r = self.sync([{**manifest("anna"), "display_name_proposed": "anna"}, {**manifest("bert"), "display_name_proposed": "bert"},
+                       manifest("carl")], CONSENTED)
         self.assertEqual(r.returncode, 0, r.stderr)
-        kotlin = (self.tmp / "repo/app/src/main/java/app/marmalade/tts/data/VoiceLibraryData.kt").read_text()
-        self.assertIn('SharedVoice("anna", "Annie",', kotlin)
-        self.assertIn('SharedVoice("bert", "Bert",', kotlin)
-        self.assertIn("| `anna` | Annie |", (self.tmp / "repo/LICENSES/pocket-voices.md").read_text())
+        self.assertRegex(self.kotlin(), r'SharedVoice\("anna", "Annie", .*, publishedName = "anna"\),')
+        self.assertRegex(self.kotlin(), r'SharedVoice\("bert", "Bert", .*, publishedName = "bert"\),')
+        self.assertRegex(self.kotlin(), r'SharedVoice\("carl", "Carl", .*"\),\n')
+        self.assertNotIn('publishedName = "Carl"', self.kotlin())
+        self.assertIn("| `anna` | anna (shown as Annie) |", self.credits())
+        self.assertIn("| `bert` | bert |", self.credits())
+        self.assertIn("| `carl` | Carl |", self.credits())
+
+    def test_a_rename_keeps_the_voice_where_it_was_in_the_list(self):
+        # #381 q2: sorted by the published name, so "Zed" renamed "Aaron" stays last (the first man is a fallback).
+        self.configure(name_overrides={"zed": "Aaron"})
+        r = self.sync([{**manifest("zed"), "display_name_proposed": "Zed"}, manifest("bert"), manifest("carl")], CONSENTED)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        order = re.findall(r'SharedVoice\("([a-z]+)"', self.kotlin())
+        self.assertEqual(order, ["bert", "carl", "zed"])
+
+    def test_published_names_give_the_credit_its_full_name(self):
+        # ssa150803: data-curator's proposed name is already "SSA"; the credits keep "SSA150803" (#381).
+        self.configure(name_overrides={"anna": "Nicole"}, published_names={"anna": "ANNA150803"})
+        r = self.sync([{**manifest("anna"), "display_name_proposed": "ANNA"}], CONSENTED)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertRegex(self.kotlin(), r'SharedVoice\("anna", "Nicole", .*, publishedName = "ANNA150803"\),')
+        self.assertIn("| `anna` | ANNA150803 (shown as Nicole) |", self.credits())
+
+    def test_a_published_name_for_a_voice_the_sync_doesnt_ship_or_an_empty_one_stops_it(self):
+        for names, why in [({"zed": "Zed"}, "zed"), ({"anna": " "}, "anna")]:
+            self.configure(published_names=names)
+            r = self.sync([manifest("anna")], CONSENTED)
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn(f"published_names for voices the sync doesn't ship, or empty: {why}", r.stderr)
 
     def test_an_override_for_a_voice_the_sync_doesnt_ship_or_an_empty_one_stops_it(self):
         for names, why in [({"zed": "Zed"}, "zed"), ({"anna": " "}, "anna")]:

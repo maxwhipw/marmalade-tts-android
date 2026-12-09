@@ -205,6 +205,12 @@ its entry here in the same change.
   permission steps still missing. It has no Skip: the new engine's install
   can't be skipped, and it ends at "Update completed" only with an engine
   installed (#287). Code: `OnboardingViewModel.startUpgrade`.
+- **Display name / published name** (#381, Max 2026-12-08). A voice's display name is what the
+  pickers, setup and its audition sample call it; its published name is the one its recording was
+  published under, which the credits keep. They differ for donors published under a handle, a code or a
+  description: Sp46 shows as Toby, credited "Sp46 (shown as Toby)". Neither is the voice's **key**
+  (`sp46`), which never changes. Code: `SharedVoice.displayName` / `publishedName`; config.json
+  `name_overrides` / `published_names`.
 - **Alias.** A user-named bundle of a voice, a speed and an effect, e.g.
   "Steady narrator". Apps and the reader speak through aliases, not raw
   voices: other apps see the aliases, each by its own name, as the engine's
