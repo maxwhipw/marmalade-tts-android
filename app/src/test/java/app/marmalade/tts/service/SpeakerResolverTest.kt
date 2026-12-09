@@ -1060,6 +1060,40 @@ class SpeakerResolverTest {
         assertEquals("en", rig.choose(ask(english, language = null)).language)
     }
 
+    /**
+     * The review of #370 (Fable, findings 1 and 2; the head's call): when
+     * the language an app asks for has no voice of its own, text that isn't
+     * clearly in another language (short, or with no letters) goes to that
+     * language's stand-in too, never the phone language's primary: one
+     * voice, the one apps are told. A French phone whose French primary is a
+     * cloud voice, and a Japanese phone with Japanese and German voices.
+     */
+    @Test
+    fun `370 - short text and numbers of a language with no voice go to its stand-in, not the phone's primary`() {
+        val cloudFr = cloud.withLanguage("fr")
+        val french = rig(cloudFr, de, pointers = mapOf("fr" to cloudFr), home = "fr", phone = listOf("fr"))
+        val japanese = rig(ja, de, home = "ja", phone = listOf("ja", "de"))
+        for ((phone, rig) in listOf("fr" to french, "ja" to japanese)) {
+            assertEquals(phone, "de", rig.standInFor("en", ""))
+            for (text in listOf("ok, thanks", "Hello", "42", "12:30", english)) {
+                val choice = rig.choose(ask(text))
+                assertEquals("$phone: $text", "de", who(choice))
+                assertEquals("$phone: $text", "en", choice.language)
+            }
+        }
+        // Where the asked language has a voice, unclear text is still its, and the phone's own is still the phone's.
+        assertEquals("cloud", french.said(ask("ok, thanks", language = "fra")))
+        assertEquals("ja", japanese.said(ask("42", language = "jpn")))
+    }
+
+    /** What apps are told is the voice that reads: a stand-in is only one apps see (review 5a). */
+    @Test
+    fun `370 - the stand-in is a voice apps are told of`() {
+        val rig = rig(fr, de, phone = listOf("en"), unlisted = setOf(fr))
+        assertEquals("de", rig.standInFor("en", ""))
+        assertEquals("de", rig.said(ask(english)))
+    }
+
     /** "Text clearly in another language that has its own voice still goes to that voice." */
     @Test
     fun `370 - text in a language with a voice still goes to it`() {
@@ -1087,6 +1121,7 @@ class SpeakerResolverTest {
         home: String = "en",
         offline: Boolean = false,
         phone: List<String> = listOf(home),
+        unlisted: Set<VoiceAlias> = emptySet(),
     ): Rig {
         val works = { voiceId: String -> silent.none { it.voiceId == voiceId } }
         // As PrimaryAliasRepository.languageOf: every alias speaks one language.
@@ -1101,7 +1136,12 @@ class SpeakerResolverTest {
             )
         }
         val route = LanguageRoute(detector) { Locale.forLanguageTag(home) }
-        return Rig(SpeakerResolver(primaries, languageOf, works, live = { it }, installed = { installed }, route = route, offline = { offline }))
+        return Rig(
+            SpeakerResolver(
+                primaries, languageOf, works, live = { it }, installed = { installed }, route = route, offline = { offline },
+                listed = { id -> unlisted.none { it.voiceId == id } },
+            ),
+        )
     }
 
     private fun ask(text: String, app: VoiceAlias? = null, language: String? = "eng") =

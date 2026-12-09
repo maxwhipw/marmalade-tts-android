@@ -3568,11 +3568,22 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     too (#370 rule d):** Android stamps the named alias's own locale with the
     name (Thorsten's de-DE when he stands in for English), so the language
     each entry was asked for is kept beside it (`named_default_asks`,
-    `<tag> <uid>:<alias name>`, the latest per entry, outliving the process)
-    and an echoed request asks for that language instead. Without it, short
-    lines (under `MIN_EVIDENCE_LETTERS`) followed the stamp: the stand-in's
-    own language, no "speaking for" notice. One app with two TTS instances
-    in two languages that got the same name shares the latest ask. Any other name is no name:
+    `<tag> <uid>:<alias name>`, the latest per entry, outliving the process;
+    written disk first, then memory, one writer, so a failed write changes
+    neither; a country that isn't a region code is dropped) and an echoed
+    request asks for that language instead (`askedBy`), but only while that
+    language still has no voice of its own (`SpeakerResolver.hasOwnVoice`)
+    and `defaultFor` would still name that alias for it. Otherwise the
+    request's own language counts, as before: `setVoice(Thorsten)` and our
+    echo of him are the same request, so a reader app set to Thorsten for a
+    German book keeps its short German lines after English is installed or
+    another stand-in would be told (review finding 3). Without the memory,
+    short lines (under `MIN_EVIDENCE_LETTERS`) followed the stamp: the
+    stand-in's own language, no "speaking for" notice. The memory is read
+    when the request is spoken, so an utterance queued before the app asks
+    for another language is labelled with the new ask (the request carries
+    nothing from queue time to key on), and one app with two TTS instances
+    that got the same name shares the latest ask. Any other name is no name:
     normal routing, no gender-matched stand-in (q10). A plain availability
     check posts no "voice not installed" (q9); a speech attempt does.
   - **Warm-up follows the loaded language** (#240): `onLoadLanguage` warms
@@ -3827,9 +3838,17 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
   first, then Android's list; not the app's "Languages you speak"), then the
   other primaries in alias-list order; on-device, working, reading the
   letters; a cloud primary's slot goes to its language's first on-device
-  alias. Same alphabet first (pass 1: the candidate's language is written in
-  the text's main script, or the asked language's own letters for text with
-  none); pass 2 any that reads the letters (a Japanese voice reads ABC).
+  alias; only a voice apps are told of (`listed`: its alias is in
+  `AppVoices`), so what `defaultFor` names is what reads. Same alphabet first
+  (pass 1: the candidate's language is written in the text's main script, or
+  the asked language's own letters for text with none), across both tiers
+  (Max: German reads English before Japanese); pass 2 any that reads the
+  letters (a Japanese voice reads ABC). A request's language decides unclear
+  text even when it has no voice (`languageOfText`), so a no-voice
+  language's short lines, names and numbers go to its stand-in as well,
+  never the phone language's primary (a cloud one included; review findings
+  1 and 2); the older "unclear = the phone's language" holds when the request
+  asks for none. The text keeps its own language as the choice's.
   Replaced the detector's `mostProbable` choice, which split #366's English
   between German (long) and French (short).
   **The script veto** (#335 A, Max 2026-12-05: "a script can rule a language

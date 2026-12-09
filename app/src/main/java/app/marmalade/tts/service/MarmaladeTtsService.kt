@@ -648,12 +648,44 @@ class MarmaladeTtsService : TextToSpeechService() {
             runCatching { runBlocking { settings.addNamedDefault(entry) } }
                 .onFailure { Log.w(TAG, "couldn't keep the default $entry", it) }
         }
-        val asked = TtsLocales.toIso2Language(lang)?.let { language -> TtsLocales.toIso2Region(country)?.let { "$language-$it" } ?: language }
-        if (asked != null && namedDefaultAsks.put(entry, asked) != asked) {
-            runCatching { runBlocking { settings.setNamedDefaultAsk(entry, asked) } }
-                .onFailure { Log.w(TAG, "couldn't keep the language of $entry", it) }
+        TtsLocales.toIso2Language(lang)?.let { language ->
+            // Only a region code: the tag is stored as "<tag> <entry>", split at its first space.
+            val region = TtsLocales.toIso2Region(country)?.takeIf { REGION.matches(it) }
+            keepAsked(entry, if (region != null) "$language-$region" else language)
         }
         return listed.name
+    }
+
+    /**
+     * Record that [entry] was given for [tag] ([namedDefaultAsks]): on disk
+     * first, then in memory, one writer at a time, so memory is never ahead
+     * of disk (a failed write leaves both as they were).
+     */
+    private fun keepAsked(entry: String, tag: String) = synchronized(namedDefaultAsks) {
+        if (namedDefaultAsks[entry] == tag) return@synchronized
+        runCatching { runBlocking { settings.setNamedDefaultAsk(entry, tag) } }
+            .onSuccess { namedDefaultAsks[entry] = tag }
+            .onFailure { Log.w(TAG, "couldn't keep the language of $entry", it) }
+    }
+
+    /**
+     * The language (a tag) an app asked for when it was given [name], which
+     * its request carries as our echo [entry] (#370 rule d): only while that
+     * language still has no voice of its own and [name] is still what we'd
+     * tell for it. Otherwise null, and the request's own language counts, as
+     * before #370: an app that picked that alias itself (`setVoice`, the same
+     * request) reads with it, and an English voice installed since, or
+     * another stand-in, doesn't take its short lines. The memory is read
+     * when the request is spoken: an app that asks for another language with
+     * an utterance still queued gets that one under the new ask (Android's
+     * request carries nothing from the time it was queued that we could key on).
+     */
+    private fun askedBy(entry: String, name: String?, resolver: SpeakerResolver): String? {
+        val tag = namedDefaultAsks[entry] ?: return null
+        val language = tag.substringBefore('-')
+        val country = tag.substringAfter('-', "").ifEmpty { null }
+        if (resolver.hasOwnVoice(language, country)) return null
+        return tag.takeIf { defaultFor(language, country)?.name == name }
     }
 
     private fun defaultFor(lang: String?, country: String?): AppVoices.Listed? {
@@ -1321,7 +1353,7 @@ class MarmaladeTtsService : TextToSpeechService() {
         val echo = name?.let { namedDefault(request.callerUid, it) }?.takeIf { it in namedDefaults }
         val picked = name?.takeIf { echo == null }?.let { primaries.ordered.firstOrNull { alias -> alias.name == it } }
         // Our echo carries its alias's locale, which Android stamped on: the app asked for this one (#370).
-        val asked = echo?.let(namedDefaultAsks::get)
+        val asked = echo?.let { askedBy(it, name, resolver) }
         val ask = SpeechAsk(
             text = request.charSequenceText?.toString().orEmpty(),
             // The alias the user routed the app to, else the one it picked: both are the app's own.
@@ -1456,14 +1488,18 @@ class MarmaladeTtsService : TextToSpeechService() {
         val working = HashMap<String, Boolean>()
         val live = HashMap<String, String>()
         fun liveOf(voiceId: String) = live.getOrPut(voiceId) { liveVoiceName(voiceId) }
+        // A file scan: asked at most once, and only off the common path.
+        val onPhone by lazy(LazyThreadSafetyMode.NONE) { installedVoices() }
         return SpeakerResolver(
             primaries = primaries,
             languageOf = { languages.getOrPut(it.id) { primaryAliases.languageOf(it) } },
             works = { working.getOrPut(it) { liveOf(it).substringBefore(':') != failed && emptyVoiceOf(it, filesDir) == null } },
             live = ::liveOf,
-            installed = ::installedVoices,
+            installed = { onPhone },
             route = languageRoute,
             offline = { NetworkState.none(this) },
+            // As AppVoices lists an on-device alias: its live voice is on the phone for system TTS.
+            listed = { id -> onPhone.any { it.id == id && it.engine != CloudApiVoiceCatalog.ENGINE } },
         )
     }
 
@@ -1936,6 +1972,9 @@ class MarmaladeTtsService : TextToSpeechService() {
 
         /** What [onGetLanguage] reports until a language is loaded. */
         private val DEFAULT_LANGUAGE = arrayOf("eng", "USA", "")
+
+        /** A region as [TtsLocales.toIso2Region] gives a valid one: two letters, or a UN M.49 number. */
+        private val REGION = Regex("[A-Z]{2}|[0-9]{3}")
 
         /**
          * Bounds for the alias-speed × client-rate product. The framework

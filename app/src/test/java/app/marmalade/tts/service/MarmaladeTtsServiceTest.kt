@@ -1568,6 +1568,62 @@ class MarmaladeTtsServiceTest {
         assertNull(german.fellBack)
     }
 
+    /**
+     * The review of #370 (Fable finding 3): `setVoice(Thorsten)` and our echo
+     * of him look the same. A reader app connects on an English phone with
+     * only German Thorsten (told Thorsten for English), then the user picks
+     * Thorsten for a German book. While English still has no voice and we'd
+     * still tell Thorsten, short lines count as English and he reads them
+     * (one voice either way). Once English has a voice, or another voice
+     * would be told, the request's own German counts again, as before #370:
+     * short German lines stay with Thorsten.
+     */
+    @Test
+    fun anEchoAsksForItsLanguageOnlyWhileWeWouldStillTellThatName() {
+        uninstallEverything()
+        installPocket(PocketLanguages.GERMAN.engine)
+        val thorsten = alias("Thorsten", germanDefault)
+        aliasesOn(thorsten)
+        assertEquals("Thorsten", service.onGetDefaultVoiceNameFor("eng", "USA", ""))
+        fun short() = resolve(named("Thorsten", "Ja.").also { setLanguage(it, "deu", "DEU") })
+        assertEquals(germanDefault, short().voiceId)
+
+        // English downloaded since (Alba speaks): the short German line is German, Thorsten's.
+        installPocket(PocketVoiceCatalog.ENGINE)
+        setField(service, "voiceSnapshot", emptyList<VoiceMeta>()) // the voice list re-read, as the service's follower would
+        aliasesOn(thorsten, alias("Alba", englishDefault))
+        assertEquals(germanDefault, short().voiceId)
+        assertNull(short().fellBack)
+
+        // Or a French voice ahead of German in the phone's order: Estelle would be told for English now.
+        uninstallEverything()
+        installPocket(PocketLanguages.GERMAN.engine, PocketLanguages.FRENCH.engine)
+        phoneLocales = listOf(Locale.US, Locale.FRANCE)
+        setField(service, "voiceSnapshot", emptyList<VoiceMeta>())
+        aliasesOn(thorsten, alias("Estelle", PocketLanguages.FRENCH.defaultVoiceId))
+        assertTrue("Estelle is listed, so she'd be told for English", service.onGetVoices().any { it.name == "Estelle" })
+        assertEquals(germanDefault, short().voiceId)
+    }
+
+    /** Review 5b and 5c: a caller's country that is no region code isn't stored; a failed write keeps memory as disk has it. */
+    @Test
+    fun theAskedLanguageIsStoredOnlyWhenValidAndWritten() {
+        uninstallEverything()
+        installPocket(PocketLanguages.FRENCH.engine)
+        val alba = alias("Alba", englishDefault)
+        aliasesOn(alba, alias("Estelle", PocketLanguages.FRENCH.defaultVoiceId))
+        fakeSettings.asksFail = true
+        assertEquals("Estelle", service.onGetDefaultVoiceNameFor("eng", "USA", ""))
+        assertEquals(emptySet<String>(), fakeSettings.namedDefaultAsksOnDisk.value)
+        // Not in memory either: the short line follows the stamp, as before #370 (no notice).
+        assertNull(resolve(named("Estelle", "ok, thanks").also { setLanguage(it, "fra", "FRA") }).fellBack)
+
+        fakeSettings.asksFail = false
+        assertEquals("Estelle", service.onGetDefaultVoiceNameFor("eng", "U S", ""))
+        assertEquals(setOf("en $CALLER_UID:Estelle"), fakeSettings.namedDefaultAsksOnDisk.value)
+        assertEquals(alba, resolve(named("Estelle", "ok, thanks").also { setLanguage(it, "fra", "FRA") }).fellBack?.from)
+    }
+
     /** Review N1, kept: the defaults named before the service process died still count (a client keeps its name). */
     @Test
     fun aDefaultNamedBeforeTheProcessDiedIsStillAnEcho() {
@@ -4788,7 +4844,10 @@ internal class FakePreprocessSettings(
     /** The languages asked for with them (#370), on "disk". */
     val namedDefaultAsksOnDisk = MutableStateFlow(emptySet<String>())
     override val namedDefaultAsks: Flow<Set<String>> = namedDefaultAsksOnDisk
+    /** Writes of [namedDefaultAsks] throw while set: a DataStore failure. */
+    var asksFail = false
     override suspend fun setNamedDefaultAsk(entry: String, tag: String) {
+        if (asksFail) throw java.io.IOException("disk full")
         namedDefaultAsksOnDisk.value = namedDefaultAsksOnDisk.value.filterNot { it.substringAfter(' ') == entry }.toSet() + "$tag $entry"
     }
 
