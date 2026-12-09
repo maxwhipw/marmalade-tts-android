@@ -10,6 +10,12 @@ import app.marmalade.tts.data.db.VoiceMeta
  * [key] is part of every voice id, so it never changes; it means the same
  * person on every engine.
  *
+ * @property displayName   What the pickers, setup and audition samples call the voice.
+ * @property publishedName The name the recording was published under, which the credits keep
+ *                         (#381: Max gave donors published under a handle or a code a human
+ *                         [displayName], config.json `name_overrides`; "Sp46" shows as Toby). The
+ *                         same as [displayName] unless the sync writes it.
+ *
  * @property language    The language the reference clip is recorded in (ISO 639-1, or 639-3 where no 2-letter code exists:
  *                       `ckb`, `nan`): it decides which engine offers the voice ([SharedVoices.offers], #259).
  * @property accent      The speaker's locale (`es-PE`) when the library knows it.
@@ -30,6 +36,7 @@ data class SharedVoice(
     val attribution: String?,
     val licenseId: String?,
     val sha256: String,
+    val publishedName: String = displayName,
 )
 
 /**

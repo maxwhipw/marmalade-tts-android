@@ -211,6 +211,24 @@ screenrecord records 0 frames). A hand-written config.ini with
 `hw.gpu.enabled=yes`, `hw.gpu.mode=swiftshader_indirect` and no skin works
 (found on #153's UI lab; the API 36 image is fine either way).
 
+**Store screenshots (#372):** `scripts/store-screenshots/run.sh emulator --apk
+<play debug APK>` reshoots the phone screenshots in one go: it boots its own
+AVD through `scripts/emulator/emulator.sh` (`mtts-store-shots`, emulator-5592,
+under the build machine's heavy-job lock), sideloads the engine bundles
+`demo.json` lists (sha256-checked against `PocketBundleReleases.kt`), marks setup
+done with the debug-only `DevStateService`, makes the demo aliases and app routes
+through the UI, captures each screen by tapping on-screen labels (`capture.py`),
+and frames each capture with its caption and the 3D jar in #79's S2 style
+(`frame.py`, from `shots.json`; HTML rendered by headless Chromium). English is
+sideloaded first and the other languages only before the Engines shot, so the
+Aliases tab shows the English primary and the custom aliases rather than four
+languages' primaries. Output stays in `scripts/store-screenshots/out/`
+(gitignored); nothing goes to `fastlane/` until Max signs the images and captions
+off in a lab. Gotchas: English Pocket's engine directory is
+`pocket-tts-en-v2026_04` (its legacy name), not the tarball's `pocket-tts-en`, so
+a sideload must rename it; the app makes a primary alias for each installed
+language on start. README next to the script.
+
 ## Distribution flavours (`play` vs `fdroid`)
 
 The rules are in CLAUDE.md, "Product rules". Both flavours share one
@@ -1279,19 +1297,36 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   richard_cuban, rony, tugao (latents 50 -> 36). Three rated "no" ship, the
   documented exceptions in config.json's `_withheld_note`: Kathleen (rated on
   an older clip; ref8 kept) and Kurage and Ei (rated on the stock Japanese
-  engine; cleared on the #154 fine-tune). Offered in 2.0.0: English Alba,
-  Kathleen, Ramone; German Thorsten; French Estelle, 2181, Erick, SSA;
-  Spanish Rita, Chujus, Manahen, Yesid, Zerocool; Portuguese Cadu; Italian
+  engine; cleared on the #154 fine-tune). Offered in 2.0.0 (shown names; key in brackets where it
+  differs, "Display names" below): English Alba,
+  Kathleen, Ramone; German Thorsten; French Estelle, Julien (2181), Erick, Nicolas (ssa150803);
+  Spanish Rita, Chujus, Manahen, Yesid, Javier (zerocool); Portuguese Cadu; Italian
   Paola; Dutch Alex, Nathalie, Pim, Ronnie; Japanese Mahiro, Kurage, Ei,
   Matsukaze; and since #283 (Max 2026-11-29, data-curator 23d7164: 30 voices, its release list's `offer`
-  column) English also Brokenhypocrite, dwp, Greggy, Midlands Bedfordshire Dialect, Robert, Sp46 and Youfied,
-  after Ramone in library order (#271 picks order, defaults and the handles' names; config.json's
-  `name_overrides` capitalises Robert meanwhile). So Spanish's only woman is Rita and its first man Chujus;
+  column) English also Ethan (brokenhypocrite), Mitch (dwp), Greggy, Bertram (midlands_bedfordshire_dialect),
+  Robert, Toby (sp46) and Tyler (youfied), after Ramone in library order. So Spanish's only woman is Rita and its first man Chujus;
   Dutch's men go to Ronnie; Japanese is the one language with a second
   woman. `ClearedVoicesTest` pins the lists and targets. The latent golden
   voices are alba, kurage, mahiro and matsukaze since then (Javert's rows,
   and Hindi's projection only he fed, went; Mahiro's and Matsukaze's rows
   are their v34 `.emb` values, which latent x projection matches to 1.5e-7).
+- **Display names vs published names** (#381, Max 2026-12-08, the voice-names lab, his picks and
+  q1-q5 in `~/labs/_state/mtts-voice-names.json`): donors published under a handle, a code or a
+  description show a human name; the credits keep the published name. Keys never change (they are
+  attribution, #271), so aliases, defaults and app choices keep their voice. Through the sync only:
+  config.json's `name_overrides` (key -> shown name: 2181 Julien, brokenhypocrite Ethan, dwp Mitch,
+  midlands_bedfordshire_dialect Bertram, sp46 Toby, youfied Tyler, ssa150803 Nicolas, zerocool Javier,
+  robert Robert) and `published_names` (the published name where data-curator's `display_name_proposed`
+  already shortened it: ssa150803 -> SSA150803; otherwise the published name IS `display_name_proposed`).
+  The sync writes `SharedVoice.publishedName` when it differs from `displayName`; `LicenseCatalog.creditName`
+  prints "<published> (shown as <name>)" when they differ beyond letter case (Max's q3; robert stays
+  "robert") and pocket-voices.md does the same (`credit_name`), which also keeps "Midlands Bedfordshire
+  Dialect" with Bertram (data-curator's ask, Max's q5). **The lists sort by the published name**
+  (`sync_library.py`, q2): a rename moves no voice, and so no language's first man, its men's fallback
+  (Spanish Chujus, French 2181; `VoiceNamesTest`). Greggy and Chujus keep their names (Max). The
+  renamed voices' audition samples said the old name (or, for the five English handles, didn't exist),
+  so the eight are in `VoiceSampleSet.EXCLUDED` and preview live until `render.py emulator --only`
+  renders them; the 2.0.0 store shot 05 (the English list) is reshot after the rename.
 - **Consent trail** (#276, Max 2026-11-27: data-curator curates the voices;
   the app makes no consent or clearance judgment): what ships is exactly
   the `ship` rows of data-curator's release list (config.json's
@@ -4738,6 +4773,19 @@ that drove the switch. Stay at ORT 1.28 or lower (see "Engines" and #126).
 - **An engine language with no entry in `languageNameResOrNull` reads as
   "English"** on its card (Pocket Dutch did, #68). `EngineLanguageNamesTest`
   fails until every catalog language has a name and a flag.
+
+- **A Pocket voice's `VoiceMeta.languageCode` is its engine's, not the
+  speaker's** (`en-US` for every English Pocket voice). Routing and Android's
+  voice list use it; a voice row's label goes through `voiceLanguageTag`
+  (`ui/components/LanguageNames.kt`, #382): the speaker's own tag from the
+  library (`SharedVoice.accent`) when it is a variety of the engine's language
+  with a name in `languageNameResOrNull` (`en-GB` → "English (UK)"), else the
+  bare language ("English" for `en`, `en-DE`, `en-IE`, no tag).
+  `VoiceLanguageTagTest` pins it.
+  The row's gender is the subtitle's first word, capitalised ("Male · English (UK)"; es/fr/it/pt-BR
+  too, hi/ja/zh have no case), with no symbol beside the name (#381, Max 2026-12-08). It's the only
+  place a voice's gender shows (the alias sheet's row and setup's voice step have none);
+  `VoiceRowGenderTest` checks TalkBack reads it.
 
 - **`EngineResidency.awaitRelease` (and `beginSynth`, which calls it) can
   block (#119).** The sweep marks an engine `evicting` in the same locked

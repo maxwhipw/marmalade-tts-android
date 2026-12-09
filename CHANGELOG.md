@@ -139,6 +139,10 @@ pack is held back too (#307).
   who donated them to Kyutai's Unmute Voice Donation Project (CC0; thank
   you). Each speaks at the expressiveness picked by ear as closest to its
   speaker. English's default voices stay Kathleen and Alba.
+- **Human names for voices published under a nickname or a code** (#381):
+  English Ethan, Mitch, Bertram, Toby and Tyler, French Julien and Nicolas,
+  and Spanish Javier. The licence screen credits each by the name its
+  recording was published under, e.g. "Sp46 (shown as Toby)".
 - **Kurage reads from a new reference recording** (#269): two lines of her
   ITA corpus recitation, in place of the MANA corpus lines (picked by ear
   among five references).
@@ -226,6 +230,9 @@ pack is held back too (#307).
   install with no prompt; it reads nothing else about the network.
 
 ### Changed
+- **The voice list shows a voice's gender as a word only** (#381): no man
+  or woman symbol beside the name, and "Male" and "Female" start with a
+  capital letter.
 - **The privacy policy is shorter, with a summary on top** (#375), and
   covers what 2.0.0 changes: the watermark, encrypted API keys that stay out
   of backups and phone-to-phone transfers, what the playback notification
@@ -595,6 +602,10 @@ pack is held back too (#307).
   test build speaks with its engine's default voice.
 
 ### Fixed
+- **Pocket TTS's English voices no longer all say "English (US)"** (#382).
+  Each row names its speaker's own English where the app has a name for it
+  ("English (UK)" for Midlands Bedfordshire Dialect), and plain "English"
+  otherwise.
 - **Speak's voice sheet opens all the way** (#366): with four or more aliases
   it opened half way, and "New alias" was hidden under the navigation bar.
 - **Speak no longer names a voice that can't speak** (#364). With no

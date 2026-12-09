@@ -28,8 +28,8 @@
     <!-- #175 DRAFT, wording with Max: a shared Pocket voice on another language's engine keeps its speaker's accent. %1$s is the speaker's language in the UI language ("Spanish"). -->
     <string name="voice_accent">%1$s accent</string>
     <string name="voices_gender_unknown">—</string>
-    <string name="voices_gender_female">female</string>
-    <string name="voices_gender_male">male</string>
+    <string name="voices_gender_female">Female</string>
+    <string name="voices_gender_male">Male</string>
     <string name="voices_preview">Preview %1$s</string>
 
     <!-- Drill-down levels -->

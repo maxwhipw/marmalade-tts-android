@@ -26,8 +26,8 @@
     <string name="voice_credit_model_by">modelo de %1$s</string>
     <string name="voice_accent">Sotaque %1$s</string>
     <string name="voices_gender_unknown">—</string>
-    <string name="voices_gender_female">feminina</string>
-    <string name="voices_gender_male">masculina</string>
+    <string name="voices_gender_female">Feminina</string>
+    <string name="voices_gender_male">Masculina</string>
     <string name="voices_preview">Ouvir prévia de %1$s</string>
 
     <!-- Níveis de navegação -->

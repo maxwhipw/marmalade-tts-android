@@ -53,6 +53,7 @@ import app.marmalade.tts.data.latencyKeyFor
 import app.marmalade.tts.install.EngineCatalog
 import app.marmalade.tts.ui.MarmaladeIcons
 import app.marmalade.tts.ui.components.languageDisplayName
+import app.marmalade.tts.ui.components.voiceLanguageTag
 import app.marmalade.tts.ui.components.qualityGradeLabelRes
 import app.marmalade.tts.ui.theme.MarmaladeMotion
 import app.marmalade.tts.ui.theme.depth
@@ -412,8 +413,14 @@ private fun SearchResults(
     }
 }
 
+/**
+ * One voice in a model's list: its name, the subtitle (gender, language, …),
+ * its credit, the latency chip, the tick and the sample button. No gender
+ * symbol (#381, Max 2026-12-08): the subtitle's "Male" / "Female" says it,
+ * and TalkBack reads it there.
+ */
 @Composable
-private fun VoiceRow(
+internal fun VoiceRow(
     voice: VoiceMeta,
     isSelected: Boolean,
     isPreviewing: Boolean,
@@ -436,19 +443,10 @@ private fun VoiceRow(
             .padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Leading gender glyph — unicode is fine for v0.1 per the spec. A
-        // minimum, not a fixed width, so a large font scale can't clip it.
-        Text(
-            text = genderGlyph(voice.gender),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.widthIn(min = 40.dp),
-            textAlign = TextAlign.Center,
-        )
-
         Column(
             modifier = Modifier
                 .weight(1f)
-                .padding(horizontal = 8.dp),
+                .padding(end = 8.dp),
         ) {
             Text(
                 text = voice.displayName,
@@ -507,13 +505,6 @@ private fun VoiceRow(
     }
 }
 
-/** Cheap unicode mapping for gender — replaced by a mascot/icon in v0.2. */
-private fun genderGlyph(gender: String?): String = when (gender) {
-    "female" -> "👩" // 👩
-    "male" -> "👨"   // 👨
-    else -> "👤"     // 👤
-}
-
 /**
  * Row subtitle inside a model's voice list. The source and model are already
  * in the breadcrumb above, so this carries only what the drill-down didn't
@@ -522,14 +513,15 @@ private fun genderGlyph(gender: String?): String = when (gender) {
  * it is the thing a listener most wants to know before picking one.
  *
  * The language is the localized name where we have one, falling back to the raw
- * tag for a cloud voice whose language we don't have a string for.
+ * tag for a cloud voice whose language we don't have a string for; a Pocket
+ * voice names its speaker's own variety ([voiceLanguageTag], #382).
  */
 @Composable
-private fun supportingText(voice: VoiceMeta): String {
+internal fun supportingText(voice: VoiceMeta): String {
     val base = stringResource(
         R.string.voices_row_subtitle,
         genderLabel(voice.gender),
-        languageDisplayName(voice.languageCode),
+        languageDisplayName(voiceLanguageTag(voice)),
     )
     val quality = VitsVoiceCatalog.packVoiceOf(voice.id)?.quality ?: return base
     return "$base · ${stringResource(qualityGradeLabelRes(quality))}"

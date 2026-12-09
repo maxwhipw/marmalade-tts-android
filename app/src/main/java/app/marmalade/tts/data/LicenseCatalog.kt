@@ -759,7 +759,7 @@ object LicenseCatalog {
                     shipsIn = POCKET_VOICE_SHIPS_IN,
                     licenseId = licenseId,
                     copyright = voices.groupBy { it.attribution!! }.map { (who, vs) ->
-                        "$who (${vs.joinToString(", ") { it.displayName }})"
+                        "$who (${vs.joinToString(", ") { creditName(it) }})"
                     } + voiceNoticeLines(*voices.map { it.key }.toTypedArray()),
                     note = POCKET_VOICE_NOTE,
                 )
@@ -790,8 +790,17 @@ object LicenseCatalog {
     private fun voiceNoticeLines(vararg keys: String): List<String> = keys.map { key ->
         val voice = SharedVoices.byKey(key)
         val notice = checkNotNull(VoiceLibraryData.notices[key]) { "no notice for Pocket voice $key" }
-        "${voice?.displayName ?: key}: source ${notice.source}" + (notice.change?.let { ". $it" } ?: "")
+        "${voice?.let(::creditName) ?: key}: source ${notice.source}" + (notice.change?.let { ". $it" } ?: "")
     }
+
+    /**
+     * A voice's name in the credits (#381, Max's q3): the name its recording was published under,
+     * then the name the app shows when that differs beyond letter case, "Sp46 (shown as Toby)".
+     * pocket-voices.md writes the same (`sync_library.py` `credit_name`).
+     */
+    internal fun creditName(voice: SharedVoice): String =
+        if (voice.displayName.equals(voice.publishedName, ignoreCase = true)) voice.publishedName
+        else "${voice.publishedName} (shown as ${voice.displayName})"
 
     /** Look up a [License] by id, or null if unknown. */
     fun licenseFor(id: String): License? = licenses.firstOrNull { it.id == id }

@@ -32,3 +32,14 @@ in espeak-ng for the screen-reader grace period — see
 
 Copyright lines are taken verbatim from each bundled TTF's name table
 (nameID 0), so the notice matches the exact font revision we ship.
+
+## Not in the APK: Fredoka
+
+- **File:** `scripts/store-screenshots/fonts/fredoka_variable.ttf`, the caption
+  font of the store screenshots. It is only rasterised into those images; the
+  app dropped it in #83.
+- **Upstream:** https://github.com/hafontia/Fredoka-One
+- **Distribution:** Google Fonts (https://fonts.google.com/specimen/Fredoka)
+- **License:** SIL Open Font License 1.1
+- **Notice:** Copyright 2016 The Fredoka Project Authors
+  (https://github.com/hafontia/Fredoka-One)
