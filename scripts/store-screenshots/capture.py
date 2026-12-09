@@ -156,10 +156,7 @@ class Capture:
             d.tap_node(self._list_row(a["effect"]), 2)
             d.tap_label("Save", settle=3)
             if a.get("apps"):
-                self._open_routing(a["name"])
-                for app in a["apps"]:
-                    d.tap_node(d.scroll_to(app), 1)
-                d.tap_node(d.scroll_to("Save routing"), 2)
+                self._route(a["name"], a["apps"])
             print(f"alias {a['name']}: {a['voice']}, {a['effect']}, apps {a.get('apps', [])}")
 
     def _list_row(self, label: str):
@@ -172,6 +169,32 @@ class Capture:
             time.sleep(1)
             n = d.wait_for(label)
         return n
+
+    def _routed(self, apps: list[str]) -> bool:
+        """Whether an alias card on the Aliases tab says it routes exactly these apps."""
+        want = f"Routed apps: {', '.join(apps)}"
+        try:
+            return bool(self.d.scroll_to(want, max_swipes=4))
+        except TimeoutError:
+            return False
+
+    def _route(self, name: str, apps: list[str]) -> None:
+        """Ticks the apps in the alias's routing sheet and saves, checking the card after.
+        A try that loses the sheet (a slow emulator) starts again from a fresh Aliases tab;
+        it never re-ticks after a save, since a second tap would untick."""
+        d = self.d
+        for attempt in range(3):
+            try:
+                self._open_routing(name)
+                for app in apps:
+                    d.tap_node(d.scroll_to(app), 1)
+                d.tap_node(d.scroll_to("Save routing"), 2)
+            except TimeoutError as e:
+                print(f"routing {name}: try {attempt + 1} lost the sheet ({str(e)[:80]})")
+            self.launch("Aliases")
+            if self._routed(apps):
+                return
+        raise TimeoutError(f"couldn't route {apps} to {name}")
 
     def _open_routing(self, name: str) -> None:
         """Taps the alias card's routing strip until its app sheet is up (a tap while the
