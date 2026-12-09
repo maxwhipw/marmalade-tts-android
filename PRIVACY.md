@@ -1,186 +1,169 @@
 # Privacy Policy — Marmalade TTS
 
-_Last updated: 2026-10-20_
+_Last updated: <release day>_
 
-Marmalade TTS is a **text-to-speech app that speaks entirely on your
-device by default** — offline, with no internet connection needed —
-and *optionally* lets you turn on **cloud voices** from a third-party
-provider instead. Used offline, it collects and shares nothing: the text
-you have it read stays on your phone, and there is no analytics,
-tracking, or account of any kind. If you do set up a cloud provider, the
-text you send it to read aloud is sent to that provider, under **their** privacy
-policy rather than this one. That is the one and only case in which your
-text leaves your device, it never happens unless you enable it, and it is
-described in full below.
+**In short:** Marmalade has no server and collects nothing about you: no
+analytics, no tracking, no ads, no accounts. On-device voices work offline,
+and the text they read stays on your phone. The app goes online only when
+you ask it to: to download a voice, to read a web page you share, or to
+send text to a cloud voice provider, if you set one up, which then handles
+it under its own privacy policy.
 
-## Summary
+## What stays on your phone
 
-- **We collect nothing.** No analytics, tracking, telemetry, crash
-  reporting, ads, or accounts. There is no Marmalade server anywhere —
-  we could not collect your data even if we wanted to.
-- **On-device voices are fully offline.** Text sent to Marmalade's
-  built-in engines is converted to audio locally and never uploaded.
-- **Cloud voices are opt-in and send your text to a third party.** If
-  you add a provider's API key and select one of its voices, your text
-  goes to that company, under *their* privacy policy and terms — not
-  ours. See below.
-- **Your API keys stay on your device** and are sent only to the
-  provider they belong to.
-- **Reader mode contacts only the page you shared.** Sharing a link makes
-  the app fetch that one page, text only, held in memory and never saved.
-  See below.
-
-## What stays on your device
-
-- **Your settings and voice choices** — voice selections, aliases /
-  personas, audio-effect presets, per-app voice routing, and history are
-  stored in app-private storage.
-- **Your provider API keys** — stored in app-private storage. They are
-  never sent anywhere except to the provider they authenticate against.
-- **Text spoken with an on-device voice** — synthesis happens locally
-  and the text is never transmitted.
+- **Your settings and voice choices**: aliases, effect presets and which
+  apps use which alias, in app-private storage.
+- **Text read by an on-device voice** is turned into speech on the phone
+  and never sent anywhere.
+- **Your cloud API keys** are stored encrypted, with a key held by
+  Android's Keystore. They are sent only to the provider they belong to.
+- **Backups:** nothing goes into Android's cloud backup. Android's
+  phone-to-phone transfer can copy your settings and aliases to a new
+  phone, but never your API keys.
+- **The playback notification:** while Marmalade reads aloud itself (the
+  Speak screen, reader mode, shared text), its notification shows the first
+  40 characters of the text, only while it plays and the phone is unlocked.
+  Paused, or on the lock screen, it shows only "Paused" or "Speaking".
 
 ## Cloud voice providers (optional)
 
-Marmalade can synthesize speech through third-party cloud providers —
-currently **Venice AI** and **OpenAI**, with the list updatable in future
-releases. This is entirely opt-in. It does nothing until you go to
-**Engines → Cloud voices**, add your own API key for a provider, and
-select one of that provider's voices.
+Marmalade can also speak through third-party cloud providers, currently
+**Venice AI** and **OpenAI**. Nothing is sent until you open
+**Engines → Cloud voices**, accept the disclaimer shown there, add your own
+API key for a provider and choose one of its voices.
 
-The first time you open that screen, the app shows a disclaimer covering
-everything in this section and will not let you configure a provider
-until you accept it. It is shown once; this page is the permanent copy.
+**When a cloud voice speaks, the app sends that provider, over HTTPS:**
 
-**When you use a cloud voice, the following is sent to that provider
-over HTTPS:**
+- **The text to be spoken**, in full.
+- The voice, model, speed and audio format.
+- Your API key for that provider.
 
-- **The text to be spoken.** In full.
-- The voice and model you selected, and the speed and audio format
-  requested.
-- Your API key for that provider, as authentication.
-- When discovering voices, a request asking the provider which models
-  and voices your account can use.
+To list the voices, the app also asks the provider which models and voices
+your account can use.
 
-**That data is then handled by that provider, under that provider's own
-privacy policy and terms and conditions — not this one.** What they log,
-how long they keep it, and whether they use it to train models is
-governed by their policies and your account with them. Please read them
-before enabling a cloud voice:
+**That data is handled by the provider under its own privacy policy and
+terms, not this one**: what it logs, how long it keeps it, and whether it
+trains models on it. Please read them before you use a cloud voice:
 
 - Venice AI — <https://venice.ai/legal/privacy> and <https://venice.ai/legal/tos>
 - OpenAI — <https://openai.com/policies/privacy-policy> and <https://openai.com/policies/terms-of-use>
 
-**We are not affiliated with, endorsed by, sponsored by, or partnered
-with any of these providers in any way.** Marmalade is an independent
-app that speaks their public APIs using credentials you supply and an
-account you hold directly with them. Their names and trademarks are used
-only to identify the service you are connecting to. We receive nothing
-from them, we have no visibility into your usage of them, and we cannot
-act on your behalf with them — including honouring any request to delete
-data they hold. Direct those requests to the provider.
+**We are not affiliated with or endorsed by these providers.** Marmalade
+connects to them with your key and your account. We receive nothing from
+them, can't see how you use them, and can't ask them to delete data for
+you: ask the provider.
 
-**One consequence worth understanding.** Marmalade can act as your
-system-wide text-to-speech engine, and it can route particular apps to
-particular voices. If you set a **cloud** voice as your primary alias or
-route an app to one, then text those *other* apps ask Android to speak —
-your ebooks, your messages, whatever an accessibility service reads
-aloud — is also sent to that provider. If you want a guarantee that
-nothing ever leaves your device, use only the on-device engines. The app
-labels cloud voices as such wherever they appear.
+**Which text goes to a cloud voice.** Only text you chose a cloud voice
+for: a language whose primary alias is a cloud voice, an app you set to
+one, a cloud voice you pick in Marmalade, or a cloud alias another app
+picks from its own voice list. That includes what those apps ask Android to
+speak: your ebooks, your messages, what a screen reader reads. A cloud voice
+never stands in for an on-device voice. If you want nothing to leave your
+phone, use only on-device voices. The app labels cloud voices wherever they
+appear.
+
+## Watermark
+
+Speech made with an on-device voice carries a watermark (Meta's AudioSeal),
+a quiet signal meant to be inaudible that a detector can find again. It is
+a fixed code meaning "made by Marmalade TTS", the same on every phone, and
+carries nothing about you or your device. It is added on the phone,
+offline. Cloud voices aren't marked.
 
 ## Reader mode (shared links)
 
-When you share a link to Marmalade, it fetches that page so it can read
-the article aloud. This is the only thing that triggers a fetch: there is
-no background or speculative fetching, nothing is pre-loaded, and links
-*inside* an article are never followed unless you share one yourself.
+When you share a link to Marmalade, it fetches that page to read the
+article aloud. Nothing else starts a fetch: nothing loads in the background,
+and links inside an article are never followed unless you share one.
 
-- **Only the page you shared is contacted** — that host, and any host it
-  redirects you to, exactly as a browser would. No favicon service, no
-  image proxy, no link unshortener, no third-party "reader" or parsing
-  API. There is no other server in the path.
-- **Text only.** The page's HTML is downloaded and the article text
-  extracted from it on your device. Images, videos, fonts, ads, and
-  trackers embedded in the page are never fetched.
+- **Only the page you shared is contacted**: that host, and any host it
+  redirects to, as a browser would. No other service sits in between.
+- **Text only.** The page's HTML is downloaded and the article text is
+  pulled out on your phone. Images, videos, fonts, ads and trackers in the
+  page are never fetched.
+- **Links opened by other apps ask first.** When another app opens a link
+  in Marmalade directly, rather than through Android's share menu,
+  Marmalade shows the site's name and loads nothing until you tap Read.
+- **No local addresses, no tracking tags.** Reader mode never opens a link,
+  or follows a redirect, to your phone itself or to your home network or
+  another private address, and it removes tracking tags such as
+  `utm_source` and `fbclid` before loading a page.
 - **Nothing is stored.** The article is held in memory only while it is
   open or being read aloud, and is gone when the app's process ends. It is
-  never written to disk, not cached, and not added to any history.
-- **No analytics.** We are not told what you read, and neither is anyone
-  else. The site you shared sees an ordinary page request, the same as
-  any visit, and handles it under its own privacy policy.
+  never written to disk or kept in any history.
+- **We are not told what you read.** The site sees an ordinary page
+  request, the same as any visit, and handles it under its own privacy
+  policy.
 
 ## Other network activity
 
-When you tap "Install" on an on-device engine (during onboarding or in
-Engines), the app downloads that engine's voice-model files and
-pronunciation data over HTTPS from:
+When you tap to download an on-device engine (in setup or on the Engines
+tab), the app downloads that engine's voice-model files and pronunciation
+data over HTTPS from:
 
 > **github.com/maxwhipw/marmalade-tts-android-engines** (GitHub Releases)
 
-**No executable code is ever downloaded.** A download adds voice models
-and pronunciation data, nothing that runs.
+A download holds voice models and pronunciation data, never code that
+runs. Each file is checked against a SHA-256 hash built into the app before
+it is saved. Once installed, on-device engines work fully offline.
 
-These are ordinary file downloads. Each file is verified against a
-pinned SHA-256 hash before being saved. No information about you is sent
-beyond what a normal HTTPS file download requires. Once your chosen
-on-device engines are installed, they work fully offline.
+If you turn on automatic updates (Settings, off by default), an engine or
+voice pack you have already downloaded is updated from the same place when
+a newer version is available, only on Wi-Fi and never on mobile data.
+Nothing new is ever downloaded without your tap.
 
-The app also fetches a small list of available cloud providers from the
-same repository, so a new provider can be offered without a full app
-update. That request carries no information about you. It is only made
-once you have opened **Engines → Cloud voices** and accepted its
-disclaimer, and after that each time you open that screen. Adding an API
-key is not required for it.
+Once you have opened **Engines → Cloud voices** and accepted its
+disclaimer, the app fetches a small list of available cloud providers from
+the same repository each time you open that screen, so a new provider can
+be offered without an app update. It needs no API key.
 
-GitHub's handling of that request (e.g. server logs) is governed by
+These GitHub requests carry no information about you beyond what any HTTPS
+file download does. GitHub handles them under
 [GitHub's Privacy Statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement).
 
-Apart from the two GitHub requests above, a page you share to reader mode,
-and any cloud provider you explicitly configure, the app contacts no other
-server. Marmalade has no server of its own.
+**Reporting a bug.** Settings → Report a bug opens GitHub's new-issue page
+in your browser with the app version, flavour, Android version and phone
+model filled in. GitHub receives them when the page opens; nothing is posted
+unless you submit the issue.
+
+Apart from these, a page you share to reader mode, and any cloud provider
+you set up, the app contacts no other server.
 
 ## Deleting your data
 
-There is no "delete my data" request to send us, because there is nothing
-on our side to delete. Marmalade has no server and no account, and keeps
-nothing about you anywhere but on your own phone.
-
-- **Everything the app stores** — your settings, aliases, effect presets,
-  per-app routing, history, and any provider API key — lives in
-  app-private storage on your device. Removing a key deletes it.
-  Uninstalling the app, or clearing its storage in Android's app
-  settings, removes all of it.
-- **Anything a cloud provider has kept** is held by that provider, not by
-  us, and has to be deleted through your own account with them. We have
-  no access to it and cannot make that request on your behalf.
+There is nothing on our side to delete: Marmalade has no server and no
+account. Everything the app stores is in app-private storage on your phone.
+Removing an API key deletes it. Uninstalling the app, or clearing its
+storage in Android's app settings, removes everything. Anything a cloud
+provider has kept is held by that provider, and has to be deleted through
+your own account with them.
 
 ## Permissions and why they are needed
 
 | Permission | Why Marmalade needs it |
 |---|---|
-| `INTERNET` | To download optional engine/model files from GitHub Releases, to fetch a web page you share to reader mode, and — only if you configure one — to reach your chosen cloud voice provider. |
-| `POST_NOTIFICATIONS` (Android 13+) | To show the "speaking" / "keeping engine loaded" foreground notice Android requires when the app plays audio or runs a foreground service. |
-| `FOREGROUND_SERVICE` + `FOREGROUND_SERVICE_MEDIA_PLAYBACK` | To keep long-form speech playing reliably (including with the screen off) and to expose lock-screen / Bluetooth playback controls. |
-| `FOREGROUND_SERVICE_SPECIAL_USE` | For the optional "keep engine loaded" service so the next speak request is instant. You opt into this in Settings → Performance. |
-| `WAKE_LOCK` | To keep the phone's processor awake while Marmalade is reading something aloud itself (the Speak screen, reader mode, shared text), so speech doesn't freeze partway when the screen turns off. It is held only while something is speaking or waiting to speak, and let go as soon as speech finishes or you pause it. |
-| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | To offer an in-app prompt asking Android not to pause the speech service mid-sentence when the screen sleeps. The prompt is optional and you can decline it. |
+| `INTERNET` | To download engines from GitHub Releases, to fetch a page you share to reader mode, and, only if you set one up, to reach your cloud voice provider. |
+| `ACCESS_NETWORK_STATE` | To tell Wi-Fi from mobile data, so automatic updates (off by default) run only on Wi-Fi. Nothing about your network is sent anywhere. |
+| `POST_NOTIFICATIONS` (Android 13+) | For the notice Android requires while the app speaks or keeps the engine loaded, and the app's own notices: a reminder to download a voice after an update, an offer of a voice for a language you read, and a note when another voice spoke for an alias or some text couldn't be read. These never quote the text, except the playback notice's first 40 characters described above. |
+| `FOREGROUND_SERVICE` + `FOREGROUND_SERVICE_MEDIA_PLAYBACK` | To keep long speech playing with the screen off, with lock-screen and Bluetooth playback controls. |
+| `FOREGROUND_SERVICE_SPECIAL_USE` | To keep the voice engine loaded for a while after speaking, so the next request starts fast. On by default ("Smart", 10 minutes); change it under Settings → Keep engine loaded. |
+| `WAKE_LOCK` | To keep the processor awake while Marmalade reads aloud itself, so speech doesn't freeze when the screen turns off. Held only while something is speaking or waiting to, and let go when it finishes or you pause. |
+| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | To offer a prompt asking Android not to pause speech when the screen sleeps. It is optional; you can decline it. |
 
-The app does **not** request `QUERY_ALL_PACKAGES`. The "per-app voices"
-feature lists only apps that have a launcher icon, so you can pick which
-app uses which voice; this stays on your device.
+The app does **not** request `QUERY_ALL_PACKAGES`. When you choose which
+apps use an alias, it lists only apps with a launcher icon, and that list
+stays on your phone.
 
 ## Children's privacy
 
-Marmalade does not collect any data from anyone, including children, and
-contains no ads and no in-app purchases. Every feature is free. Note
-that the optional cloud providers above have their own age and account
-requirements.
+Marmalade collects no data from anyone, including children, and has no ads
+and no in-app purchases. The optional cloud providers have their own age
+and account rules.
 
 ## Changes to this policy
 
-If this policy changes, the updated version will be published in the app
-repository with a new "Last updated" date.
+A changed policy is published in the app repository with a new "Last
+updated" date.
 
 ## Contact
 
