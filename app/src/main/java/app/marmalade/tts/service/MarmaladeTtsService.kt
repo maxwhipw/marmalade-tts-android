@@ -457,8 +457,9 @@ class MarmaladeTtsService : TextToSpeechService() {
      *
      * Which engines get warmed follows the residency policy: everything
      * installed under [KeepaliveMode.Persistent], otherwise just the one
-     * that would speak [lang] ([warmUpVoiceFor]: the routed voice for
-     * English, the language's default voice otherwise). Warming all of them
+     * that would speak [lang] ([warmUpVoiceFor]: who [SpeakerResolver] has
+     * speak for it, the stand-in for a language with no voice, #370; nothing
+     * when nobody would). Warming all of them
      * in Smart/Off mode loaded engines [EngineResidency] would evict on the
      * next sweep, and queued the user's actual request behind those loads.
      *
@@ -510,12 +511,10 @@ class MarmaladeTtsService : TextToSpeechService() {
                     engineWarmup.warmInstalledAsync()
                     return@launch
                 }
-                val primaries = primaryAliases.of(storedPrimaries())
-                val routedVoiceId = primaries.main?.voiceId?.let(::liveVoiceName) ?: settings.defaultVoiceId.first()
-                // The language's primary, else the voice it defaults to.
-                val voiceId = primaries.byLanguage[TtsLocales.toIso2Language(lang)]
-                    ?.takeIf { emptyVoiceOf(it.voiceId, filesDir) == null }?.voiceId?.let(::liveVoiceName)
-                    ?: warmUpVoiceFor(lang, country, routedVoiceId, installedVoices())
+                val voiceId = warmUpVoiceFor(lang, country) ?: run {
+                    Log.i(TAG, "warm-up: nothing would speak lang=$lang")
+                    return@launch
+                }
                 val routed = engineNameFor(voiceId)
                 Log.i(TAG, "warm-up: $routed for lang=$lang (voice $voiceId)")
                 // The marker too (#163), unless the voice is a cloud one; a
@@ -1392,6 +1391,23 @@ class MarmaladeTtsService : TextToSpeechService() {
         )
     }
 
+    /**
+     * The voice whose engine [onLoadLanguage] warms for [lang]: who speaks a
+     * request in it ([SpeakerResolver.choose], no text yet), so a language
+     * with no voice warms its stand-in (#370), not its voiceless alias. Null
+     * when nobody would speak, or the alias asked has no voice and nobody
+     * stands in.
+     */
+    internal suspend fun warmUpVoiceFor(lang: String?, country: String?): String? {
+        val primaries = primaryAliases.of(storedPrimaries())
+        val choice = speakerResolver(primaries).choose(SpeechAsk(text = "", language = lang, country = country))
+        return when (val speaker = choice.speaker) {
+            is Speaker.OfAlias -> speaker.alias.voiceId.takeIf { choice.empty == null }?.let(::liveVoiceName)
+            is Speaker.OfVoice -> speaker.voiceId
+            Speaker.Nobody -> null
+        }
+    }
+
     @Volatile
     private var following: Job? = null
 
@@ -1914,25 +1930,6 @@ class MarmaladeTtsService : TextToSpeechService() {
                 // has a phonemizer for (#267), after any voice of the language.
                 ?: ScreenReaderGrace.siwisFor(lang, advertised)?.takeIf { siwisAnswers }
                 ?: TtsLocales.defaultVoiceFor(lang, country, advertised, preferVoiceKey)
-
-        /**
-         * The voice whose engine [onLoadLanguage] warms for [lang]: the one
-         * [onGetDefaultVoiceNameFor] would answer. English (and no language)
-         * gets [routedVoiceId], the user's primary alias or default voice; any
-         * other language its default voice, keeping a Pocket primary's voice
-         * (#68), else [routedVoiceId]. Before #240 every language warmed
-         * [routedVoiceId]'s engine, so a German load warmed English Pocket.
-         */
-        internal fun warmUpVoiceFor(
-            lang: String?,
-            country: String?,
-            routedVoiceId: String,
-            installed: List<VoiceMeta>,
-        ): String {
-            if (lang.isNullOrEmpty() || TtsLocales.toIso2Language(lang) == TtsLocales.BASELINE_LANGUAGE) return routedVoiceId
-            return localeDefaultVoice(lang, country, installed, TtsLocales.pocketVoiceKeyOf(routedVoiceId))?.id
-                ?: routedVoiceId
-        }
 
         /** The rate a request nobody reads ([Speaker.Nobody]) declares: no audio follows. */
         private const val NOBODY_SAMPLE_RATE = 24_000

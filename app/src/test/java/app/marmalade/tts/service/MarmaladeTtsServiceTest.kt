@@ -3317,34 +3317,43 @@ class MarmaladeTtsServiceTest {
     }
 
     // #240: onLoadLanguage warms the engine that would speak the loaded
-    // language, not always the English primary's.
+    // language, not always the English primary's; #370: who SpeakerResolver
+    // has speak it, the stand-in for a language with no voice, else nothing.
 
-    private val germanAndEnglish = PocketVoiceCatalog.voices + PocketLanguages.byEngine("pocket-tts-de")!!.voices
-
-    private fun engineOfWarmUp(lang: String?, routed: String = englishDefault, installed: List<VoiceMeta> = germanAndEnglish) =
-        MarmaladeTtsService.warmUpVoiceFor(lang, null, routed, installed).substringBefore(':')
+    private fun warmUpVoice(lang: String?, country: String? = null) = runBlocking { service.warmUpVoiceFor(lang, country) }
 
     @Test
-    fun warmUp_aGermanLoadWarmsPocketGerman_notTheEnglishPrimary() {
-        assertEquals("pocket-tts-de", engineOfWarmUp("deu"))
-        assertEquals("pocket-tts-de", engineOfWarmUp("de"))
+    fun warmUp_aGermanLoadWarmsTheGermanVoice_notTheEnglishPrimary() {
+        installPocket(PocketLanguages.GERMAN.engine)
+        aliasesOn(alias("Alba", englishDefault), alias("Thorsten", germanDefault))
+        assertEquals(germanDefault, warmUpVoice("deu", "DEU"))
+        assertEquals(germanDefault, warmUpVoice("de"))
     }
 
     @Test
-    fun warmUp_aGermanLoadWarmsPocketGermansDefault() {
-        // The voice onGetDefaultVoiceNameFor answers (#68): German's default, since Alba is English Pocket's alone (#259).
-        assertEquals(PocketLanguages.GERMAN.defaultVoiceId, MarmaladeTtsService.warmUpVoiceFor("deu", "DEU", englishDefault, germanAndEnglish))
+    fun warmUp_anEnglishLoadWarmsTheEnglishPrimary() {
+        aliasesOn(alias("Kath", kathleen), alias("Alba", englishDefault))
+        fakeSettings.setPrimaries(mapOf("en" to "Kath"))
+        assertEquals(kathleen, warmUpVoice("eng", "USA"))
+        assertEquals(kathleen, warmUpVoice(null))
     }
 
     @Test
-    fun warmUp_anEnglishLoadWarmsTheRoutedVoice() {
-        assertEquals(kathleen, MarmaladeTtsService.warmUpVoiceFor("eng", "USA", kathleen, germanAndEnglish))
-        assertEquals(kathleen, MarmaladeTtsService.warmUpVoiceFor(null, null, kathleen, germanAndEnglish))
+    fun warmUp_aLanguageWithNoVoiceOnThePhoneWarmsItsStandIn() {
+        aliasesOn(alias("Alba", englishDefault))
+        assertEquals(PocketVoiceCatalog.ENGINE, warmUpVoice("fra")?.substringBefore(':'))
     }
 
+    /** #370: English with no voice (#366's phone) warms its stand-in, the voice that reads it, not voiceless Alba. */
     @Test
-    fun warmUp_aLanguageWithNoVoiceOnThePhoneWarmsTheRoutedVoice() {
-        assertEquals(PocketVoiceCatalog.ENGINE, engineOfWarmUp("fra"))
+    fun warmUp_englishWithNoVoiceWarmsItsStandIn_orNothing() {
+        uninstallEverything()
+        installPocket(PocketLanguages.FRENCH.engine, PocketLanguages.GERMAN.engine)
+        aliasesOn(alias("Alba", englishDefault), alias("Estelle", PocketLanguages.FRENCH.defaultVoiceId), alias("Thorsten", germanDefault))
+        assertEquals(PocketLanguages.FRENCH.defaultVoiceId, warmUpVoice("eng", "USA"))
+        // Nobody to stand in: nothing is warmed.
+        aliasesOn(alias("Alba", englishDefault))
+        assertNull(warmUpVoice("eng", "USA"))
     }
 
     // ----------------------------------------------------------------------

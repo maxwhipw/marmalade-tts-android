@@ -3559,10 +3559,10 @@ its pre-#96 path**: each check is `sentencePauseMs > 0`, pinned by
     normal routing, no gender-matched stand-in (q10). A plain availability
     check posts no "voice not installed" (q9); a speech attempt does.
   - **Warm-up follows the loaded language** (#240): `onLoadLanguage` warms
-    the engine of `warmUpVoiceFor`, the voice `onGetDefaultVoiceNameFor`
-    would answer (English: the primary alias/default voice; another
-    language: its default voice, a Pocket primary's voice kept). Before,
-    every language warmed the English primary's engine. Logged as
+    the engine of `warmUpVoiceFor`, who `SpeakerResolver.choose` has speak a
+    request in that language with no text yet (#370: English with no voice
+    warms its stand-in, not voiceless Alba; nothing when nobody would speak).
+    Before #240 every language warmed the English primary's engine. Logged as
     `MarmaladeTtsService: warm-up: <engine> for lang=…`. The framework calls
     `onLoadLanguage` from `super.onCreate()` with the phone's TTS language
     (and when the user picks a language in Android's TTS settings); a
