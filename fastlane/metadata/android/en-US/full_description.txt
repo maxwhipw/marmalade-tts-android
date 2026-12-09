@@ -1,48 +1,46 @@
-<p>Marmalade TTS replaces your phone's system text-to-speech with natural-sounding voices. It's fast, private and works offline. And it's ethical: every voice comes from a real speaker who agreed to have their voice used for text-to-speech.</p>
+Marmalade TTS replaces your phone's system text-to-speech with natural-sounding voices. It's fast, private and works offline. And it's ethical: every voice comes from a real speaker who agreed to have their voice used for text-to-speech.
 
-<ul>
-<li><b>Natural neural voices.</b> High quality voices from speakers who agreed to speech synthesis</li>
-<li><b>Hear before you pick.</b> Every on-device voice plays a short sample</li>
-<li><b>Fast.</b> Starts speaking almost instantly</li>
-<li><b>Private by default.</b> Everything runs on your device</li>
-<li><b>Per app voices.</b> Route each app to its own voice</li>
-<li><b>Speaks 8 languages.</b> Marmalade detects what language is being read</li>
-<li><b>Expressive voices.</b> Pocket TTS runs lively, natural voices on your phone</li>
-<li><b>Accessible.</b> TalkBack supported and designed to meet WCAG 2.1 AA</li>
-<li><b>Voice effects.</b> Over 20 presets plus an editor to make your own</li>
-<li><b>Optional cloud voices.</b> From cloud providers such as Venice.ai, with your own API key</li>
-<li><b>Free, open source, no ads, no accounts</b></li>
-</ul>
+• <b>Natural neural voices.</b> High quality voices from speakers who agreed to speech synthesis
+• <b>Hear before you pick.</b> Every on-device voice plays a short sample
+• <b>Fast.</b> Starts speaking almost instantly
+• <b>Private by default.</b> Everything runs on your device
+• <b>Per app voices.</b> Route each app to its own voice
+• <b>Speaks 8 languages.</b> Marmalade detects what language is being read
+• <b>Expressive voices.</b> Pocket TTS runs lively, natural voices on your phone
+• <b>Accessible.</b> TalkBack supported and designed to meet WCAG 2.1 AA
+• <b>Voice effects.</b> Over 20 presets plus an editor to make your own
+• <b>Optional cloud voices.</b> From cloud providers such as Venice.ai, with your own API key
+• <b>Free, open source, no ads, no accounts</b>
 
-<p><b>SPEAKS 8 LANGUAGES</b></p>
-<p>Marmalade speaks English, German, French, Spanish, Portuguese, Italian, Dutch and Japanese, each with voices recorded in that language. It detects the language as it reads and hands each paragraph to your voice for that language.</p>
+<b>SPEAKS 8 LANGUAGES</b>
+Marmalade speaks English, German, French, Spanish, Portuguese, Italian, Dutch and Japanese, each with voices recorded in that language. It detects the language as it reads and hands each paragraph to your voice for that language.
 
-<p><b>WORKS EVERYWHERE</b></p>
-<p>Marmalade plugs into Android's standard text-to-speech setting, so any app that speaks through it speaks with Marmalade. Pick it once as your TTS engine in Settings.</p>
+<b>WORKS EVERYWHERE</b>
+Marmalade plugs into Android's standard text-to-speech setting, so any app that speaks through it speaks with Marmalade. Pick it once as your TTS engine in Settings.
 
-<p><b>ONE DOWNLOAD, THEN OFFLINE</b></p>
-<p>Setup recommends the engine for your language and downloads it when you tap. From then on Marmalade speaks offline. Nothing downloads without your tap, and automatic updates on Wi-Fi are off unless you turn them on.</p>
+<b>ONE DOWNLOAD, THEN OFFLINE</b>
+Setup recommends the engine for your language and downloads it when you tap. From then on Marmalade speaks offline. Nothing downloads without your tap, and automatic updates on Wi-Fi are off unless you turn them on.
 
-<p><b>A VOICE FOR EVERY APP</b></p>
-<p>Marmalade is built around aliases. Build your favorite voice with speed and effect settings. Route apps to aliases and your e-reader can speak in one voice while your chat app uses another. Anything unrouted follows your primary alias for its language.</p>
+<b>A VOICE FOR EVERY APP</b>
+Marmalade is built around aliases. Build your favorite voice with speed and effect settings. Route apps to aliases and your e-reader can speak in one voice while your chat app uses another. Anything unrouted follows your primary alias for its language.
 
-<p><b>EXPRESSIVE VOICES</b></p>
-<p>Pocket TTS, from Kyutai, gives Marmalade its voices: natural rhythm and intonation, generated on your phone as it speaks.</p>
+<b>EXPRESSIVE VOICES</b>
+Pocket TTS, from Kyutai, gives Marmalade its voices: natural rhythm and intonation, generated on your phone as it speaks.
 
-<p><b>PRIVATE, WITH OR WITHOUT THE CLOUD</b></p>
-<p>No analytics, no telemetry, no accounts, and no backend of ours. On-device voices touch the network only to download the engines you pick. If you want voices beyond what your phone can run, add voices from a cloud provider with your own API key. Some cloud providers, such as Venice.ai, say they don't store or log requests; others may, so check their privacy policies. Until you set one up, nothing you read ever leaves your phone.</p>
+<b>PRIVATE, WITH OR WITHOUT THE CLOUD</b>
+No analytics, no telemetry, no accounts, and no backend of ours. On-device voices touch the network only to download the engines you pick. If you want voices beyond what your phone can run, add voices from a cloud provider with your own API key. Some cloud providers, such as Venice.ai, say they don't store or log requests; others may, so check their privacy policies. Until you set one up, nothing you read ever leaves your phone.
 
-<p><b>READ THE WEB</b></p>
-<p>Share a link to Marmalade and it opens the article in a clean reader view, then reads it aloud with the current paragraph highlighted as it goes. Choose which voice reads each article, and how fast. Only the page you shared is contacted, no images or trackers are loaded, and nothing is stored.</p>
+<b>READ THE WEB</b>
+Share a link to Marmalade and it opens the article in a clean reader view, then reads it aloud with the current paragraph highlighted as it goes. Choose which voice reads each article, and how fast. Only the page you shared is contacted, no images or trackers are loaded, and nothing is stored.
 
-<p><b>BUILT FOR SCREEN READERS</b></p>
-<p>Use Marmalade as the TTS engine behind TalkBack and other screen readers. The app itself is TalkBack supported and designed to meet WCAG 2.1 AA, with a dark theme that meets AA contrast. Progress and errors are announced aloud when TalkBack is enabled.</p>
+<b>BUILT FOR SCREEN READERS</b>
+Use Marmalade as the TTS engine behind TalkBack and other screen readers. The app itself is TalkBack supported and designed to meet WCAG 2.1 AA, with a dark theme that meets AA contrast. Progress and errors are announced aloud when TalkBack is enabled.
 
-<p><b>MAKE IT YOURS</b></p>
-<p>Over 20 built-in effect presets like 8-bit, cyborg, megaphone, and vintage radio give spoken output character. Or build your own effect chains in the editor. Set any speed from half to double, and voices keep their natural sound.</p>
+<b>MAKE IT YOURS</b>
+Over 20 built-in effect presets like 8-bit, cyborg, megaphone, and vintage radio give spoken output character. Or build your own effect chains in the editor. Set any speed from half to double, and voices keep their natural sound.
 
-<p><b>READS THE LONG STUFF</b></p>
-<p>Marmalade keeps reading long text with the screen off, with lock-screen and Bluetooth controls. Share text from any app, or select text and choose "Speak with Marmalade".</p>
+<b>READS THE LONG STUFF</b>
+Marmalade keeps reading long text with the screen off, with lock-screen and Bluetooth controls. Share text from any app, or select text and choose "Speak with Marmalade".
 
-<p><b>OPEN SOURCE</b></p>
-<p>Marmalade's own source code is MIT licensed and contains no GPL code. The published app also contains the espeak-ng phonemizer, compiled from source, so the app you install is distributed under GPL-3.0-or-later. License details for every component are shown in the app.</p>
+<b>OPEN SOURCE</b>
+Marmalade's own source code is MIT licensed and contains no GPL code. The published app also contains the espeak-ng phonemizer, compiled from source, so the app you install is distributed under GPL-3.0-or-later. License details for every component are shown in the app.
