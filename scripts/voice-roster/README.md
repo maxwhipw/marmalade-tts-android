@@ -343,3 +343,9 @@ chunked as `PocketEngine.pocketOuterChunks` does, at the voice's locked temperat
 The original beside it is the exact clip the latent was made from (latents.json `recording_sha256`), at −20 LUFS by
 plain gain. `plan` (hub) → `transcribe` (box, Whisper for clips with no transcript) → `render` (box) → `manifest`
 (hub, joins data-curator's voices.index.json). Its docstring has the commands; it uses a slim venv (no torch).
+
+**Round 2** (`final200_r2.py`, `final200_r2_manifest.py`): for voices Max marks Problem, what changed since the take he
+rated (the roster cache still holds it; the script checks the port reproduces it sample for sample) and options that
+need no fine-tune: temperatures, more seeds, a gentler level where the limiter works hard (the highest gain at which it
+takes off at most 0.5 LU), and voice-specific fixes (another engine, a re-cut clip encoded the shipped way).
+`--extra` adds the matched-loudness diagnosis and the gentler level to an existing run.
