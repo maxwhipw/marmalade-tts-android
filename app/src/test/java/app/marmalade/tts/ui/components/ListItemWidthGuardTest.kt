@@ -1,8 +1,7 @@
 package app.marmalade.tts.ui.components
 
-import android.os.Looper
+import android.app.Application
 import android.view.View
-import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.requiredWidth
@@ -13,28 +12,21 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Recomposer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.AndroidUiDispatcher
-import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.marmalade.tts.ui.composeInActivity
 import app.marmalade.tts.ui.theme.MarmaladeTtsTheme
 import java.io.File
-import java.time.Duration
 import kotlin.math.roundToInt
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 
 /**
  * A list row measured at width 0 doesn't crash (#298). Settings crashed once
@@ -44,6 +36,9 @@ import org.robolectric.Shadows.shadowOf
  * narrower than its fixed parts.
  */
 @RunWith(RobolectricTestRunner::class)
+// A plain application: none of MarmaladeTtsApplication's start-up work, whose background
+// collectors outlive each test (#363).
+@Config(application = Application::class)
 class ListItemWidthGuardTest {
 
     @Test
@@ -113,40 +108,26 @@ class ListItemWidthGuardTest {
      * check the rows really were measured at that width.
      */
     private fun render(width: Dp, rows: @Composable () -> Unit) {
-        val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
-        val scope = CoroutineScope(AndroidUiDispatcher.Main)
-        val recomposer = Recomposer(scope.coroutineContext)
-        scope.launch { recomposer.runRecomposeAndApplyChanges() }
         var measuredAt: Int? = null
-        try {
-            val view = ComposeView(controller.get()).apply {
-                setParentCompositionContext(recomposer)
-                setContent {
-                    MarmaladeTtsTheme {
-                        Box(Modifier.requiredWidth(width)) {
-                            Column(
-                                Modifier.layout { measurable, constraints ->
-                                    measuredAt = constraints.maxWidth
-                                    val placeable = measurable.measure(constraints)
-                                    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
-                                },
-                            ) { rows() }
-                        }
-                    }
+        composeInActivity({
+            MarmaladeTtsTheme {
+                Box(Modifier.requiredWidth(width)) {
+                    Column(
+                        Modifier.layout { measurable, constraints ->
+                            measuredAt = constraints.maxWidth
+                            val placeable = measurable.measure(constraints)
+                            layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                        },
+                    ) { rows() }
                 }
             }
-            controller.get().setContentView(view)
-            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
+        }) {
             view.measure(
                 View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(2400, View.MeasureSpec.AT_MOST),
             )
             view.layout(0, 0, view.measuredWidth, view.measuredHeight)
             assertEquals("rows measured at the box's width", with(view.resources.displayMetrics) { (width.value * density).roundToInt() }, measuredAt)
-        } finally {
-            recomposer.cancel()
-            scope.cancel()
-            controller.pause().stop().destroy()
         }
     }
 }

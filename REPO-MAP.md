@@ -68,6 +68,21 @@ the class under load on the build machine (a repeat rule or
 `ParameterizedRobolectricTestRunner`, plus niced busy loops under
 `timeout`); #137's two races failed about half the runs that way.
 
+Compose UI tests (no Compose test library) compose through
+`composeInActivity` / `withSemantics` in `test/.../ui/ComposeSemanticsHarness.kt`
+(#363), never their own `ComposeView` + `AndroidUiDispatcher.Main`. That host
+works around two Robolectric traps that made layout tests flaky. First, the
+real Application's collectors outlive their test. When one of them calls
+`getSystemService` between tests, Robolectric builds the next test's default
+display from an empty configuration, so the display and the activity window
+are 0 × 0 for that whole test. The host re-applies the test's own qualifiers
+before it builds the activity. Second, `AndroidUiDispatcher.Main` is one per
+process and dead from the second test on, so a Recomposer on it never
+recomposed and its queue grew without end. The host runs its own main-looper
+dispatcher and frame clock instead, and `settle(n)` steps frames of 16 ms.
+Compose tests that don't need the real Application use a plain one, so they
+leave no collectors behind.
+
 **Release smoke gate (#28), before every release:**
 `scripts/release-smoke/release-smoke.py --apk <-PsmokeRelease APK>` makes
 every alias the rc phone lists (apps see aliases, not voices, #343; the

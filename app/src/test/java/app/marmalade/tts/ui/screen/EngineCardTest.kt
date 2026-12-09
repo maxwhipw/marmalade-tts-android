@@ -1,29 +1,20 @@
 package app.marmalade.tts.ui.screen
 
 import android.app.Application
-import android.os.Looper
-import android.view.View
-import android.view.ViewGroup
-import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.Recomposer
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.platform.AndroidUiDispatcher
-import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Density
@@ -34,22 +25,17 @@ import app.marmalade.tts.data.SmallPocket
 import app.marmalade.tts.install.EngineCatalog
 import app.marmalade.tts.install.EngineDescriptor
 import app.marmalade.tts.install.InstallState
+import app.marmalade.tts.ui.composeInActivity
 import app.marmalade.tts.ui.components.RecommendedLabel
 import app.marmalade.tts.ui.components.SplitLine
 import app.marmalade.tts.ui.onboarding.EngineCardState
 import app.marmalade.tts.ui.onboarding.EnginePickStep
 import app.marmalade.tts.ui.theme.MarmaladeTtsTheme
-import java.time.Duration
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
@@ -263,35 +249,11 @@ class EngineCardTest {
     private fun semanticsOf(
         merged: Boolean = false,
         content: @Composable () -> Unit,
-    ): List<Node> {
-        val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
-        val scope = CoroutineScope(AndroidUiDispatcher.Main)
-        val recomposer = Recomposer(scope.coroutineContext)
-        scope.launch { recomposer.runRecomposeAndApplyChanges() }
-        try {
-            val view = ComposeView(controller.get()).apply {
-                setParentCompositionContext(recomposer)
-                setContent {
-                    CompositionLocalProvider(LocalDensity provides Density(1f)) {
-                        MarmaladeTtsTheme { Box(Modifier.width(CARD_WIDTH.dp)) { content() } }
-                    }
-                }
-            }
-            controller.get().setContentView(view)
-            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
-            return composeRoot(view)!!.semanticsOwner.getAllSemanticsNodes(mergingEnabled = merged).map { it.snapshot() }
-        } finally {
-            recomposer.cancel()
-            scope.cancel()
-            controller.pause().stop().destroy()
+    ): List<Node> = composeInActivity({
+        CompositionLocalProvider(LocalDensity provides Density(1f)) {
+            MarmaladeTtsTheme { Box(Modifier.width(CARD_WIDTH.dp)) { content() } }
         }
-    }
-
-    private fun composeRoot(view: View): ViewRootForTest? = when {
-        view is ViewRootForTest -> view
-        view is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { composeRoot(view.getChildAt(it)) }
-        else -> null
-    }
+    }) { semantics(merged).map { it.snapshot() } }
 
     private companion object {
         /** A 360 dp phone less the list's 16 dp margins. */

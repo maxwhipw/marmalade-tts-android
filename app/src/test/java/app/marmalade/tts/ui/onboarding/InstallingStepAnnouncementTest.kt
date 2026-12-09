@@ -1,40 +1,26 @@
 package app.marmalade.tts.ui.onboarding
 
+import android.app.Application
 import android.content.Context
-import android.os.Looper
-import android.view.View
-import android.view.ViewGroup
-import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.runtime.Recomposer
-import androidx.compose.ui.platform.AndroidUiDispatcher
-import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.platform.InfiniteAnimationPolicy
-import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsActions.CustomActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.semantics.getOrNull
 import androidx.test.core.app.ApplicationProvider
 import app.marmalade.tts.R
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.install.EngineCatalog
 import app.marmalade.tts.install.InstallState
+import app.marmalade.tts.ui.composeInActivity
 import app.marmalade.tts.ui.theme.MarmaladeTtsTheme
-import java.time.Duration
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 
 /**
  * Setup's download step announces itself to a screen reader (#281). On the
@@ -46,6 +32,9 @@ import org.robolectric.Shadows.shadowOf
  * one TalkBack stop, the language first, no file name.
  */
 @RunWith(RobolectricTestRunner::class)
+// A plain application: the step needs none of MarmaladeTtsApplication's start-up work, whose
+// background collectors outlive each test (#363).
+@Config(application = Application::class)
 class InstallingStepAnnouncementTest {
 
     private val engine = EngineCatalog.byName(PocketVoiceCatalog.ENGINE)!!
@@ -172,50 +161,18 @@ class InstallingStepAnnouncementTest {
         onRemoveDownload: (String) -> Unit = {},
         merged: Boolean = false,
         check: (List<SemanticsNode>) -> T,
-    ): T {
-        val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
-        // The mascot's clock is an infinite transition; under Robolectric its
-        // frames never stop and ran the heap out. This policy (what Compose's
-        // own test rule installs) keeps infinite animations from running.
-        val scope = CoroutineScope(AndroidUiDispatcher.Main + NoInfiniteAnimations)
-        val recomposer = Recomposer(scope.coroutineContext)
-        scope.launch { recomposer.runRecomposeAndApplyChanges() }
-        try {
-            val view = ComposeView(controller.get()).apply {
-                setParentCompositionContext(recomposer)
-                setContent {
-                    MarmaladeTtsTheme {
-                        InstallingStep(
-                            padding = PaddingValues(),
-                            installStates = mapOf(engine.name to state),
-                            allEngines = listOf(engine),
-                            selectedIds = setOf(engine.name),
-                            onRetry = onRetry,
-                            onRemoveDownload = onRemoveDownload,
-                            onCancel = onCancel,
-                            onContinue = {},
-                        )
-                    }
-                }
-            }
-            controller.get().setContentView(view)
-            // A few frames: composition, layout, semantics.
-            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
-            return check(composeRoot(view)!!.semanticsOwner.getAllSemanticsNodes(mergingEnabled = merged))
-        } finally {
-            recomposer.cancel()
-            scope.cancel()
-            controller.pause().stop().destroy()
+    ): T = composeInActivity({
+        MarmaladeTtsTheme {
+            InstallingStep(
+                padding = PaddingValues(),
+                installStates = mapOf(engine.name to state),
+                allEngines = listOf(engine),
+                selectedIds = setOf(engine.name),
+                onRetry = onRetry,
+                onRemoveDownload = onRemoveDownload,
+                onCancel = onCancel,
+                onContinue = {},
+            )
         }
-    }
-
-    private object NoInfiniteAnimations : InfiniteAnimationPolicy {
-        override suspend fun <R> onInfiniteOperation(block: suspend () -> R): R = awaitCancellation()
-    }
-
-    private fun composeRoot(view: View): ViewRootForTest? = when {
-        view is ViewRootForTest -> view
-        view is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { composeRoot(view.getChildAt(it)) }
-        else -> null
-    }
+    }) { check(semantics(merged)) }
 }
