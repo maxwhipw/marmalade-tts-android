@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    An alias whose voice can't speak (#294, #376): the note on its alias card
+    and in its editor, and the dot on the Aliases tab. See values/.
+-->
+<resources>
+    <string name="alias_empty_no_voice">声なし</string>
+    <string name="alias_empty_was">以前は %1$s</string>
+    <string name="alias_empty_hidden_language">%1$sは現在利用できません</string>
+    <string name="alias_empty_no_longer_offered">このボイスは提供されなくなりました</string>
+    <string name="alias_empty_not_downloaded">%1$s はこの端末にありません</string>
+    <string name="alias_empty_pick_voice">声を選ぶ</string>
+    <string name="alias_empty_remove">削除</string>
+    <string name="alias_empty_pick_voice_for">%1$s の声を選ぶ</string>
+    <string name="alias_empty_remove_alias">%1$s を削除</string>
+    <string name="alias_tab_needs_voice">声のないエイリアスがあります</string>
+</resources>

@@ -205,7 +205,7 @@
     <!-- Texte du catalogue de moteurs (EngineCatalog) -->
 
     <!-- #301 (Max 2026-12-05): each Pocket engine shows one credit line with its voice count, in place of a tagline and a description.
-         German has its own string, the same text for now. Names stay as they are. -->
+         German credits Marmalade's fine-tune (#376), in the Japanese line's pattern. Names stay as they are. -->
     <plurals name="engine_pocket_card_line">
         <item quantity="one">Moteur de synthèse vocale par Kyutai avec %1$d voix</item>
         <item quantity="many">Moteur de synthèse vocale par Kyutai avec %1$d de voix</item>
@@ -217,14 +217,14 @@
         <item quantity="other">Pocket TTS, un moteur de synthèse vocale par Kyutai avec %1$d voix</item>
     </plurals>
     <plurals name="engine_pocket_de_card_line">
-        <item quantity="one">Moteur de synthèse vocale par Kyutai avec %1$d voix</item>
-        <item quantity="many">Moteur de synthèse vocale par Kyutai avec %1$d de voix</item>
-        <item quantity="other">Moteur de synthèse vocale par Kyutai avec %1$d voix</item>
+        <item quantity="one">Moteur de synthèse vocale par Kyutai, affiné pour l\'allemand par Marmalade, avec %1$d voix</item>
+        <item quantity="many">Moteur de synthèse vocale par Kyutai, affiné pour l\'allemand par Marmalade, avec %1$d de voix</item>
+        <item quantity="other">Moteur de synthèse vocale par Kyutai, affiné pour l\'allemand par Marmalade, avec %1$d voix</item>
     </plurals>
     <plurals name="engine_pocket_de_line">
-        <item quantity="one">Pocket TTS, un moteur de synthèse vocale par Kyutai avec %1$d voix</item>
-        <item quantity="many">Pocket TTS, un moteur de synthèse vocale par Kyutai avec %1$d de voix</item>
-        <item quantity="other">Pocket TTS, un moteur de synthèse vocale par Kyutai avec %1$d voix</item>
+        <item quantity="one">Pocket TTS, un moteur de synthèse vocale par Kyutai, affiné pour l\'allemand par Marmalade, avec %1$d voix</item>
+        <item quantity="many">Pocket TTS, un moteur de synthèse vocale par Kyutai, affiné pour l\'allemand par Marmalade, avec %1$d de voix</item>
+        <item quantity="other">Pocket TTS, un moteur de synthèse vocale par Kyutai, affiné pour l\'allemand par Marmalade, avec %1$d voix</item>
     </plurals>
     <plurals name="engine_pocket_ja_card_line">
         <item quantity="one">Moteur de synthèse vocale par Kyutai, affiné pour le japonais par takuma104 et Marmalade, avec %1$d voix</item>
