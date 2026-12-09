@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="download_hint_title">On dirait que vous lisez un texte en %1$s</string>
-    <string name="download_hint_text">Il existe des voix en %1$s à télécharger (%2$s). Touchez pour les voir.</string>
+    <string name="download_hint_text">Touchez pour télécharger : %1$s (%2$s).</string>
     <string name="download_hint_mute">Ne plus me le rappeler (%1$s)</string>
 </resources>
