@@ -7,12 +7,12 @@
     The downloadable text's tap opens the Engines tab, which downloads nothing
     by itself; the others' taps open the app.
 
-    DRAFT wording: Max finds the title right (2026-12-02), and signed off the
-    downloadable text (2026-12-06); the other two body texts still need his
-    sign-off. Then all of it is translated in all seven
-    locales (until then MissingTranslation is waived for this file only).
+    Signed off by Max (title 2026-12-02, downloadable text 2026-12-06, the
+    other two 2026-12-08, #376), in all 8 locales. The unclear text is fine
+    because it shows only when none of an app's text could be read, silently,
+    at most every six hours: keep it that way.
 -->
-<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+<resources>
     <string name="unread_notice_title">Marmalade TTS couldn\'t read some text</string>
     <!-- The text's language is known and Marmalade doesn't speak it yet. -->
     <string name="unread_notice_unsupported">%1$s isn\'t supported yet.</string>

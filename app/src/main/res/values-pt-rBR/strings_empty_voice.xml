@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    An alias whose voice can't speak (#294, #376): the note on its alias card
+    and in its editor, and the dot on the Aliases tab. See values/.
+-->
+<resources>
+    <string name="alias_empty_no_voice">Sem voz</string>
+    <string name="alias_empty_was">era %1$s</string>
+    <string name="alias_empty_hidden_language">%1$s não está disponível no momento</string>
+    <string name="alias_empty_no_longer_offered">Esta voz não é mais oferecida</string>
+    <string name="alias_empty_not_downloaded">%1$s não está neste celular</string>
+    <string name="alias_empty_pick_voice">Escolher uma voz</string>
+    <string name="alias_empty_remove">Remover</string>
+    <string name="alias_empty_pick_voice_for">Escolher uma voz para %1$s</string>
+    <string name="alias_empty_remove_alias">Remover %1$s</string>
+    <string name="alias_tab_needs_voice">Um apelido não tem voz</string>
+</resources>

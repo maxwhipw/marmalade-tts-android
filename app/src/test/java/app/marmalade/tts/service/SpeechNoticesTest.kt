@@ -718,7 +718,7 @@ class SpeechNoticesTest {
         val notice = hintNotice()
         assertEquals("Looks like you're reading Italian", shadowOf(notice).contentTitle)
         assertEquals(
-            "There are Italian voices you can download (${app.marmalade.tts.ui.formatBytes(context, offer.sizeBytes)}). Tap to see them.",
+            "Tap to download Italian (${app.marmalade.tts.ui.formatBytes(context, offer.sizeBytes)}).",
             shadowOf(notice).contentText,
         )
         // Silent: no sound, no vibration, no pop-up, as the other silent notices.
@@ -738,6 +738,38 @@ class SpeechNoticesTest {
         assertEquals("it", mute.getStringExtra(SpeechNotices.EXTRA_HINT_LANGUAGE))
     }
 
+    /**
+     * #374 (Max 2026-12-08): the text is "Tap to download <language> (<size>)."
+     * with no voice count; each translation names the language as a noun
+     * where its grammar reads it naturally.
+     */
+    @Test
+    fun `download hint - each language's text names the language and size`() {
+        val size = 95_000_000L
+        val expected = mapOf(
+            "en" to "Tap to download Italian (%s).",
+            "es" to "Toca para descargar el italiano (%s).",
+            "fr" to "Touchez pour télécharger\u00a0: italien (%s).",
+            "it" to "Tocca per scaricare: italiano (%s).",
+            "pt-BR" to "Toque para baixar o italiano (%s).",
+            "ja" to "タップしてイタリア語をダウンロード（%s）。",
+            "zh-CN" to "点按即可下载意大利语（%s）。",
+            "hi" to "इतालवी डाउनलोड करने के लिए टैप करें (%s)।",
+        )
+        for ((tag, text) in expected) {
+            val locale = java.util.Locale.forLanguageTag(tag)
+            val localized = context.createConfigurationContext(
+                android.content.res.Configuration(context.resources.configuration).apply { setLocale(locale) },
+            )
+            val name = java.util.Locale.ITALIAN.getDisplayLanguage(locale)
+            assertEquals(
+                tag,
+                text.format(app.marmalade.tts.ui.formatBytes(localized, size)),
+                localized.getString(app.marmalade.tts.R.string.download_hint_text, name, app.marmalade.tts.ui.formatBytes(localized, size)),
+            )
+        }
+    }
+
     /** #339: a German-only phone reading a clear English article gets the hint for English. */
     @Test
     fun `download hint - English too`() {
@@ -746,7 +778,7 @@ class SpeechNoticesTest {
         val notice = hintNotice()
         assertEquals("Looks like you're reading English", shadowOf(notice).contentTitle)
         assertEquals(
-            "There are English voices you can download (${app.marmalade.tts.ui.formatBytes(context, offer.sizeBytes)}). Tap to see them.",
+            "Tap to download English (${app.marmalade.tts.ui.formatBytes(context, offer.sizeBytes)}).",
             shadowOf(notice).contentText,
         )
         assertEquals("Don't remind me for English", notice.actions.single().title.toString())

@@ -6,11 +6,13 @@
     %1$s is the language's name in the app's language ("Italian"), %2$s the
     download's size ("95 MB"). It never holds the app's text. The tap opens the
     Engines tab, which downloads nothing by itself; the button stops the hint for
-    that language. English signed off by Max (2026-12-05); translations are
-    faithful renderings, placed so each language reads the name naturally.
+    that language. English signed off by Max (2026-12-05; the text's "Tap to
+    download Italian (89 MB)." 2026-12-08, #374, no voice count); translations
+    are faithful renderings, placed so each language reads the name naturally
+    (fr and it put it after a colon: their article changes with the name).
 -->
 <resources>
     <string name="download_hint_title">Looks like you\'re reading %1$s</string>
-    <string name="download_hint_text">There are %1$s voices you can download (%2$s). Tap to see them.</string>
+    <string name="download_hint_text">Tap to download %1$s (%2$s).</string>
     <string name="download_hint_mute">Don\'t remind me for %1$s</string>
 </resources>
