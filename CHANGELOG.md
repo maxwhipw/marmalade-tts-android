@@ -595,6 +595,10 @@ pack is held back too (#307).
   test build speaks with its engine's default voice.
 
 ### Fixed
+- **Pocket TTS's English voices no longer all say "English (US)"** (#382).
+  Each row names its speaker's own English where the app has a name for it
+  ("English (UK)" for Midlands Bedfordshire Dialect), and plain "English"
+  otherwise.
 - **Speak's voice sheet opens all the way** (#366): with four or more aliases
   it opened half way, and "New alias" was hidden under the navigation bar.
 - **Speak no longer names a voice that can't speak** (#364). With no

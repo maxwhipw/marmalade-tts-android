@@ -4,6 +4,9 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import app.marmalade.tts.R
+import app.marmalade.tts.data.PocketLanguages
+import app.marmalade.tts.data.SharedVoices
+import app.marmalade.tts.data.db.VoiceMeta
 
 /**
  * Localized display name for a BCP-47 language code, or null when the app has
@@ -44,3 +47,21 @@ fun languageNameResOrNull(code: String): Int? = when (code) {
 @Composable
 fun languageDisplayName(code: String): String =
     languageNameResOrNull(code)?.let { stringResource(it) } ?: code
+
+/**
+ * The tag a voice row's language label names (#382). A Pocket voice's
+ * [VoiceMeta.languageCode] is its engine's (`en-US` for every English Pocket
+ * voice), so a row reads the speaker's own tag from data-curator's library
+ * ([SharedVoices.byKey]'s `accent`) when it is a variety of that language the
+ * app has a name for (Midlands Bedfordshire Dialect's `en-GB`: "English
+ * (UK)"), else the engine's language with no region: dwp's plain `en`,
+ * Ramone's `en-DE` (data-curator's convention: English with a German accent,
+ * not a variety of English) and Alba, who has no tag, read "English". Every
+ * other engine's voice keeps its own code.
+ */
+fun voiceLanguageTag(voice: VoiceMeta): String {
+    if (!PocketLanguages.isPocket(voice.engine)) return voice.languageCode
+    val language = voice.languageCode.substringBefore('-')
+    val accent = SharedVoices.byKey(voice.id.substringAfter(':'))?.accent
+    return accent?.takeIf { it.substringBefore('-') == language && languageNameResOrNull(it) != null } ?: language
+}
