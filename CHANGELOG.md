@@ -135,13 +135,13 @@ pack is held back too (#307).
   an English alias, default voice or app request on a retired woman's voice
   moves to her, and Alba stays the default for men and for anyone who hasn't
   chosen a voice.
-- **Seven more English Pocket voices** (#283): men's voices from volunteers
+- **Six more English Pocket voices** (#283): men's voices from volunteers
   who donated them to Kyutai's Unmute Voice Donation Project (CC0; thank
   you). Each speaks at the expressiveness picked by ear as closest to its
   speaker. English's default voices stay Kathleen and Alba.
 - **Human names for voices published under a nickname or a code** (#381):
-  English Ethan, Mitch, Bertram, Toby and Tyler, French Julien and Nicolas,
-  and Spanish Javier. The licence screen credits each by the name its
+  English Ethan, Mitch, Bertram, Toby and Tyler, French Julien, and Spanish
+  Javier. The licence screen credits each by the name its
   recording was published under, e.g. "Sp46 (shown as Toby)".
 - **Kurage reads from a new reference recording** (#269): two lines of her
   ITA corpus recitation, in place of the MANA corpus lines (picked by ear

@@ -1299,14 +1299,17 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   an older clip; ref8 kept) and Kurage and Ei (rated on the stock Japanese
   engine; cleared on the #154 fine-tune). Offered in 2.0.0 (shown names; key in brackets where it
   differs, "Display names" below): English Alba,
-  Kathleen, Ramone; German Thorsten; French Estelle, Julien (2181), Erick, Nicolas (ssa150803);
+  Kathleen, Ramone; German Thorsten; French Estelle, Julien (2181), Erick;
   Spanish Rita, Chujus, Manahen, Yesid, Javier (zerocool); Portuguese Cadu; Italian
-  Paola; Dutch Alex, Nathalie, Pim, Ronnie; Japanese Mahiro, Kurage, Ei,
-  Matsukaze; and since #283 (Max 2026-11-29, data-curator 23d7164: 30 voices, its release list's `offer`
-  column) English also Ethan (brokenhypocrite), Mitch (dwp), Greggy, Bertram (midlands_bedfordshire_dialect),
-  Robert, Toby (sp46) and Tyler (youfied), after Ramone in library order. So Spanish's only woman is Rita and its first man Chujus;
-  Dutch's men go to Ronnie; Japanese is the one language with a second
-  woman. `ClearedVoicesTest` pins the lists and targets. The latent golden
+  Paola; Dutch Alex, Nathalie; Japanese Mahiro, Kurage, Ei,
+  Matsukaze; and since #283 (Max 2026-11-29, data-curator 23d7164, its release list's `offer`
+  column) English also Ethan (brokenhypocrite), Mitch (dwp), Bertram (midlands_bedfordshire_dialect),
+  Robert, Toby (sp46) and Tyler (youfied), after Ramone in library order: 26 voices. #385 (Max 2026-12-09,
+  final listening pass; data-curator dc35130) withheld Greggy, Nicolas (ssa150803), Ronnie and Pim; their
+  temperature locks and gains stay in code, so clearing one is a data flip, and start-up moves their aliases
+  like any withheld voice's (Greggy's to Alba, Nicolas's to Julien, Dutch's to Alex). So Spanish's only woman
+  is Rita and its first man Chujus; Dutch has no man, so its men get its default, Alex; Japanese is the one
+  language with a second woman. `ClearedVoicesTest` pins the lists and targets. The latent golden
   voices are alba, kurage, mahiro and matsukaze since then (Javert's rows,
   and Hindi's projection only he fed, went; Mahiro's and Matsukaze's rows
   are their v34 `.emb` values, which latent x projection matches to 1.5e-7).

@@ -176,8 +176,8 @@ class SharedVoicesTest {
 
     @Test
     fun `English lists English speakers first, then its related languages in order, then the rest`() {
-        // Jenny and Javert are withheld; #283's seven follow Ramone.
-        assertEquals(listOf("alba", "kathleen", "ramone", "brokenhypocrite", "dwp", "greggy", "midlands_bedfordshire_dialect", "robert", "sp46", "youfied"), keys(PocketVoiceCatalog.ENGINE))
+        // Jenny, Javert and Greggy (#385) are withheld; the rest of #283's seven follow Ramone.
+        assertEquals(listOf("alba", "kathleen", "ramone", "brokenhypocrite", "dwp", "midlands_bedfordshire_dialect", "robert", "sp46", "youfied"), keys(PocketVoiceCatalog.ENGINE))
         val en = everyVoice(PocketVoiceCatalog.ENGINE)
         assertEquals(listOf("alba", "javert", "kathleen", "ramone", "jenny"), en.take(5))
         assertGroups(en, "en", VoiceLibraryData.relatedLanguages.getValue("en"))

@@ -6,7 +6,7 @@ internal object PocketVoiceLatentsData {
 
     const val ASSET: String = "pocket-voices/latents.bin"
 
-    const val SIZE_BYTES: Long = 672896L
+    const val SIZE_BYTES: Long = 612224L
 
     /** key -> byte offset and frames of its float32 `[frames, 32]` latent. */
     val voices: Map<String, PocketVoiceLatent> = mapOf(
@@ -29,29 +29,25 @@ internal object PocketVoiceLatentsData {
         "erick" to PocketVoiceLatent(246528, 125),
         "estelle" to PocketVoiceLatent(262528, 155),
         "gosia" to PocketVoiceLatent(282368, 108),
-        "greggy" to PocketVoiceLatent(296192, 117),
-        "imre" to PocketVoiceLatent(311168, 102),
-        "kathleen" to PocketVoiceLatent(324224, 129),
-        "kerstin" to PocketVoiceLatent(340736, 104),
-        "kurage" to PocketVoiceLatent(354048, 139),
-        "lili" to PocketVoiceLatent(371840, 134),
-        "mahiro" to PocketVoiceLatent(388992, 172),
-        "manahen" to PocketVoiceLatent(411008, 123),
-        "matsukaze" to PocketVoiceLatent(426752, 153),
-        "midlands_bedfordshire_dialect" to PocketVoiceLatent(446336, 123),
-        "mihai" to PocketVoiceLatent(462080, 107),
-        "nathalie" to PocketVoiceLatent(475776, 115),
-        "paola" to PocketVoiceLatent(490496, 111),
-        "pim" to PocketVoiceLatent(504704, 108),
-        "ramone" to PocketVoiceLatent(518528, 125),
-        "rita" to PocketVoiceLatent(534528, 100),
-        "robert" to PocketVoiceLatent(547328, 89),
-        "ronnie" to PocketVoiceLatent(558720, 127),
-        "sp46" to PocketVoiceLatent(574976, 125),
-        "ssa150803" to PocketVoiceLatent(590976, 122),
-        "thorsten" to PocketVoiceLatent(606592, 163),
-        "yesid" to PocketVoiceLatent(627456, 112),
-        "youfied" to PocketVoiceLatent(641792, 125),
-        "zerocool" to PocketVoiceLatent(657792, 118),
+        "imre" to PocketVoiceLatent(296192, 102),
+        "kathleen" to PocketVoiceLatent(309248, 129),
+        "kerstin" to PocketVoiceLatent(325760, 104),
+        "kurage" to PocketVoiceLatent(339072, 139),
+        "lili" to PocketVoiceLatent(356864, 134),
+        "mahiro" to PocketVoiceLatent(374016, 172),
+        "manahen" to PocketVoiceLatent(396032, 123),
+        "matsukaze" to PocketVoiceLatent(411776, 153),
+        "midlands_bedfordshire_dialect" to PocketVoiceLatent(431360, 123),
+        "mihai" to PocketVoiceLatent(447104, 107),
+        "nathalie" to PocketVoiceLatent(460800, 115),
+        "paola" to PocketVoiceLatent(475520, 111),
+        "ramone" to PocketVoiceLatent(489728, 125),
+        "rita" to PocketVoiceLatent(505728, 100),
+        "robert" to PocketVoiceLatent(518528, 89),
+        "sp46" to PocketVoiceLatent(529920, 125),
+        "thorsten" to PocketVoiceLatent(545920, 163),
+        "yesid" to PocketVoiceLatent(566784, 112),
+        "youfied" to PocketVoiceLatent(581120, 125),
+        "zerocool" to PocketVoiceLatent(597120, 118),
     )
 }

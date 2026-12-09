@@ -60,8 +60,8 @@ class PocketVoiceCatalogTest {
         val keys = PocketVoiceCatalog.voices.map { it.id.substringAfter(':') }
         // Rita is a Spanish speaker: Spanish Pocket's since #259, and retired here onto Kathleen.
         // Mary and Stephen left in #269; Kathleen takes Mary's place. Jenny (#274) and Javert (#276) are withheld.
-        // #283's seven follow, in library order.
-        assertEquals(listOf("alba", "kathleen", "ramone", "brokenhypocrite", "dwp", "greggy", "midlands_bedfordshire_dialect", "robert", "sp46", "youfied"), keys)
+        // #283's seven follow, in library order, but Greggy (held, #385).
+        assertEquals(listOf("alba", "kathleen", "ramone", "brokenhypocrite", "dwp", "midlands_bedfordshire_dialect", "robert", "sp46", "youfied"), keys)
         assertEquals(SharedVoices.forEngine(PocketVoiceCatalog.ENGINE).map { it.key }, keys)
         assertEquals(keys.indices.toList(), PocketVoiceCatalog.voices.map { it.sortOrder })
     }
@@ -69,8 +69,8 @@ class PocketVoiceCatalogTest {
     @Test
     fun `every Kyutai Pocket language offers its own speakers and retires the VCTK voices onto its first woman, Marius onto its first man`() {
         val woman = mapOf("de" to "thorsten", "fr" to "estelle", "es" to "rita", "pt" to "cadu", "it" to "paola", "nl" to "nathalie")
-        // Marius (a man, retired onto Alba, English's): each language's first man; Italian has none, so its default.
-        val man = mapOf("de" to "thorsten", "fr" to "2181", "es" to "chujus", "pt" to "cadu", "it" to "paola", "nl" to "ronnie")
+        // Marius (a man, retired onto Alba, English's): each language's first man; Italian and Dutch (#385) have none, so their default.
+        val man = mapOf("de" to "thorsten", "fr" to "2181", "es" to "chujus", "pt" to "cadu", "it" to "paola", "nl" to "alex")
         for (language in PocketLanguages.all.filter { it.ownVoices.isEmpty() }) {
             val keys = language.voices.map { it.id.substringAfter(':') }
             // Not the withheld ones (#274: the voices Max hasn't cleared).

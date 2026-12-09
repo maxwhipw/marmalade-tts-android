@@ -246,6 +246,32 @@ class RetiredEnginesTest {
         assertTrue(twin in RetiredEngineFiles.ENGINES)
     }
 
+    @Test
+    fun `aliases on the four voices held out of 2_0_0 move to their engine's first voice of that gender (#385)`() = runTest {
+        val en = PocketVoiceCatalog.ENGINE
+        val fr = PocketLanguages.FRENCH.engine
+        val nl = PocketLanguages.DUTCH.engine
+        val aliases = FakeAliasDao(
+            listOf(
+                alias("greggy", "$en:greggy").copy(name = "Greggy"),
+                alias("nicolas", "$fr:ssa150803").copy(name = "Nicolas"),
+                alias("ronnie", "$nl:ronnie").copy(name = "Ronnie"),
+                alias("pim", "$nl:pim").copy(name = "Pim"),
+            ),
+        )
+        val settings = FakeSettings("$nl:ronnie")
+        // What start-up runs for them: the retirements SharedVoices derives for a voice no engine offers.
+        migrateRetiredVoices(allRetiredVoices, aliases, MemoryVoiceDao(emptyList()), settings)
+        assertEquals(
+            // English's first man, French's first man (Julien), and Dutch's default, Alex: Dutch has no man left.
+            mapOf("greggy" to "$en:alba", "nicolas" to "$fr:2181", "ronnie" to "$nl:alex", "pim" to "$nl:alex"),
+            aliases.getAll().first().associate { it.id to it.voiceId },
+        )
+        // Names stay: aliases are the user's (Max, 2026-11-28 Q8).
+        assertEquals(listOf("Greggy", "Nicolas", "Ronnie", "Pim"), aliases.getAll().first().map { it.name })
+        assertEquals("$nl:alex", settings.defaultVoiceId.first())
+    }
+
     // -- Kokoro leaves for other engines (#171) -----------------------------
 
     private val bella = RetiredKokoro.voiceId("af_bella")

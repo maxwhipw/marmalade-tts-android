@@ -49,7 +49,6 @@ class VoiceNamesTest {
         for (credit in listOf(
             "BrokenHypocrite (shown as Ethan)", "dwp (shown as Mitch)", "Midlands Bedfordshire Dialect (shown as Bertram)",
             "Sp46 (shown as Toby)", "Youfied (shown as Tyler)", "Zerocool (shown as Javier)", "2181 (shown as Julien)",
-            "SSA150803 (shown as Nicolas)",
         )) {
             assertTrue(credit, "Unmute voice donation (Kyutai) (" in lines && credit in lines)
             assertTrue("$credit: source ", "$credit: source https://" in lines)
@@ -58,15 +57,18 @@ class VoiceNamesTest {
         assertTrue("robert: source https://" in lines)
         assertFalse(lines, "(shown as Robert)" in lines)
         assertFalse(lines, "Greggy (shown as" in lines)
+        // Held voices (#385) ship no latent, so the licence screen doesn't credit them.
+        assertFalse(lines, "SSA150803" in lines)
+        assertFalse(lines, "Greggy" in lines)
     }
 
     @Test
     fun `the lists keep today's order`() {
         assertEquals(
-            listOf("alba", "kathleen", "ramone", "brokenhypocrite", "dwp", "greggy", "midlands_bedfordshire_dialect", "robert", "sp46", "youfied"),
+            listOf("alba", "kathleen", "ramone", "brokenhypocrite", "dwp", "midlands_bedfordshire_dialect", "robert", "sp46", "youfied"),
             keys(PocketVoiceCatalog.ENGINE),
         )
-        assertEquals(listOf("estelle", "2181", "erick", "ssa150803"), keys(PocketLanguages.FRENCH.engine))
+        assertEquals(listOf("estelle", "2181", "erick"), keys(PocketLanguages.FRENCH.engine))
         assertEquals(listOf("rita", "chujus", "manahen", "yesid", "zerocool"), keys(PocketLanguages.SPANISH.engine))
     }
 
