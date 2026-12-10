@@ -110,9 +110,9 @@ branch `mascot-3d`, `labs/mascot-3d/`). Blender runs on the build machine, not t
 ```bash
 git clone -b mascot-3d <forgejo>/claude-agent/marmalade-design-lab.git /tmp/dl
 cp scripts/store-screenshots/jar/shots.py /tmp/dl/labs/mascot-3d/src/
-rsync -a /tmp/dl/labs/mascot-3d/{src,tex} \"$BUILD_HOST\":scratch/jar/
-ssh \"$BUILD_HOST\" 'cd scratch/jar && nice blender -b --factory-startup --python src/shots.py -- think:L joy:R'
-rsync \"$BUILD_HOST\":scratch/jar/renders/'*.png' /tmp/jar/     # 1600x1920
+rsync -a /tmp/dl/labs/mascot-3d/{src,tex} "$BUILD_HOST":scratch/jar/
+ssh "$BUILD_HOST" 'cd scratch/jar && nice blender -b --factory-startup --python src/shots.py -- think:L joy:R'
+rsync "$BUILD_HOST":scratch/jar/renders/'*.png' /tmp/jar/     # 1600x1920
 python3 -c "from PIL import Image; import sys; [Image.open(f).resize((800, 960), Image.LANCZOS).save('scripts/store-screenshots/jar/' + f.split('/')[-1], optimize=True) for f in sys.argv[1:]]" /tmp/jar/*.png
 ```
 

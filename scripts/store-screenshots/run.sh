@@ -46,7 +46,7 @@ while (($#)); do
     esac
 done
 raw=$out/raw framed=$out/framed
-host=${STORE_SHOTS_HOST:-build-host}
+host=${STORE_SHOTS_HOST:-${BUILD_HOST:?set BUILD_HOST (or STORE_SHOTS_HOST) to the heavy-work box ssh name}}
 avd=mtts-store-shots port=5592 serial=emulator-5592
 sdk='$HOME/Android/Sdk'                 # expanded by the build machine's shell
 remote='build/tts/store-shots-run'      # per-run copies, outside the build helper's mirrors

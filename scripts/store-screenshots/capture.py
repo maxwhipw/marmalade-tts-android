@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Put the demo state from demo.json on a device and capture each store screen.
 
-  python3 capture.py --serial emulator-5592 --ssh "$BUILD_HOST" --adb '~/Android/Sdk/platform-tools/adb' \
+  python3 capture.py --serial emulator-5592 --ssh <build host> --adb '~/Android/Sdk/platform-tools/adb' \
       --apk <apk on the adb host> --bundles <dir on the adb host> --out out/raw [--only speak reader]
 
 run.sh calls this; use it directly to redo single captures. --apk and --bundles
