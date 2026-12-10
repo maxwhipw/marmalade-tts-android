@@ -3,7 +3,7 @@
 All notable changes to **marmalade-tts-android** will be documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [2.0.0] - 2026-12-10
 
 Pocket TTS becomes the engine for every language, each voice on the engine
 of its own language. Kokoro, Kokoro German and Kitten are gone (screen-reader

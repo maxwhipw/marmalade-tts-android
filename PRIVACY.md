@@ -1,6 +1,6 @@
 # Privacy Policy — Marmalade TTS
 
-_Last updated: <release day>_
+_Last updated: 2026-12-10_
 
 **In short:** Marmalade has no server and collects nothing about you: no
 analytics, no tracking, no ads, no accounts. On-device voices work offline,
