@@ -592,9 +592,9 @@ class RetiredEnginesTest {
         // English Pocket, small Pocket (#219) and the Kyutai languages.
         assertEquals(3 * (2 + PocketLanguages.all.count { it.ownVoices.isEmpty() }), vctkWomen.size)
         // #259: an engine with no woman of its own takes its default, a man, until it has one (Portuguese today,
-        // and German, which offers only Thorsten in 2.0.0, #261).
+        // German, which offers only Thorsten in 2.0.0, #261, and Spanish since #385 held Rita: Javier).
         val noWoman = SharedVoices.engines.filter { e -> SharedVoices.forEngine(e).none { it.gender == "female" } }
-        assertEquals(listOf(PocketLanguages.GERMAN.engine, PocketLanguages.PORTUGUESE.engine), noWoman)
+        assertEquals(listOf(PocketLanguages.GERMAN.engine, PocketLanguages.SPANISH.engine, PocketLanguages.PORTUGUESE.engine), noWoman)
         val ownLanguageWomen = allRetirements.filterKeys { it in SharedVoices.ownLanguageRetirements && genderOf(it) == "female" }
         for ((from, retirement) in kokoroWomen + kittenWomen + vctkWomen + ownLanguageWomen) {
             for (to in listOf(retirement.target) + retirement.fallbacks) {
@@ -633,8 +633,9 @@ class RetiredEnginesTest {
             assertEquals(id, engine, target.substringBefore(':'))
             // Mandarin has one consented voice, Chaowen, for women and men alike (#173).
             if (engine == VitsVoiceCatalog.ENGINE) continue
-            // #259: no Italian man or Portuguese woman yet, so their engine's default (pending Max).
-            if (key in setOf("im_nicola", "pf_dora")) continue
+            // #259: no Italian man or Portuguese woman yet, so their engine's default (pending Max); since #385 no
+            // Spanish woman (Rita held) or Japanese man (Matsukaze held), so their default, Javier and Mahiro.
+            if (key in setOf("im_nicola", "pf_dora", "ef_dora", "jm_kumo")) continue
             val gender = if (key == "thorsten" || key[1] == 'm') "male" else "female"
             assertEquals(id, gender, SharedVoices.byKey(target.substringAfter(':'))?.gender)
         }

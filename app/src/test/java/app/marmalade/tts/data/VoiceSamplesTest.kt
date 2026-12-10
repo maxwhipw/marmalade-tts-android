@@ -99,8 +99,12 @@ class VoiceSamplesTest {
 
         val engines = VoiceSampleSet.voices.map { it.engine }.toSet()
         assertTrue(PocketVoiceCatalog.ENGINE in engines)
-        // Every language but Hindi, whose only voices are withheld until #200 (#259).
-        assertEquals(PocketLanguages.all.map { it.engine } - PocketLanguages.HINDI.engine, PocketLanguages.all.map { it.engine }.filter { it in engines })
+        // Every language but Hindi, whose only voices are withheld until #200 (#259), and Spanish, whose two voices
+        // preview live until #384 renders them (Javier renamed in #381, Chujus's gain changed in #385).
+        assertEquals(
+            PocketLanguages.all.map { it.engine } - PocketLanguages.HINDI.engine - PocketLanguages.SPANISH.engine,
+            PocketLanguages.all.map { it.engine }.filter { it in engines },
+        )
         assertTrue("small Pocket previews live", SmallPocket.ENGINE !in engines)
         // Released packs only: Chaowen, hidden with Chinese for now (#264), so none.
         assertEquals(emptySet<String>(), VoiceSampleSet.voices.mapNotNull { VitsVoiceCatalog.packIdOf(it.id) }.toSet())

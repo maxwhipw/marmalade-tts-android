@@ -18,7 +18,9 @@ class VoiceLanguageTagTest {
 
     @Test
     fun `English Pocket rows name the speaker's own variety`() {
-        assertEquals("en-GB", englishTag("midlands_bedfordshire_dialect"))
+        // Bertram, British, is held out of 2.0.0 (#385), so no list offers his row; a row like 2.0.1's would read en-GB.
+        val bertram = PocketVoiceCatalog.voiceId("midlands_bedfordshire_dialect")
+        assertEquals("en-GB", voiceLanguageTag(VoiceMeta(bertram, PocketVoiceCatalog.ENGINE, "Bertram", "en-US", 24_000, "male")))
         assertEquals("en-US", englishTag("kathleen"))
     }
 

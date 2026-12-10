@@ -69,7 +69,7 @@ class PocketVoiceLatentsTest {
             .associate { m -> m.groupValues[1] to numbers(m.groupValues[2]) }
         val rows = Regex("""\{"voice": "([a-z0-9_]+)", "engine": "(pocket-tts-[a-z]+)", "frame": (\d+), "values": \[([^\]]*)\]\}""")
             .findAll(golden).toList()
-        assertTrue("golden rows: ${rows.size}", rows.size >= 20)
+        assertTrue("golden rows: ${rows.size}", rows.size >= 18)   // 20 until #385 held Matsukaze
         for (row in rows) {
             val (key, engine, frame) = row.destructured.let { (k, e, f, _) -> Triple(k, e, f.toInt()) }
             val shipped = numbers(row.groupValues[4])
