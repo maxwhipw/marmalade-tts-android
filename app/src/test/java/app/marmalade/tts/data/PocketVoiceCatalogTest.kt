@@ -68,9 +68,9 @@ class PocketVoiceCatalogTest {
 
     @Test
     fun `every Kyutai Pocket language offers its own speakers and retires the VCTK voices onto its first woman, Marius onto its first man`() {
-        val woman = mapOf("de" to "thorsten", "fr" to "estelle", "es" to "rita", "pt" to "cadu", "it" to "paola", "nl" to "nathalie")
+        val woman = mapOf("de" to "thorsten", "fr" to "estelle", "es" to "zerocool", "pt" to "cadu", "it" to "paola", "nl" to "nathalie")
         // Marius (a man, retired onto Alba, English's): each language's first man; Italian and Dutch (#385) have none, so their default.
-        val man = mapOf("de" to "thorsten", "fr" to "2181", "es" to "chujus", "pt" to "cadu", "it" to "paola", "nl" to "alex")
+        val man = mapOf("de" to "thorsten", "fr" to "2181", "es" to "zerocool", "pt" to "cadu", "it" to "paola", "nl" to "alex")
         for (language in PocketLanguages.all.filter { it.ownVoices.isEmpty() }) {
             val keys = language.voices.map { it.id.substringAfter(':') }
             // Not the withheld ones (#274: the voices Max hasn't cleared).
@@ -88,14 +88,13 @@ class PocketVoiceCatalogTest {
 
     @Test
     fun `the v27 voices carry the names and genders Max gave`() {
-        // Rita is Spanish Pocket's since #259.
-        val byKey = (PocketVoiceCatalog.voices + PocketLanguages.SPANISH.voices).associateBy { it.id.substringAfter(':') }
+        // Rita is Spanish Pocket's since #259, held out of 2.0.0 since #385 (still carried in code).
         for ((key, name, gender) in listOf(
             Triple("rita", "Rita", "female"),
             Triple("ramone", "Lukas", "male"),   // Ramone until #385
         )) {
-            assertEquals(name, byKey.getValue(key).displayName)
-            assertEquals(gender, byKey.getValue(key).gender)
+            assertEquals(name, SharedVoices.byKey(key)!!.displayName)
+            assertEquals(gender, SharedVoices.byKey(key)!!.gender)
         }
         // The Jenny (Dioco) licence: "Jenny", and "Jenny (Dioco)" where practical. Withheld since #274, so no row.
         assertEquals("Jenny (Dioco)", PocketVoiceCatalog.displayNameFor("jenny"))

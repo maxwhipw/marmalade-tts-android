@@ -189,13 +189,14 @@ object PocketLanguages {
      * replaces the picks with Max's, here and nowhere else. Up to #259
      * Kyutai's six languages defaulted to Alba. Max's picks so far (#269,
      * 2026-11-27): English Alba, Japanese Mahiro (who leads Japanese's
-     * voices, so the rule still holds).
+     * voices, so the rule still holds); Spanish Javier (zerocool, #385,
+     * 2026-12-10, after Rita was held), featured so he leads Spanish.
      */
     val DEFAULT_VOICE_KEYS: Map<String, String> = mapOf(
         "en" to "alba",
         "de" to "thorsten",
         "fr" to "estelle",
-        "es" to "rita",
+        "es" to "zerocool",
         "pt" to "cadu",
         "it" to "paola",
         "nl" to "alex",

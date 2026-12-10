@@ -19,7 +19,6 @@ internal object PocketVoiceTemperatureData {
         "paola" to 0.3f,
         "robert" to 0.3f,
         "sp46" to 0.5f,
-        "yesid" to 0.5f,
         "youfied" to 1.0f,
         "zerocool" to 0.3f,
     )

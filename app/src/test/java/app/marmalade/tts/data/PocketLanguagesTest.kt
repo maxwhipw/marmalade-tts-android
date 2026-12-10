@@ -56,7 +56,7 @@ class PocketLanguagesTest {
     fun `each language's default is its featured voice, else its first in rank order (#259's interim, until #205)`() {
         assertEquals(
             mapOf(
-                "de" to "thorsten", "fr" to "estelle", "es" to "rita", "pt" to "cadu", "it" to "paola",
+                "de" to "thorsten", "fr" to "estelle", "es" to "zerocool", "pt" to "cadu", "it" to "paola",
                 "nl" to "alex", "hi" to "rasa_female", "ja" to "mahiro",
             ),
             PocketLanguages.all.associate { it.code to it.defaultVoiceKey },

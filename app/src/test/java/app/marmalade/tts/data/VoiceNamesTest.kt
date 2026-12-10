@@ -73,7 +73,7 @@ class VoiceNamesTest {
             keys(PocketVoiceCatalog.ENGINE),
         )
         assertEquals(listOf("estelle", "2181", "erick"), keys(PocketLanguages.FRENCH.engine))
-        assertEquals(listOf("rita", "chujus", "yesid", "zerocool"), keys(PocketLanguages.SPANISH.engine))
+        assertEquals(listOf("zerocool", "chujus"), keys(PocketLanguages.SPANISH.engine))
     }
 
     @Test
@@ -85,7 +85,8 @@ class VoiceNamesTest {
 
     @Test
     fun `the Spanish and French men's fallbacks don't move`() {
-        assertEquals("chujus", PocketLanguages.fallbackKeysFor(PocketLanguages.SPANISH.engine, "male").first())
+        // Javier (zerocool), Max's Spanish default (#385), is featured, so he leads Spanish and its men.
+        assertEquals("zerocool", PocketLanguages.fallbackKeysFor(PocketLanguages.SPANISH.engine, "male").first())
         assertEquals("2181", PocketLanguages.fallbackKeysFor(PocketLanguages.FRENCH.engine, "male").first())
         assertEquals("alba", PocketLanguages.fallbackKeysFor(PocketVoiceCatalog.ENGINE, "male").first())
     }

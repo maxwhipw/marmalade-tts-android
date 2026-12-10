@@ -78,36 +78,6 @@
    "lufs": -15.8,
    "lufsPlayed": -15.0
   },
-  "pocket-tts-es:rita": {
-   "file": "pocket-tts-es/rita.opus",
-   "text": "Hola, soy Rita.",
-   "sha256": "b6de2b79cd120e78958e5e061d6bcd18a33b8f897de20517696bac4edc9d11bf",
-   "durationMs": 1560,
-   "headCutMs": 640,
-   "bytes": 5677,
-   "watermark": {
-    "frames": 0.996,
-    "bits": 16
-   },
-   "gainDb": 16.0,
-   "lufs": -24.88,
-   "lufsPlayed": -14.96
-  },
-  "pocket-tts-es:yesid": {
-   "file": "pocket-tts-es/yesid.opus",
-   "text": "Hola, soy Yesid.",
-   "sha256": "2f387d20dbbb1ad128457dc40f0054b7b6b10756a31272827fee4d28a60a61a9",
-   "durationMs": 2180,
-   "headCutMs": 0,
-   "bytes": 7732,
-   "watermark": {
-    "frames": 1.0,
-    "bits": 16
-   },
-   "gainDb": 11.4,
-   "lufs": -20.78,
-   "lufsPlayed": -15.02
-  },
   "pocket-tts-fr:erick": {
    "file": "pocket-tts-fr/erick.opus",
    "text": "Bonjour, je m'appelle Erick.",

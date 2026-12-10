@@ -114,9 +114,9 @@ class SharedVoicesTest {
         val ja = PocketLanguages.JAPANESE.engine
         val hi = PocketLanguages.HINDI.engine
         val es = PocketLanguages.SPANISH.engine
-        val retired = SharedVoices.retirementsFor(mapOf("gone" to "rita", "gone_too" to null, "gone_ja" to "kurage"))
-        assertEquals("$es:rita", retired["$es:gone"])
-        assertEquals("Rita isn't Japanese's (#259): its first woman", "$ja:mahiro", retired["$ja:gone"])
+        val retired = SharedVoices.retirementsFor(mapOf("gone" to "zerocool", "gone_too" to null, "gone_ja" to "kurage"))
+        assertEquals("$es:zerocool", retired["$es:gone"])
+        assertEquals("Javier isn't Japanese's (#259): its first man, else its default", "$ja:mahiro", retired["$ja:gone"])
         assertEquals("$en:alba", retired["$en:gone_too"])
         // Null is for a man's voice (the sync checks): each engine's first man, not its default.
         assertEquals("$hi:rasa_male", retired["$hi:gone_too"])
@@ -152,9 +152,9 @@ class SharedVoicesTest {
             }
             assertEquals(engine, own.map { it.key }.toSet(), keys(engine).toSet())
         }
-        // Rita, a Spanish speaker, is Spanish Pocket's; Ramone, recorded in English with a German accent, English Pocket's.
-        assertTrue("rita" in keys(PocketLanguages.SPANISH.engine))
-        assertFalse("rita" in keys(PocketVoiceCatalog.ENGINE))
+        // Javier, a Spanish speaker, is Spanish Pocket's; Ramone, recorded in English with a German accent, English Pocket's.
+        assertTrue("zerocool" in keys(PocketLanguages.SPANISH.engine))
+        assertFalse("zerocool" in keys(PocketVoiceCatalog.ENGINE))
         assertTrue("ramone" in keys(PocketVoiceCatalog.ENGINE))
         assertFalse("ramone" in keys(PocketLanguages.GERMAN.engine))
         // Alba: English Pocket only.
@@ -184,10 +184,11 @@ class SharedVoicesTest {
     }
 
     @Test
-    fun `Spanish lists Spanish speakers first, Rita leading, then Portuguese, Galician and the other Romance speakers`() {
-        assertEquals("rita", keys(PocketLanguages.SPANISH.engine).first())
+    fun `Spanish lists Spanish speakers first, Javier leading, then Portuguese, Galician and the other Romance speakers`() {
+        // Javier (zerocool) is Spanish's featured voice, Max's default (2026-12-10, #385).
+        assertEquals("zerocool", keys(PocketLanguages.SPANISH.engine).first())
         val es = everyVoice(PocketLanguages.SPANISH.engine)
-        assertEquals("rita", es.first())
+        assertEquals("zerocool", es.first())
         assertEquals(listOf("pt", "ca", "gl", "it", "fr", "ro"), VoiceLibraryData.relatedLanguages.getValue("es"))
         assertGroups(es, "es", VoiceLibraryData.relatedLanguages.getValue("es"))
     }

@@ -64,7 +64,8 @@
   ],
   "featured": {
     "de": "thorsten",
-    "fr": "estelle"
+    "fr": "estelle",
+    "es": "zerocool"
   },
   "accent_regions": {
     "DE": [
@@ -346,6 +347,7 @@
     "rasa_male": "data-curator #86: the clip is Indic Tiny TTS's synthetic sample, not a Rasa recording; must not ship in any form, latents included (#200 replaces it)",
     "regina": "pending-max at data-curator: out of the build until Max clears it (#274; why: config.json's held)",
     "richard_cuban": "Max rated the clone \"no\" in the native-voices lab (2026-11-22): his ratings are rulings, so it stays out of 2.0.0 (#276, Max 2026-11-27)",
+    "rita": "held out of 2.0.0 at data-curator (Max 2026-12-10, to the assistant, confirmed; data-curator 821d4a4: release-2.0.0-voices.tsv offer no) (#385)",
     "ritsu": "custom licence terms, parked by Max 2026-11-14",
     "ronnie": "held out of 2.0.0 at data-curator (Max 2026-12-09, final 2.0.0 check lab; data-curator dc35130: release-2.0.0-voices.tsv offer no) (#385)",
     "rony": "Max rated the clone \"no\" in the native-voices lab (2026-11-22): his ratings are rulings, so it stays out of 2.0.0 (#276, Max 2026-11-27)",
@@ -357,7 +359,8 @@
     "stoma_f": "blocked at data-curator: out of the build until Max clears it (#274; why: config.json's held)",
     "stoma_m": "blocked at data-curator: out of the build until Max clears it (#274; why: config.json's held)",
     "tugao": "Max rated the clone \"no\" in the native-voices lab (2026-11-22): his ratings are rulings, so it stays out of 2.0.0 (#276, Max 2026-11-27)",
-    "vladas": "pending-max at data-curator: out of the build until Max clears it (#274; why: config.json's held)"
+    "vladas": "pending-max at data-curator: out of the build until Max clears it (#274; why: config.json's held)",
+    "yesid": "held out of 2.0.0 at data-curator (Max 2026-12-10, to the assistant, confirmed; data-curator 821d4a4: release-2.0.0-voices.tsv offer no) (#385)"
   },
   "attribution_table": "research/apk-source-clip-redistribution-2026-11.md",
   "release_list": "research/release-2.0.0-voices.tsv",

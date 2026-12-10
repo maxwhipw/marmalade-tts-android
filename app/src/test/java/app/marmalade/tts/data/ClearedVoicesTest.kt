@@ -49,8 +49,8 @@ class ClearedVoicesTest {
     /** The voices #385 holds out of 2.0.0 (Max 2026-12-09, final listening pass; data-curator dc35130). */
     private val heldAfterListening = setOf("greggy", "pim", "ronnie", "ssa150803")
 
-    /** The voices round 2 of that pass holds out (#385: Max 2026-12-10; data-curator 21b1ec8). */
-    private val heldAfterRound2 = setOf("manahen", "matsukaze", "midlands_bedfordshire_dialect")
+    /** The voices round 2 of that pass holds out (#385: Max 2026-12-10; data-curator 21b1ec8, 821d4a4). */
+    private val heldAfterRound2 = setOf("manahen", "matsukaze", "midlands_bedfordshire_dialect", "rita", "yesid")
 
     /** Withheld voices outside a hidden language ([HiddenLanguages]: Hindi's Rasa stays on hidden Hindi). */
     private val notOffered = VoiceLibraryData.withheld.filter { SharedVoices.byKey(it)!!.language !in HiddenLanguages.CODES }
@@ -122,27 +122,27 @@ class ClearedVoicesTest {
         )
         assertEquals(listOf("thorsten"), keys(PocketLanguages.GERMAN.engine))   // Kerstin held back (#261)
         assertEquals(listOf("estelle", "2181", "erick"), keys(PocketLanguages.FRENCH.engine))
-        assertEquals(listOf("rita", "chujus", "yesid", "zerocool"), keys(PocketLanguages.SPANISH.engine))
+        assertEquals(listOf("zerocool", "chujus"), keys(PocketLanguages.SPANISH.engine))
         assertEquals(listOf("cadu"), keys(PocketLanguages.PORTUGUESE.engine))
         assertEquals(listOf("paola"), keys(PocketLanguages.ITALIAN.engine))
         assertEquals(listOf("alex", "nathalie"), keys(PocketLanguages.DUTCH.engine))   // Pim and Ronnie held (#385)
         assertEquals(listOf("mahiro", "kurage", "ei"), keys(PocketLanguages.JAPANESE.engine))
-        // 23 in all: data-curator's `offer` = yes rows at 21b1ec8, which held Greggy, Nicolas (ssa150803), Ronnie and Pim,
-        // then Bertram, Manahen and Matsukaze (#385; hidden Hindi keeps Rasa's rows, #264, offered to no one).
+        // 21 in all: data-curator's `offer` = yes rows at 821d4a4, which held Greggy, Nicolas (ssa150803), Ronnie and Pim,
+        // then Bertram, Manahen, Matsukaze, Rita and Yesid (#385; hidden Hindi keeps Rasa's rows, #264, offered to no one).
         val visible = SharedVoices.engines.filter { SharedVoices.languageOf(it) !in HiddenLanguages.CODES }
-        assertEquals(23, visible.flatMap { keys(it) }.toSet().size)
+        assertEquals(21, visible.flatMap { keys(it) }.toSet().size)
     }
 
     @Test
     fun `every offered voice Max picked a level for is locked at it, and only those`() {
-        // #284 (data-curator, 2026-11-29): his shortlist-lab level picks are rulings, 0.3 included. Twelve of the
-        // 23 offered voices have one (~/labs/_state/shortlist-lab.json, _at 2026-11-23T06:50:56Z; Siwis and d_29da
+        // #284 (data-curator, 2026-11-29): his shortlist-lab level picks are rulings, 0.3 included. Eleven of the
+        // 21 offered voices have one (~/labs/_state/shortlist-lab.json, _at 2026-11-23T06:50:56Z; Siwis and d_29da
         // have picks too but no Pocket voice here, and the held voices' picks left the table with their latents,
-        // #385: temperatures.py skips withheld voices; Estelle's 0.7 is Max's round-2 pick); the other eleven sample
+        // #385: temperatures.py skips withheld voices; Estelle's 0.7 is Max's round-2 pick); the other ten sample
         // at the default.
         val picks = mapOf(
             "2181" to 0.7f, "brokenhypocrite" to 0.7f, "cadu" to 0.3f, "dwp" to 0.3f, "erick" to 0.3f, "estelle" to 0.7f,
-            "paola" to 0.3f, "robert" to 0.3f, "sp46" to 0.5f, "yesid" to 0.5f, "youfied" to 1.0f, "zerocool" to 0.3f,
+            "paola" to 0.3f, "robert" to 0.3f, "sp46" to 0.5f, "youfied" to 1.0f, "zerocool" to 0.3f,
         )
         assertEquals(picks, PocketVoiceTemperatureData.byVoice)
         val visible = SharedVoices.engines.filter { SharedVoices.languageOf(it) !in HiddenLanguages.CODES }
@@ -151,7 +151,7 @@ class ClearedVoicesTest {
         for (key in offered - picks.keys) {
             assertEquals(key, PocketTemperature.Choice(PocketTemperature.DEFAULT, PocketTemperature.Source.DEFAULT), PocketTemperature.forVoice(key))
         }
-        assertEquals(11, (offered - picks.keys).size)
+        assertEquals(10, (offered - picks.keys).size)
     }
 
     @Test
@@ -177,8 +177,10 @@ class ClearedVoicesTest {
     fun `what named a voice rated no moves to its engine's first voice of that gender`() {
         fun first(engine: String, gender: String) = PocketLanguages.fallbackKeysFor(engine, gender).first()
         val es = PocketLanguages.SPANISH.engine
-        assertEquals("chujus", first(es, "male"))   // first in rank
-        assertEquals(listOf("rita"), PocketLanguages.fallbackKeysFor(es, "female"))
+        // Javier, Max's Spanish default (2026-12-10), is featured, so he leads Spanish and is its first man; Rita
+        // held (#385), Spanish has no woman, so its women get its default, Javier too.
+        assertEquals("zerocool", first(es, "male"))
+        assertEquals(listOf("zerocool"), PocketLanguages.fallbackKeysFor(es, "female"))
         assertEquals(listOf("cadu"), PocketLanguages.fallbackKeysFor(PocketLanguages.PORTUGUESE.engine, "male"))
         assertEquals(listOf("cadu"), PocketLanguages.fallbackKeysFor(PocketLanguages.PORTUGUESE.engine, "female"))
         assertEquals(listOf("mahiro", "kurage", "ei"), PocketLanguages.fallbackKeysFor(PocketLanguages.JAPANESE.engine, "female"))
@@ -191,8 +193,8 @@ class ClearedVoicesTest {
         assertEquals(listOf("kathleen"), PocketLanguages.fallbackKeysFor(PocketVoiceCatalog.ENGINE, "female"))
         // Start-up moves an alias, the default voice or an app's request on one of them there.
         val retired = SharedVoices.ownLanguageRetirements
-        assertEquals("$es:chujus", retired["$es:a96a"])
-        assertEquals("$es:rita", retired["$es:andrea"])
+        assertEquals("$es:zerocool", retired["$es:a96a"])
+        assertEquals("$es:zerocool", retired["$es:andrea"])
         assertEquals("${PocketVoiceCatalog.ENGINE}:alba", retired["${PocketVoiceCatalog.ENGINE}:javert"])
         val pt = PocketLanguages.PORTUGUESE.engine
         for (key in listOf("faber", "jeff", "tugao")) assertEquals("$pt:cadu", retired["$pt:$key"])

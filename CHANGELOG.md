@@ -167,11 +167,11 @@ pack is held back too (#307).
   seven Pocket languages draw on one set of consented voices, and each voice
   is offered only by the engine of the language it was recorded in, so it
   sounds like the person who gave it; which of them ship is decided by the
-  consent check (#214) before release. Rita, a Spanish speaker, moves from
-  English Pocket to Spanish Pocket: an alias or default voice on English
-  Pocket's Rita now uses Kathleen. Each
-  language's default voice is one of its own speakers; Japanese's is Mahiro
-  (#269).
+  consent check (#214) before release. Rita, a Spanish speaker, leaves
+  English Pocket: an alias or default voice on English Pocket's Rita now uses
+  Kathleen (Spanish Pocket doesn't offer her in this version either, #385).
+  Each language's default voice is one of its own speakers; Japanese's is
+  Mahiro (#269), Spanish's Javier (#385).
   An older download keeps working and lists only the voices it has. The three VCTK
   files that older downloads still carried unused are gone. The 21 voices
   donated to Kyutai's Unmute project use Kyutai's enhanced versions of their
@@ -536,9 +536,10 @@ pack is held back too (#307).
   which only said the engine speaks English.
 - **Voices whose consent is still being reviewed aren't in this version**
   (#274), nor are voices whose copy didn't sound enough like their speaker
-  in listening tests (#276). An alias, default voice or app request on one moves to another
-  voice of the same language and gender, or the language's default (Cadu for
-  Portuguese).
+  in listening tests (#276, #385). An alias, default voice or app request on one moves to another
+  voice of the same language and gender, or the language's default where it
+  has none (Cadu for Portuguese, Javier for Spanish women, Alex for Dutch men,
+  Mahiro for Japanese men).
 - **The app can't make a voice from a recording** (#241). Pocket speaks only
   the voices that ship inside the app, made in advance from recordings their
   speakers agreed to give; the app holds no voice encoder and no code that

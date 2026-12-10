@@ -65,7 +65,7 @@ class PreviewLinesTest {
         // cross-language use would bring back.
         val kathleenOnSpanish = VoiceMeta("${PocketLanguages.SPANISH.engine}:kathleen", PocketLanguages.SPANISH.engine, "Kathleen", PocketLanguages.SPANISH.languageTag, 24000, null)
         assertEquals("Hola, soy Kathleen.", PreviewLines.lineFor(kathleenOnSpanish))
-        assertEquals("Hola, soy Rita.", PreviewLines.lineFor(PocketLanguages.SPANISH.voices.first { it.id.endsWith(":rita") }))
+        assertEquals("Hola, soy Javier.", PreviewLines.lineFor(PocketLanguages.SPANISH.voices.first { it.id.endsWith(":zerocool") }))
         assertEquals("Hallo, ich bin Thorsten.", PreviewLines.lineFor(PocketLanguages.GERMAN.voices.first { it.id.endsWith(":thorsten") }))
         val english = PocketVoiceCatalog.voices.first { it.id.endsWith(":kathleen") }
         assertEquals("Hello, I'm Kathleen.", PreviewLines.lineFor(english))
