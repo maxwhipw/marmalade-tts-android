@@ -45,7 +45,8 @@ class VoicesTest(unittest.TestCase):
         names = P.shared_names((P.KOTLIN / "data/VoiceLibraryData.kt").read_text())
         manifests = {"kathleen": {"status": "ready", "gender": "female", "accent": "en", "licence": "CC0 1.0"},
                      "ramone": {"status": "blocked", "status_note": "Ruled out by Max", "gender": "male", "licence": "CC0 1.0"},
-                     "rita": {"status": "pending-max", "status_note": "review", "gender": "female",
+                     # Chujus stands in for a held voice (Rita until #385 withheld her).
+                     "chujus": {"status": "pending-max", "status_note": "review", "gender": "female",
                               "accent": "es-PE", "licence": "CC0 1.0"},
                      "javert": {"status": "blocked", "gender": "male", "licence": "CC BY-SA 4.0"},
                      "dimitar": {"status": "pending-max", "gender": "female", "license": "CC BY-NC 4.0"}}
@@ -59,7 +60,7 @@ class VoicesTest(unittest.TestCase):
 
     def test_status(self):
         self.assertEqual(self.voices["kathleen"]["status"], "clear")
-        self.assertEqual(self.voices["rita"]["status"], "held")
+        self.assertEqual(self.voices["chujus"]["status"], "held")
         for k in set(self.config["withheld"]) - {"javert"}:   # javert: this fixture's BY-SA licence keeps it off the lab
             self.assertEqual(self.voices[k]["status"], "withheld")
 
@@ -71,7 +72,7 @@ class VoicesTest(unittest.TestCase):
 
     def test_missing_fields(self):
         self.assertEqual(self.voices["kathleen"]["missing"], ["region"])
-        self.assertEqual(self.voices["rita"]["region"], "PE")
+        self.assertEqual(self.voices["chujus"]["region"], "PE")
         self.assertIn("gender", P.missing_fields({"gender": "unknown", "accent": "ne-NP", "region": "NP",
                                                   "licence": "CC0"}))
 
@@ -81,8 +82,8 @@ class VoicesTest(unittest.TestCase):
         # #259: only the engine of the language the clip is recorded in.
         self.assertTrue(off("kathleen", "en"))
         self.assertFalse(off("kathleen", "ja"))
-        self.assertTrue(off("rita", "es"))
-        self.assertFalse(off("rita", "en"))
+        self.assertTrue(off("chujus", "es"))
+        self.assertFalse(off("chujus", "en"))
         self.assertTrue(off("kurage", "ja"))
         self.assertFalse(off("kurage", "en"))
         self.assertFalse(off("kurage", "en-small"))

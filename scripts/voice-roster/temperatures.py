@@ -17,7 +17,10 @@ Rules:
   - a level must be one of LEVELS (0.3, 0.5, 0.7, 1.0); anything else stops the run;
   - an entry without a level (shortlisted, no level picked yet, or "level": null, which the lab writes
     when Max clears his pick) is skipped;
-  - a voice without an entry samples at PocketTemperature.DEFAULT (0.3).
+  - a voice without an entry samples at PocketTemperature.DEFAULT (0.3);
+  - a pick for a voice scripts/voice-library/config.json withholds is skipped and listed (#385: held voices ship
+    no latent; their picks stay in the lab, so clearing one is a rerun);
+  - LATER_PICKS, Max's picks made in later labs, override the file's (each names its lab).
 
 usage: temperatures.py --picks ~/labs/_state/shortlist-lab.json [--out PocketVoiceTemperatureData.kt]
 """
@@ -32,23 +35,40 @@ LATENTS = ROOT / "scripts/voice-library/latents.json"
 OUT = ROOT / "app/src/main/java/app/marmalade/tts/engine/pocket/PocketVoiceTemperatureData.kt"
 
 LEVELS = (0.3, 0.5, 0.7, 1.0)
+CONFIG = ROOT / "scripts/voice-library/config.json"
+
+# Max's picks made after the shortlist lab, which override its file: voice key -> level.
+LATER_PICKS = {
+    # The final 2.0.0 listening pass, round 2 (#383, #385; ~/labs/_state/final200-r2.json, 2026-12-10): "t0.7",
+    # his note "Temp 0.7 sounds better".
+    "estelle": 0.7,
+}
+
+
+def withheld_keys():
+    """config.json's withheld voices (#203): no latent of theirs ships, so no lock either."""
+    return set(json.loads(CONFIG.read_text())["withheld"])
 
 
 class PickError(Exception):
     pass
 
 
-def build_table(picks, known):
-    """voice key -> level, sorted by key. Raises PickError naming every bad entry."""
+def build_table(picks, known, withheld=frozenset(), later=None, skipped=None):
+    """voice key -> level, sorted by key: the file's picks, then [later]'s over them, less [withheld] (each key
+    added to [skipped] when given). Raises PickError naming every bad entry."""
     voices = picks.get("voices")
     if not isinstance(voices, dict):
         raise PickError('the picks file has no "voices" object')
+    levels = {k: e["level"] for k, e in voices.items() if isinstance(e, dict) and e.get("level") is not None}
+    levels.update(later or {})
     problems, table = [], {}
-    for key in sorted(voices):
-        entry = voices[key]
-        if not isinstance(entry, dict) or entry.get("level") is None:
+    for key in sorted(levels):
+        level = levels[key]
+        if key in withheld:
+            if skipped is not None:
+                skipped.append(key)
             continue
-        level = entry["level"]
         if key not in known:
             problems.append(f"{key}: not a voice this checkout ships ({LATENTS.relative_to(ROOT)})")
         if isinstance(level, bool) or not isinstance(level, (int, float)) or float(level) not in LEVELS:
@@ -89,7 +109,8 @@ def main(argv=None):
     picks = json.loads(Path(a.picks).expanduser().read_text())
     known = set(json.loads(Path(a.latents).read_text())["voices"])
     try:
-        table = build_table(picks, known)
+        skipped = []
+        table = build_table(picks, known, withheld_keys(), LATER_PICKS, skipped)
     except PickError as e:
         raise SystemExit(f"temperatures.py: bad picks in {a.picks}, nothing written:\n  {e}")
     out = Path(a.out)
@@ -101,6 +122,8 @@ def main(argv=None):
         print(f"  {key} = {level}")
     if not table:
         print("  (none: every voice samples at the default, 0.3)")
+    if skipped:
+        print(f"  skipped, withheld in config.json: {', '.join(skipped)}")
 
 
 if __name__ == "__main__":

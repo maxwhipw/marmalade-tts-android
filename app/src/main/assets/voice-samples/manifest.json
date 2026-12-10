@@ -48,21 +48,6 @@
    "lufs": -18.94,
    "lufsPlayed": -15.02
   },
-  "pocket-tts-en-v2026_04:greggy": {
-   "file": "pocket-tts-en-v2026_04/greggy.opus",
-   "text": "Hello, I'm Greggy.",
-   "sha256": "0d1ac6c1435a039f10baf5596054406822f05bd73518faf332672060536424f1",
-   "durationMs": 1000,
-   "headCutMs": 260,
-   "bytes": 4012,
-   "watermark": {
-    "frames": 0.969,
-    "bits": 16
-   },
-   "gainDb": 2.6,
-   "lufs": -15.96,
-   "lufsPlayed": -15.03
-  },
   "pocket-tts-en-v2026_04:kathleen": {
    "file": "pocket-tts-en-v2026_04/kathleen.opus",
    "text": "Hello, I'm Kathleen.",
@@ -77,21 +62,6 @@
    "gainDb": 11.0,
    "lufs": -23.15,
    "lufsPlayed": -15.05
-  },
-  "pocket-tts-en-v2026_04:ramone": {
-   "file": "pocket-tts-en-v2026_04/ramone.opus",
-   "text": "Hello, I'm Ramone.",
-   "sha256": "f73565541eb2ee9f265501d56bfa0e22ec1eb75cb5fad8f2e728890e59138f59",
-   "durationMs": 1460,
-   "headCutMs": 0,
-   "bytes": 5788,
-   "watermark": {
-    "frames": 1.0,
-    "bits": 16
-   },
-   "gainDb": 3.1,
-   "lufs": -17.85,
-   "lufsPlayed": -15.08
   },
   "pocket-tts-en-v2026_04:robert": {
    "file": "pocket-tts-en-v2026_04/robert.opus",
@@ -108,66 +78,6 @@
    "lufs": -15.8,
    "lufsPlayed": -15.0
   },
-  "pocket-tts-es:chujus": {
-   "file": "pocket-tts-es/chujus.opus",
-   "text": "Hola, soy Chujus.",
-   "sha256": "960b7c9278ee68ca61a7f04b2f5604f77c8e70d5f8c4c916472ad5ba4c295ca7",
-   "durationMs": 1690,
-   "headCutMs": 0,
-   "bytes": 6194,
-   "watermark": {
-    "frames": 1.0,
-    "bits": 16
-   },
-   "gainDb": 21.3,
-   "lufs": -29.47,
-   "lufsPlayed": -15.03
-  },
-  "pocket-tts-es:manahen": {
-   "file": "pocket-tts-es/manahen.opus",
-   "text": "Hola, soy Manahen.",
-   "sha256": "d0a56afd20e09c76dfe0dd24f6d1f916f425ddb8a21669c4b520a0d4b7c4eb2a",
-   "durationMs": 1440,
-   "headCutMs": 0,
-   "bytes": 5407,
-   "watermark": {
-    "frames": 0.972,
-    "bits": 16
-   },
-   "gainDb": 12.6,
-   "lufs": -21.98,
-   "lufsPlayed": -15.05
-  },
-  "pocket-tts-es:rita": {
-   "file": "pocket-tts-es/rita.opus",
-   "text": "Hola, soy Rita.",
-   "sha256": "b6de2b79cd120e78958e5e061d6bcd18a33b8f897de20517696bac4edc9d11bf",
-   "durationMs": 1560,
-   "headCutMs": 640,
-   "bytes": 5677,
-   "watermark": {
-    "frames": 0.996,
-    "bits": 16
-   },
-   "gainDb": 16.0,
-   "lufs": -24.88,
-   "lufsPlayed": -14.96
-  },
-  "pocket-tts-es:yesid": {
-   "file": "pocket-tts-es/yesid.opus",
-   "text": "Hola, soy Yesid.",
-   "sha256": "2f387d20dbbb1ad128457dc40f0054b7b6b10756a31272827fee4d28a60a61a9",
-   "durationMs": 2180,
-   "headCutMs": 0,
-   "bytes": 7732,
-   "watermark": {
-    "frames": 1.0,
-    "bits": 16
-   },
-   "gainDb": 11.4,
-   "lufs": -20.78,
-   "lufsPlayed": -15.02
-  },
   "pocket-tts-fr:erick": {
    "file": "pocket-tts-fr/erick.opus",
    "text": "Bonjour, je m'appelle Erick.",
@@ -182,21 +92,6 @@
    "gainDb": 11.2,
    "lufs": -23.84,
    "lufsPlayed": -15.03
-  },
-  "pocket-tts-fr:estelle": {
-   "file": "pocket-tts-fr/estelle.opus",
-   "text": "Bonjour, je m'appelle Estelle.",
-   "sha256": "48413be484be19c6dc0409bfc636aab5695931737adecd19f844f9c434525eaf",
-   "durationMs": 1340,
-   "headCutMs": 400,
-   "bytes": 5203,
-   "watermark": {
-    "frames": 0.991,
-    "bits": 16
-   },
-   "gainDb": 4.2,
-   "lufs": -19.2,
-   "lufsPlayed": -15.04
   },
   "pocket-tts-it:paola": {
    "file": "pocket-tts-it/paola.opus",
@@ -258,21 +153,6 @@
    "lufs": -16.91,
    "lufsPlayed": -15.02
   },
-  "pocket-tts-ja:matsukaze": {
-   "file": "pocket-tts-ja/matsukaze.opus",
-   "text": "はじめまして。よろしくお願いします。",
-   "sha256": "3c6f20bc91bc106d7e29026c8dc7c31e753d5674b9674455b437c564af2cf558",
-   "durationMs": 2800,
-   "headCutMs": 80,
-   "bytes": 10556,
-   "watermark": {
-    "frames": 0.968,
-    "bits": 16
-   },
-   "gainDb": -0.4,
-   "lufs": -14.58,
-   "lufsPlayed": -15.0
-  },
   "pocket-tts-nl:alex": {
    "file": "pocket-tts-nl/alex.opus",
    "text": "Hallo, ik ben Alex.",
@@ -302,36 +182,6 @@
    "gainDb": 5.3,
    "lufs": -20.07,
    "lufsPlayed": -15.02
-  },
-  "pocket-tts-nl:pim": {
-   "file": "pocket-tts-nl/pim.opus",
-   "text": "Hallo, ik ben Pim.",
-   "sha256": "04d7ab617a51d47e913e5bf2ec06c604882132546c0eef824104a92034db1663",
-   "durationMs": 1290,
-   "headCutMs": 340,
-   "bytes": 4933,
-   "watermark": {
-    "frames": 0.986,
-    "bits": 16
-   },
-   "gainDb": 10.6,
-   "lufs": -21.66,
-   "lufsPlayed": -15.06
-  },
-  "pocket-tts-nl:ronnie": {
-   "file": "pocket-tts-nl/ronnie.opus",
-   "text": "Hallo, ik ben Ronnie.",
-   "sha256": "631947dfc4f0ace4f107b447ec6593e9bc435a766a80f5b22860dd83df31d18e",
-   "durationMs": 1580,
-   "headCutMs": 0,
-   "bytes": 6046,
-   "watermark": {
-    "frames": 1.0,
-    "bits": 16
-   },
-   "gainDb": 3.8,
-   "lufs": -16.34,
-   "lufsPlayed": -15.01
   },
   "pocket-tts-pt:cadu": {
    "file": "pocket-tts-pt/cadu.opus",

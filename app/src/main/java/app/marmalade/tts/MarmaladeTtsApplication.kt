@@ -26,6 +26,7 @@ import app.marmalade.tts.data.movableRetiredVoices
 import app.marmalade.tts.data.endSiwisStandIns
 import app.marmalade.tts.data.migrateRetiredEngines
 import app.marmalade.tts.data.migrateRetiredVoices
+import app.marmalade.tts.data.renameAutoNamedAliases
 import app.marmalade.tts.data.movableRetirements
 import app.marmalade.tts.data.pruneWithdrawnPocketVoices
 import app.marmalade.tts.data.canSpeakOnDisk
@@ -242,6 +243,10 @@ class MarmaladeTtsApplication : Application() {
                 dao,
                 prefs,
             )
+            // An alias the app named after a voice Max since renamed takes the
+            // new name, once (#385: "Ramone" -> "Lukas"); a name the user gave
+            // stays. Before ensure() below, which judges an alias by its name.
+            renameAutoNamedAliases(aliasDao.get(), prefs)
             // The screen-reader grace period (#266, #342): decided here on every
             // start while Kitten or Kokoro is on disk, after Kitten Mini's
             // aliases moved onto Kitten and before anything below retires a

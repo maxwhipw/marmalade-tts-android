@@ -20,6 +20,7 @@ class VoiceNamesTest {
         val picks = mapOf(
             "2181" to "Julien", "brokenhypocrite" to "Ethan", "dwp" to "Mitch", "midlands_bedfordshire_dialect" to "Bertram",
             "sp46" to "Toby", "youfied" to "Tyler", "ssa150803" to "Nicolas", "zerocool" to "Javier",
+            "ramone" to "Lukas",   // #385 (Max, 2026-12-09)
         )
         for ((key, name) in picks) assertEquals(key, name, shown(key))
     }
@@ -27,7 +28,7 @@ class VoiceNamesTest {
     @Test
     fun `Greggy, Chujus and the others keep their names, and Robert keeps his capital`() {
         val kept = mapOf(
-            "greggy" to "Greggy", "chujus" to "Chujus", "robert" to "Robert", "ramone" to "Ramone", "rita" to "Rita",
+            "greggy" to "Greggy", "chujus" to "Chujus", "robert" to "Robert", "rita" to "Rita",
             "erick" to "Erick", "manahen" to "Manahen", "yesid" to "Yesid", "kathleen" to "Kathleen", "alba" to "Alba",
         )
         for ((key, name) in kept) assertEquals(key, name, shown(key))
@@ -39,6 +40,7 @@ class VoiceNamesTest {
             "2181" to "2181", "brokenhypocrite" to "BrokenHypocrite", "dwp" to "dwp",
             "midlands_bedfordshire_dialect" to "Midlands Bedfordshire Dialect", "sp46" to "Sp46", "youfied" to "Youfied",
             "ssa150803" to "SSA150803", "zerocool" to "Zerocool", "robert" to "robert", "greggy" to "Greggy", "alba" to "Alba",
+            "ramone" to "floyd2026",
         )
         for ((key, name) in published) assertEquals(key, name, SharedVoices.byKey(key)!!.publishedName)
     }
@@ -47,9 +49,9 @@ class VoiceNamesTest {
     fun `the licence screen credits the published name, with the shown one beside it`() {
         val lines = LicenseCatalog.componentFor("pocket-shared-voices-cc0-1.0")!!.copyright.joinToString("\n")
         for (credit in listOf(
-            "BrokenHypocrite (shown as Ethan)", "dwp (shown as Mitch)", "Midlands Bedfordshire Dialect (shown as Bertram)",
+            "BrokenHypocrite (shown as Ethan)", "dwp (shown as Mitch)",
             "Sp46 (shown as Toby)", "Youfied (shown as Tyler)", "Zerocool (shown as Javier)", "2181 (shown as Julien)",
-            "SSA150803 (shown as Nicolas)",
+            "floyd2026 (shown as Lukas)",
         )) {
             assertTrue(credit, "Unmute voice donation (Kyutai) (" in lines && credit in lines)
             assertTrue("$credit: source ", "$credit: source https://" in lines)
@@ -58,21 +60,33 @@ class VoiceNamesTest {
         assertTrue("robert: source https://" in lines)
         assertFalse(lines, "(shown as Robert)" in lines)
         assertFalse(lines, "Greggy (shown as" in lines)
+        // Held voices (#385) ship no latent, so the licence screen doesn't credit them.
+        assertFalse(lines, "SSA150803" in lines)
+        assertFalse(lines, "Greggy" in lines)
+        assertFalse(lines, "Bertram" in lines)
     }
 
     @Test
     fun `the lists keep today's order`() {
         assertEquals(
-            listOf("alba", "kathleen", "ramone", "brokenhypocrite", "dwp", "greggy", "midlands_bedfordshire_dialect", "robert", "sp46", "youfied"),
+            listOf("alba", "kathleen", "ramone", "brokenhypocrite", "dwp", "robert", "sp46", "youfied"),
             keys(PocketVoiceCatalog.ENGINE),
         )
-        assertEquals(listOf("estelle", "2181", "erick", "ssa150803"), keys(PocketLanguages.FRENCH.engine))
-        assertEquals(listOf("rita", "chujus", "manahen", "yesid", "zerocool"), keys(PocketLanguages.SPANISH.engine))
+        assertEquals(listOf("estelle", "2181", "erick"), keys(PocketLanguages.FRENCH.engine))
+        assertEquals(listOf("zerocool", "chujus"), keys(PocketLanguages.SPANISH.engine))
+    }
+
+    @Test
+    fun `Lukas, Ramone until #385, keeps Ramone's place though his published name is floyd2026`() {
+        // config.json sort_names: published names sort, and floyd2026 would put him after Mitch (dwp).
+        assertEquals(2, keys(PocketVoiceCatalog.ENGINE).indexOf("ramone"))
+        assertEquals("en-DE", SharedVoices.byKey("ramone")!!.accent)   // accent unchanged
     }
 
     @Test
     fun `the Spanish and French men's fallbacks don't move`() {
-        assertEquals("chujus", PocketLanguages.fallbackKeysFor(PocketLanguages.SPANISH.engine, "male").first())
+        // Javier (zerocool), Max's Spanish default (#385), is featured, so he leads Spanish and its men.
+        assertEquals("zerocool", PocketLanguages.fallbackKeysFor(PocketLanguages.SPANISH.engine, "male").first())
         assertEquals("2181", PocketLanguages.fallbackKeysFor(PocketLanguages.FRENCH.engine, "male").first())
         assertEquals("alba", PocketLanguages.fallbackKeysFor(PocketVoiceCatalog.ENGINE, "male").first())
     }

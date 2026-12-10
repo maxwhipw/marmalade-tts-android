@@ -209,8 +209,9 @@ its entry here in the same change.
   pickers, setup and its audition sample call it; its published name is the one its recording was
   published under, which the credits keep. They differ for donors published under a handle, a code or a
   description: Sp46 shows as Toby, credited "Sp46 (shown as Toby)". Neither is the voice's **key**
-  (`sp46`), which never changes. Code: `SharedVoice.displayName` / `publishedName`; config.json
-  `name_overrides` / `published_names`.
+  (`sp46`), which never changes. Ramone, shipped since 1.x, shows as Lukas since #385 (published
+  as floyd2026). Code: `SharedVoice.displayName` / `publishedName`; config.json `name_overrides` /
+  `published_names` / `sort_names`; `renameAutoNamedAliases` for aliases named after a renamed voice.
 - **Alias.** A user-named bundle of a voice, a speed and an effect, e.g.
   "Steady narrator". Apps and the reader speak through aliases, not raw
   voices: other apps see the aliases, each by its own name, as the engine's

@@ -120,7 +120,7 @@ pack is held back too (#307).
   downloads on the Engines screen. German, French, Spanish, Portuguese,
   Italian and Dutch are each Kyutai's Pocket model trained on that language.
   Japanese is a Pocket model trained by takuma104 and brings voices of its
-  own (Mahiro, Kurage, Ei, Matsukaze). Numbers (a minus sign included),
+  own (Mahiro, Kurage, Ei). Numbers (a minus sign included),
   times, dates, prices, temperatures and percentages are read in the
   engine's own language, and a phone number or a number with a leading zero
   ("007") digit by digit (#306) (Japanese reads digits itself, and a clock
@@ -135,14 +135,18 @@ pack is held back too (#307).
   an English alias, default voice or app request on a retired woman's voice
   moves to her, and Alba stays the default for men and for anyone who hasn't
   chosen a voice.
-- **Seven more English Pocket voices** (#283): men's voices from volunteers
+- **Five more English Pocket voices** (#283): men's voices from volunteers
   who donated them to Kyutai's Unmute Voice Donation Project (CC0; thank
   you). Each speaks at the expressiveness picked by ear as closest to its
   speaker. English's default voices stay Kathleen and Alba.
 - **Human names for voices published under a nickname or a code** (#381):
-  English Ethan, Mitch, Bertram, Toby and Tyler, French Julien and Nicolas,
-  and Spanish Javier. The licence screen credits each by the name its
+  English Ethan, Mitch, Toby and Tyler, French Julien, and Spanish
+  Javier. The licence screen credits each by the name its
   recording was published under, e.g. "Sp46 (shown as Toby)".
+- **Ramone is now called Lukas** (#385). The licence screen credits him as
+  "floyd2026 (shown as Lukas)", the name his recording was published under.
+  An alias the app named "Ramone" is renamed "Lukas"; an alias you named
+  yourself keeps its name.
 - **Kurage reads from a new reference recording** (#269): two lines of her
   ITA corpus recitation, in place of the MANA corpus lines (picked by ear
   among five references).
@@ -157,17 +161,17 @@ pack is held back too (#307).
   recordings (Kikoto, 松風, FM44, 波音リツ and ルナイトネイル's ITA corpus
   readings), with the base model reading public-domain Aozora Bunko text to
   keep it general. Not every voice it learned from is offered: 2.0.0's
-  Japanese voices are Mahiro, Kurage, Ei and Matsukaze. The download is about
+  Japanese voices are Mahiro, Kurage and Ei. The download is about
   95 MB.
 - **Each voice in its own language** (#175, #259): English Pocket and the
   seven Pocket languages draw on one set of consented voices, and each voice
   is offered only by the engine of the language it was recorded in, so it
   sounds like the person who gave it; which of them ship is decided by the
-  consent check (#214) before release. Rita, a Spanish speaker, moves from
-  English Pocket to Spanish Pocket: an alias or default voice on English
-  Pocket's Rita now uses Kathleen. Each
-  language's default voice is one of its own speakers; Japanese's is Mahiro
-  (#269).
+  consent check (#214) before release. Rita, a Spanish speaker, leaves
+  English Pocket: an alias or default voice on English Pocket's Rita now uses
+  Kathleen (Spanish Pocket doesn't offer her in this version either, #385).
+  Each language's default voice is one of its own speakers; Japanese's is
+  Mahiro (#269), Spanish's Javier (#385).
   An older download keeps working and lists only the voices it has. The three VCTK
   files that older downloads still carried unused are gone. The 21 voices
   donated to Kyutai's Unmute project use Kyutai's enhanced versions of their
@@ -532,9 +536,10 @@ pack is held back too (#307).
   which only said the engine speaks English.
 - **Voices whose consent is still being reviewed aren't in this version**
   (#274), nor are voices whose copy didn't sound enough like their speaker
-  in listening tests (#276). An alias, default voice or app request on one moves to another
-  voice of the same language and gender, or the language's default (Cadu for
-  Portuguese).
+  in listening tests (#276, #385). An alias, default voice or app request on one moves to another
+  voice of the same language and gender, or the language's default where it
+  has none (Cadu for Portuguese, Javier for Spanish women, Alex for Dutch men,
+  Mahiro for Japanese men).
 - **The app can't make a voice from a recording** (#241). Pocket speaks only
   the voices that ship inside the app, made in advance from recordings their
   speakers agreed to give; the app holds no voice encoder and no code that

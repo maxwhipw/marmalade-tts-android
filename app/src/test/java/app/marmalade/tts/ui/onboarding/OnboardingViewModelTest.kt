@@ -497,10 +497,10 @@ class OnboardingViewModelTest {
         vm.prepareVoiceStep()
 
         vm.pickVoice(PocketVoiceCatalog.voiceId("ramone"))
-        assertEquals("Ramone", vm.selectedVoice.first { it != null }!!.displayName)
+        assertEquals("Lukas", vm.selectedVoice.first { it != null }!!.displayName)
         vm.useVoice()
 
-        assertEquals("Ramone", aliasDao.upsertedAliases.single().name)
+        assertEquals("Lukas", aliasDao.upsertedAliases.single().name)
     }
 
     @Test
@@ -603,7 +603,7 @@ class OnboardingViewModelTest {
         vm.prepareVoiceStep()
         val ramone = PocketVoiceCatalog.voices.first { it.id == PocketVoiceCatalog.voiceId("ramone") }
 
-        vm.togglePreview(ramone, "Hello, I'm Ramone.")
+        vm.togglePreview(ramone, "Hello, I'm Lukas.")
         assertEquals(PreviewState.Playing(ramone.id), vm.previewState.value)
         assertEquals("hearing a voice doesn't pick it", "Alba", vm.selectedVoice.value?.displayName)
 
@@ -615,7 +615,7 @@ class OnboardingViewModelTest {
 
     /**
      * #357: the download already made English Pocket's alias, named after its
-     * first voice; "Use Ramone" gives that alias the voice and its name, and
+     * first voice; "Use Lukas" (ramone, #385) gives that alias the voice and its name, and
      * makes it English's primary. No second alias.
      */
     @Test
@@ -627,10 +627,10 @@ class OnboardingViewModelTest {
         vm.prepareVoiceStep()
 
         vm.pickVoice(PocketVoiceCatalog.voiceId("ramone"))
-        vm.selectedVoice.first { it?.displayName == "Ramone" }
+        vm.selectedVoice.first { it?.displayName == "Lukas" }
         vm.useVoice()
 
-        assertEquals(listOf(made.copy(name = "Ramone", voiceId = PocketVoiceCatalog.voiceId("ramone"))), aliasDao.getAll().first())
+        assertEquals(listOf(made.copy(name = "Lukas", voiceId = PocketVoiceCatalog.voiceId("ramone"))), aliasDao.getAll().first())
         assertEquals(mapOf("en" to "id-made"), settings.pointers.value.byLanguage)
         assertEquals(OnboardingStep.BackgroundUnrestricted, vm.step.value)
     }

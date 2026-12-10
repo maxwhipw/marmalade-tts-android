@@ -1350,7 +1350,7 @@ class MarmaladeTtsServiceTest {
         }
         // Pocket's VCTK voices go to Kathleen, Kokoro English and Japanese (#160's four included) to Pocket.
         assertEquals("pocket-tts-en-v2026_04:kathleen", all["pocket-tts-en-v2026_04:azelma"])
-        assertEquals("pocket-tts-ja:matsukaze", all[RetiredKokoro.voiceId("jm_kumo")]) // Japanese's first man since #274 withheld FM44
+        assertEquals("pocket-tts-ja:mahiro", all[RetiredKokoro.voiceId("jm_kumo")]) // no Japanese man since #385 held Matsukaze: its default
     }
 
     @Test
@@ -2329,6 +2329,14 @@ class MarmaladeTtsServiceTest {
         get() = PocketLanguages.SPANISH.voices.map { it.id }
             .filter { it != PocketLanguages.SPANISH.defaultVoiceId && it.substringAfter(':') != "kathleen" }
 
+    /**
+     * The same for Pocket French (Julien, Erick): the tests that need two such voices use French since #385 left
+     * Spanish one (Chujus beside its default, Javier).
+     */
+    private val frenchOthers: List<String>
+        get() = PocketLanguages.FRENCH.voices.map { it.id }
+            .filter { it != PocketLanguages.FRENCH.defaultVoiceId && it.substringAfter(':') != "kathleen" }
+
     private val spanishText = "La descarga ha terminado y el archivo ya está listo para usar."
 
     /** An alias the user made for a language, after the primary in the alias list. */
@@ -2395,17 +2403,17 @@ class MarmaladeTtsServiceTest {
         assertEquals(cave, params.effectBlocks)
     }
 
-    /** #314: a Spanish alias whose voice can't speak (no latent in this build) is skipped for the next Spanish alias. */
+    /** #314: a French alias whose voice can't speak (no latent in this build) is skipped for the next French alias (Spanish until #385). */
     @Test
-    fun autoAliasSkipsASpanishAliasWhoseVoiceCantSpeak() {
-        val (silentVoice, workingVoice) = spanishOthers.take(2)
+    fun autoAliasSkipsAFrenchAliasWhoseVoiceCantSpeak() {
+        val (silentVoice, workingVoice) = frenchOthers.take(2)
         dropLatent(silentVoice.substringAfter(':'))
         val silent = languageAlias("silent", silentVoice, createdAt = 1)
         val working = languageAlias("working", workingVoice, createdAt = 2)
         installPrimary(PocketVoiceCatalog.ENGINE, kathleen, "auto", others = listOf(silent, working))
-        installPocket(PocketLanguages.SPANISH.engine)
+        installPocket(PocketLanguages.FRENCH.engine)
 
-        assertEquals(workingVoice, resolve(SynthesisRequest(spanishText, Bundle())).voiceId)
+        assertEquals(workingVoice, resolve(SynthesisRequest(frenchText, Bundle())).voiceId)
     }
 
     /**
@@ -2513,33 +2521,34 @@ class MarmaladeTtsServiceTest {
     }
 
     /**
-     * #314 review F1: an app that calls setLanguage(es) on an English
-     * primary. Android stamps onGetDefaultVoiceNameFor's answer into the
-     * request; it is now the user's Spanish alias's voice, and the request
-     * speaks as that alias (speed, effect, pause), as does one stamped with
-     * Pocket Spanish's default voice (the answer before #314) or with no
-     * voice name. Another Spanish alias the app picked by name stays its pick.
+     * #314 review F1: an app that calls setLanguage(fr) on an English
+     * primary (Spanish until #385 left it one spare voice). Android stamps
+     * onGetDefaultVoiceNameFor's answer into the request; it is now the user's
+     * French alias's voice, and the request speaks as that alias (speed,
+     * effect, pause), as does one stamped with Pocket French's default voice
+     * (the answer before #314) or with no voice name. Another French alias the
+     * app picked by name stays its pick.
      */
     @Test
-    fun aSpanishRequestOnAnEnglishPrimaryReachesTheUsersSpanishAlias() {
-        val (aliasVoice, otherVoice) = spanishOthers.take(2)
+    fun aFrenchRequestOnAnEnglishPrimaryReachesTheUsersFrenchAlias() {
+        val (aliasVoice, otherVoice) = frenchOthers.take(2)
         val lucia = languageAlias("lucia", aliasVoice, createdAt = 1, speed = 1.2f).copy(effectId = "cave", sentencePauseMs = 300)
         installPrimary(PocketVoiceCatalog.ENGINE, kathleen, null, others = listOf(lucia, languageAlias("otro", otherVoice, createdAt = 2)))
-        installPocket(PocketLanguages.SPANISH.engine)
+        installPocket(PocketLanguages.FRENCH.engine)
         val cave = listOf(EffectBlock.Reverb(50f))
         setField(service, "effectResolver", object : EffectResolver {
             override suspend fun blocksFor(effectId: String?): List<EffectBlock> = if (effectId == "cave") cave else emptyList()
         })
 
-        val voiceName = service.onGetDefaultVoiceNameFor("spa", "ESP", "")
+        val voiceName = service.onGetDefaultVoiceNameFor("fra", "FRA", "")
         assertEquals("lucia", voiceName)
         assertEquals(TextToSpeech.SUCCESS, service.onIsValidVoiceName(voiceName))
         assertEquals(TextToSpeech.SUCCESS, service.onLoadVoice(voiceName))
         assertTrue(service.onGetVoices().any { it.name == voiceName })
 
-        fun spanish(voice: String?) = (if (voice == null) SynthesisRequest(spanishText, Bundle()) else named(voice, spanishText))
-            .also { setLanguage(it, "spa", "ESP") }
-        for (stamped in listOf(voiceName, PocketLanguages.SPANISH.defaultVoiceId, null)) {
+        fun spanish(voice: String?) = (if (voice == null) SynthesisRequest(frenchText, Bundle()) else named(voice, frenchText))
+            .also { setLanguage(it, "fra", "FRA") }
+        for (stamped in listOf(voiceName, PocketLanguages.FRENCH.defaultVoiceId, null)) {
             val params = resolve(spanish(stamped))
             assertEquals("stamped=$stamped", aliasVoice, params.voiceId)
             assertEquals(1.2f, params.speed)
@@ -2578,13 +2587,13 @@ class MarmaladeTtsServiceTest {
      */
     @Test
     fun aRequestInThePrimarysLanguageKeepsThePrimary() {
-        val (own, other) = spanishOthers.take(2)
-        installPrimary(PocketLanguages.SPANISH.engine, own, null, others = listOf(languageAlias("other", other, createdAt = -1)))
-        installPocket(PocketLanguages.SPANISH.engine)
-        val voiceName = service.onGetDefaultVoiceNameFor("spa", "ESP", "")
+        val (own, other) = frenchOthers.take(2)
+        installPrimary(PocketLanguages.FRENCH.engine, own, null, others = listOf(languageAlias("other", other, createdAt = -1)))
+        installPocket(PocketLanguages.FRENCH.engine)
+        val voiceName = service.onGetDefaultVoiceNameFor("fra", "FRA", "")
         assertEquals("primary", voiceName)
-        for (stamped in listOf(voiceName, PocketLanguages.SPANISH.defaultVoiceId)) {
-            val params = resolve(named(stamped, spanishText).also { setLanguage(it, "spa", "ESP") })
+        for (stamped in listOf(voiceName, PocketLanguages.FRENCH.defaultVoiceId)) {
+            val params = resolve(named(stamped, frenchText).also { setLanguage(it, "fra", "FRA") })
             assertEquals("stamped=$stamped", own, params.voiceId)
             assertEquals(1.5f, params.speed)
         }
@@ -2660,11 +2669,11 @@ class MarmaladeTtsServiceTest {
     /** #314: an auto-detect alias whose own voice speaks the language keeps it, even with another alias of that language first. */
     @Test
     fun autoAliasWhoseVoiceSpeaksTheLanguageKeepsIt() {
-        val (own, other) = spanishOthers.take(2)
-        installPrimary(PocketLanguages.SPANISH.engine, own, "auto", others = listOf(languageAlias("other", other, createdAt = -1)))
-        installPocket(PocketLanguages.SPANISH.engine)
+        val (own, other) = frenchOthers.take(2)
+        installPrimary(PocketLanguages.FRENCH.engine, own, "auto", others = listOf(languageAlias("other", other, createdAt = -1)))
+        installPocket(PocketLanguages.FRENCH.engine)
 
-        val params = resolve(SynthesisRequest(spanishText, Bundle()))
+        val params = resolve(SynthesisRequest(frenchText, Bundle()))
         assertEquals(own, params.voiceId)
         assertEquals(1.5f, params.speed)
     }

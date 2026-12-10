@@ -803,7 +803,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
     in this build), but a woman's target never to a man's voice while the
     engine has a woman (`PocketLanguages.fallbackKeysFor`: the engine's own
     voices of that gender in its order, else its default; English: Kathleen,
-    Jenny withheld, instead of Alba; Spanish: Rita, Andrea withheld since #276; Portuguese has no woman yet, so its
+    Jenny withheld, instead of Alba; Spanish: none since #385 withheld Rita (Andrea since #276), so its default, Javier; Portuguese has no woman yet, so its
     default, Cadu since #274 withheld Edresson, #259). On a language engine the VCTK three go to its first woman, not
     Kathleen, whom only English Pocket offers (#259). A library voice retiring to null takes each engine's
     default, so `sync_library.py` allows null only for a man's voice.
@@ -1230,7 +1230,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   engine is the language its reference clip is recorded in** (Max's standing
   heuristic: a voice's cloning reference clip must be in the language of its
   target engine). An accented speaker recorded in English is an English
-  Pocket voice (Ramone); Rita, a Spanish speaker, is Spanish Pocket's; Alba is
+  Pocket voice (Ramone); Rita, a Spanish speaker, is Spanish Pocket's (withheld since #385); Alba is
   English Pocket's alone; a voice whose language has no Pocket engine (the
   Bulgarian, Danish, Greek… library voices) is offered nowhere, though its
   latent and credit still ship until a sync drops it. **Why** (Max): we take
@@ -1299,17 +1299,27 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   an older clip; ref8 kept) and Kurage and Ei (rated on the stock Japanese
   engine; cleared on the #154 fine-tune). Offered in 2.0.0 (shown names; key in brackets where it
   differs, "Display names" below): English Alba,
-  Kathleen, Ramone; German Thorsten; French Estelle, Julien (2181), Erick, Nicolas (ssa150803);
-  Spanish Rita, Chujus, Manahen, Yesid, Javier (zerocool); Portuguese Cadu; Italian
-  Paola; Dutch Alex, Nathalie, Pim, Ronnie; Japanese Mahiro, Kurage, Ei,
-  Matsukaze; and since #283 (Max 2026-11-29, data-curator 23d7164: 30 voices, its release list's `offer`
-  column) English also Ethan (brokenhypocrite), Mitch (dwp), Greggy, Bertram (midlands_bedfordshire_dialect),
-  Robert, Toby (sp46) and Tyler (youfied), after Ramone in library order. So Spanish's only woman is Rita and its first man Chujus;
-  Dutch's men go to Ronnie; Japanese is the one language with a second
-  woman. `ClearedVoicesTest` pins the lists and targets. The latent golden
-  voices are alba, kurage, mahiro and matsukaze since then (Javert's rows,
-  and Hindi's projection only he fed, went; Mahiro's and Matsukaze's rows
-  are their v34 `.emb` values, which latent x projection matches to 1.5e-7).
+  Kathleen, Lukas (ramone); German Thorsten; French Estelle, Julien (2181), Erick;
+  Spanish Javier (zerocool), Chujus; Portuguese Cadu; Italian
+  Paola; Dutch Alex, Nathalie; Japanese Mahiro, Kurage, Ei; and since #283 (Max 2026-11-29, data-curator
+  23d7164, its release list's `offer` column) English also Ethan (brokenhypocrite), Mitch (dwp),
+  Robert, Toby (sp46) and Tyler (youfied), after Lukas in library order: 21 voices. #385 (Max's final
+  listening pass) withheld Greggy, Nicolas (ssa150803), Ronnie and Pim (2026-12-09, data-curator dc35130),
+  then Bertram (midlands_bedfordshire_dialect), Manahen, Matsukaze, Rita and Yesid (round 2, 2026-12-10,
+  data-curator 21b1ec8, 821d4a4); their latents, gain rows and temperature locks left with them (clearing one: drop its withheld
+  entry, resync, rebuild the latents, rerun temperatures.py, which skips withheld voices, and the gains), and
+  start-up moves their aliases like any withheld voice's (Greggy's and Bertram's to Alba, Nicolas's to Julien,
+  Spanish ones, Rita's included, to Javier, Dutch's to Alex, Matsukaze's to Mahiro). Max picked Javier as
+  Spanish's default (2026-12-10: `DEFAULT_VOICE_KEYS`, config.json `featured`), so he leads Spanish and is
+  also its first man. Round 2 also locked Estelle at 0.7
+  (temperatures.py `LATER_PICKS`) and gave Chujus a gentler gain on Spanish, 7.3 dB instead of the solved 12.2,
+  so the limiter barely works (gains.py `PICKED_GAINS_DB`, about -18.3 LUFS); both preview live
+  (`VoiceSampleSet.EXCLUDED`) until re-rendered. Spanish has no woman, so its women get its default, Javier;
+  Dutch and Japanese have no man, so their men get their default (Alex, Mahiro); Japanese is the one language
+  with a second woman. `ClearedVoicesTest` pins the lists and targets. The latent golden voices are alba,
+  kurage and mahiro (Javert's rows, and Hindi's projection only he fed, went in #276; Matsukaze's in #385,
+  Kurage and Mahiro still feed Japanese's projection; Mahiro's rows are her v34 `.emb` values, which latent x
+  projection matches to 1.5e-7).
 - **Display names vs published names** (#381, Max 2026-12-08, the voice-names lab, his picks and
   q1-q5 in `~/labs/_state/mtts-voice-names.json`): donors published under a handle, a code or a
   description show a human name; the credits keep the published name. Keys never change (they are
@@ -1327,6 +1337,16 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   renamed voices' audition samples said the old name (or, for the five English handles, didn't exist),
   so the eight are in `VoiceSampleSet.EXCLUDED` and preview live until `render.py emulator --only`
   renders them; the 2.0.0 store shot 05 (the English list) is reshot after the rename.
+  **Lukas** (#385, Max 2026-12-09): ramone, shown as Ramone since 1.x, shows as Lukas; data-curator's
+  `display_name_proposed` is Lukas (600da3b) and config.json `published_names` gives floyd2026, so the
+  credits print "floyd2026 (shown as Lukas)". Accent en-DE unchanged, no nationality claimed. Sorting by
+  floyd2026 would move him after Mitch, so config.json `sort_names` (ramone -> Ramone) keeps his place
+  (`sync_library.py`; `VoiceNamesTest`). Unlike #381's voices he had aliases named after him: start-up's
+  `renameAutoNamedAliases` (`data/VoiceRenames.kt`, `RENAMED_VOICES`), once per renamed voice
+  (`SettingsRepository.voiceRenamesApplied`), renames a Pocket alias on him still called "Ramone" (or
+  "Ramone 2"...) to "Lukas", unique among the aliases, and leaves any other name; it runs before
+  `EngineAliasRepository.ensure`, whose `untouched` check compares an alias's name with its voice's.
+  His sample said the old name, so he is in `VoiceSampleSet.EXCLUDED` (#384 re-renders the renamed).
 - **Consent trail** (#276, Max 2026-11-27: data-curator curates the voices;
   the app makes no consent or clearance judgment): what ships is exactly
   the `ship` rows of data-curator's release list (config.json's
@@ -2234,7 +2254,7 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   for each language's speed voice: today the mechanical rule, its featured
   voice (config.json `featured`), else its first voice in rank order
   (German Thorsten, French Estelle, Portuguese Cadu (Edresson until #274),
-  Spanish Rita, Italian Paola, Dutch Alex, Hindi Rasa Female, Japanese Mahiro (Max's
+  Spanish Javier (Max's pick, #385, featured; Rita until #385 withheld her), Italian Paola, Dutch Alex, Hindi Rasa Female, Japanese Mahiro (Max's
   pick, #205/#269: she leads Japanese's voices, so the rule holds); English
   Alba, Max's pick), which `PocketLanguagesTest` checks. #205 replaces the picks with
   Max's in that table. Up to #259 Kyutai's six defaulted to Alba, so

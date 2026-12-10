@@ -58,7 +58,9 @@ voice owner who released it for speech synthesis (Hindi is not offered in
   "Matsukaze": **松風**'s MANA corpus readings, CC-BY. "Ritsu": **波音リツ**
   by **カノン** (Canon), whose terms need no credit; thank you all the same
   (Ritsu isn't in 2.0.0, nor is "FM44", **FM44 CORPUS** by **f-matano44**,
-  CC-BY-4.0, whose consent is still being reviewed, #274).
+  CC-BY-4.0, whose consent is still being reviewed, #274, nor Matsukaze,
+  held after the final listening pass, #385; both still trained the Japanese
+  model, credited below).
 
 The upstream `cosette` (Expresso) and `jean` (EARS) voices are
 **CC-BY-NC-4.0 (non-commercial)** and are **not shipped**. Full mapping:

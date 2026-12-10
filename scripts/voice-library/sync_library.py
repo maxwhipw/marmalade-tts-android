@@ -77,8 +77,10 @@ already shortened it (ssa150803 -> SSA150803); otherwise the published name is `
 lists are sorted by the published name, so a rename moves no voice and no fallback (the first man of a
 language is its men's fallback, #381 q2). A voice whose shown name differs from its published one gets
 `publishedName` in the Kotlin; the licence screen prints the published name, as "<published> (shown as
-<name>)" when they differ beyond letter case (Max, #381 q3), and pocket-voices.md does the same. An override of either kind
-for a voice the sync doesn't ship, or an empty one, stops it.
+<name>)" when they differ beyond letter case (Max, #381 q3), and pocket-voices.md does the same.
+config.json's sort_names (#385) keeps a voice's place when its published name changed after it shipped: ramone,
+shown as Ramone since 1.x, is now Lukas, published as floyd2026, and still sorts as Ramone (q2: a rename moves
+nothing). An override of any of the three kinds for a voice the sync doesn't ship, or an empty one, stops it.
 
 config.json's accent_regions is the table the app's accent-region tier reads
 (`SharedVoices`, #184): a speaker whose accent region belongs to an engine's
@@ -233,6 +235,7 @@ def entry(m, config):
         "key": m["key"],
         "name": config.get("name_overrides", {}).get(m["key"], m["display_name_proposed"]),
         "published": config.get("published_names", {}).get(m["key"], m["display_name_proposed"]),
+        "sort_name": config.get("sort_names", {}).get(m["key"]) or config.get("published_names", {}).get(m["key"], m["display_name_proposed"]),
         "gender": None if m["gender"] == "unknown" else m["gender"],
         "language": m["language"],
         "accent": m["accent"] or None,
@@ -466,8 +469,9 @@ def main():
         voices.append(entry(m, config))
     if failed and not args.dry_run:
         sys.exit("config.json add: these voices can't ship (fix the list, or ask data-curator):\n  " + "\n  ".join(failed))
-    # By the published name, so a display-name override moves nothing (#381 q2).
-    voices.sort(key=lambda v: (v["language"], v["published"].lower(), v["key"]))
+    # By the published name, so a display-name override moves nothing (#381 q2), or the sort name that keeps
+    # a renamed voice's old place (#385).
+    voices.sort(key=lambda v: (v["language"], v["sort_name"].lower(), v["key"]))
     keys = [v["key"] for v in voices]
     # A dry run goes on without the add voices that can't ship; the checks below leave out what got a WOULD FAIL line.
     listed = new - set(keys)
@@ -480,6 +484,9 @@ def main():
     published = config.get("published_names", {})
     stray_published = sorted(k for k, n in published.items() if k not in keys and k not in listed or not str(n).strip())
     check(not stray_published, f"published_names for voices the sync doesn't ship, or empty: {', '.join(stray_published)}")
+    sort_names = config.get("sort_names", {})
+    stray_sort = sorted(k for k, n in sort_names.items() if k not in keys and k not in listed or not str(n).strip())
+    check(not stray_sort, f"sort_names for voices the sync doesn't ship, or empty: {', '.join(stray_sort)}")
     featured = config["featured"]
     for lang, key in featured.items():
         check(key in listed or any(v["key"] == key and v["language"] == lang for v in voices), f"featured {lang}: {key} isn't a ready {lang} voice")

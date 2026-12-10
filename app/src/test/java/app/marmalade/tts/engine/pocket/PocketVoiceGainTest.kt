@@ -45,4 +45,10 @@ class PocketVoiceGainTest {
             for ((voice, db) in gains) assertTrue("$engine $voice $db", db in -20f..24f)   // gains.py MAX_BOOST_DB (#233)
         }
     }
+
+    @Test
+    fun `Chujus plays at Max's round-2 gentler gain on Spanish (#385)`() {
+        // gains.py PICKED_GAINS_DB: 7.3 dB, not the solved 12.2, so the limiter barely works (about -18.3 LUFS).
+        assertEquals(7.3f, PocketPcm.gainDbFor(PocketLanguages.SPANISH.engine, "chujus"), 0f)
+    }
 }

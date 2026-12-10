@@ -39,7 +39,7 @@ ASSET = "pocket-voices/latents.bin"
 BIN = ROOT / "app/src/main/assets" / ASSET
 KT = ROOT / "app/src/main/java/app/marmalade/tts/engine/pocket/PocketVoiceLatentsData.kt"
 JSON = HERE / "latents.json"
-GOLDEN = ("alba", "kurage", "mahiro", "matsukaze")   # build_latents.py's GOLDEN voices (mahiro and matsukaze since #276: Javert is withheld)
+GOLDEN = ("alba", "kurage", "mahiro")   # build_latents.py's GOLDEN voices (mahiro since #276: Javert is withheld; matsukaze held, #385)
 FRAME_BYTES = 32 * 4
 
 

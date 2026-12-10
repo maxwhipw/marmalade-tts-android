@@ -125,25 +125,25 @@ class EncodeOnlyTest(unittest.TestCase):
         (assets / "manifest.json").write_text(json.dumps(
             {"version": 1, "trim": cfg["trim"], "opus": cfg["opus"], "samples": {"pocket-tts-en-v2026_04:alba": old_row}}))
         voices = [{"id": f"pocket-tts-en-v2026_04:{k}", "file": f"pocket-tts-en-v2026_04/{k}.opus", "text": f"Hello, I'm {k}."}
-                  for k in ("alba", "greggy")]
+                  for k in ("alba", "robert")]
         (wavs / "pocket-tts-en-v2026_04").mkdir(parents=True)
         (wavs / "voices.json").write_text(json.dumps(voices))
-        with wave.open(str(wavs / "pocket-tts-en-v2026_04/greggy.wav"), "wb") as w:
+        with wave.open(str(wavs / "pocket-tts-en-v2026_04/robert.wav"), "wb") as w:
             w.setnchannels(1), w.setsampwidth(2), w.setframerate(RATE)
             w.writeframes(pcm((0.2, 0), (1.0, 0.5), (0.2, 0)))
         with mock.patch.object(render, "Detector", lambda path: (lambda x: (1.0, 16))), \
                 mock.patch.object(render, "decode16k", lambda path: None), \
                 mock.patch.object(render, "decode48k", lambda path: None), \
                 mock.patch.object(render, "solve_level", lambda x, target: (1.5, -20.0, -15.0)), \
-                mock.patch.object(render, "to_opus", lambda data, rate, dest, opus: Path(dest).write_bytes(b"greggy")):
-            render.encode(argparse.Namespace(wavs=str(wavs), assets=str(assets), detector="d", only="greggy"), cfg)
+                mock.patch.object(render, "to_opus", lambda data, rate, dest, opus: Path(dest).write_bytes(b"robert")):
+            render.encode(argparse.Namespace(wavs=str(wavs), assets=str(assets), detector="d", only="robert"), cfg)
         manifest = json.loads((assets / "manifest.json").read_text())
         self.assertEqual(old_clip.read_bytes(), b"alba's take")
         # Every clip's playback gain is solved again (#330); nothing else in the kept row changes.
         self.assertEqual(manifest["samples"]["pocket-tts-en-v2026_04:alba"], {**old_row, "gainDb": 1.5, "lufs": -20.0, "lufsPlayed": -15.0})
         self.assertEqual(manifest["level"]["targetLufs"], render.app_target_lufs())
-        self.assertEqual(manifest["samples"]["pocket-tts-en-v2026_04:greggy"]["sha256"], hashlib.sha256(b"greggy").hexdigest())
-        self.assertEqual((assets / "pocket-tts-en-v2026_04/greggy.opus").read_bytes(), b"greggy")
+        self.assertEqual(manifest["samples"]["pocket-tts-en-v2026_04:robert"]["sha256"], hashlib.sha256(b"robert").hexdigest())
+        self.assertEqual((assets / "pocket-tts-en-v2026_04/robert.opus").read_bytes(), b"robert")
 
 
 class LevelTest(unittest.TestCase):

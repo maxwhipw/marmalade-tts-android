@@ -34,8 +34,8 @@ class VoiceCreditsTest {
         for (key in PocketVoiceCatalog.KYUTAI_DONOR_VOICE_KEYS - "rita") {
             assertEquals("Voice donor · CC0", line(pocket(key)))
         }
-        // Rita, a Spanish speaker, is Spanish Pocket's since #259.
-        assertEquals("Voice donor · CC0", line(PocketLanguages.SPANISH.voices.single { it.id == PocketLanguages.SPANISH.voiceId("rita") }))
+        // A Spanish donor, on Spanish Pocket (Rita was the example until #385 held her).
+        assertEquals("Voice donor · CC0", line(PocketLanguages.SPANISH.voices.single { it.id == PocketLanguages.SPANISH.voiceId("zerocool") }))
         // The name already reads "Jenny (Dioco)" (#64), so the line doesn't repeat it;
         // the licence is bespoke, so no licence name. (Withheld since #274, so no list offers her row.)
         assertEquals("Dioco", line(VoiceMeta(PocketVoiceCatalog.voiceId("jenny"), PocketVoiceCatalog.ENGINE, "Jenny (Dioco)", "en-IE", 24_000, "female")))

@@ -5,6 +5,7 @@ import math
 import random
 import sys
 import unittest
+from unittest import mock
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -145,6 +146,19 @@ class TableTest(unittest.TestCase):
         t, missing = G.build_table(loud, self.solved, results, latents, self.names)
         self.assertEqual(t, {"pocket-tts-en-v2026_04": {"a": 6.5}, "pocket-tts-de": {"a": 11.2}})
         self.assertEqual(missing, [])
+
+    def test_a_picked_gain_replaces_the_solved_one_on_its_engine_only(self):
+        results, latents, loud = fake()
+        with mock.patch.dict(G.PICKED_GAINS_DB, {"a": {"de": 4.0}}, clear=True):
+            t, _ = G.build_table(loud, self.solved, results, latents, self.names)
+        self.assertEqual(t, {"pocket-tts-en-v2026_04": {"a": 6.5}, "pocket-tts-de": {"a": 4.0}})
+
+    def test_chujus_plays_at_max_round_2_gentle_gain_on_spanish(self):
+        # #385: the "gentle" option final200_r2.py rendered, 7.3 dB; the committed table carries it.
+        self.assertEqual(G.PICKED_GAINS_DB, {"chujus": {"es": 7.3}})
+        kt = G.OUT.read_text()
+        spanish = kt[kt.index('"pocket-tts-es" to mapOf('):]
+        self.assertIn('"chujus" to 7.3f,', spanish[:spanish.index("),")])
 
     def test_a_pair_the_solve_missed_is_a_problem(self):
         results, latents, loud = fake()

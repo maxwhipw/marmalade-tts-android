@@ -28,10 +28,15 @@ object VoiceSampleSet {
 
     /**
      * Voices that get no sample, with why; they still preview live. The voices
-     * Max renamed in #381 (2026-12-08): a sample says the voice's name ("Hello,
-     * I'm Toby."), and theirs said the old one or none (#283's English handles
-     * never had one), so they preview live until `render.py emulator --only`
-     * renders them under their new names.
+     * Max renamed in #381 (2026-12-08) and #385 (Ramone -> Lukas, 2026-12-09): a
+     * sample says the voice's name ("Hello, I'm Toby."), and theirs said the old
+     * one or none (#283's English handles never had one), so they preview live
+     * until `render.py emulator --only` renders them under their new names.
+     * Estelle and Chujus too (#385, Max's round-2 picks, 2026-12-10): their
+     * clips were rendered at temperature 0.3 and at the full gain, through the
+     * limiter, which is what he turned down; they preview live, as he picked
+     * them (Estelle at 0.7, Chujus at the gentler gain), until they're
+     * re-rendered.
      */
     val EXCLUDED: Map<String, String> = run {
         val renamed = mapOf(
@@ -39,7 +44,10 @@ object VoiceSampleSet {
             PocketLanguages.FRENCH.engine to listOf("2181", "ssa150803"),
             PocketLanguages.SPANISH.engine to listOf("zerocool"),
         )
-        renamed.flatMap { (engine, keys) -> keys.map { "$engine:$it" to "renamed in #381; its sample isn't rendered under the new name yet" } }.toMap()
+        renamed.flatMap { (engine, keys) -> keys.map { "$engine:$it" to "renamed in #381; its sample isn't rendered under the new name yet" } }.toMap() +
+            ("${PocketVoiceCatalog.ENGINE}:ramone" to "renamed Lukas in #385; its sample isn't rendered under the new name yet") +
+            ("${PocketLanguages.FRENCH.engine}:estelle" to "locked at 0.7 in #385; its sample is a 0.3 take") +
+            ("${PocketLanguages.SPANISH.engine}:chujus" to "gentler gain in #385; its sample was limited at the old gain")
     }
 
     /**

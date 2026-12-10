@@ -193,21 +193,22 @@ class RetiredEnginesTest {
     fun `aliases on a voice that left the library move to its replacement on each engine`() = runTest {
         val es = PocketLanguages.SPANISH.engine
         val ja = PocketLanguages.JAPANESE.engine
-        val retired = SharedVoices.retirementsFor(mapOf("withdrawn" to "rita"))
+        val retired = SharedVoices.retirementsFor(mapOf("withdrawn" to "zerocool"))
         val aliases = FakeAliasDao(listOf(alias("es", "$es:withdrawn"), alias("ja", "$ja:withdrawn")))
-        val voices = MemoryVoiceDao(listOf(voice("$es:withdrawn"), voice("$es:rita")))
+        val voices = MemoryVoiceDao(listOf(voice("$es:withdrawn"), voice("$es:zerocool")))
         val settings = FakeSettings("$ja:withdrawn")
         migrateRetiredVoices(retired, aliases, voices, settings)
-        // Rita where Spanish Pocket offers her; Japanese's first woman where it doesn't (#259).
-        assertEquals(mapOf("es" to "$es:rita", "ja" to "$ja:mahiro"), aliases.getAll().first().associate { it.id to it.voiceId })
+        // Javier where Spanish Pocket offers him; where it doesn't (#259), Japanese's first man, else its default.
+        assertEquals(mapOf("es" to "$es:zerocool", "ja" to "$ja:mahiro"), aliases.getAll().first().associate { it.id to it.voiceId })
         assertEquals("$ja:mahiro", settings.defaultVoiceId.first())
-        assertEquals(listOf("$es:rita"), voices.rows.value.map { it.id })
+        assertEquals(listOf("$es:zerocool"), voices.rows.value.map { it.id })
     }
 
     @Test
     fun `an English Pocket alias on Rita moves to Kathleen, and her row goes (#259)`() = runTest {
         val rita = PocketVoiceCatalog.voiceId("rita")
-        val aliases = FakeAliasDao(listOf(alias("a1", rita).copy(name = "Rita"), alias("a2", PocketLanguages.SPANISH.voiceId("rita"))))
+        // a2, on a Spanish voice, stays (Spanish Rita until #385 held her).
+        val aliases = FakeAliasDao(listOf(alias("a1", rita).copy(name = "Rita"), alias("a2", PocketLanguages.SPANISH.voiceId("chujus"))))
         val voices = MemoryVoiceDao(listOf(voice(rita), voice(pocketKathleen)))
         val settings = FakeSettings(rita)
         // What start-up runs: the reseed's prune keeps the retired row for the migration to delete.
@@ -215,7 +216,7 @@ class RetiredEnginesTest {
         assertEquals(listOf(rita, pocketKathleen), voices.rows.value.map { it.id })
         repeat(2) { migrateRetiredVoices(resolveRetirements(allRetirements) { true }, aliases, voices, settings) }
         assertEquals(
-            mapOf("a1" to pocketKathleen, "a2" to PocketLanguages.SPANISH.voiceId("rita")),
+            mapOf("a1" to pocketKathleen, "a2" to PocketLanguages.SPANISH.voiceId("chujus")),
             aliases.getAll().first().associate { it.id to it.voiceId },
         )
         assertEquals(pocketKathleen, settings.defaultVoiceId.first())
@@ -244,6 +245,38 @@ class RetiredEnginesTest {
         assertEquals(PocketVoiceCatalog.voiceId("alba"), settings.defaultVoiceId.first())
         assertEquals(listOf(PocketVoiceCatalog.voiceId("ramone")), voices.rows.value.map { it.id })
         assertTrue(twin in RetiredEngineFiles.ENGINES)
+    }
+
+    @Test
+    fun `aliases on the voices held out of 2_0_0 move to their engine's first voice of that gender (#385)`() = runTest {
+        val en = PocketVoiceCatalog.ENGINE
+        val fr = PocketLanguages.FRENCH.engine
+        val nl = PocketLanguages.DUTCH.engine
+        val es = PocketLanguages.SPANISH.engine
+        val ja = PocketLanguages.JAPANESE.engine
+        val held = mapOf(
+            "greggy" to "$en:greggy", "nicolas" to "$fr:ssa150803", "ronnie" to "$nl:ronnie", "pim" to "$nl:pim",
+            "bertram" to "$en:midlands_bedfordshire_dialect", "manahen" to "$es:manahen", "yesid" to "$es:yesid",
+            "rita" to "$es:rita", "matsukaze" to "$ja:matsukaze",
+        )
+        val aliases = FakeAliasDao(held.map { (id, voice) -> alias(id, voice).copy(name = id.replaceFirstChar(Char::uppercase)) })
+        val settings = FakeSettings("$nl:ronnie")
+        // What start-up runs for them: the retirements SharedVoices derives for a voice no engine offers.
+        migrateRetiredVoices(allRetiredVoices, aliases, MemoryVoiceDao(emptyList()), settings)
+        assertEquals(
+            // Each engine's first voice of the gender, else its default: English's first man, Alba; French's,
+            // Julien (2181); Spanish's, Javier (zerocool, featured as its default), who also takes Rita, a woman,
+            // since Spanish has none left; Dutch and Japanese have no man, so their default, Alex and Mahiro.
+            mapOf(
+                "greggy" to "$en:alba", "nicolas" to "$fr:2181", "ronnie" to "$nl:alex", "pim" to "$nl:alex",
+                "bertram" to "$en:alba", "manahen" to "$es:zerocool", "yesid" to "$es:zerocool",
+                "rita" to "$es:zerocool", "matsukaze" to "$ja:mahiro",
+            ),
+            aliases.getAll().first().associate { it.id to it.voiceId },
+        )
+        // Names stay: aliases are the user's (Max, 2026-11-28 Q8).
+        assertEquals(held.keys.map { it.replaceFirstChar(Char::uppercase) }, aliases.getAll().first().map { it.name })
+        assertEquals("$nl:alex", settings.defaultVoiceId.first())
     }
 
     // -- Kokoro leaves for other engines (#171) -----------------------------
@@ -329,9 +362,9 @@ class RetiredEnginesTest {
             fr.voiceId("siwis") to fr.voiceId("estelle"),       // French's first woman
             fr.voiceId("aurelie") to fr.voiceId("estelle"),
             pt.voiceId("edresson") to pt.voiceId("cadu"),       // Portuguese's first man, also its default now
-            ja.voiceId("fm44") to ja.voiceId("matsukaze"),      // Japanese's first man since FM44 is held
-            es.voiceId("sharvard_f") to es.voiceId("rita"),
-            es.voiceId("sharvard_m") to es.voiceId("chujus"),   // Spanish's first man since #276
+            ja.voiceId("fm44") to ja.voiceId("mahiro"),         // no Japanese man since #385 held Matsukaze: its default
+            es.voiceId("sharvard_f") to es.voiceId("zerocool"), // no Spanish woman since #385 held Rita: its default
+            es.voiceId("sharvard_m") to es.voiceId("zerocool"), // Spanish's first man: Javier, featured as its default
         )
         for ((from, to) in held) assertEquals(from, to, allRetiredVoices[from])
         val aliases = FakeAliasDao(held.keys.mapIndexed { i, id -> alias("a$i", id).copy(name = "Alias $i") })
@@ -418,22 +451,23 @@ class RetiredEnginesTest {
     // The fallback machinery (#160, #198) on Japanese Pocket, the one language with more than one woman since
     // #276: withheld Ritsu's target is its first woman, Mahiro, and its next woman, Kurage, stands in where
     // Mahiro can't speak. Spanish had Andrea after Rita and English Jenny after Kathleen until #276 and #274
-    // withheld them; their women now wait on Rita and Kathleen.
+    // withheld them; English women now wait on Kathleen, and Spanish has no woman since #385 withheld Rita.
     private val jaRitsu = PocketLanguages.JAPANESE.voiceId("ritsu")
     private val jaMahiro = PocketLanguages.JAPANESE.voiceId("mahiro")
     private val jaKurage = PocketLanguages.JAPANESE.voiceId("kurage")
-    private val jaMan = PocketLanguages.JAPANESE.voiceId("matsukaze")
+    /** A Japanese voice the user picks by hand (Matsukaze until #385 held him). */
+    private val jaEi = PocketLanguages.JAPANESE.voiceId("ei")
 
     @Test
     fun `a fallback the user has since changed is left alone when the target arrives`() = runTest {
         val aliases = FakeAliasDao(listOf(alias("primary", jaRitsu).copy(name = "Reader")))
         val settings = FakeSettings(pocketRamone)
         start(aliases, MemoryVoiceDao(emptyList()), settings) { it == jaKurage }
-        aliases.upsert(aliases.getAll().first().single().copy(voiceId = jaMan))
+        aliases.upsert(aliases.getAll().first().single().copy(voiceId = jaEi))
 
         start(aliases, MemoryVoiceDao(emptyList()), settings) { true }
 
-        assertEquals(jaMan, aliases.getAll().first().single().voiceId)
+        assertEquals(jaEi, aliases.getAll().first().single().voiceId)
         assertEquals(pocketRamone, settings.defaultVoiceId.first())
         // Settled without being applied: the card's line stays as it was.
         assertEquals(listOf(RetiredVoiceMove("Reader", jaRitsu, jaKurage, jaMahiro)), settings.retiredVoiceMoves.first())
@@ -511,9 +545,9 @@ class RetiredEnginesTest {
         assertEquals(mapOf("mary" to "kathleen", "stephen" to null), VoiceLibraryData.retired)
         assertEquals(pocketKathleen, allRetiredVoices["$en:mary"])
         assertEquals(pocketAlba, allRetiredVoices["$en:stephen"])
-        // Null retires a man's voice: never onto a woman, though Japanese's default is Mahiro.
-        // FM44 is withheld (#274), so Japanese's first man is Matsukaze.
-        assertEquals("${PocketLanguages.JAPANESE.engine}:matsukaze", allRetiredVoices["${PocketLanguages.JAPANESE.engine}:stephen"])
+        // Null retires a man's voice onto each engine's first man, else its default: FM44 (#274) and Matsukaze (#385)
+        // are withheld, so Japanese has no man and Stephen there goes to its default, Mahiro.
+        assertEquals("${PocketLanguages.JAPANESE.engine}:mahiro", allRetiredVoices["${PocketLanguages.JAPANESE.engine}:stephen"])
         for (language in PocketLanguages.all) {
             // Each engine's first voice of their gender (its default where it has none).
             val women = PocketLanguages.fallbackKeysFor(language.engine, "female").first()
@@ -558,9 +592,9 @@ class RetiredEnginesTest {
         // English Pocket, small Pocket (#219) and the Kyutai languages.
         assertEquals(3 * (2 + PocketLanguages.all.count { it.ownVoices.isEmpty() }), vctkWomen.size)
         // #259: an engine with no woman of its own takes its default, a man, until it has one (Portuguese today,
-        // and German, which offers only Thorsten in 2.0.0, #261).
+        // German, which offers only Thorsten in 2.0.0, #261, and Spanish since #385 held Rita: Javier).
         val noWoman = SharedVoices.engines.filter { e -> SharedVoices.forEngine(e).none { it.gender == "female" } }
-        assertEquals(listOf(PocketLanguages.GERMAN.engine, PocketLanguages.PORTUGUESE.engine), noWoman)
+        assertEquals(listOf(PocketLanguages.GERMAN.engine, PocketLanguages.SPANISH.engine, PocketLanguages.PORTUGUESE.engine), noWoman)
         val ownLanguageWomen = allRetirements.filterKeys { it in SharedVoices.ownLanguageRetirements && genderOf(it) == "female" }
         for ((from, retirement) in kokoroWomen + kittenWomen + vctkWomen + ownLanguageWomen) {
             for (to in listOf(retirement.target) + retirement.fallbacks) {
@@ -599,8 +633,9 @@ class RetiredEnginesTest {
             assertEquals(id, engine, target.substringBefore(':'))
             // Mandarin has one consented voice, Chaowen, for women and men alike (#173).
             if (engine == VitsVoiceCatalog.ENGINE) continue
-            // #259: no Italian man or Portuguese woman yet, so their engine's default (pending Max).
-            if (key in setOf("im_nicola", "pf_dora")) continue
+            // #259: no Italian man or Portuguese woman yet, so their engine's default (pending Max); since #385 no
+            // Spanish woman (Rita held) or Japanese man (Matsukaze held), so their default, Javier and Mahiro.
+            if (key in setOf("im_nicola", "pf_dora", "ef_dora", "jm_kumo")) continue
             val gender = if (key == "thorsten" || key[1] == 'm') "male" else "female"
             assertEquals(id, gender, SharedVoices.byKey(target.substringAfter(':'))?.gender)
         }
@@ -768,15 +803,15 @@ class RetiredEnginesTest {
     fun `without Pocket Japanese its Kokoro voices wait on the Pocket voice, while a Hindi alias keeps its Kokoro voice`() = runTest {
         val hfAlpha = RetiredKokoro.voiceId("hf_alpha")
         val jmKumo = RetiredKokoro.voiceId("jm_kumo")
-        // Japanese's first man: Matsukaze since #274 withheld FM44.
-        val matsukaze = PocketLanguages.JAPANESE.voiceId("matsukaze")
+        // Japanese's men's voice: its default, Mahiro, since #385 held Matsukaze (FM44 withheld since #274).
+        val japaneseMan = PocketLanguages.JAPANESE.voiceId("mahiro")
         val aliases = FakeAliasDao(
             listOf(alias("a1", hfAlpha).copy(name = "Hindi"), alias("a2", jmKumo).copy(name = "Japanese")),
         )
         val settings = FakeSettings(hfAlpha)
         start(aliases, MemoryVoiceDao(emptyList()), settings) { false }
-        assertEquals(mapOf("Hindi" to hfAlpha, "Japanese" to matsukaze), aliases.getAll().first().associate { it.name to it.voiceId })
-        assertEquals(listOf(RetiredVoiceMove("Japanese", jmKumo, matsukaze)), settings.retiredVoiceMoves.first())
+        assertEquals(mapOf("Hindi" to hfAlpha, "Japanese" to japaneseMan), aliases.getAll().first().associate { it.name to it.voiceId })
+        assertEquals(listOf(RetiredVoiceMove("Japanese", jmKumo, japaneseMan)), settings.retiredVoiceMoves.first())
         assertEquals(hfAlpha, settings.defaultVoiceId.first())
         assertEquals(emptyList<RetiredVoiceMove>(), settings.pendingRetiredVoicePromotions.first())
     }
