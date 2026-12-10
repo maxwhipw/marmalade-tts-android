@@ -64,37 +64,37 @@
       "build": "app.marmalade.tts.rcb1 2.0.0 (20000000)",
       "measured": "2026-12-05"
     },
-    "pocket-tts-es:rita@1": {
-      "first_sound_ms": 433,
-      "render_rtf": 0.357,
+    "pocket-tts-es:zerocool@1": {
+      "first_sound_ms": 426,
+      "render_rtf": 0.378,
       "longest_stall_ms": 0,
       "longest_wait_ms": 0,
-      "build": "app.marmalade.tts.rcb1 2.0.0 (20000000)",
-      "measured": "2026-12-05"
+      "build": "app.marmalade.tts.rc 2.0.0 (20000000)",
+      "measured": "2026-12-09"
     },
-    "pocket-tts-es:rita@1.25": {
-      "first_sound_ms": 356,
-      "render_rtf": 0.429,
+    "pocket-tts-es:zerocool@1.25": {
+      "first_sound_ms": 386,
+      "render_rtf": 0.46,
       "longest_stall_ms": 0,
       "longest_wait_ms": 0,
-      "build": "app.marmalade.tts.rcb1 2.0.0 (20000000)",
-      "measured": "2026-12-05"
+      "build": "app.marmalade.tts.rc 2.0.0 (20000000)",
+      "measured": "2026-12-09"
     },
-    "pocket-tts-es:rita@1.5": {
-      "first_sound_ms": 529,
-      "render_rtf": 0.511,
+    "pocket-tts-es:zerocool@1.5": {
+      "first_sound_ms": 483,
+      "render_rtf": 0.548,
       "longest_stall_ms": 0,
       "longest_wait_ms": 0,
-      "build": "app.marmalade.tts.rcb1 2.0.0 (20000000)",
-      "measured": "2026-12-05"
+      "build": "app.marmalade.tts.rc 2.0.0 (20000000)",
+      "measured": "2026-12-09"
     },
-    "pocket-tts-es:rita@2": {
-      "first_sound_ms": 640,
-      "render_rtf": 0.7,
+    "pocket-tts-es:zerocool@2": {
+      "first_sound_ms": 585,
+      "render_rtf": 0.717,
       "longest_stall_ms": 0,
       "longest_wait_ms": 0,
-      "build": "app.marmalade.tts.rcb1 2.0.0 (20000000)",
-      "measured": "2026-12-05"
+      "build": "app.marmalade.tts.rc 2.0.0 (20000000)",
+      "measured": "2026-12-09"
     },
     "pocket-tts-fr:estelle@1": {
       "first_sound_ms": 441,

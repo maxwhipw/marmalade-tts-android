@@ -122,7 +122,7 @@ whole sentences anyway and logs no such line.
   stage learned which; with none on the phone the engine's rows fail)
   (`SPEED_VOICES` in `speed.py`: English
   Pocket Kathleen (the baseline's voice since #269), each Pocket language's default voice (Thorsten, Estelle,
-  Rita, Cadu, Paola and Alex for Kyutai's six, Mahiro for Japanese;
+  Javier (since #385), Cadu, Paola and Alex for Kyutai's six, Mahiro for Japanese;
   Hindi is hidden; the list comes from `data/PocketLanguages.kt`), plus the
   first voice of every released
   VITS pack) × the four speeds. Every row reads the same sentence pair in its
