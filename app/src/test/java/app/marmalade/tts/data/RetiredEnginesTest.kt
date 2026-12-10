@@ -451,7 +451,7 @@ class RetiredEnginesTest {
     // The fallback machinery (#160, #198) on Japanese Pocket, the one language with more than one woman since
     // #276: withheld Ritsu's target is its first woman, Mahiro, and its next woman, Kurage, stands in where
     // Mahiro can't speak. Spanish had Andrea after Rita and English Jenny after Kathleen until #276 and #274
-    // withheld them; their women now wait on Rita and Kathleen.
+    // withheld them; English women now wait on Kathleen, and Spanish has no woman since #385 withheld Rita.
     private val jaRitsu = PocketLanguages.JAPANESE.voiceId("ritsu")
     private val jaMahiro = PocketLanguages.JAPANESE.voiceId("mahiro")
     private val jaKurage = PocketLanguages.JAPANESE.voiceId("kurage")
