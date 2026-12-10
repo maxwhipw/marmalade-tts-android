@@ -57,9 +57,9 @@ def sha256(path: str) -> str:
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) != 1:
+    if len(argv) != 1 or argv[0].startswith("-"):   # "--help" is not a cache dir (it once downloaded into ./--help)
         print(__doc__, file=sys.stderr)
-        return 2
+        return 0 if argv and argv[0] in ("-h", "--help") else 2
     cache = argv[0]
     os.makedirs(cache, exist_ok=True)
     with open(os.path.join(HERE, "demo.json"), encoding="utf-8") as f:

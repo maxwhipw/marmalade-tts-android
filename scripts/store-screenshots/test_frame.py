@@ -2,7 +2,9 @@
 layout (pinned to the S2 set that shipped in 1.2.0), cropping and flattening,
 and the uiautomator/input helpers. Run: python3 -m unittest discover -s scripts/store-screenshots
 """
+import contextlib
 import copy
+import io
 import json
 import os
 import tempfile
@@ -214,6 +216,13 @@ class BundlesTest(unittest.TestCase):
         self.assertEqual(len(problems), 2)
         with self.assertRaises(ValueError):
             bundles.catalog("nothing here")
+
+    def test_flag_is_not_a_cache_dir(self):
+        # #386: "bundles.py --help" downloaded every bundle into ./--help.
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(bundles.main(["--help"]), 0)
+            self.assertEqual(bundles.main(["-x"]), 2)
+        self.assertFalse(os.path.exists("--help"))
 
 
 class CaptureGuardsTest(unittest.TestCase):
