@@ -49,6 +49,9 @@ class ClearedVoicesTest {
     /** The voices #385 holds out of 2.0.0 (Max 2026-12-09, final listening pass; data-curator dc35130). */
     private val heldAfterListening = setOf("greggy", "pim", "ronnie", "ssa150803")
 
+    /** The voices round 2 of that pass holds out (#385: Max 2026-12-10; data-curator 21b1ec8). */
+    private val heldAfterRound2 = setOf("manahen", "matsukaze", "midlands_bedfordshire_dialect")
+
     /** Withheld voices outside a hidden language ([HiddenLanguages]: Hindi's Rasa stays on hidden Hindi). */
     private val notOffered = VoiceLibraryData.withheld.filter { SharedVoices.byKey(it)!!.language !in HiddenLanguages.CODES }
 
@@ -68,7 +71,7 @@ class ClearedVoicesTest {
     @Test
     fun `the app withholds every voice config_json holds, and nothing ships of them`() {
         assertTrue(held.all { it in VoiceLibraryData.withheld })
-        assertEquals(held + ratedNo + heldAfterListening + setOf("jenny", "ritsu", "rasa_female", "rasa_male"), VoiceLibraryData.withheld)
+        assertEquals(held + ratedNo + heldAfterListening + heldAfterRound2 + setOf("jenny", "ritsu", "rasa_female", "rasa_male"), VoiceLibraryData.withheld)
         // Rated "no" too, but cleared by Max afterwards (#276): they ship.
         for (key in listOf("kathleen", "kurage", "ei")) assertFalse(key, key in VoiceLibraryData.withheld)
         for (key in VoiceLibraryData.withheld) {
@@ -78,7 +81,7 @@ class ClearedVoicesTest {
         assertTrue(VoiceSampleSet.voices.none { it.id.substringAfter(':') in VoiceLibraryData.withheld })
         // The licence screen's Pocket voice entries credit none of them: no source line, no name in a credit's list.
         val licenceLines = LicenseCatalog.components.filter { it.key.startsWith("pocket-") }.flatMap { it.copyright }
-        for (key in held + ratedNo + heldAfterListening) {
+        for (key in held + ratedNo + heldAfterListening + heldAfterRound2) {
             val name = Regex.escape(SharedVoices.byKey(key)!!.displayName)
             val named = Regex("""(^$name: source |[(,] ?$name[,)])""")
             assertTrue("$key credited", licenceLines.none { named.containsMatchIn(it) })
@@ -114,33 +117,32 @@ class ClearedVoicesTest {
         // research/release-2.0.0-voices.tsv's `ship` rows the app carries, per engine, in the engine's order.
         fun keys(engine: String) = SharedVoices.forEngine(engine).map { it.key }
         assertEquals(
-            listOf("alba", "kathleen", "ramone") + SIX_ENGLISH,
+            listOf("alba", "kathleen", "ramone") + FIVE_ENGLISH,
             keys(PocketVoiceCatalog.ENGINE),
         )
         assertEquals(listOf("thorsten"), keys(PocketLanguages.GERMAN.engine))   // Kerstin held back (#261)
         assertEquals(listOf("estelle", "2181", "erick"), keys(PocketLanguages.FRENCH.engine))
-        assertEquals(listOf("rita", "chujus", "manahen", "yesid", "zerocool"), keys(PocketLanguages.SPANISH.engine))
+        assertEquals(listOf("rita", "chujus", "yesid", "zerocool"), keys(PocketLanguages.SPANISH.engine))
         assertEquals(listOf("cadu"), keys(PocketLanguages.PORTUGUESE.engine))
         assertEquals(listOf("paola"), keys(PocketLanguages.ITALIAN.engine))
         assertEquals(listOf("alex", "nathalie"), keys(PocketLanguages.DUTCH.engine))   // Pim and Ronnie held (#385)
-        assertEquals(listOf("mahiro", "kurage", "ei", "matsukaze"), keys(PocketLanguages.JAPANESE.engine))
-        // 26 in all: data-curator's `offer` = yes rows at dc35130, which held Greggy, Nicolas (ssa150803), Ronnie and Pim
-        // (#385; hidden Hindi keeps Rasa's rows, #264, offered to no one).
+        assertEquals(listOf("mahiro", "kurage", "ei"), keys(PocketLanguages.JAPANESE.engine))
+        // 23 in all: data-curator's `offer` = yes rows at 21b1ec8, which held Greggy, Nicolas (ssa150803), Ronnie and Pim,
+        // then Bertram, Manahen and Matsukaze (#385; hidden Hindi keeps Rasa's rows, #264, offered to no one).
         val visible = SharedVoices.engines.filter { SharedVoices.languageOf(it) !in HiddenLanguages.CODES }
-        assertEquals(26, visible.flatMap { keys(it) }.toSet().size)
+        assertEquals(23, visible.flatMap { keys(it) }.toSet().size)
     }
 
     @Test
     fun `every offered voice Max picked a level for is locked at it, and only those`() {
         // #284 (data-curator, 2026-11-29): his shortlist-lab level picks are rulings, 0.3 included. Twelve of the
-        // 26 offered voices have one (~/labs/_state/shortlist-lab.json, _at 2026-11-23T06:50:56Z; Siwis and d_29da
-        // have picks too but no Pocket voice here, and Greggy's, Ronnie's and Nicolas's left the table with their
-        // latents when #385 held them: temperatures.py takes only shipped voices); the other fourteen sample at the
-        // default.
+        // 23 offered voices have one (~/labs/_state/shortlist-lab.json, _at 2026-11-23T06:50:56Z; Siwis and d_29da
+        // have picks too but no Pocket voice here, and the held voices' picks left the table with their latents,
+        // #385: temperatures.py skips withheld voices; Estelle's 0.7 is Max's round-2 pick); the other eleven sample
+        // at the default.
         val picks = mapOf(
             "2181" to 0.7f, "brokenhypocrite" to 0.7f, "cadu" to 0.3f, "dwp" to 0.3f, "erick" to 0.3f, "estelle" to 0.7f,
-            "midlands_bedfordshire_dialect" to 0.3f, "paola" to 0.3f, "robert" to 0.3f,
-            "sp46" to 0.5f, "yesid" to 0.5f, "youfied" to 1.0f, "zerocool" to 0.3f,
+            "paola" to 0.3f, "robert" to 0.3f, "sp46" to 0.5f, "yesid" to 0.5f, "youfied" to 1.0f, "zerocool" to 0.3f,
         )
         assertEquals(picks, PocketVoiceTemperatureData.byVoice)
         val visible = SharedVoices.engines.filter { SharedVoices.languageOf(it) !in HiddenLanguages.CODES }
@@ -149,17 +151,17 @@ class ClearedVoicesTest {
         for (key in offered - picks.keys) {
             assertEquals(key, PocketTemperature.Choice(PocketTemperature.DEFAULT, PocketTemperature.Source.DEFAULT), PocketTemperature.forVoice(key))
         }
-        assertEquals(14, (offered - picks.keys).size)
+        assertEquals(11, (offered - picks.keys).size)
     }
 
     @Test
     fun `the English picks still offered ship with their latents, trails and locked levels, and the defaults stay`() {
         val levels = mapOf(
-            "brokenhypocrite" to 0.7f, "dwp" to 0.3f, "midlands_bedfordshire_dialect" to 0.3f,
+            "brokenhypocrite" to 0.7f, "dwp" to 0.3f,
             "robert" to 0.3f, "sp46" to 0.5f, "youfied" to 1.0f,
         )
-        assertEquals(SIX_ENGLISH.toSet(), levels.keys)
-        for (key in SIX_ENGLISH) {
+        assertEquals(FIVE_ENGLISH.toSet(), levels.keys)
+        for (key in FIVE_ENGLISH) {
             val voice = SharedVoices.byKey(key)!!
             assertEquals(key, "en" to "male", voice.language to voice.gender)
             assertTrue(key, key in PocketVoiceLatentsData.voices)
@@ -180,11 +182,12 @@ class ClearedVoicesTest {
         assertEquals(listOf("cadu"), PocketLanguages.fallbackKeysFor(PocketLanguages.PORTUGUESE.engine, "male"))
         assertEquals(listOf("cadu"), PocketLanguages.fallbackKeysFor(PocketLanguages.PORTUGUESE.engine, "female"))
         assertEquals(listOf("mahiro", "kurage", "ei"), PocketLanguages.fallbackKeysFor(PocketLanguages.JAPANESE.engine, "female"))
-        assertEquals(listOf("matsukaze"), PocketLanguages.fallbackKeysFor(PocketLanguages.JAPANESE.engine, "male"))
+        // Matsukaze held (#385): Japanese has no man left, so its men get its default, Mahiro.
+        assertEquals(listOf("mahiro"), PocketLanguages.fallbackKeysFor(PocketLanguages.JAPANESE.engine, "male"))
         assertEquals(listOf("nathalie"), PocketLanguages.fallbackKeysFor(PocketLanguages.DUTCH.engine, "female"))
         // Ronnie and Pim held (#385): Dutch has no man left, so its men get its default, Alex.
         assertEquals(listOf("alex"), PocketLanguages.fallbackKeysFor(PocketLanguages.DUTCH.engine, "male"))
-        assertEquals(listOf("alba", "ramone") + SIX_ENGLISH, PocketLanguages.fallbackKeysFor(PocketVoiceCatalog.ENGINE, "male"))
+        assertEquals(listOf("alba", "ramone") + FIVE_ENGLISH, PocketLanguages.fallbackKeysFor(PocketVoiceCatalog.ENGINE, "male"))
         assertEquals(listOf("kathleen"), PocketLanguages.fallbackKeysFor(PocketVoiceCatalog.ENGINE, "female"))
         // Start-up moves an alias, the default voice or an app's request on one of them there.
         val retired = SharedVoices.ownLanguageRetirements
@@ -198,8 +201,8 @@ class ClearedVoicesTest {
     }
 
     private companion object {
-        /** #283's seven but Greggy (held, #385), in English Pocket's order (library order: by published name). */
-        val SIX_ENGLISH = listOf("brokenhypocrite", "dwp", "midlands_bedfordshire_dialect", "robert", "sp46", "youfied")
+        /** #283's seven but Greggy and Bertram (held, #385), in English Pocket's order (library order: by published name). */
+        val FIVE_ENGLISH = listOf("brokenhypocrite", "dwp", "robert", "sp46", "youfied")
     }
 
     private fun dir(): File = Files.createTempDirectory("c274").toFile().also { it.deleteOnExit() }

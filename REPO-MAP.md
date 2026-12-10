@@ -1300,20 +1300,24 @@ cloud voices are not marked (Max). Payload: the fixed 16-bit code 0x4D54
   engine; cleared on the #154 fine-tune). Offered in 2.0.0 (shown names; key in brackets where it
   differs, "Display names" below): English Alba,
   Kathleen, Lukas (ramone); German Thorsten; French Estelle, Julien (2181), Erick;
-  Spanish Rita, Chujus, Manahen, Yesid, Javier (zerocool); Portuguese Cadu; Italian
-  Paola; Dutch Alex, Nathalie; Japanese Mahiro, Kurage, Ei,
-  Matsukaze; and since #283 (Max 2026-11-29, data-curator 23d7164, its release list's `offer`
-  column) English also Ethan (brokenhypocrite), Mitch (dwp), Bertram (midlands_bedfordshire_dialect),
-  Robert, Toby (sp46) and Tyler (youfied), after Ramone in library order: 26 voices. #385 (Max 2026-12-09,
-  final listening pass; data-curator dc35130) withheld Greggy, Nicolas (ssa150803), Ronnie and Pim; their
-  latents, gain rows and temperature locks left with them (clearing one: drop its withheld entry, resync, rebuild
-  the latents, rerun temperatures.py and the gains), and start-up moves their aliases
-  like any withheld voice's (Greggy's to Alba, Nicolas's to Julien, Dutch's to Alex). So Spanish's only woman
-  is Rita and its first man Chujus; Dutch has no man, so its men get its default, Alex; Japanese is the one
-  language with a second woman. `ClearedVoicesTest` pins the lists and targets. The latent golden
-  voices are alba, kurage, mahiro and matsukaze since then (Javert's rows,
-  and Hindi's projection only he fed, went; Mahiro's and Matsukaze's rows
-  are their v34 `.emb` values, which latent x projection matches to 1.5e-7).
+  Spanish Rita, Chujus, Yesid, Javier (zerocool); Portuguese Cadu; Italian
+  Paola; Dutch Alex, Nathalie; Japanese Mahiro, Kurage, Ei; and since #283 (Max 2026-11-29, data-curator
+  23d7164, its release list's `offer` column) English also Ethan (brokenhypocrite), Mitch (dwp),
+  Robert, Toby (sp46) and Tyler (youfied), after Lukas in library order: 23 voices. #385 (Max's final
+  listening pass) withheld Greggy, Nicolas (ssa150803), Ronnie and Pim (2026-12-09, data-curator dc35130),
+  then Bertram (midlands_bedfordshire_dialect), Manahen and Matsukaze (round 2, 2026-12-10, data-curator
+  21b1ec8); their latents, gain rows and temperature locks left with them (clearing one: drop its withheld
+  entry, resync, rebuild the latents, rerun temperatures.py, which skips withheld voices, and the gains), and
+  start-up moves their aliases like any withheld voice's (Greggy's and Bertram's to Alba, Nicolas's to Julien,
+  Manahen's to Chujus, Dutch's to Alex, Matsukaze's to Mahiro). Round 2 also locked Estelle at 0.7
+  (temperatures.py `LATER_PICKS`) and gave Chujus a gentler gain on Spanish, 7.3 dB instead of the solved 12.2,
+  so the limiter barely works (gains.py `PICKED_GAINS_DB`, about -18.3 LUFS); both preview live
+  (`VoiceSampleSet.EXCLUDED`) until re-rendered. So Spanish's only woman is Rita and its first man Chujus;
+  Dutch and Japanese have no man, so their men get their default (Alex, Mahiro); Japanese is the one language
+  with a second woman. `ClearedVoicesTest` pins the lists and targets. The latent golden voices are alba,
+  kurage and mahiro (Javert's rows, and Hindi's projection only he fed, went in #276; Matsukaze's in #385,
+  Kurage and Mahiro still feed Japanese's projection; Mahiro's rows are her v34 `.emb` values, which latent x
+  projection matches to 1.5e-7).
 - **Display names vs published names** (#381, Max 2026-12-08, the voice-names lab, his picks and
   q1-q5 in `~/labs/_state/mtts-voice-names.json`): donors published under a handle, a code or a
   description show a human name; the credits keep the published name. Keys never change (they are

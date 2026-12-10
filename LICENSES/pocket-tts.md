@@ -382,7 +382,8 @@ it in `voices/<key>.wav` with its embedding in `voice_cache/<key>.emb`
 (through the bundle's own encoder), each under the voice's licence and the
 weights' CC-BY-4.0. Since #203 the APK carries the Japanese voices as shared
 latents (under each voice's licence), except Ritsu and FM44 (consent still
-under review, #274), which are not shipped, nor are the two Hindi voices.
+under review, #274) and Matsukaze (held after the final listening pass,
+#385), which are not shipped, nor are the two Hindi voices.
 
 | Voice | Source | Licence |
 |---|---|---|
@@ -391,7 +392,7 @@ under review, #274), which are not shipped, nor are the two Hindi voices.
 | Japanese `kurage` | 黄琴海月 ITAコーパス読み上げ音声, CV.黄鏡博人, れぷりかどーる (https://replicadoll.studio.site/terms-of-service/corpus). The reference joins two ITA corpus recitation readings (RECITATION324_080 and _081, 11.1 s; Max's pick, 2026-11-23, #269), trimmed, not level-adjusted. The ITA corpus text is public domain (mmorise/ita-corpus); no character art is used | **CC-BY-4.0** |
 | Japanese `fm44` (not in 2.0.0, #274) | FM44 CORPUS by f-matano44 (https://gitlab.com/f-matano44/fm44-corpus) | **CC-BY-4.0** |
 | Japanese `ritsu` | 波音リツ's talk corpus (ITA readings) by カノン (https://www.canon-voice.com/voicebanks/); its 声優統計 readings (CC-BY-SA-4.0) are not used | **Canon's terms**: commercial use and redistribution allowed, no credit required (verbatim in the app's licence screen, `pocket-ritsu.txt`) |
-| Japanese `matsukaze` | 松風 MANAコーパス読み上げ音声, by 松風 (@mochi_jin_voice; https://drive.google.com/drive/folders/1hIPDU2blUdWr_YyweaohsbYVT8Z62Qgy). The reference joins SETSUZOKU_001–005 | **CC-BY** (version not stated; taken as 4.0), credit 「松風」 as he asks |
+| Japanese `matsukaze` (not in 2.0.0, #385) | 松風 MANAコーパス読み上げ音声, by 松風 (@mochi_jin_voice; https://drive.google.com/drive/folders/1hIPDU2blUdWr_YyweaohsbYVT8Z62Qgy). The reference joins SETSUZOKU_001–005 | **CC-BY** (version not stated; taken as 4.0), credit 「松風」 as he asks |
 
 Each Japanese reference is an 11–14 s cut from the published readings,
 levelled to -19 LUFS, except Kurage's (not levelled, since #269). A seventh preset, ハドウ (Hadou), is not shipped: his

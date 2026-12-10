@@ -127,14 +127,15 @@ class PocketEngineInstallCheckTest {
         try {
             layOutV35(dir)
             val engine = PocketEngine(ctx, SettingsRepository(NoOpPreferencesDataStore), japanese)
-            // #275: the fine-tune was trained on these four, and 2.0.0 offers them.
-            for (key in listOf("mahiro", "kurage", "ei", "matsukaze")) {
+            // #275: the fine-tune was trained on four; 2.0.0 offers three (#385 held Matsukaze).
+            for (key in listOf("mahiro", "kurage", "ei")) {
                 assertTrue(key, key in engine.installedVoiceKeys())
                 assertEquals(key, engine.voiceToRender("$japanese:$key"))
             }
-            // FM44 is withheld in 2.0.0 (#274): a man moves to Matsukaze; Ritsu, withheld, and another
-            // language's woman to Mahiro.
-            assertEquals("matsukaze", engine.voiceToRender("$japanese:fm44"))
+            // FM44 (#274) and Matsukaze (#385) are withheld: with no man left, a man moves to the default,
+            // Mahiro, as Ritsu, withheld, and another language's woman do.
+            assertEquals("mahiro", engine.voiceToRender("$japanese:fm44"))
+            assertEquals("mahiro", engine.voiceToRender("$japanese:matsukaze"))
             assertEquals("mahiro", engine.voiceToRender("$japanese:ritsu"))
             assertEquals("mahiro", engine.voiceToRender("$japanese:kathleen"))
         } finally {

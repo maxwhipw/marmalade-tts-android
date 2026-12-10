@@ -62,7 +62,7 @@ BIN_OUT = ROOT / "app/src/main/assets" / ASSET
 KT_OUT = ROOT / "app/src/main/java/app/marmalade/tts/engine/pocket/PocketVoiceLatentsData.kt"
 JSON_OUT = HERE / "latents.json"
 GOLDEN_OUT = ROOT / "app/src/test/resources/pocket/latent-golden.json"
-GOLDEN = {"voices": ["alba", "kurage", "mahiro", "matsukaze"], "columns": 8}
+GOLDEN = {"voices": ["alba", "kurage", "mahiro"], "columns": 8}   # matsukaze left with his latent (#385)
 
 
 def shipped_voices(library, config):

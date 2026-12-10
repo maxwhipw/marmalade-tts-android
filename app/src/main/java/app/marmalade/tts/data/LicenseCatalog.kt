@@ -650,9 +650,11 @@ object LicenseCatalog {
                     "https://replicadoll.studio.site/) (Kurage)",
                 // Withheld in 2.0.0 (#274: not cleared yet); the line comes back with the voice.
                 "FM44 CORPUS by f-matano44 (https://gitlab.com/f-matano44/fm44-corpus) (FM44)".takeIf { shipped("fm44") },
-                "松風 MANAコーパス読み上げ音声 (Matsukaze): CC BY, version not stated, taken as 4.0",
+                // Held out of 2.0.0 (#385, Max's final listening pass); the line comes back with the voice.
+                "松風 MANAコーパス読み上げ音声 (Matsukaze): CC BY, version not stated, taken as 4.0".takeIf { shipped("matsukaze") },
             ) + voiceNoticeLines(*listOf("kurage", "mahiro", "ei", "fm44", "matsukaze").filter(::shipped).toTypedArray()),
-            note = "Each reference joins published readings, 11–14 seconds: Mahiro's, Ei's and Matsukaze's five or six of the " +
+            note = "Each reference joins published readings, 11–14 seconds: " +
+                (if (shipped("matsukaze")) "Mahiro's, Ei's and Matsukaze's" else "Mahiro's and Ei's") + " five or six of the " +
                 "MANA corpus's SETSUZOKU lines, levelled to -19 LUFS; Kurage's two ITA corpus recitation lines, not levelled.",
         ),
         // Withheld in 2.0.0 (#274), as Jenny above (#307 M6).

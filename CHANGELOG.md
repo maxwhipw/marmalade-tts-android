@@ -120,7 +120,7 @@ pack is held back too (#307).
   downloads on the Engines screen. German, French, Spanish, Portuguese,
   Italian and Dutch are each Kyutai's Pocket model trained on that language.
   Japanese is a Pocket model trained by takuma104 and brings voices of its
-  own (Mahiro, Kurage, Ei, Matsukaze). Numbers (a minus sign included),
+  own (Mahiro, Kurage, Ei). Numbers (a minus sign included),
   times, dates, prices, temperatures and percentages are read in the
   engine's own language, and a phone number or a number with a leading zero
   ("007") digit by digit (#306) (Japanese reads digits itself, and a clock
@@ -135,12 +135,12 @@ pack is held back too (#307).
   an English alias, default voice or app request on a retired woman's voice
   moves to her, and Alba stays the default for men and for anyone who hasn't
   chosen a voice.
-- **Six more English Pocket voices** (#283): men's voices from volunteers
+- **Five more English Pocket voices** (#283): men's voices from volunteers
   who donated them to Kyutai's Unmute Voice Donation Project (CC0; thank
   you). Each speaks at the expressiveness picked by ear as closest to its
   speaker. English's default voices stay Kathleen and Alba.
 - **Human names for voices published under a nickname or a code** (#381):
-  English Ethan, Mitch, Bertram, Toby and Tyler, French Julien, and Spanish
+  English Ethan, Mitch, Toby and Tyler, French Julien, and Spanish
   Javier. The licence screen credits each by the name its
   recording was published under, e.g. "Sp46 (shown as Toby)".
 - **Ramone is now called Lukas** (#385). The licence screen credits him as
@@ -161,7 +161,7 @@ pack is held back too (#307).
   recordings (Kikoto, 松風, FM44, 波音リツ and ルナイトネイル's ITA corpus
   readings), with the base model reading public-domain Aozora Bunko text to
   keep it general. Not every voice it learned from is offered: 2.0.0's
-  Japanese voices are Mahiro, Kurage, Ei and Matsukaze. The download is about
+  Japanese voices are Mahiro, Kurage and Ei. The download is about
   95 MB.
 - **Each voice in its own language** (#175, #259): English Pocket and the
   seven Pocket languages draw on one set of consented voices, and each voice

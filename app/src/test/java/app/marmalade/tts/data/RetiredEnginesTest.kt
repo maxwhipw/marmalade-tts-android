@@ -355,7 +355,7 @@ class RetiredEnginesTest {
             fr.voiceId("siwis") to fr.voiceId("estelle"),       // French's first woman
             fr.voiceId("aurelie") to fr.voiceId("estelle"),
             pt.voiceId("edresson") to pt.voiceId("cadu"),       // Portuguese's first man, also its default now
-            ja.voiceId("fm44") to ja.voiceId("matsukaze"),      // Japanese's first man since FM44 is held
+            ja.voiceId("fm44") to ja.voiceId("mahiro"),         // no Japanese man since #385 held Matsukaze: its default
             es.voiceId("sharvard_f") to es.voiceId("rita"),
             es.voiceId("sharvard_m") to es.voiceId("chujus"),   // Spanish's first man since #276
         )
@@ -448,18 +448,19 @@ class RetiredEnginesTest {
     private val jaRitsu = PocketLanguages.JAPANESE.voiceId("ritsu")
     private val jaMahiro = PocketLanguages.JAPANESE.voiceId("mahiro")
     private val jaKurage = PocketLanguages.JAPANESE.voiceId("kurage")
-    private val jaMan = PocketLanguages.JAPANESE.voiceId("matsukaze")
+    /** A Japanese voice the user picks by hand (Matsukaze until #385 held him). */
+    private val jaEi = PocketLanguages.JAPANESE.voiceId("ei")
 
     @Test
     fun `a fallback the user has since changed is left alone when the target arrives`() = runTest {
         val aliases = FakeAliasDao(listOf(alias("primary", jaRitsu).copy(name = "Reader")))
         val settings = FakeSettings(pocketRamone)
         start(aliases, MemoryVoiceDao(emptyList()), settings) { it == jaKurage }
-        aliases.upsert(aliases.getAll().first().single().copy(voiceId = jaMan))
+        aliases.upsert(aliases.getAll().first().single().copy(voiceId = jaEi))
 
         start(aliases, MemoryVoiceDao(emptyList()), settings) { true }
 
-        assertEquals(jaMan, aliases.getAll().first().single().voiceId)
+        assertEquals(jaEi, aliases.getAll().first().single().voiceId)
         assertEquals(pocketRamone, settings.defaultVoiceId.first())
         // Settled without being applied: the card's line stays as it was.
         assertEquals(listOf(RetiredVoiceMove("Reader", jaRitsu, jaKurage, jaMahiro)), settings.retiredVoiceMoves.first())
@@ -537,9 +538,9 @@ class RetiredEnginesTest {
         assertEquals(mapOf("mary" to "kathleen", "stephen" to null), VoiceLibraryData.retired)
         assertEquals(pocketKathleen, allRetiredVoices["$en:mary"])
         assertEquals(pocketAlba, allRetiredVoices["$en:stephen"])
-        // Null retires a man's voice: never onto a woman, though Japanese's default is Mahiro.
-        // FM44 is withheld (#274), so Japanese's first man is Matsukaze.
-        assertEquals("${PocketLanguages.JAPANESE.engine}:matsukaze", allRetiredVoices["${PocketLanguages.JAPANESE.engine}:stephen"])
+        // Null retires a man's voice onto each engine's first man, else its default: FM44 (#274) and Matsukaze (#385)
+        // are withheld, so Japanese has no man and Stephen there goes to its default, Mahiro.
+        assertEquals("${PocketLanguages.JAPANESE.engine}:mahiro", allRetiredVoices["${PocketLanguages.JAPANESE.engine}:stephen"])
         for (language in PocketLanguages.all) {
             // Each engine's first voice of their gender (its default where it has none).
             val women = PocketLanguages.fallbackKeysFor(language.engine, "female").first()
@@ -794,15 +795,15 @@ class RetiredEnginesTest {
     fun `without Pocket Japanese its Kokoro voices wait on the Pocket voice, while a Hindi alias keeps its Kokoro voice`() = runTest {
         val hfAlpha = RetiredKokoro.voiceId("hf_alpha")
         val jmKumo = RetiredKokoro.voiceId("jm_kumo")
-        // Japanese's first man: Matsukaze since #274 withheld FM44.
-        val matsukaze = PocketLanguages.JAPANESE.voiceId("matsukaze")
+        // Japanese's men's voice: its default, Mahiro, since #385 held Matsukaze (FM44 withheld since #274).
+        val japaneseMan = PocketLanguages.JAPANESE.voiceId("mahiro")
         val aliases = FakeAliasDao(
             listOf(alias("a1", hfAlpha).copy(name = "Hindi"), alias("a2", jmKumo).copy(name = "Japanese")),
         )
         val settings = FakeSettings(hfAlpha)
         start(aliases, MemoryVoiceDao(emptyList()), settings) { false }
-        assertEquals(mapOf("Hindi" to hfAlpha, "Japanese" to matsukaze), aliases.getAll().first().associate { it.name to it.voiceId })
-        assertEquals(listOf(RetiredVoiceMove("Japanese", jmKumo, matsukaze)), settings.retiredVoiceMoves.first())
+        assertEquals(mapOf("Hindi" to hfAlpha, "Japanese" to japaneseMan), aliases.getAll().first().associate { it.name to it.voiceId })
+        assertEquals(listOf(RetiredVoiceMove("Japanese", jmKumo, japaneseMan)), settings.retiredVoiceMoves.first())
         assertEquals(hfAlpha, settings.defaultVoiceId.first())
         assertEquals(emptyList<RetiredVoiceMove>(), settings.pendingRetiredVoicePromotions.first())
     }

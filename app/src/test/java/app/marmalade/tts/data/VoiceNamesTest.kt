@@ -49,7 +49,7 @@ class VoiceNamesTest {
     fun `the licence screen credits the published name, with the shown one beside it`() {
         val lines = LicenseCatalog.componentFor("pocket-shared-voices-cc0-1.0")!!.copyright.joinToString("\n")
         for (credit in listOf(
-            "BrokenHypocrite (shown as Ethan)", "dwp (shown as Mitch)", "Midlands Bedfordshire Dialect (shown as Bertram)",
+            "BrokenHypocrite (shown as Ethan)", "dwp (shown as Mitch)",
             "Sp46 (shown as Toby)", "Youfied (shown as Tyler)", "Zerocool (shown as Javier)", "2181 (shown as Julien)",
             "floyd2026 (shown as Lukas)",
         )) {
@@ -63,16 +63,17 @@ class VoiceNamesTest {
         // Held voices (#385) ship no latent, so the licence screen doesn't credit them.
         assertFalse(lines, "SSA150803" in lines)
         assertFalse(lines, "Greggy" in lines)
+        assertFalse(lines, "Bertram" in lines)
     }
 
     @Test
     fun `the lists keep today's order`() {
         assertEquals(
-            listOf("alba", "kathleen", "ramone", "brokenhypocrite", "dwp", "midlands_bedfordshire_dialect", "robert", "sp46", "youfied"),
+            listOf("alba", "kathleen", "ramone", "brokenhypocrite", "dwp", "robert", "sp46", "youfied"),
             keys(PocketVoiceCatalog.ENGINE),
         )
         assertEquals(listOf("estelle", "2181", "erick"), keys(PocketLanguages.FRENCH.engine))
-        assertEquals(listOf("rita", "chujus", "manahen", "yesid", "zerocool"), keys(PocketLanguages.SPANISH.engine))
+        assertEquals(listOf("rita", "chujus", "yesid", "zerocool"), keys(PocketLanguages.SPANISH.engine))
     }
 
     @Test

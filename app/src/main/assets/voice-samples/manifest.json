@@ -78,21 +78,6 @@
    "lufs": -15.8,
    "lufsPlayed": -15.0
   },
-  "pocket-tts-es:manahen": {
-   "file": "pocket-tts-es/manahen.opus",
-   "text": "Hola, soy Manahen.",
-   "sha256": "d0a56afd20e09c76dfe0dd24f6d1f916f425ddb8a21669c4b520a0d4b7c4eb2a",
-   "durationMs": 1440,
-   "headCutMs": 0,
-   "bytes": 5407,
-   "watermark": {
-    "frames": 0.972,
-    "bits": 16
-   },
-   "gainDb": 12.6,
-   "lufs": -21.98,
-   "lufsPlayed": -15.05
-  },
   "pocket-tts-es:rita": {
    "file": "pocket-tts-es/rita.opus",
    "text": "Hola, soy Rita.",
@@ -197,21 +182,6 @@
    "gainDb": 3.2,
    "lufs": -16.91,
    "lufsPlayed": -15.02
-  },
-  "pocket-tts-ja:matsukaze": {
-   "file": "pocket-tts-ja/matsukaze.opus",
-   "text": "はじめまして。よろしくお願いします。",
-   "sha256": "3c6f20bc91bc106d7e29026c8dc7c31e753d5674b9674455b437c564af2cf558",
-   "durationMs": 2800,
-   "headCutMs": 80,
-   "bytes": 10556,
-   "watermark": {
-    "frames": 0.968,
-    "bits": 16
-   },
-   "gainDb": -0.4,
-   "lufs": -14.58,
-   "lufsPlayed": -15.0
   },
   "pocket-tts-nl:alex": {
    "file": "pocket-tts-nl/alex.opus",

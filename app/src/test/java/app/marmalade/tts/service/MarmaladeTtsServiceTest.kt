@@ -1350,7 +1350,7 @@ class MarmaladeTtsServiceTest {
         }
         // Pocket's VCTK voices go to Kathleen, Kokoro English and Japanese (#160's four included) to Pocket.
         assertEquals("pocket-tts-en-v2026_04:kathleen", all["pocket-tts-en-v2026_04:azelma"])
-        assertEquals("pocket-tts-ja:matsukaze", all[RetiredKokoro.voiceId("jm_kumo")]) // Japanese's first man since #274 withheld FM44
+        assertEquals("pocket-tts-ja:mahiro", all[RetiredKokoro.voiceId("jm_kumo")]) // no Japanese man since #385 held Matsukaze: its default
     }
 
     @Test

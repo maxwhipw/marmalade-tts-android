@@ -120,8 +120,8 @@ class SharedVoicesTest {
         assertEquals("$en:alba", retired["$en:gone_too"])
         // Null is for a man's voice (the sync checks): each engine's first man, not its default.
         assertEquals("$hi:rasa_male", retired["$hi:gone_too"])
-        // FM44 is withheld (#274): Japanese's first man is Matsukaze.
-        assertEquals("$ja:matsukaze", retired["$ja:gone_too"])
+        // FM44 (#274) and Matsukaze (#385) are withheld: Japanese has no man, so its default, Mahiro.
+        assertEquals("$ja:mahiro", retired["$ja:gone_too"])
         assertEquals("$ja:kurage", retired["$ja:gone_ja"])
         assertEquals("kurage is Japanese's own; a woman's never Alba (#198)", "$en:kathleen", retired["$en:gone_ja"])
         assertEquals(3 * SharedVoices.engines.size, retired.size)
@@ -176,8 +176,8 @@ class SharedVoicesTest {
 
     @Test
     fun `English lists English speakers first, then its related languages in order, then the rest`() {
-        // Jenny, Javert and Greggy (#385) are withheld; the rest of #283's seven follow Ramone.
-        assertEquals(listOf("alba", "kathleen", "ramone", "brokenhypocrite", "dwp", "midlands_bedfordshire_dialect", "robert", "sp46", "youfied"), keys(PocketVoiceCatalog.ENGINE))
+        // Jenny, Javert, Greggy and Bertram (#385) are withheld; the rest of #283's seven follow Ramone.
+        assertEquals(listOf("alba", "kathleen", "ramone", "brokenhypocrite", "dwp", "robert", "sp46", "youfied"), keys(PocketVoiceCatalog.ENGINE))
         val en = everyVoice(PocketVoiceCatalog.ENGINE)
         assertEquals(listOf("alba", "javert", "kathleen", "ramone", "jenny"), en.take(5))
         assertGroups(en, "en", VoiceLibraryData.relatedLanguages.getValue("en"))
@@ -257,7 +257,7 @@ class SharedVoicesTest {
         // Ritsu and FM44 are withheld (#205, #274): in code, offered nowhere. Rasa too (#200), but Hindi is
         // hidden (#264), so its engine keeps them for the not-installed answer and no list offers them.
         assertEquals(listOf("rasa_female", "rasa_male"), keys(PocketLanguages.HINDI.engine))
-        assertEquals(listOf("mahiro", "kurage", "ei", "matsukaze"), keys(PocketLanguages.JAPANESE.engine))
+        assertEquals(listOf("mahiro", "kurage", "ei"), keys(PocketLanguages.JAPANESE.engine))
         assertFalse(SharedVoices.isShared("kurage"))
         assertFalse("kurage" in keys(PocketVoiceCatalog.ENGINE))
     }
