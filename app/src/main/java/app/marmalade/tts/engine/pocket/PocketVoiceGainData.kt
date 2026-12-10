@@ -8,7 +8,8 @@ package app.marmalade.tts.engine.pocket
  * Pocket's output gain per engine and voice, in dB (#228): the reference recordings' levels
  * carry into the clones, so without it voices differ by 10-17 LU. Each gain is solved so the
  * voice's output after PocketLimiter measures -15 LUFS (#285), at most +24.0 dB;
- * PocketLimiter keeps the peaks under -1.0 dBTP.
+ * PocketLimiter keeps the peaks under -1.0 dBTP. Where Max picked another gain by ear,
+ * his pick replaces the solved one (gains.PICKED_GAINS_DB, #385: Chujus on Spanish).
  */
 internal object PocketVoiceGainData {
 
@@ -169,7 +170,7 @@ internal object PocketVoiceGainData {
             "brokenhypocrite" to 8.6f,
             "cadu" to 11.5f,
             "chitwan" to 9.5f,
-            "chujus" to 12.2f,
+            "chujus" to 7.3f,
             "darkman" to 9.5f,
             "denis" to 10.4f,
             "dimitar" to 15.9f,

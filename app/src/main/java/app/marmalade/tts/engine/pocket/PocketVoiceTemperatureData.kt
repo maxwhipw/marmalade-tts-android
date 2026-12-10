@@ -15,6 +15,7 @@ internal object PocketVoiceTemperatureData {
         "cadu" to 0.3f,
         "dwp" to 0.3f,
         "erick" to 0.3f,
+        "estelle" to 0.7f,
         "midlands_bedfordshire_dialect" to 0.3f,
         "paola" to 0.3f,
         "robert" to 0.3f,

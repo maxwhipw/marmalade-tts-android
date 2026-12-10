@@ -78,21 +78,6 @@
    "lufs": -15.8,
    "lufsPlayed": -15.0
   },
-  "pocket-tts-es:chujus": {
-   "file": "pocket-tts-es/chujus.opus",
-   "text": "Hola, soy Chujus.",
-   "sha256": "960b7c9278ee68ca61a7f04b2f5604f77c8e70d5f8c4c916472ad5ba4c295ca7",
-   "durationMs": 1690,
-   "headCutMs": 0,
-   "bytes": 6194,
-   "watermark": {
-    "frames": 1.0,
-    "bits": 16
-   },
-   "gainDb": 21.3,
-   "lufs": -29.47,
-   "lufsPlayed": -15.03
-  },
   "pocket-tts-es:manahen": {
    "file": "pocket-tts-es/manahen.opus",
    "text": "Hola, soy Manahen.",
@@ -152,21 +137,6 @@
    "gainDb": 11.2,
    "lufs": -23.84,
    "lufsPlayed": -15.03
-  },
-  "pocket-tts-fr:estelle": {
-   "file": "pocket-tts-fr/estelle.opus",
-   "text": "Bonjour, je m'appelle Estelle.",
-   "sha256": "48413be484be19c6dc0409bfc636aab5695931737adecd19f844f9c434525eaf",
-   "durationMs": 1340,
-   "headCutMs": 400,
-   "bytes": 5203,
-   "watermark": {
-    "frames": 0.991,
-    "bits": 16
-   },
-   "gainDb": 4.2,
-   "lufs": -19.2,
-   "lufsPlayed": -15.04
   },
   "pocket-tts-it:paola": {
    "file": "pocket-tts-it/paola.opus",

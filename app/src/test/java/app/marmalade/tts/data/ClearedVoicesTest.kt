@@ -138,7 +138,7 @@ class ClearedVoicesTest {
         // latents when #385 held them: temperatures.py takes only shipped voices); the other fourteen sample at the
         // default.
         val picks = mapOf(
-            "2181" to 0.7f, "brokenhypocrite" to 0.7f, "cadu" to 0.3f, "dwp" to 0.3f, "erick" to 0.3f,
+            "2181" to 0.7f, "brokenhypocrite" to 0.7f, "cadu" to 0.3f, "dwp" to 0.3f, "erick" to 0.3f, "estelle" to 0.7f,
             "midlands_bedfordshire_dialect" to 0.3f, "paola" to 0.3f, "robert" to 0.3f,
             "sp46" to 0.5f, "yesid" to 0.5f, "youfied" to 1.0f, "zerocool" to 0.3f,
         )

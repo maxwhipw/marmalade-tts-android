@@ -17,6 +17,7 @@ cached renders: the median of the pair's 3 takes, each its own request, as limit
   takes loudness away, so the output rises with the gain, at most 1:1.
   A gain never passes MAX_BOOST_DB (a near-silent render is broken, not quiet); such a pair stays under the target.
 A voice x engine without a whole measurement gets no entry, and so no gain.
+PICKED_GAINS_DB replaces a solved gain where Max picked another by ear (#385): it wins over solved.json in the table.
 
 TARGET_LUFS is the one place the level is chosen (Max picks it by ear, #285). --target overrides it for one run;
 the generated Kotlin says which target it was solved at.
@@ -47,6 +48,13 @@ TARGET_LUFS = -15.0           # after the chain; Max picks the level by ear (#28
 TOLERANCE_LU = 0.1            # how close to the target the solved output must measure
 CEILING_DBTP = -1.0           # what the limiter holds the output's true peak under
 MAX_BOOST_DB = 24.0
+# Max's picks of a gain other than the solved one: voice key -> {roster engine id: gain dB}.
+PICKED_GAINS_DB = {
+    # Final 2.0.0 listening pass, round 2 (#383, #385; ~/labs/_state/final200-r2.json, 2026-12-10, "gentle"): the
+    # limiter took 2.6 LU off his solved 12.2 dB and he wasn't clear enough; 7.3 dB, the highest gain at which it
+    # takes off at most 0.5 LU (final200_r2.py gentle_gain), plays him at about -18.3 LUFS instead of -15.
+    "chujus": {"es": 7.3},
+}
 OUT = HERE.parents[1] / "app/src/main/java/app/marmalade/tts/engine/pocket/PocketVoiceGainData.kt"
 # pocketpcm's limiter settings: a solved.json made with others is stale (the output's loudness depends on them).
 LIMITER = {"ceiling_dbfs": pocketpcm.CEILING_DBFS, "lookahead_ms": pocketpcm.LOOKAHEAD_MS,
@@ -246,7 +254,7 @@ def build_table(loudness, solved, results, latents, names):
             if r is None:
                 missing.append(f"{key} on {e['id']}")
             else:
-                rows[key] = r["gain_db"]
+                rows[key] = PICKED_GAINS_DB.get(key, {}).get(e["id"], r["gain_db"])
         table[names[e["id"]]] = rows
     return table, missing
 
@@ -285,7 +293,8 @@ def kotlin(table, latents, engines, loudness, target):
         " * Pocket's output gain per engine and voice, in dB (#228): the reference recordings' levels",
         " * carry into the clones, so without it voices differ by 10-17 LU. Each gain is solved so the",
         f" * voice's output after PocketLimiter measures {target:g} LUFS (#285), at most +{MAX_BOOST_DB} dB;",
-        f" * PocketLimiter keeps the peaks under {CEILING_DBTP} dBTP.",
+        f" * PocketLimiter keeps the peaks under {CEILING_DBTP} dBTP. Where Max picked another gain by ear,",
+        " * his pick replaces the solved one (gains.PICKED_GAINS_DB, #385: Chujus on Spanish).",
         " */",
         "internal object PocketVoiceGainData {",
         "",
