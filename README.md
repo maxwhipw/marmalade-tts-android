@@ -9,3 +9,5 @@ The app's source is on the `main` branch.
 - `assets/`: the icon, mascot, voice sample (`audio/hello.*`) and screenshots.
 - `german/`: redirects to the main page's languages section. The German voice
   review it held ended when German shipped on Pocket TTS in 2.0.0.
+- `check/`: the watermark checker page, with its tools and tests in `check-dev/`
+  (`check-dev/README.md`). No page links to it yet.

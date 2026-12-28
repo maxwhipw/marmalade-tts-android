@@ -1,0 +1,130 @@
+/* The main page's look (../index.html), with its fonts served from here. */
+@font-face { font-family: "Manrope"; src: url("fonts/manrope-200_800-latin.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
+@font-face { font-family: "Momo Trust Display"; src: url("fonts/momo-trust-display-400.woff2") format("woff2"); font-display: swap; }
+
+:root {
+  color-scheme: light;
+  --surface: #FFF7ED;
+  --ink: #1c1917;
+  --ink-dim: rgba(28, 25, 23, 0.72);
+  --wordmark: #F97316;
+  --raised: #FFEDD5;
+  --button: #FDBA74;
+  --button-ink: #422006;
+  --bar: #C2410C;
+  --line: rgba(28, 25, 23, 0.5);
+  --focus: #7C2D12;
+  --icon: #FED7AA;
+  --icon-ink: #7C2D12;
+  --found: #FDBA74;
+  --found-ink: #422006;
+  --badge: #422006;
+  --badge-ink: #FED7AA;
+}
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --surface: #1c1917;
+  --ink: #f5f5f4;
+  --ink-dim: rgba(245, 245, 244, 0.72);
+  --wordmark: #FFEDD5;
+  --raised: #292524;
+  --button: #FED7AA;
+  --button-ink: #7C2D12;
+  --bar: #FDBA74;
+  --line: rgba(245, 245, 244, 0.5);
+  --focus: #FED7AA;
+  --icon: #422006;
+  --icon-ink: #FED7AA;
+  --found: #422006;
+  --found-ink: #FED7AA;
+  --badge: #FED7AA;
+  --badge-ink: #422006;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  background: var(--surface);
+  color: var(--ink);
+  font: 400 17px/1.6 "Manrope", "Inter", system-ui, sans-serif;
+}
+header, main, footer { max-width: 760px; margin: 0 auto; padding: 0 20px; }
+header { display: flex; align-items: center; justify-content: space-between; padding-top: 8px; }
+.brand { display: flex; align-items: center; gap: 12px; min-height: 48px; text-decoration: none; }
+.brand img { border-radius: 12px; }
+.wordmark { font: 600 25px/1 "Momo Trust Display", "Fredoka", sans-serif; color: var(--wordmark); }
+.mode { width: 48px; height: 48px; margin-right: -12px; border: 0; border-radius: 12px; background: none; color: var(--ink-dim); display: grid; place-items: center; cursor: pointer; }
+.mode:hover { background: var(--raised); }
+.mode svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sun, html[data-theme="dark"] .moon { display: none; }
+html[data-theme="dark"] .sun { display: block; }
+
+h1 { margin: 24px 0 16px; font-weight: 800; font-size: clamp(29px, 6vw, 44px); line-height: 1.12; letter-spacing: -0.02em; text-wrap: balance; }
+h2 { margin: 0; font-weight: 700; font-size: 18px; line-height: 1.4; }
+p { margin: 0; }
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.icon { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.lede { line-height: 1.5; text-wrap: pretty; }
+.pair { display: grid; gap: 20px; margin: 24px 0; }
+.pair section { display: flex; gap: 12px; }
+.pair .icon { flex: none; width: 40px; height: 40px; padding: 9px; border-radius: 12px; background: var(--icon); color: var(--icon-ink); }
+.pair p { font-size: 16px; line-height: 1.45; color: var(--ink-dim); text-wrap: pretty; }
+
+.panel { border: 2px dashed var(--line); border-radius: 20px; background: var(--raised); overflow: hidden; }
+.panel.over { border-style: solid; border-color: var(--focus); }
+#pick, #work { padding: 16px; }
+#pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.main, .quiet { min-height: 48px; padding: 12px 24px; border-radius: 16px; font: inherit; font-weight: 600; line-height: 1.4; cursor: pointer; }
+.main { border: 0; background: var(--button); color: var(--button-ink); }
+.quiet { border: 2px solid var(--line); background: none; color: var(--ink); }
+.drop { color: var(--ink-dim); }
+@media (hover: none) {
+  .drop { display: none; }
+  #pick .main { width: 100%; }
+}
+main:has(#result:not([hidden])) .note { display: none; }
+.note { margin-top: 8px; font-size: 15px; line-height: 1.5; color: var(--ink-dim); }
+
+#phase { margin-bottom: 12px; font-weight: 600; }
+progress { display: block; width: 100%; height: 12px; margin: 0 0 16px; appearance: none; border: 0; border-radius: 6px; overflow: hidden; background: var(--surface); color: var(--bar); }
+progress::-webkit-progress-bar { background: var(--surface); }
+progress::-webkit-progress-value { background: var(--bar); }
+progress::-moz-progress-bar { background: var(--bar); }
+
+/* The answer fills the panel, in one of four looks: found, mark (one that isn't
+   clearly ours), none and error. Each has its own icon as well as its color. */
+.panel:has(#result:not([hidden])) { border-style: solid; }
+#result { display: flex; align-items: flex-start; gap: 16px; padding: 24px 16px 12px; background: var(--surface); }
+.sign { position: relative; flex: none; }
+.sign > * { display: none; }
+.sign .icon { width: 56px; height: 56px; padding: 13px; border-radius: 16px; background: var(--icon); color: var(--icon-ink); }
+[data-look="mark"] .mark, [data-look="none"] .none, [data-look="error"] .error { display: block; }
+[data-look="none"] .none { background: none; color: var(--ink); box-shadow: inset 0 0 0 2px var(--line); }
+[data-look="error"] .error { background: var(--ink); color: var(--surface); }
+.panel:has([data-look="found"]:not([hidden])) { border-color: var(--found); }
+#result[data-look="found"] { background: var(--found); color: var(--found-ink); }
+[data-look="found"] .sign { width: 72px; height: 92px; }
+[data-look="found"] .jar { display: block; position: absolute; left: -24px; top: -22px; max-width: none; }
+[data-look="found"] .found { display: block; position: absolute; right: -6px; bottom: -4px; width: 36px; height: 36px; padding: 7px; border-radius: 50%; background: var(--badge); color: var(--badge-ink); stroke-width: 3; }
+.words { flex: 1; min-width: 0; }
+#name { margin-bottom: 4px; font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
+#heading { margin-bottom: 8px; font-weight: 800; font-size: 26px; line-height: 1.15; letter-spacing: -0.02em; text-wrap: balance; }
+#heading:focus { outline: none; }
+#text, #partial { line-height: 1.5; text-wrap: pretty; }
+#partial { margin-top: 8px; font-weight: 600; }
+summary { width: max-content; padding: 11px 0; cursor: pointer; font-weight: 600; }
+#details p { margin-bottom: 8px; font-size: 16px; line-height: 1.5; }
+#checker:not(:last-child) { margin-bottom: 40px; }
+
+footer { margin: 32px auto; font-size: 15px; color: var(--ink-dim); }
+
+@media (min-width: 640px) {
+  h1 { margin: 40px 0 16px; }
+  .pair { grid-template-columns: 1fr 1fr; gap: 32px; margin: 32px 0; }
+  #pick, #work { padding: 24px; }
+  #result { gap: 24px; padding: 32px 24px 16px; }
+  #heading { font-size: 30px; }
+}

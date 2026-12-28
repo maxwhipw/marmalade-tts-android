@@ -1,0 +1,325 @@
+[
+ {
+  "name": "clean",
+  "samples": 96000,
+  "segments": [
+   [
+    0,
+    0,
+    19796,
+    1
+   ]
+  ],
+  "reads": 384,
+  "starts": 940610998,
+  "result": {
+   "share": 0.9999166666666667,
+   "seconds": 6.0,
+   "marked_seconds": 5.9995,
+   "message": 19796,
+   "bits": 16,
+   "certainty": 0.5461967244566103
+  },
+  "verdict": "Marmalade watermark found"
+ },
+ {
+  "name": "start cut off",
+  "samples": 144000,
+  "segments": [
+   [
+    0,
+    113,
+    19796,
+    1
+   ]
+  ],
+  "reads": 384,
+  "starts": 1281364328,
+  "result": {
+   "share": 0.9984166666666666,
+   "seconds": 9.0,
+   "marked_seconds": 8.98575,
+   "message": 19796,
+   "bits": 16,
+   "certainty": 0.7582390755741024
+  },
+  "verdict": "Marmalade watermark found"
+ },
+ {
+  "name": "a jump",
+  "samples": 208000,
+  "segments": [
+   [
+    0,
+    40,
+    19796,
+    1
+   ],
+   [
+    80000,
+    251,
+    19796,
+    1
+   ]
+  ],
+  "reads": 576,
+  "starts": 2755740240,
+  "result": {
+   "share": 0.997375,
+   "seconds": 13.0,
+   "marked_seconds": 12.965875,
+   "message": 19796,
+   "bits": 16,
+   "certainty": 0.9223483376167828
+  },
+  "verdict": "Marmalade watermark found"
+ },
+ {
+  "name": "unmarked",
+  "samples": 144000,
+  "segments": [
+   [
+    0,
+    null,
+    0,
+    0.05
+   ]
+  ],
+  "reads": 14,
+  "starts": 8593866,
+  "result": {
+   "share": 0.05,
+   "seconds": 9.0,
+   "marked_seconds": 0.45,
+   "message": 9280,
+   "bits": 10,
+   "certainty": 0.04477727852665445
+  },
+  "verdict": "no watermark found"
+ },
+ {
+  "name": "marked in part",
+  "samples": 320000,
+  "segments": [
+   [
+    0,
+    null,
+    0,
+    0
+   ],
+   [
+    128000,
+    77,
+    19796,
+    0.8
+   ],
+   [
+    176000,
+    null,
+    0,
+    0
+   ]
+  ],
+  "reads": 220,
+  "starts": 1485466689,
+  "result": {
+   "share": 0.119815625,
+   "seconds": 20.0,
+   "marked_seconds": 2.3963125,
+   "message": 19796,
+   "bits": 16,
+   "certainty": 0.7409535696455316
+  },
+  "verdict": "no watermark found"
+ },
+ {
+  "name": "another message",
+  "samples": 96000,
+  "segments": [
+   [
+    0,
+    199,
+    7994,
+    0.9
+   ]
+  ],
+  "reads": 384,
+  "starts": 940658316,
+  "result": {
+   "share": 0.89625,
+   "seconds": 6.0,
+   "marked_seconds": 5.3775,
+   "message": 7994,
+   "bits": 8,
+   "certainty": 0.7423340721135869
+  },
+  "verdict": "an AudioSeal watermark, but not Marmalade's"
+ },
+ {
+  "name": "nothing readable",
+  "samples": 800000,
+  "segments": [
+   [
+    0,
+    -1,
+    19796,
+    0.9
+   ]
+  ],
+  "reads": 795,
+  "starts": 8070786607,
+  "result": {
+   "share": 0.89945,
+   "seconds": 50.0,
+   "marked_seconds": 44.9725,
+   "message": 53629,
+   "bits": 9,
+   "certainty": 0.01177958580501586
+  },
+  "verdict": "an AudioSeal watermark, but its message can't be read"
+ },
+ {
+  "name": "readable late",
+  "samples": 960000,
+  "segments": [
+   [
+    0,
+    -1,
+    19796,
+    0.9
+   ],
+   [
+    416000,
+    31,
+    19796,
+    1
+   ]
+  ],
+  "reads": 1746,
+  "starts": 43507186720,
+  "result": {
+   "share": 0.956115625,
+   "seconds": 60.0,
+   "marked_seconds": 57.3669375,
+   "message": 19796,
+   "bits": 16,
+   "certainty": 0.35624496340204204
+  },
+  "verdict": "Marmalade watermark found"
+ },
+ {
+  "name": "a short tail",
+  "samples": 94400,
+  "segments": [
+   [
+    0,
+    0,
+    19796,
+    1
+   ]
+  ],
+  "reads": 192,
+  "starts": 508403404,
+  "result": {
+   "share": 0.9999576271186441,
+   "seconds": 5.9,
+   "marked_seconds": 5.89975,
+   "message": 19796,
+   "bits": 16,
+   "certainty": 0.4715227159261109
+  },
+  "verdict": "Marmalade watermark found"
+ },
+ {
+  "name": "a longer tail",
+  "samples": 97600,
+  "segments": [
+   [
+    0,
+    222,
+    19796,
+    1
+   ]
+  ],
+  "reads": 195,
+  "starts": 300915072,
+  "result": {
+   "share": 0.9954098360655738,
+   "seconds": 6.1,
+   "marked_seconds": 6.072,
+   "message": 19796,
+   "bits": 16,
+   "certainty": 1.118610914326797
+  },
+  "verdict": "Marmalade watermark found"
+ },
+ {
+  "name": "very short",
+  "samples": 600,
+  "segments": [
+   [
+    0,
+    0,
+    19796,
+    1
+   ]
+  ],
+  "reads": 1,
+  "starts": 0,
+  "result": {
+   "share": 1.0,
+   "seconds": 0.0375,
+   "marked_seconds": 0.0375,
+   "message": 19796,
+   "bits": 16,
+   "certainty": 1.0845531702446332
+  },
+  "verdict": "Marmalade watermark found"
+ },
+ {
+  "name": "just long enough to search",
+  "samples": 641,
+  "segments": [
+   [
+    0,
+    150,
+    19796,
+    1
+   ]
+  ],
+  "reads": 192,
+  "starts": 1459254,
+  "result": {
+   "share": 0.7628705148205929,
+   "seconds": 0.0400625,
+   "marked_seconds": 0.0305625,
+   "message": 19796,
+   "bits": 16,
+   "certainty": 1.1235037443834248
+  },
+  "verdict": "Marmalade watermark found"
+ },
+ {
+  "name": "faint",
+  "samples": 128000,
+  "segments": [
+   [
+    0,
+    90,
+    19796,
+    0.24
+   ]
+  ],
+  "reads": 14,
+  "starts": 7793866,
+  "result": {
+   "share": 0.24,
+   "seconds": 8.0,
+   "marked_seconds": 1.92,
+   "message": 9280,
+   "bits": 10,
+   "certainty": 0.05027458811782326
+  },
+  "verdict": "no watermark found"
+ }
+]
