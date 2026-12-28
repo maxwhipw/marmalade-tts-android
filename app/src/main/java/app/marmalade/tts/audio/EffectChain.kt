@@ -31,12 +31,10 @@ package app.marmalade.tts.audio
 //   (none — sox)        Monotone(targetHz)           Android-only (YIN+dyn-shift)
 //
 // Single DSP engine: all shaping runs through [StreamingEffectChain] (per-chunk,
-// state carried across seams). [applyChain] here is a thin whole-buffer adapter
-// (process the whole array as one chunk + flush) for the system-TTS / foreground
-// services, which synthesize the full clip before their callback anyway.
+// state carried across seams).
 // -----------------------------------------------------------------------------
 
-/** Legacy preset selector — the alias-editor dropdown bridge, retired in E-G. */
+/** The names an alias's old `effectPreset` column holds; every new row says NONE. */
 enum class EffectPreset { NONE, CAVE, TELEPHONE }
 
 /**
@@ -163,8 +161,8 @@ sealed interface EffectBlock {
 }
 
 /**
- * Preset block lists (the exact CLI recipes) + the whole-buffer [applyChain]
- * adapter. The DSP itself lives in [StreamingEffectChain].
+ * Preset block lists (the exact CLI recipes). The DSP itself lives in
+ * [StreamingEffectChain].
  */
 object EffectChain {
 
@@ -349,31 +347,4 @@ object EffectChain {
     val MONOTONE_MALE_BLOCKS: List<EffectBlock> = listOf(
         EffectBlock.Monotone(targetHz = 90f),
     )
-
-    /**
-     * Block list for a legacy [EffectPreset] (the dropdown bridge). NONE = dry.
-     */
-    fun blocksForPreset(preset: EffectPreset): List<EffectBlock> = when (preset) {
-        EffectPreset.NONE -> emptyList()
-        EffectPreset.CAVE -> CAVE_BLOCKS
-        EffectPreset.TELEPHONE -> TELEPHONE_BLOCKS
-    }
-
-    /** Legacy preset entry point — bridges to [applyChain]. */
-    fun apply(pcm: ShortArray, sampleRate: Int, preset: EffectPreset): ShortArray =
-        applyChain(pcm, sampleRate, blocksForPreset(preset))
-
-    /**
-     * Whole-buffer adapter over [StreamingEffectChain]: feed the entire [pcm] as
-     * one chunk, then drain the tail (reverb/echo ring-out). An empty chain
-     * returns the input unchanged. Used by the system-TTS / foreground services,
-     * which already have the full clip; the in-app path streams chunk-by-chunk.
-     */
-    fun applyChain(pcm: ShortArray, sampleRate: Int, blocks: List<EffectBlock>): ShortArray {
-        if (blocks.isEmpty()) return pcm
-        val chain = StreamingEffectChain(blocks, sampleRate)
-        val body = chain.process(pcm)
-        val tail = chain.flush()
-        return if (tail.isEmpty()) body else body + tail
-    }
 }

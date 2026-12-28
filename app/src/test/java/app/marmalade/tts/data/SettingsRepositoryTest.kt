@@ -1,5 +1,6 @@
 package app.marmalade.tts.data
 
+import app.marmalade.tts.perf.RenderPace
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
@@ -316,6 +317,128 @@ class SettingsRepositoryTest {
         assertEquals(mapOf(VITS to 0.9), repo.engineRtf.first())
     }
 
+    // -- what system TTS measured (#404) --------------------------------------
+
+    @Test
+    fun systemTtsRtf_isKeptApartFromTheAppsMeasuredRtf() = runTest {
+        val repo = SettingsRepository(newDataStore(), V1_2)
+        repo.recordEngineRtf(POCKET, 0.7)
+        assertEquals(emptyMap<String, Double>(), repo.systemTtsRtf.first())
+        repo.recordSystemTtsRtf(POCKET, 0.3, seed = null)
+        assertEquals(mapOf(POCKET to 0.3), repo.systemTtsRtf.first())
+        assertEquals("the speed warning's figure stays the app's", mapOf(POCKET to 0.7), repo.engineRtf.first())
+    }
+
+    @Test
+    fun systemTtsRtf_holdsStillWhileTheAverageMovesLittle() = runTest {
+        val repo = SettingsRepository(newDataStore(), V1_2)
+        repo.recordSystemTtsRtf(POCKET, 0.62, seed = null)
+        // The average goes to 0.596, 0.612, 0.591: within 10 % of the figure in use.
+        for (sample in listOf(0.54, 0.65, 0.54)) {
+            repo.recordSystemTtsRtf(POCKET, sample, seed = null)
+            assertEquals(mapOf(POCKET to 0.62), repo.systemTtsRtf.first())
+        }
+        // The average kept moving underneath: one more takes it to 0.548, clear of 0.62.
+        repo.recordSystemTtsRtf(POCKET, 0.45, seed = null)
+        assertEquals(0.548, repo.systemTtsRtf.first().getValue(POCKET), 0.001)
+    }
+
+    @Test
+    fun systemTtsRtf_goesWithAnAppUpdateOrNewEngineFiles() = runTest {
+        val ds = newDataStore()
+        SettingsRepository(ds, V1_1).recordSystemTtsRtf(POCKET, 2.0, seed = null)
+        val updated = SettingsRepository(ds, V1_2)
+        assertEquals(emptyMap<String, Double>(), updated.systemTtsRtf.first())
+        // Whichever measure is written first drops both kinds of stale ones.
+        updated.recordEngineRtf(VITS, 0.9)
+        updated.recordSystemTtsRtf(POCKET, 0.4, seed = null)
+        assertEquals("no trace of the old 2.0 in the average", mapOf(POCKET to 0.4), updated.systemTtsRtf.first())
+
+        updated.clearEngineRtf(POCKET)
+        assertEquals(emptyMap<String, Double>(), updated.systemTtsRtf.first())
+        updated.recordSystemTtsRtf(POCKET, 0.7, seed = null)
+        assertEquals(mapOf(POCKET to 0.7), updated.systemTtsRtf.first())
+        assertEquals(mapOf(VITS to 0.9), updated.engineRtf.first())
+    }
+
+    @Test
+    fun renderPace_systemTtsReadsItsOwnMeasureFirst_theAppNeverDoes() = runTest {
+        val repo = SettingsRepository(newDataStore(), V1_2)
+        repo.recordEngineRtf(POCKET, 0.7)
+        val apps = RenderPace.Estimate(0.7, "measured", 0.6)
+        assertEquals("nothing of its own yet", apps, RenderPace.estimate(repo, POCKET, systemTts = true))
+        repo.recordSystemTtsRtf(POCKET, 0.65, seed = null)
+        assertEquals(RenderPace.Estimate(0.65, "system", 0.8, firstPieceStreams = true), RenderPace.estimate(repo, POCKET, systemTts = true))
+        assertEquals(apps, RenderPace.estimate(repo, POCKET))
+    }
+
+    @Test
+    fun systemTtsRtf_startsFromTheSeed_andReturnsTheFigureInUse() = runTest {
+        val repo = SettingsRepository(newDataStore(), V1_2)
+        // One bad first reading on a phone predicted at 0.40: weighed like any other, not taken outright.
+        assertEquals(0.88, repo.recordSystemTtsRtf(POCKET, 2.0, seed = 0.40), 1e-9)
+        assertEquals(0.88, repo.systemTtsRtf.first().getValue(POCKET), 1e-9)
+        // The seed only starts the average.
+        assertEquals(0.88 + 0.3 * (0.33 - 0.88), repo.recordSystemTtsRtf(POCKET, 0.33, seed = 5.0), 1e-9)
+        // Too small a move: the figure in use stays, and that's what comes back.
+        assertEquals(0.715, repo.recordSystemTtsRtf(POCKET, 0.70, seed = null), 1e-9)
+    }
+
+    /** #445: a device-to-device transfer copies the settings file whole, the old phone's measurements with it. */
+    @Test
+    fun forgetOtherPhone_dropsMeasurementsAndAppUidsOnlyOnANewPhone() = runTest {
+        val repo = SettingsRepository(newDataStore(), V1_2)
+        val oldPhone = 1_795_000_000_000L
+        repo.forgetOtherPhone(oldPhone)
+        repo.setKittenRtfMeasurement(0.9, oldPhone + 1_000)
+        repo.recordEngineRtf(POCKET, 0.8)
+        repo.recordSystemTtsRtf(POCKET, 0.8, seed = null)
+        repo.recordLatencySample(POCKET, 900, keep = 10)
+        repo.addNamedDefault("10123:Thorsten")
+        repo.setNamedDefaultAsk("10123:Thorsten", "de-DE")
+        repo.setPickedDefault("10123:Thorsten", true)
+        repo.setDefaultVoiceId("$POCKET:alba")
+        repo.setOnboarded(true)
+
+        // The same phone, after an app update too: everything stays.
+        repo.forgetOtherPhone(oldPhone)
+        assertEquals(setOf(POCKET), repo.engineRtf.first().keys)
+        assertEquals(setOf("10123:Thorsten"), repo.namedDefaults.first())
+        assertEquals(0.9, repo.kittenRtfMeasurement.first()!!.rtf, 0.0)
+
+        // The new one.
+        repo.forgetOtherPhone(oldPhone + 90_000_000L)
+        assertEquals(null, repo.kittenRtfMeasurement.first())
+        assertEquals(emptyMap<String, Double>(), repo.engineRtf.first())
+        assertEquals(emptyMap<String, Double>(), repo.systemTtsRtf.first())
+        assertEquals(emptyMap<String, List<Int>>(), repo.latencySamples.first())
+        assertEquals(emptySet<String>(), repo.namedDefaults.first())
+        assertEquals(emptySet<String>(), repo.namedDefaultAsks.first())
+        assertEquals(emptySet<String>(), repo.pickedDefaults.first())
+        assertEquals("$POCKET:alba", repo.defaultVoiceId.first())
+        assertTrue(repo.onboarded.first())
+    }
+
+    /** #445: a file from before the install time was kept, with a 1.3.x benchmark. */
+    @Test
+    fun forgetOtherPhone_withNothingRecordedDropsOnlyABenchmarkOlderThanTheInstall() = runTest {
+        val installedAt = 1_795_000_000_000L
+        val ds = newDataStore()
+        val repo = SettingsRepository(ds, V1_2)
+        for ((measuredAt, kept) in listOf(installedAt - 1 to false, installedAt + 1 to true)) {
+            ds.edit { it.clear() }
+            repo.setKittenRtfMeasurement(0.9, measuredAt)
+            repo.recordEngineRtf(POCKET, 0.8)
+            repo.addNamedDefault("10123:Thorsten")
+
+            repo.forgetOtherPhone(installedAt)
+
+            assertEquals(kept, repo.kittenRtfMeasurement.first() != null)
+            assertEquals(setOf(POCKET), repo.engineRtf.first().keys)
+            assertEquals(setOf("10123:Thorsten"), repo.namedDefaults.first())
+        }
+    }
+
     private suspend fun rtfKeysOnDisk(ds: DataStore<Preferences>): Set<String> =
         ds.data.first().asMap().filterValues { it is Double }.keys
             .map { it.name }
@@ -392,6 +515,40 @@ class SettingsRepositoryTest {
         assertEquals(mapOf("newco" to "sk-secret-123"), repo.cloudApiKeys.first())
         val stored = ds.data.first().asMap().values.map { it.toString() }
         assertFalse("the key is in the settings DataStore: $stored", stored.any { "sk-secret-123" in it })
+    }
+
+    /** #423: a key copied over two lines; the field passes the line break through. */
+    @Test
+    fun cloudApiKey_isSavedWithoutLineBreaksSpacesOrInvisibleCharacters() = runTest {
+        val repo = newRepo()
+        repo.setCloudApiKey("newco", " sk-made\r\n  up\u200b-123\n", "https://tts.newco.example/v1")
+        assertEquals(mapOf("newco" to "sk-madeup-123"), repo.cloudApiKeys.first())
+    }
+
+    /** A settings file that can be made to fail its writes, as on a full disk. */
+    private class FullDisk(private val real: DataStore<Preferences>) : DataStore<Preferences> by real {
+        var full = false
+        override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences =
+            if (full) throw java.io.IOException("disk full") else real.updateData(transform)
+    }
+
+    /** #445: the key went first, so it stayed behind without the URL that pins it. */
+    @Test
+    fun cloudApiKey_isNeverSavedWithoutItsUrl() = runTest {
+        val ds = FullDisk(newDataStore())
+        val repo = SettingsRepository(ds)
+        ds.full = true
+
+        assertTrue(runCatching { repo.setCloudApiKey("newco", "sk-made-up", "https://tts.newco.example/v1") }.isFailure)
+        assertEquals(emptyMap<String, String>(), repo.cloudApiKeys.first())
+
+        // Removing works the other way round: the key goes even when its URL can't.
+        ds.full = false
+        repo.setCloudApiKey("newco", "sk-made-up", "https://tts.newco.example/v1")
+        ds.full = true
+        assertTrue(runCatching { repo.setCloudApiKey("newco", "", "https://tts.newco.example/v1") }.isFailure)
+        assertEquals(emptyMap<String, String>(), repo.cloudApiKeys.first())
+        assertEquals(mapOf("newco" to "https://tts.newco.example/v1"), repo.cloudApiKeyBaseUrls.first())
     }
 
     @Test

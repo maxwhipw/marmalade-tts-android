@@ -49,6 +49,7 @@ class SynthesizerLargeTextTest {
             EngineRegistry(emptyList()),
             EngineResidency(releasers = emptyMap(), keepaliveMode = { KeepaliveMode.Smart }, clock = { 0L }),
             PreviewCompletions(),
+            InAppRequests(),
         )
 
         val result = synthesizer.speak("word ".repeat(200_000), "voice", 1f, emptyList(), null, 0)
@@ -80,6 +81,7 @@ class SynthesizerLargeTextTest {
         EngineRegistry(emptyList()),
         EngineResidency(releasers = emptyMap(), keepaliveMode = { KeepaliveMode.Smart }, clock = { 0L }),
         PreviewCompletions(),
+        InAppRequests(),
     )
 
     /** Fa L11: the file holds the user's text; a refused start left it in the cache. */

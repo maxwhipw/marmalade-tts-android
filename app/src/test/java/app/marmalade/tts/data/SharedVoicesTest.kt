@@ -60,25 +60,21 @@ class SharedVoicesTest {
 
     @Test
     fun `the app's voices match the manifest the bundle build checks recordings against`() {
-        // build_bundles.py refuses any recording whose sha256 differs from
-        // library.json (library voices) or config.json's `kept` (Alba, #172's).
-        val library = File(SCRIPTS, "library.json").readText()
-        val shipped = Regex(""""key": "([a-z0-9_]+)",\s*"language": "[a-z]+",\s*"sha256": "([0-9a-f]{64})"""")
-            .findAll(library).associate { it.groupValues[1] to it.groupValues[2] }
+        // The bundle build refuses any recording whose sha256 differs from these
+        // (library voices, and the `kept` ones: Alba, #172's).
+        val shipped = VoiceListFile.library
         assertEquals(VoiceLibraryData.voices.associate { it.key to it.sha256 }, shipped)
-        val config = File(SCRIPTS, "config.json").readText()
-        val kept = Regex(""""([a-z0-9_]+)": \{\s*"sha256": "([0-9a-f]{64})"""")
-            .findAll(config.substringAfter("\"kept\"")).associate { it.groupValues[1] to it.groupValues[2] }
+        val kept = VoiceListFile.kept
         val handKept = SharedVoices.all.filter { it.key !in shipped }.associate { it.key to it.sha256 }
         assertEquals(handKept, kept.filterKeys { it !in shipped })
-        assertTrue(VoiceLibraryData.SOURCE_COMMIT in library)
+        assertEquals(VoiceLibraryData.SOURCE_COMMIT, VoiceListFile.sourceCommit)
     }
 
     @Test
     fun `the APK's latents are exactly the voices the app offers, with the recordings it names`() {
         // build_latents.py's latents.json: a resync without a latents rebuild
         // (or a rebuild without a resync) fails here (#203). A withheld voice
-        // (config.json) must have no latent at all.
+        // must have no latent at all.
         val latents = File(SCRIPTS, "latents.json").readText()
         val built = Regex(""""([a-z0-9_]+)": \{\s*"offset": \d+,\s*"frames": \d+,\s*"sha256": "[0-9a-f]{64}",\s*"recording_sha256": "([0-9a-f]{64})"""")
             .findAll(latents).associate { it.groupValues[1] to it.groupValues[2] }
@@ -385,9 +381,7 @@ class SharedVoicesTest {
         /** Unit tests run in the app module's directory. */
         val SCRIPTS = File("../scripts/voice-library")
 
-        /** config.json's `withheld`: voices whose recordings must not ship in any form (#203). */
-        val WITHHELD: Set<String> = Regex(""""([a-z0-9_]+)": "[^"]*"""")
-            .findAll(File(SCRIPTS, "config.json").readText().substringAfter("\"withheld\": {").substringBefore("}"))
-            .mapTo(HashSet()) { it.groupValues[1] }
+        /** Voices whose recordings must not ship in any form (#203). */
+        val WITHHELD: Set<String> = VoiceListFile.withheld
     }
 }

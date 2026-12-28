@@ -12,6 +12,7 @@
     <string name="speak_text_field_cd">बोलने के लिए टेक्स्ट। वह टेक्स्ट लिखें या पेस्ट करें जिसे Marmalade ज़ोर से पढ़ेगा।</string>
     <string name="speak_button_speak">बोलें</string>
     <string name="speak_button_stop">रोकें</string>
+    <string name="speak_button_open_reader">रीडर में खोलें</string>
     <string name="speak_status_speaking">बोल रहा है…</string>
     <string name="speak_status_loading">%1$s लोड हो रहा है…</string>
     <string name="speak_install_cta_engine">%1$s इंस्टॉल करने के लिए टैप करें</string>

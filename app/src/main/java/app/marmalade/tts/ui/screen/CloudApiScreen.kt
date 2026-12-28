@@ -52,6 +52,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.marmalade.tts.R
 import app.marmalade.tts.data.cloud.CloudProvider
+import app.marmalade.tts.net.BearerAuth
 import app.marmalade.tts.ui.components.MarmaladeCard
 
 // -----------------------------------------------------------------------------
@@ -407,7 +408,8 @@ private fun ProviderKeyDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.engines_cloud_key_dialog_title, provider.displayName)) },
         text = {
-            Column {
+            // AlertDialog doesn't scroll its text; at a large font the end was cut off (#449 8-13).
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(
                     stringResource(
                         R.string.engines_cloud_key_dialog_body,
@@ -454,7 +456,8 @@ private fun ProviderKeyDialog(
         },
         confirmButton = {
             TextButton(
-                enabled = draft.isNotBlank(),
+                // What would be saved: a paste of only invisible characters is no key (#423).
+                enabled = BearerAuth.cleanKey(draft).isNotEmpty(),
                 onClick = {
                     onSave(draft)
                     onDismiss()

@@ -14,7 +14,7 @@ import org.junit.Test
  */
 class YearRuleTest {
 
-    private val preprocessor = Preprocessor(PreprocessingRules.ALL.associateBy { it.name })
+    private val preprocessor = Preprocessor()
 
     private fun year(text: String) = preprocessor.apply(text, setOf("year"))
 

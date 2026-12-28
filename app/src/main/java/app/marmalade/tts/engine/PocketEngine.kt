@@ -5,7 +5,6 @@ import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtLoggingLevel
 import ai.onnxruntime.OrtSession
 import android.content.Context
-import android.os.Build
 import android.util.Log
 import app.marmalade.tts.audio.TextChunker
 import app.marmalade.tts.data.PocketLanguage
@@ -321,7 +320,7 @@ open class PocketEngine(
      * the Speak tap. Tracked so a release can cancel it mid-flight.
      */
     private val warmupScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private var warmupJob: Job? = null
+    @Volatile private var warmupJob: Job? = null
 
     override fun isInstalled(): Boolean {
         if (!engineDir.isDirectory) return false
@@ -630,7 +629,12 @@ open class PocketEngine(
      */
     private suspend fun warmupSynth() {
         val tStart = System.currentTimeMillis()
+        // A release waits for the synth lock this holds: its cancel aborts the
+        // prefill (most of the warm-up, ~0.6 s on a 6a) or the decode, and
+        // between runs the warm-up gives up by itself (#443).
+        fun released() = (releaseRequested.get() > 0).also { if (it) Log.d(TAG, "warmup dropped: the engine is being released") }
         try {
+            if (released()) return
             val bundle = bundle ?: return
             val tokenizer = tokenizer ?: return
             val voiceName = voiceToRender(PocketLanguages.defaultVoiceKeyFor(engineName))
@@ -638,19 +642,29 @@ open class PocketEngine(
             val preprocessed = modelText(preprocessForPocket("Hi.", bundle), bundle)
             val tokens = tokenizer.encode(preprocessed)
             val phases = ArrayList<PhaseSpan>(2)
-            val ar = startArSession(bundle, voiceEmb, tokens, preprocessed, phases = phases)
+            var started: ArSession? = null
+            val ar = try {
+                abortableInference(engineName, { OrtRunAbort() }) { abort ->
+                    startArSession(bundle, voiceEmb, tokens, preprocessed, phases = phases, abort = abort).also { started = it }
+                }
+            } catch (c: kotlinx.coroutines.CancellationException) {
+                started?.carry?.close() // cancelled just as the prefill finished
+                throw c
+            }
             for (p in phases) {
                 Log.d(PERF_TAG, "pocket warmup prefill ${p.name}=${p.ms}ms${p.detail?.let { " ($it)" } ?: ""}")
             }
             val latents = ArrayList<FloatArray>(3)
             try {
                 repeat(2) {
+                    if (released()) return
                     val step = stepAr(ar) ?: return@repeat
                     latents.add(step.latent)
                 }
             } finally {
                 ar.carry.close()
             }
+            if (released()) return
             if (latents.isNotEmpty()) {
                 val flat = FloatArray(latents.size * bundle.latentDim)
                 var pos = 0
@@ -669,44 +683,24 @@ open class PocketEngine(
     }
 
     /**
-     * Load an ONNX session, applying the ARMv7 byte-array workaround on
-     * 32-bit devices. ARMv7 traps SIGBUS (BUS_ADRALN) on misaligned
-     * 32-bit loads, which fires for INT8 ONNX tensors whose data offsets
-     * end up at 1-byte alignment when ORT mmaps the file. Loading the
-     * model into a heap-allocated `ByteArray` produces 4-byte alignment
-     * via the JVM heap allocator and dodges the trap. arm64-v8a handles
-     * misaligned access in hardware so mmap is fine there.
-     *
-     * Cost: ~50 MB transient heap during 5-session load on armeabi-v7a.
-     * Pixel-class arm64 devices pay nothing.
+     * Load an ONNX session by path, on every ABI. ORT reads the file and
+     * parses it into memory of its own; `createSession(ByteArray)` parses the
+     * same bytes but needs the whole file in one Java array first (76 MB for
+     * `flow_lm_main`), which a 32-bit phone's heap limit may not hold (#413).
      */
     private fun createSession(
         ort: OrtEnvironment,
         opts: OrtSession.SessionOptions,
         fileName: String,
-    ): OrtSession {
-        val file = File(engineDir, fileName)
-        return if (is32BitArm()) {
-            ort.createSession(file.readBytes(), opts)
-        } else {
-            ort.createSession(file.absolutePath, opts)
-        }
-    }
-
-    private fun is32BitArm(): Boolean {
-        val primary = Build.SUPPORTED_ABIS.firstOrNull() ?: return false
-        return primary == "armeabi-v7a" || primary == "armeabi"
-    }
+    ): OrtSession = ort.createSession(File(engineDir, fileName).absolutePath, opts)
 
     /**
      * Synthesize the full input as one merged PCM buffer. Delegates to
      * [synthesizeStream] + concat — the streaming path chunks input
      * internally via [TextChunker] to respect Pocket's 50-token-per-
      * AR-session limit. Going through it from `synthesize` too means
-     * every caller (the TTS services, the bench's old batched mode,
-     * anyone passing full text in one call) gets correct behaviour
+     * anyone passing full text in one call gets correct behaviour
      * without needing to know the chunking rules.
-     *
      */
     override suspend fun synthesize(
         text: String,
@@ -807,12 +801,17 @@ open class PocketEngine(
             }
             for (i in before until miniChunks.size) pauseAfter.add(if (i == miniChunks.size - 1) outerPlan[oi].second else 0)
         }
+        // Heard before this render's paragraph was interrupted (#420).
+        val skipped = SkipPieces.count(coroutineContext, miniChunks)
+        val places = miniChunks.indices.map { TextPiece.of(miniChunks, it) }.drop(skipped)
+        miniChunks.subList(0, skipped).clear()
+        pauseAfter.subList(0, skipped).clear()
         if (miniChunks.isEmpty()) return@channelFlow
         Log.d(TAG, "synthesizeStream: ${miniChunks.size} mini-chunk(s) from ${outerChunks.size} outer chunk(s)")
         for ((i, c) in miniChunks.withIndex()) {
             Log.d(TAG, "  chunk[$i] (${c.length} chars): \"${c.take(80)}${if (c.length > 80) "…" else ""}\"")
         }
-        val pace = RenderMode.paceFor(engineName, settingsRepository, ctx.filesDir, playbackRate)
+        val pace = RenderMode.paceFor(engineName, settingsRepository, ctx.filesDir, playbackRate, pieces = miniChunks.size)
 
         // Everything that touches an ORT session runs under synthLock, and the
         // decoder coroutine ([streamChunks]) is a child of streamChunks' own
@@ -871,7 +870,7 @@ open class PocketEngine(
             }
             streamChunks(
                 render, retaken, turn, loaded, { voiceEmb }, miniChunks, playbackRate, pace, streamStartNs, loadWaitMs,
-                pauseAfter, PocketPcm.dbToLinear(gainDb), shelf,
+                pauseAfter, PocketPcm.dbToLinear(gainDb), shelf, places,
             )
             if (profileRequestsLeft > 0 && --profileRequestsLeft == 0) endOrtProfiling()
         } catch (t: Throwable) {
@@ -887,7 +886,7 @@ open class PocketEngine(
      * have no frames (the slice before it took them all); it just ends the
      * chunk's decode.
      */
-    private class DecodeJob(
+    internal class DecodeJob(
         val chunk: Int,
         val slice: Int,
         /** The slice's index in the request's [PocketSliceClock], or -1 for an empty job. */
@@ -915,6 +914,7 @@ open class PocketEngine(
         private val bundle: PocketBundle,
         private val gain: Float,
         shelf: PocketShelf?,
+        private val places: List<TextPiece>,
         private val onDecoded: suspend (SynthAudio?, DecodeJob, Double) -> Unit,
     ) {
         private var carry: PocketStateCarry? = null
@@ -958,7 +958,9 @@ open class PocketEngine(
             } else {
                 faded
             }
-            val audio = if (out.isEmpty()) null else SynthAudio(PocketPcm.toPcm16(out), bundle.sampleRate, resumePoint = job.slice == 0)
+            val audio = if (out.isEmpty()) null else SynthAudio(
+                PocketPcm.toPcm16(out), bundle.sampleRate, resumePoint = job.slice == 0, piece = places[job.chunk],
+            )
             if (job.last) {
                 Log.d(PERF_TAG, times.decodeLine(job.chunk, chunkDecodeNs / 1_000_000))
                 close()
@@ -1015,6 +1017,8 @@ open class PocketEngine(
         gain: Float,
         /** The voice's high shelf ([PocketVoiceEq], #237), or null. */
         shelf: PocketShelf?,
+        /** Per mini-chunk: its place in the text. */
+        places: List<TextPiece>,
     ) = coroutineScope {
         val tokenizer = tokenizer ?: error("tokenizer missing")
         val chunkTokens = miniChunks.map { tokenizer.encode(modelText(preprocessForPocket(it, bundle), bundle)).size }
@@ -1059,15 +1063,16 @@ open class PocketEngine(
         // Until a slice has been decoded, assume decoding costs what the AR step does.
         val decodeMs = { n: Int -> if (decodeCost.isEmpty) n * arMs else decodeCost.ms(n) }
         val clock = PocketSliceClock(decodeBatch, playedFrameMs, decodeMs, overlap, decodeSafety)
+        // System TTS measures the render for the next request's chunk mode (#404).
+        val meter = coroutineContext[RenderMeter]
         var chunk0Frames = 0
         var holdTimer: Job? = null
-        val decoder = SliceDecoder(bundle, gain, shelf) { audio, job, ms ->
+        val decoder = SliceDecoder(bundle, gain, shelf, places) { audio, job, ms ->
             val nowMs = System.nanoTime() / 1e6
             if (job.clockIndex >= 0) clock.decoded(job.clockIndex, nowMs)
             if (job.frames > 0) decodeCost.add(job.frames, ms)
-            if (job.slice == 0) {
-                decodedInChunk = 0
-            }
+            if (job.slice == 0) decodedInChunk = 0
+            meter?.decoded(job, nowMs, frameMs)
             decodedInChunk += job.frames
             if (audio != null && bank.releaseAtMs == null) {
                 // First slice of the request: hold the first sound if the
@@ -1412,13 +1417,16 @@ open class PocketEngine(
             // synthesizeStream holds synthLock, so we first raise
             // [releaseRequested] — the AR loop's per-frame check aborts the
             // synth within ~one frame — then take synthLock → loadLock and
-            // close. That lock order can't deadlock: this is the only place
-            // both locks are held at once (load never waits on synthLock;
-            // synth takes loadLock only via ensureLoadedSuspending, before
-            // acquiring synthLock).
+            // close. That lock order can't deadlock: a render that loads the
+            // engine again while it holds synthLock takes them in the same
+            // order, and a load never waits on synthLock (the warm-up it
+            // starts only tries it).
             // A count, not a flag (Fa L24): two releases at once must not let
             // the first one's end clear the second one's request.
             releaseRequested.incrementAndGet()
+            // The warm-up holds synthLock too (#443): the cancel aborts its
+            // prefill or decode, the flag ends it between runs.
+            warmupJob?.cancel()
             try {
                 kotlinx.coroutines.runBlocking {
                     synthLock.withLock { loadLock.withLock { releaseInternal() } }
@@ -1432,8 +1440,7 @@ open class PocketEngine(
     }
 
     private fun releaseInternal() {
-        // Cancel any mid-flight warmup so it doesn't blow up trying to
-        // touch sessions we're about to null out.
+        // One that hasn't started yet (it runs only under synthLock, held here).
         warmupJob?.cancel()
         warmupJob = null
         listOf(
@@ -1572,7 +1579,8 @@ open class PocketEngine(
      * state ready for [stepAr] calls.
      *
      * [phases], when non-null, receives a timing span per conditioning
-     * phase (P-AM.1 — logged by callers under [PERF_TAG]).
+     * phase (P-AM.1 — logged by callers under [PERF_TAG]). [abort], when
+     * given, can end the conditioning runs early.
      */
     private fun startArSession(
         bundle: PocketBundle,
@@ -1580,6 +1588,7 @@ open class PocketEngine(
         tokens: IntArray,
         originalText: String,
         phases: MutableList<PhaseSpan>?,
+        abort: OrtRunAbort? = null,
     ): ArSession {
         val ort = env ?: error("ORT env missing")
         val main = flowLmMainSession ?: error("flow_lm_main session missing")
@@ -1634,6 +1643,7 @@ open class PocketEngine(
                     textEmbedsData = concat,
                     textEmbedsShape = longArrayOf(1, totalFrames.toLong(), bundle.conditioningDim.toLong()),
                     captureConditioning = false,
+                    abort = abort,
                 )
                 run {
                     voicePrompt?.frame?.release()
@@ -1663,6 +1673,7 @@ open class PocketEngine(
                 textEmbedsData = textEmbeds,
                 textEmbedsShape = longArrayOf(1, tokens.size.toLong(), bundle.conditioningDim.toLong()),
                 captureConditioning = false,
+                abort = abort,
             )
             phases?.add(
                 PhaseSpan(
@@ -1797,6 +1808,7 @@ open class PocketEngine(
         textEmbedsShape: LongArray,
         captureConditioning: Boolean,
         times: PocketTimes? = null,
+        abort: OrtRunAbort? = null,
     ): FlowLmCapture? {
         val seqT = directFloatTensor(ort, sequenceData, sequenceShape)
         val textT = directFloatTensor(ort, textEmbedsData, textEmbedsShape)
@@ -1807,7 +1819,7 @@ open class PocketEngine(
             inputs["text_embeddings"] = textT
             carry.bind(bundle.flowLmStateManifest, inputs)
             val runStartNs = System.nanoTime()
-            val result = session.run(inputs)
+            val result = if (abort == null) session.run(inputs) else session.run(inputs, abort.options)
             val runEndNs = System.nanoTime()
             val capture = try {
                 if (captureConditioning) readCapture(result, bundle) else null
@@ -1934,7 +1946,8 @@ open class PocketEngine(
      * handed to a [PocketStateCarry] (which closes it) even when the render was
      * cancelled after the run finished: [abortableInference] then throws.
      *
-     * Only the decoder's runs use it. Each call costs a RunOptions and a
+     * Of a render's runs only the decoder's use it (the warm-up's prefill is
+     * abortable too, #443). Each call costs a RunOptions and a
      * watcher coroutine, ~0.3-0.6 ms on the 6a: nothing beside an 80 ms+
      * slice, but 10-20% of the AR loop's 3 ms flow step, which runs every
      * frame and already checks for cancellation between frames.

@@ -4,7 +4,9 @@ import app.marmalade.tts.engine.EngineNotInstalledException
 import app.marmalade.tts.engine.LivePlaybackRate
 import app.marmalade.tts.engine.MarkingDelay
 import app.marmalade.tts.engine.SentenceGaps
+import app.marmalade.tts.engine.SkipPieces
 import app.marmalade.tts.engine.SynthAudio
+import app.marmalade.tts.engine.TextPiece
 import app.marmalade.tts.engine.TtsEngine
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
@@ -98,6 +100,9 @@ class FakeEngine(
     /** The [MarkingDelay] each stream ran under (#163): its value then, null for none. */
     val markingDelays = ArrayList<Long?>()
 
+    /** How many pieces each stream left out ([SkipPieces], #420), in request order. */
+    val skips = ArrayList<Int>()
+
     /** Put the pause on the chunk's last slice, as Kitten did until #235, instead of a chunk of its own (Pocket, VITS). */
     var pauseInChunk = false
 
@@ -138,13 +143,17 @@ class FakeEngine(
         requests += Triple(voiceId, phonemizationLanguage, speed)
         markingDelays += currentCoroutineContext()[MarkingDelay]?.ms?.invoke()
         val pieces = chunksOf(text)
+        val skip = SkipPieces.count(currentCoroutineContext(), pieces).also { skips += it }
         if (lockMode == LockMode.WholeUtterance) {
-            synthLock.withLock { for (p in pieces) for (i in 0 until slicesPerChunk) emit(renderOne(p, text, i)) }
+            synthLock.withLock { 
+                for ((pi, p) in pieces.withIndex()) if (pi >= skip) for (i in 0 until slicesPerChunk) emit(renderOne(p, text, i).copy(piece = TextPiece.of(pieces, pi)))
+            }
         } else {
             for ((pi, p) in pieces.withIndex()) {
+                if (pi < skip) continue
                 val pause = if (sentencePauseMs > 0 && pi < pieces.lastIndex) SentenceGaps.samples(sentencePauseMs, sampleRate) else 0
                 for (i in 0 until slicesPerChunk) {
-                    val audio = synthLock.withLock { renderOne(p, text, i) }
+                    val audio = synthLock.withLock { renderOne(p, text, i) }.copy(piece = TextPiece.of(pieces, pi))
                     if (pauseInChunk && pause > 0 && i == slicesPerChunk - 1) {
                         emit(audio.copy(pcm = audio.pcm.copyOf(audio.pcm.size + pause), addedSilence = pause))
                     } else {

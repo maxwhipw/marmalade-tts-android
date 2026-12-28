@@ -88,4 +88,33 @@ class EffectBlockJsonTest {
         assertEquals("unknown block dropped, known kept", 1, decoded.size)
         assertTrue(decoded[0] is EffectBlock.Vol)
     }
+
+    @Test
+    fun `values out of range are clamped as they are read`() {
+        // #486: a delay sizes a buffer, so a forged one could exhaust memory.
+        val forged = """[
+            {"type":"echo","gainIn":0.6,"gainOut":0.6,"delayMs":30000000,"decay":0.3},
+            {"type":"chorus","speedHz":1,"depthMs":1e30},
+            {"type":"flanger","speedHz":-5,"depthMs":-1},
+            {"type":"vol","factor":1e300},
+            {"type":"pitch","cents":"NaN"}
+        ]"""
+        assertEquals(
+            listOf(
+                EffectBlock.Echo(gainIn = 0.6f, gainOut = 0.6f, delayMs = 500f, decay = 0.3f),
+                EffectBlock.Chorus(speedHz = 1f, depthMs = 10f),
+                EffectBlock.Flanger(speedHz = 0.1f, depthMs = 0f),
+                EffectBlock.Vol(3f),
+                EffectBlock.Pitch(0f),
+            ),
+            EffectBlockJson.decode(forged),
+        )
+    }
+
+    @Test
+    fun `no built-in effect is changed by the clamp`() {
+        for (row in BuiltinEffects.seedRows) {
+            assertEquals(row.name, row.blocksJson, EffectBlockJson.encode(EffectBlockJson.decode(row.blocksJson)))
+        }
+    }
 }

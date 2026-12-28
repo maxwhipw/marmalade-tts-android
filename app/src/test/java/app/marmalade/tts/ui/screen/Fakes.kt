@@ -421,7 +421,7 @@ internal class FakeAliasDao(
 
     override suspend fun upsert(alias: VoiceAlias) {
         upsertedAliases += alias
-        // REPLACE semantics on the real PK, which is the id — so a rename
+        // Keyed on the id, as the real one — so a rename
         // updates a row here exactly as it does in Room, rather than
         // leaving the old name behind and hiding the bug this fixes.
         // In place: Room lists by createdAt, which an update keeps.
@@ -429,6 +429,10 @@ internal class FakeAliasDao(
         val at = rows.indexOfFirst { it.id == alias.id }
         state.value = if (at < 0) rows + alias else rows.toMutableList().also { it[at] = alias }
     }
+
+    // Only the real upsert, which this replaces, calls these.
+    override suspend fun insert(alias: VoiceAlias) = upsert(alias)
+    override suspend fun update(alias: VoiceAlias): Int = 0
 
     override suspend fun delete(id: String) {
         deletedIds += id

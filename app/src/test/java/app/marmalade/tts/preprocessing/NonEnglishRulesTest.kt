@@ -17,7 +17,7 @@ import org.junit.Test
  */
 class NonEnglishRulesTest {
 
-    private val preprocessor = Preprocessor(rulesByName = PreprocessingRules.ALL.associateBy { it.name })
+    private val preprocessor = Preprocessor()
     private val vits = VitsVoiceCatalog.ENGINE
     private val defaults = EngineProfiles.defaultsFor(vits)
 

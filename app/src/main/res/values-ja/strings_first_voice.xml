@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="first_voice_title">Marmaladeには音声が必要です</string>
     <string name="first_voice_channel">音声の設定</string>
 </resources>

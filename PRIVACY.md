@@ -1,6 +1,6 @@
 # Privacy Policy — Marmalade TTS
 
-_Last updated: 2026-12-10_
+_Last updated: 2026-12-26_
 
 **In short:** Marmalade has no server and collects nothing about you: no
 analytics, no tracking, no ads, no accounts. On-device voices work offline,
@@ -29,9 +29,10 @@ it under its own privacy policy.
 ## Cloud voice providers (optional)
 
 Marmalade can also speak through third-party cloud providers, currently
-**Venice AI** and **OpenAI**. Nothing is sent until you open
-**Engines → Cloud voices**, accept the disclaimer shown there, add your own
-API key for a provider and choose one of its voices.
+**Venice AI** and **OpenAI**. No text is sent until you open Cloud voices,
+accept the disclaimer, add your own API key for a provider and choose one of
+its voices. Adding an API key contacts the provider to get a list of
+supported voices.
 
 **When a cloud voice speaks, the app sends that provider, over HTTPS:**
 

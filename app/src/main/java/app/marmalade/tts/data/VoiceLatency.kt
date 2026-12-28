@@ -152,8 +152,7 @@ class VoiceLatencyTracker @Inject constructor(
      * speaks, which is both the comparable case and the common one.
      */
     suspend fun record(voiceId: String, engineName: String, millis: Long, charCount: Int) {
-        if (charCount < MIN_CHARS || charCount > MAX_CHARS) return
-        if (millis <= 0 || millis > IMPLAUSIBLE_MS) return
+        if (!counts(millis, charCount)) return
         settings.recordLatencySample(
             key = latencyKeyFor(voiceId, engineName),
             millis = millis.toInt(),
@@ -161,8 +160,14 @@ class VoiceLatencyTracker @Inject constructor(
         )
     }
 
+    /** Whether [record] keeps a sample: a comparable length, and a time that isn't a hang. */
+    private fun counts(millis: Long, charCount: Int): Boolean =
+        charCount in MIN_CHARS..MAX_CHARS && millis in 1..IMPLAUSIBLE_MS
+
     /**
-     * [record], but at most [PER_WEEK] samples per model per week.
+     * [record], but at most [PER_WEEK] samples per model per week. Speech
+     * [record] wouldn't keep takes none of them (#445): a screen reader's
+     * "Home" and "Back" used to spend the week.
      *
      * For the system-TTS path, where synthesis happens because some other
      * app asked for it. Everything measured is speech the user already
@@ -173,6 +178,7 @@ class VoiceLatencyTracker @Inject constructor(
      * across roughly three weeks instead.
      */
     suspend fun recordMetered(voiceId: String, engineName: String, millis: Long, charCount: Int) {
+        if (!counts(millis, charCount)) return
         val key = latencyKeyFor(voiceId, engineName)
         if (!settings.claimLatencyQuota(key, week = now() / WEEK_MS, perWeek = PER_WEEK)) return
         record(voiceId, engineName, millis, charCount)
@@ -201,7 +207,7 @@ class VoiceLatencyTracker @Inject constructor(
         const val MAX_CHARS = 120
 
         /** Longer than this and something hung — a timeout isn't a latency. */
-        const val IMPLAUSIBLE_MS = 60_000
+        const val IMPLAUSIBLE_MS = 60_000L
 
         /** Metered sampling budget, per model per week. */
         const val PER_WEEK = 3

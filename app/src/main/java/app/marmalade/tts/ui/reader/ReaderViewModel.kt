@@ -39,7 +39,9 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import java.net.URL
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -50,6 +52,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 // -----------------------------------------------------------------------------
 //   ReaderViewModel
@@ -347,6 +350,8 @@ class ReaderViewModel @Inject constructor(
         deviceProbeState,
         settings.engineRtf,
     ) { pb, engine, probe, rtfByEngine ->
+        // A cloud voice's speed is the network's, not the phone's (#449 8-9).
+        if (engine == CloudApiVoiceCatalog.ENGINE) return@combine false
         val measured = rtfByEngine[engine]
         val predicted = probe?.let { EngineRecommender.predictedRtf(engine, it) }
         SpeedPerfWarning.shouldWarn(measured, predicted, pb.speed)
@@ -425,8 +430,21 @@ class ReaderViewModel @Inject constructor(
                 loadHold.end(url)
             }
             // This link shared again while this reader is on top reaches no
-            // new reader, and there is nothing left to load.
-            loadHold.loading.collect { if (it == url) loadHold.end(url) }
+            // new reader. After a failed load that means "try again" (#432);
+            // otherwise there is nothing left to load.
+            loadHold.loading.collect { shared ->
+                if (shared != url) return@collect
+                try {
+                    if (_state.value is ReaderUiState.Failed) {
+                        _state.value = ReaderUiState.Loading
+                        // A new share means "read me" again, even in a reader restored after it had played.
+                        savedStateHandle[KEY_AUTOPLAYED] = false
+                        load()
+                    }
+                } finally {
+                    loadHold.end(url)
+                }
+            }
         }
     }
 
@@ -454,7 +472,9 @@ class ReaderViewModel @Inject constructor(
      * nowhere near [settings]: unlike the display prefs above, this one is
      * deliberately not persisted (see [ReaderPlaybackState.speed]).
      */
-    fun onSpeedChange(speed: Float) = playbackController.setSpeed(speed)
+    fun onSpeedChange(speed: Float) {
+        viewModelScope.launch { onHeldArticle { playbackController.setSpeed(speed) } }
+    }
 
     /** Read from the tapped block — plays even when paused (design point 9's tap-to-seek). */
     fun onBlockTapped(index: Int) = reloadingFirst { playbackController.playFrom(index) }
@@ -483,34 +503,66 @@ class ReaderViewModel @Inject constructor(
      */
     fun onAliasPicked(aliasId: String) {
         viewModelScope.launch {
-            aliasDao.findById(aliasId)?.let(playbackController::pickAlias)
+            val alias = aliasDao.findById(aliasId) ?: return@launch
+            onHeldArticle { playbackController.pickAlias(alias) }
         }
     }
 
     fun onPreviousBlock() = reloadingFirst { playbackController.previous() }
 
+    /** Handing the forgotten article back to the controller, while that runs. */
     private var reload: Job? = null
+
+    /** A transport command is waiting for [reload]. */
+    private var commandWaiting = false
 
     /**
      * Run a transport [command], first handing the controller this screen's
-     * article again if it has forgotten it: it does 30 minutes after reading
-     * stops, finishes or pauses (#347 q19), and a screen left open that long
-     * still shows the text. The voice is picked afresh, as for a new article.
+     * article again if it has forgotten it ([holdArticle]).
      */
     private fun reloadingFirst(command: () -> Unit) {
-        val ready = _state.value as? ReaderUiState.Ready
-        if (ready == null || playbackController.article(url) != null) {
+        if (_state.value !is ReaderUiState.Ready || playbackController.article(url) != null) {
             command()
             return
         }
-        // A second tap while the first reloads: the first's command stands.
-        if (reload?.isActive == true) return
-        reload = viewModelScope.launch {
+        // A second tap while the first waits: the first's command stands.
+        if (commandWaiting) return
+        commandWaiting = true
+        viewModelScope.launch {
+            try {
+                holdArticle()
+                command()
+            } finally {
+                commandWaiting = false
+            }
+        }
+    }
+
+    /**
+     * [reloadingFirst] for the dial's voice and speed (#434). Unlike a second
+     * transport tap, one made while the article reloads is still applied: the
+     * last pick is the one the user wants.
+     */
+    private suspend fun onHeldArticle(setting: () -> Unit) {
+        holdArticle()
+        setting()
+    }
+
+    /**
+     * Have the controller hold this screen's article: it forgets it 30 minutes
+     * after reading stops, finishes or pauses (#347 q19), and a screen left
+     * open that long still shows the text. The voice is picked afresh, as for a
+     * new article.
+     */
+    private suspend fun holdArticle() {
+        val ready = _state.value as? ReaderUiState.Ready ?: return
+        if (playbackController.article(url) != null) return
+        val running = reload?.takeIf { it.isActive } ?: viewModelScope.launch {
             val article = ReaderArticle(url, ready.title, ready.byline, ready.blocks, ready.totalTextChars)
             val voice = withContext(parseDispatcher) { voicePicker.voiceFor(article) }
             playbackController.open(article, startingSpeed(voice), voice)
-            command()
-        }
+        }.also { reload = it }
+        running.join()
     }
 
     private suspend fun load() {
@@ -547,9 +599,15 @@ class ReaderViewModel @Inject constructor(
     }
 
     private suspend fun extractFrom(fetched: FetchResult.Success): ReaderUiState {
-        val extracted = withContext(parseDispatcher) {
+        // Parsing can't be interrupted, and a crafted page (hundreds of nested
+        // tags around megabytes of text) keeps it busy for minutes (#448). So it
+        // runs outside this scope: past the limit the reader gives the page up
+        // and leaves the work to end by itself.
+        val parsing = CoroutineScope(parseDispatcher).async {
             extractor.extract(fetched.bytes, fetched.finalUrl, fetched.contentType)
         }
+        val extracted = withTimeoutOrNull(EXTRACT_LIMIT_MS) { parsing.await() }
+            ?: ExtractionResult.ExtractionFailed
         return when (extracted) {
             is ExtractionResult.Success -> {
                 // Sharing a link to a TTS app means "read me this", so a
@@ -608,6 +666,12 @@ class ReaderViewModel @Inject constructor(
          * setting is only that a borderline miss like MDN goes unflagged.
          */
         const val SHORT_EXTRACTION_CHARS = 1000
+
+        /**
+         * Generous, so that no real page meets it: a whole novel (War and
+         * Peace, 4 MB of HTML) takes a Pixel 6a over 20 seconds.
+         */
+        internal const val EXTRACT_LIMIT_MS = 120_000L
 
         /** Nav argument names — see `Routes.reader`. */
         const val ARG_URL = "url"

@@ -2,14 +2,15 @@ package app.marmalade.tts.ui.screen
 
 import android.util.Log
 import androidx.annotation.StringRes
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.marmalade.tts.R
-import app.marmalade.tts.audio.EffectBlock
 import app.marmalade.tts.audio.EffectResolver
 import app.marmalade.tts.audio.SpeechPlayer
 import app.marmalade.tts.audio.SynthesizerException
 import app.marmalade.tts.data.EmptyVoiceCheck
+import app.marmalade.tts.data.EngineAliasUpkeep
 import app.marmalade.tts.data.PrimaryAliasRepository
 import app.marmalade.tts.data.PrimaryAliases
 import app.marmalade.tts.data.SettingsRepository
@@ -32,6 +33,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.launchIn
@@ -70,9 +73,8 @@ import kotlinx.coroutines.launch
 //     │                          │ match the voice we last applied (manual
 //     │                          │ voice pick wins over auto-applied primary).
 //     │
-//     ├── currentEffectBlocks ◄ SpeakViewModel.currentEffectBlocks (resolved
-//     │                       from alias.effectId by applyAlias; passed
-//     │                       through to Synthesizer on speak())
+//     ├── (effect)  ◄──────── the active alias's effectId, resolved to its
+//     │                       chain on every speak() (#437)
 //     ├── currentSpeed  ◄──── SpeakViewModel.currentSpeed  (set by applyAlias;
 //     │                       passed through to Synthesizer on speak())
 //     │
@@ -106,7 +108,7 @@ sealed class PlaybackState {
     /** Synthesis or playback is in flight. UI shows the speaking mascot. */
     object Speaking : PlaybackState()
 
-    /** Engine assets aren't bundled — see STUBS.md (P0). */
+    /** The voice's engine isn't installed. */
     object ModelMissing : PlaybackState()
 
     /**
@@ -140,11 +142,18 @@ class SpeakViewModel @Inject constructor(
     private val effectResolver: EffectResolver,
     private val voicePaths: VoicePathResolver,
     private val emptyVoiceCheck: EmptyVoiceCheck,
+    private val engineAliasUpkeep: EngineAliasUpkeep,
     engineFiles: EngineFilesSignal,
+    handPicked: HandPickedVoice,
+    private val savedState: SavedStateHandle,
     @IoDispatcher private val io: CoroutineDispatcher,
 ) : ViewModel() {
 
-    private val _text = MutableStateFlow("")
+    /**
+     * What the user typed. Kept in the saved state too ([MAX_SAVED_TEXT]), so
+     * it is back when Android closed the app in the background (#449 8-11).
+     */
+    private val _text = MutableStateFlow(savedState[SAVED_TEXT] ?: "")
     val text: StateFlow<String> = _text.asStateFlow()
 
     private val _playbackState = MutableStateFlow<PlaybackState>(PlaybackState.Idle)
@@ -163,18 +172,22 @@ class SpeakViewModel @Inject constructor(
     @Volatile
     private var expectedAliasVoiceId: String? = null
 
+    /**
+     * The stored voice from before [applyAlias] changed it, until the change
+     * comes back: that late answer isn't a manual pick (#449 8-3).
+     */
+    private var replacedVoiceId: String? = null
+
     private val _activeAlias = MutableStateFlow<String?>(null)
     val activeAlias: StateFlow<String?> = _activeAlias.asStateFlow()
 
     /**
-     * Effect chain currently associated with the active alias, resolved from
-     * the alias's `effectId` via [EffectResolver]. Defaults to the empty
-     * (dry) chain; applyAlias(...) writes to it; speak() passes it through to
-     * [SpeechPlayer]. Resets to empty when the user picks a voice manually
-     * (alias chip clears).
+     * The active alias's effect, null for none. Only its id: [speak] resolves
+     * the chain each time ([EffectResolver]), as an effect edited or deleted
+     * on the Effects tab changes no alias row (#437). Main-thread only, like
+     * the rest of the alias snapshot.
      */
-    private val _currentEffectBlocks = MutableStateFlow<List<EffectBlock>>(emptyList())
-    val currentEffectBlocks: StateFlow<List<EffectBlock>> = _currentEffectBlocks.asStateFlow()
+    private var currentEffectId: String? = null
 
     /**
      * Speed multiplier currently associated with the active alias. Defaults
@@ -239,7 +252,9 @@ class SpeakViewModel @Inject constructor(
                 _playbackState.value = PlaybackState.Idle
             }
             val expected = expectedAliasVoiceId
-            if (expected != null && id != expected) {
+            if (id == expected) {
+                replacedVoiceId = null
+            } else if (expected != null && id != replacedVoiceId) {
                 // Manual voice change — drop everything the alias set up so
                 // the next speak() doesn't smuggle stale effect/speed onto a
                 // voice the user just hand-picked.
@@ -256,12 +271,21 @@ class SpeakViewModel @Inject constructor(
             initialValue = null,
         )
 
+    /** Room's alias list; null until its first answer. */
+    private val storedAliases: StateFlow<List<VoiceAlias>?> = aliasDao.getAll()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = null,
+        )
+
     /**
      * Saved aliases, observed from Room. Used by the chip row on the
      * Speak screen so adding/editing/deleting an alias on the Alias
      * screen reflects here without an explicit refresh signal.
      */
-    val aliases: StateFlow<List<VoiceAlias>> = aliasDao.getAll()
+    val aliases: StateFlow<List<VoiceAlias>> = storedAliases
+        .map { it.orEmpty() }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
@@ -363,7 +387,7 @@ class SpeakViewModel @Inject constructor(
         }
             .onEach { fresh ->
                 if (fresh != null) {
-                    _currentEffectBlocks.value = effectResolver.blocksFor(fresh.effectId)
+                    currentEffectId = fresh.effectId
                     _currentSpeed.value = fresh.speed
                     _currentPhonemizationLanguage.value = fresh.readingLanguage
                     currentSentencePauseMs = fresh.sentencePauseMs
@@ -378,10 +402,32 @@ class SpeakViewModel @Inject constructor(
                     if (expected != null && fresh.voiceId != expected &&
                         voiceDao.findById(fresh.voiceId) != null
                     ) {
+                        replacedVoiceId = expected
                         expectedAliasVoiceId = fresh.voiceId
                         settings.setDefaultVoiceId(fresh.voiceId)
                     }
                 }
+            }
+            .launchIn(viewModelScope)
+
+        // #449 8-3: a voice picked by hand, also when it's the one the alias
+        // speaks with, which the stored voice doesn't show.
+        handPicked.picks.drop(1)
+            .onEach { dropAlias() }
+            .launchIn(viewModelScope)
+
+        // #438: the active alias was deleted on Aliases. Speak goes to the
+        // alias it opens with, or drops the deleted one's settings when none
+        // can speak. An engine's last alias is replaced by a fresh one (#357):
+        // that is made first, or a cloud alias could step in for it.
+        combine(_activeAlias, storedAliases) { active, rows -> active?.takeIf { rows != null && rows.none { it.id == active } } }
+            .onEach { gone ->
+                // The second: applied before the list had it.
+                if (gone == null || aliasDao.findById(gone) != null) return@onEach
+                engineAliasUpkeep.ensure()
+                val empty = voiceState.value.emptyIds
+                val next = openingAlias(empty)?.id
+                if (next != null && next !in empty) applyAlias(next) else dropAlias()
             }
             .launchIn(viewModelScope)
 
@@ -476,6 +522,7 @@ class SpeakViewModel @Inject constructor(
      */
     fun onTextChanged(value: String) {
         _text.value = value
+        savedState[SAVED_TEXT] = value.take(MAX_SAVED_TEXT)
         val state = _playbackState.value
         if (state is PlaybackState.ModelMissing || state is PlaybackState.Error) {
             _playbackState.value = PlaybackState.Idle
@@ -503,11 +550,12 @@ class SpeakViewModel @Inject constructor(
     /** No alias in play: the voice speaks dry, at 1.0×, with no pause. */
     private fun dropAlias() {
         _activeAlias.value = null
-        _currentEffectBlocks.value = emptyList()
+        currentEffectId = null
         _currentSpeed.value = 1.0f
         _currentPhonemizationLanguage.value = null
         currentSentencePauseMs = 0
         expectedAliasVoiceId = null
+        replacedVoiceId = null
     }
 
     /**
@@ -578,11 +626,12 @@ class SpeakViewModel @Inject constructor(
                 // Record the expected voice BEFORE persisting so the
                 // upcoming defaultVoiceId emission isn't misread as a
                 // manual voice pick.
+                replacedVoiceId = settings.defaultVoiceId.first().takeIf { it != alias.voiceId }
                 expectedAliasVoiceId = alias.voiceId
                 settings.setDefaultVoiceId(alias.voiceId)
             }
 
-            _currentEffectBlocks.value = effectResolver.blocksFor(alias.effectId)
+            currentEffectId = alias.effectId
             _currentSpeed.value = alias.speed
             _currentPhonemizationLanguage.value = alias.readingLanguage
             currentSentencePauseMs = alias.sentencePauseMs
@@ -618,7 +667,7 @@ class SpeakViewModel @Inject constructor(
         // The button is off then; this guards a tap racing the check (#364).
         if (currentPersona.value?.hasVoice == false) return
 
-        val effectBlocks = _currentEffectBlocks.value
+        val effectId = currentEffectId
         val speed = _currentSpeed.value
         val language = _currentPhonemizationLanguage.value
         val sentencePauseMs = currentSentencePauseMs
@@ -644,6 +693,8 @@ class SpeakViewModel @Inject constructor(
                     if (generation != speakGeneration) return@launch // superseded
                     _playbackState.value = PlaybackState.Speaking
                 }
+                val effectBlocks = effectResolver.blocksFor(effectId)
+                if (generation != speakGeneration) return@launch // superseded
                 val result = synthesizer.speak(currentText, voiceId, speed, effectBlocks, language, sentencePauseMs)
                 if (generation != speakGeneration) return@launch // superseded
                 _playbackState.value = result.fold(
@@ -702,5 +753,10 @@ class SpeakViewModel @Inject constructor(
 
     companion object {
         private const val TAG = "SpeakViewModel"
+
+        private const val SAVED_TEXT = "text"
+
+        /** Saved state travels through a 1 MB transaction the whole app shares; past it Android crashes the app. */
+        internal const val MAX_SAVED_TEXT = 50_000
     }
 }

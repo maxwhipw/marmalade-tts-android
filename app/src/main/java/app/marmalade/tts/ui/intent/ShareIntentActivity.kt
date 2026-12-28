@@ -1,5 +1,6 @@
 package app.marmalade.tts.ui.intent
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.util.Log
@@ -9,6 +10,7 @@ import app.marmalade.tts.MainActivity
 import app.marmalade.tts.R
 import app.marmalade.tts.service.ArticleLoadHold
 import app.marmalade.tts.service.SpeakDispatcher
+import app.marmalade.tts.ui.intent.OutsideIntent.readOrNull
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
@@ -17,7 +19,8 @@ import javax.inject.Inject
 // -----------------------------------------------------------------------------
 //
 //   User shares text from any app  ─►  Android share sheet
-//     │
+//     │        (or taps "Open web reader" on Speak, the box holding just a
+//     │         link: shareOf sends it here as ACTION_SEND, #400)
 //     │  Intent { ACTION_SEND, EXTRA_TEXT = "…" }
 //     │  ── or ──
 //     │  Intent { ACTION_PROCESS_TEXT, EXTRA_PROCESS_TEXT = "…" }
@@ -142,14 +145,24 @@ class ShareIntentActivity : ComponentActivity() {
         return when (intent.action) {
             // CharSequence, not String: senders that share styled text put a
             // Spanned here, which getStringExtra would read back as null.
-            Intent.ACTION_SEND -> intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+            Intent.ACTION_SEND -> intent.readOrNull { getCharSequenceExtra(Intent.EXTRA_TEXT) }?.toString()
             Intent.ACTION_PROCESS_TEXT ->
-                intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()
+                intent.readOrNull { getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT) }?.toString()
             else -> null
         }
     }
 
-    private companion object {
-        const val TAG = "ShareIntentActivity"
+    companion object {
+        private const val TAG = "ShareIntentActivity"
+
+        /**
+         * A share of [link] to ourselves: the Speak screen's "Open web reader"
+         * (#400), so a pasted link opens exactly as a shared one does.
+         */
+        fun shareOf(context: Context, link: String): Intent =
+            Intent(context, ShareIntentActivity::class.java)
+                .setAction(Intent.ACTION_SEND)
+                .setType("text/plain")
+                .putExtra(Intent.EXTRA_TEXT, link)
     }
 }

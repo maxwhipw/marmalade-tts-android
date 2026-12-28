@@ -18,7 +18,9 @@ import java.util.regex.Pattern
 // "am", "vom", "zum" and the like takes the weak ending ("am vierzehnten
 // März", misaki: "vierzehnte"), and a date with no year ("28.02.") is read
 // as one ("achtundzwanzigste Februar", misaki: "achtundzwanzig.zweite").
-// The fixture vectors carry these readings.
+// Since #426 and #427 a number that ends its line or sentence stays a number
+// with its full stop, prices read a decimal point, and a price keeps the mark
+// after it. The fixture vectors carry these readings.
 //
 // Java-regex parity note: Python's `re` treats `\b`/`\w`/`\s` as
 // Unicode-aware, but java.util.regex is ASCII-only for those unless
@@ -113,6 +115,35 @@ internal object GermanTextNormalizer {
         return ordinalStem(n) + if (before in WEAK_ENDING_AFTER) "en" else "e"
     }
 
+    /**
+     * Whether the number and full stop at [at] in [text] are an ordinal
+     * (#426): the stop to keep after it ("" or "."), or null for a plain
+     * number that ends its sentence ("Er ist 45. Sie ist 43."). Before a
+     * lower-case word, another number with a stop ("3. 4. 2026"), a month, a
+     * weekday or a noun that ordinals usually count ("Beethovens 9. Sinfonie",
+     * [ORDINAL_NOUN]) it is an ordinal. Before another capital it needs a sign right before it: an article or the like
+     * ("der 3. Platz", "im 2. Stock"), "in", "ab" or "seit", another ordinal
+     * ("der 1. und 2. Weltkrieg"), or a line, sentence or comma that it opens
+     * ("1. Punkt"). A word that opens a sentence ("Danach", "Er") leaves only
+     * the article as a sign, and the stop stays: "am 14. Danach".
+     */
+    private fun ordinalStop(text: String, at: IntRange): String? {
+        val before = text.substring(maxOf(0, at.first - 40), at.first)
+        val after = text.substring(at.last + 1, minOf(text.length, at.last + 21)).trimStart(' ', '\t', '"', '\'', '(')
+        val next = after.firstOrNull() ?: '\n'
+        return when {
+            next == '\n' || SENTENCE_OPENER.containsMatchIn(after) -> ".".takeIf { ARTICLE_BEFORE.containsMatchIn(before) }
+            next.isDigit() && !DAY_OR_ORDINAL.containsMatchIn(after) && !AFTER_ORDINAL.containsMatchIn(before) ->
+                "".takeIf { ARTICLE_BEFORE.containsMatchIn(before) }
+            !next.isUpperCase() -> ""
+            // "Schritt 1. Schritt 2." counts its label, not the noun after it.
+            ORDINAL_NOUN.find(after)?.let { !before.trimEnd().endsWith(it.value) } == true -> ""
+            else -> "".takeIf {
+                before.isBlank() || ARTICLE_BEFORE.containsMatchIn(before) || ORDINAL_SIGN_BEFORE.containsMatchIn(before)
+            }
+        }
+    }
+
     // ── years ─────────────────────────────────────────────────────────────
 
     /** German year pronunciation: 1985 -> neunzehnhundertfünfundachtzig. */
@@ -134,26 +165,39 @@ internal object GermanTextNormalizer {
 
     private val CURRENCY = mapOf("€" to "Euro", "$" to "Dollar", "£" to "Pfund", "¥" to "Yen")
 
-    private fun currencyRepl(sym: String, num: String): String {
+    private val DOT_GROUPS = Regex("[1-9][0-9]{0,2}(?:\\.[0-9]{3})+(?:,[0-9]+)?")
+    private val COMMA_GROUPS = Regex("[1-9][0-9]{0,2}(?:(?:,[0-9]{3})+\\.[0-9]+|(?:,[0-9]{3}){2,})")
+    private val COMMA_GROUP = Regex("[1-9][0-9]{0,2},[0-9]{3}")
+
+    /**
+     * An amount as German or English writes it (#427): a dot groups thousands
+     * only before three digits ("1.250"), else it is the decimal mark
+     * ("$9.99", "12.50 €"); commas group in "$1,250.00", and in "$1,250" but
+     * not in "1,459 €", the price of a litre. Null when it is neither.
+     */
+    private fun amount(sym: String, num: String, symbolFirst: Boolean): BigDecimal? = when {
+        DOT_GROUPS.matches(num) -> num.replace(".", "").replace(",", ".")
+        COMMA_GROUPS.matches(num) || (symbolFirst && sym != "€" && COMMA_GROUP.matches(num)) -> num.replace(",", "")
+        num.count { it == '.' || it == ',' } <= 1 -> num.replace(",", ".")
+        else -> null
+    }?.toBigDecimalOrNull()
+
+    /** The price in words, or null to leave it as written. */
+    private fun currencyRepl(sym: String, num: String, symbolFirst: Boolean): String? {
         val word = CURRENCY[sym] ?: sym
-        val cleaned = num.replace(".", "").replace(",", ".")
-        val value = try {
-            BigDecimal(cleaned)
-        } catch (e: NumberFormatException) {
-            return sym + num
-        }
+        val value = amount(sym, num, symbolFirst) ?: return null
         // Exact: toLong() wrapped an amount past Long's range into another number (review L31).
         val centsTotal = try {
             value.multiply(BigDecimal.valueOf(100)).setScale(0, RoundingMode.HALF_UP).longValueExact()
         } catch (e: ArithmeticException) {
-            return sym + num
+            return null
         }
         val euros = centsTotal / 100
         val cents = centsTotal % 100
         return if (cents == 0L) {
-            intToDe(euros) + " " + word
+            intToDe(euros, standalone = false) + " " + word
         } else {
-            intToDe(euros) + " " + word + " und " + intToDe(cents) + " Cent"
+            intToDe(euros, standalone = false) + " " + word + " und " + intToDe(cents, standalone = false) + " Cent"
         }
     }
 
@@ -215,15 +259,58 @@ internal object GermanTextNormalizer {
         for ((abbr, full) in months) add("""\b$abbr\.(?=\s)""", full)
     }
 
-    private val CURRENCY_BEFORE = ure("""([€$£¥])\s*(\d[\d.,]*)""")
-    private val CURRENCY_AFTER = ure("""(\d[\d.,]*)\s*([€$£¥])""")
+    // Both end on a digit: a mark after the amount is the sentence's ("Es kostet €5. Dann").
+    private val CURRENCY_BEFORE = ure("""([€$£¥])\s*(\d+(?:[.,]\d+){0,9})""")
+    private val CURRENCY_AFTER = ure("""(\d+(?:[.,]\d+){0,9})\s*([€$£¥])""")
     private val TIME_RE = ure("""\b(\d{1,2}):(\d{2})\b(?:\s*Uhr\b)?""")
     private val DATE_RE = ure("""\b(\d{1,2})\.(\d{1,2})\.(\d{4})\b""")
+    /** Names a version follows: "Node 18.12.11" is no date. */
+    private val SOFTWARE = setOf(
+        "version", "release", "build", "kernel", "node", "windows", "android", "ios", "macos", "linux", "ubuntu", "chrome",
+        "firefox", "safari", "python", "java",
+    )
+    private val SHORT_DATE_RE = ure("""(?<![\d.,])(\d{1,2})\.(\d{1,2})\.(\d{2})\b(?![.,]?\d)""")
     private val DAY_MONTH_RE = ure("""(?<![\d.])(\d{1,2})\.(\d{1,2})\.(?!\d)""")
     /** After a date with no year: the text ends, the line ends, or a sentence starts. */
     private val ENDS_SENTENCE = ure("""^(?:\s*$|[ \t]*\n|[ \t]+["„(A-ZÄÖÜ])""")
-    private val ORDINAL_RE = ure("""(?<!\d)(\d{1,2})\.\s""")
-    private val YEAR_RE = ure("""\b(\d{4})\b""")
+    /** On one line only (a line break after the stop ends the sentence, but for a date's wrap before its month), and no decimal's or version's last part (#426). */
+    private val ORDINAL_RE = ure(
+        """(?<!\d)(?<!\d[.,:])(\d{1,2})\.(?:[ \t]|\n(?=(?:${MONTHS.drop(1).joinToString("|")})\b))""",
+    )
+    private val ARTICLE_BEFORE = ure(
+        """(?<!\p{L})(?:der|die|das|dem|den|des|am|im|zum|zur|vom|beim|dessen|deren|[mdsk]?ein(?:e[mnrs]?)?|ihr(?:e[mnrs]?)?|""" +
+            """unser(?:e[mnrs]?)?|euer|eure[mnrs]?|jede[mnrs]?|diese[mnrs]?|welche[mnrs]?)[ \t]+$""",
+        ignoreCase = true,
+    )
+    private val ORDINAL_SIGN_BEFORE = ure(
+        """(?<!\p{L})(?:in|ab|seit)[ \t]+$""" +
+            """|\d\.[ \t]*(?:und|oder|bis|sowie|[-–/])[ \t]*$""" +
+            """|\n[ \t]*$|\p{L}["')]?[.!?…,]["')]?[ \t]+$""",
+        ignoreCase = true,
+    )
+    private val AFTER_ORDINAL = ure("""\d\.[ \t]*$""")
+    private val DAY_OR_ORDINAL = ure("""^\d{1,2}\.(?!\d)""")
+    /** In the singular: a plural opens a sentence ("Punkt 12. Minuten später"). */
+    private val ORDINAL_NOUN = ure(
+        """^(?:Januar|Jänner|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember|""" +
+            """Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonnabend|Sonntag|Advent|""" +
+            """Platz|Plätze|Rang|Stelle|Preis|Sieger|Auflage|Ausgabe|Band|Teil|Kapitel|Absatz|Satz|Akt|Szene|Strophe|Staffel|""" +
+            """Folge|Episode|Sinfonie|Symphonie|Geburtstag|Jahrestag|Todestag|Hochzeitstag|Jubiläum|Bundesliga|Liga|Klasse|""" +
+            """Runde|Etappe|Spieltag|Halbzeit|Stock|Stockwerk|Etage|Obergeschoss|Untergeschoss|Reihe|Weltkrieg|Jahrhundert|""" +
+            """Jahrtausend|Jahr|Lebensjahr|Halbjahr|Quartal|Semester|Monat|Woche|Tag|Stunde|Minute|Generation|Hand|Mal|Kind|""" +
+            """Ehe|Versuch|Schritt|Punkt|Grad|Mose|Vorsitzender?|Bürgermeister(?:in)?|Bezirk|Armee|Division)(?:e?s)?\b""",
+    )
+    /** Words that open a sentence, none of them a noun an ordinal counts ("am 3. Morgen"). */
+    private val SENTENCE_OPENER = ure(
+        """^(?:Er|Sie|Es|Wir|Ich|Ihr|Du|Man|Der|Die|Das|Dem|Den|Ein|Eine|Einen|Einem|Einer|Danach|Dann|Dort|Da|Dabei|""" +
+            """Damit|Dafür|Dazu|Darum|Deshalb|Dies|Diese|Dieser|Dieses|Und|Oder|Aber|Doch|Denn|Nun|Jetzt|Hier|Heute|Gestern|""" +
+            """Später|Vorher|Zuvor|Seitdem|Im|Am|In|An|Auf|Aus|Bei|Mit|Nach|Von|Vor|Für|Zu|Zum|Zur|Um|Wenn|Als|Weil|Ob|Wie|""" +
+            """Was|Wer|Wo|Warum|Alle|Alles|Auch|Noch|Nur|So|Sein|Seine|Ihre|Mein|Meine|Unser|Unsere|Kein|Keine|Nicht|Nein|Ja)\b""",
+    )
+    /** Not a part of a decimal ("1234,56"), but of a list of years ("2006,2010"). */
+    private val YEAR_RE = ure(
+        """(?:(?<!\d,)|(?<=\b(?:19|20)\d{2},)(?=(?:19|20)\d{2}\b))\b(\d{4})\b(?!,(?!(?:19|20)\d{2}\b)\d)""",
+    )
     private val GROUPED_NUM_RE = ure("""\b\d{1,3}(?:\.\d{3})+(?:,\d+)?\b""")
     private val DECIMAL_RE = ure("""\b(\d+),(\d+)\b""")
     private val REMAINING_TIME_RE = ure("""\b\d{1,2}:\d{2}\b(?:\s*Uhr\b)?""")
@@ -251,10 +338,10 @@ internal object GermanTextNormalizer {
 
         // 4. Currency (symbol before or after amount)
         text = CURRENCY_BEFORE.replace(text) { m ->
-            currencyRepl(m.groupValues[1], m.groupValues[2])
+            currencyRepl(m.groupValues[1], m.groupValues[2], symbolFirst = true) ?: m.value
         }
         text = CURRENCY_AFTER.replace(text) { m ->
-            currencyRepl(m.groupValues[2], m.groupValues[1])
+            currencyRepl(m.groupValues[2], m.groupValues[1], symbolFirst = false) ?: m.value
         }
 
         // 5. Times (HH:MM), optional trailing "Uhr" consumed
@@ -273,6 +360,20 @@ internal object GermanTextNormalizer {
             val y = m.groupValues[3].toLong()
             if (d < 1 || d > 31 || mo < 1 || mo > 12) m.value
             else ordinalAt(beforeDates, m.range.first, d.toLong()) + " " + MONTHS[mo] + " " + yearDe(y)
+        }
+
+        // With a two-digit year ("24.12.25", #447): a zero-padded part, a day
+        // past 12 or a word like "am" before it, so "Python 3.12.10" isn't one.
+        val beforeShortDates = text
+        text = SHORT_DATE_RE.replace(text) { m ->
+            val (day, month, year) = m.destructured
+            val d = day.toInt()
+            val mo = month.toInt()
+            val word = beforeShortDates.substring(0, m.range.first).trimEnd().takeLastWhile { it.isLetter() }.lowercase()
+            val dated = day.startsWith('0') || month.startsWith('0') || d > 12 || word in WEAK_ENDING_AFTER
+            if (d !in 1..31 || mo !in 1..12 || !dated || word in SOFTWARE) return@replace m.value
+            val yearWords = (if (year.startsWith('0')) "null " else "") + intToDe(year.toLong())
+            ordinalAt(beforeShortDates, m.range.first, d.toLong()) + " " + MONTHS[mo] + " " + yearWords
         }
 
         // 6b. Dates without a year (DD.MM.): with a zero-padded part
@@ -298,7 +399,8 @@ internal object GermanTextNormalizer {
         // 7. Ordinals mid-sentence (e.g. "am 3. Mai") — 1-2 digit only
         val beforeOrdinals = text
         text = ORDINAL_RE.replace(text) { m ->
-            ordinalAt(beforeOrdinals, m.range.first, m.groupValues[1].toLong()) + " "
+            val stop = ordinalStop(beforeOrdinals, m.range) ?: return@replace m.value
+            ordinalAt(beforeOrdinals, m.range.first, m.groupValues[1].toLong()) + stop + " "
         }
 
         // 8. Standalone years (1100-2099)

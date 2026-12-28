@@ -32,9 +32,7 @@ import org.junit.Test
  */
 class PreprocessorTest {
 
-    private val preprocessor = Preprocessor(
-        rulesByName = PreprocessingRules.ALL.associateBy { it.name },
-    )
+    private val preprocessor = Preprocessor()
 
     /** Convenience: run with every rule enabled (an unknown engine's default, as the CLI's "kitten"). */
     private fun all(text: String): String =
@@ -105,9 +103,10 @@ class PreprocessorTest {
     /** #318: the one-pass collapse gives what the three passes before it gave. */
     @Test
     fun whitespace_sameOutputAsTheThreePassesBefore() {
-        val paragraph = Regex("[^\\S\\n]*\\n(?:[^\\S\\n]*\\n)+[^\\S\\n]*")
-        val newline = Regex("[^\\S\\n]*\\n[^\\S\\n]*")
-        val horizontal = Regex("[^\\S\\n]+")
+        val space = "[${RegexClasses.SPACE}&&[^\\n]]"
+        val paragraph = Regex("$space*\\n(?:$space*\\n)+$space*")
+        val newline = Regex("$space*\\n$space*")
+        val horizontal = Regex("$space+")
         fun before(text: String) =
             text.replace(paragraph, "\n\n").replace(newline, "\n").replace(horizontal, " ").trim()
 

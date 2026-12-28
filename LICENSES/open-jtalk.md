@@ -11,7 +11,7 @@ Open JTalk provides the Japanese text-analysis frontend (kanji→kana
 reading, mora segmentation, pitch accent) consumed by the Kokoro
 Japanese voice path. The Kotlin driver lives in
 `app/src/main/java/app/marmalade/tts/phonemizer/OpenJtalkPhonemizer.kt`.
-2.0.0 carries it only for the screen-reader grace period (#266), with
+2.0.x carries it only for the screen-reader grace period (#266), with
 Kokoro; a later release removes it.
 
 ## 1. Open JTalk
@@ -49,7 +49,7 @@ Kokoro; a later release removes it.
 ## 4. JNI shim — Marmalade (this repo)
 
 - **File:** `app/src/main/cpp/openjtalk_jni.c`
-- **License:** MIT (matches the rest of Marmalade)
+- **License:** Apache-2.0 (matches the rest of Marmalade)
 - **Role:** Bridges Kotlin to the statically-linked Open JTalk NJD
   frontend.
 
@@ -58,8 +58,10 @@ Kokoro; a later release removes it.
 The IPA conversion layer
 (`app/src/main/java/app/marmalade/tts/phonemizer/CutletJaG2P.kt`) is a
 clean-room Kotlin port of misaki's `cutlet.py` conversion tables —
-**MIT**. No upstream code is copied; only the algorithm and mapping
+**Apache-2.0**; misaki's file in turn comes from **cutlet** by Paul O'Leary
+McCann (**MIT**). No upstream code is copied; only the algorithm and mapping
 tables are reimplemented. See the provenance header in that file.
 
-- **Upstream:** https://github.com/hexgrad/misaki
-- **License:** MIT
+- **Upstream:** https://github.com/hexgrad/misaki (Apache-2.0), from
+  https://github.com/polm/cutlet (MIT)
+- **License:** Apache-2.0

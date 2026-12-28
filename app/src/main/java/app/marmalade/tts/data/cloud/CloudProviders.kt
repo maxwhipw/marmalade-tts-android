@@ -2,6 +2,7 @@ package app.marmalade.tts.data.cloud
 
 import app.marmalade.tts.data.LatencyBucket
 import java.net.URI
+import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -175,7 +176,7 @@ object CloudProviders {
         return id
     }
 
-    private val PROVIDER_ID = Regex("[a-z0-9_-]+")
+    private val PROVIDER_ID = Regex("[a-z0-9_-]{1,64}")
 
     /**
      * Reject any provider endpoint that isn't HTTPS.
@@ -221,23 +222,47 @@ object CloudProviders {
      * required https. Once a key is saved for one, [pinKeyedSites] holds it
      * to the site of the URL the key was saved for.
      *
-     * The remote list stays authoritative for which providers exist and in
-     * what order.
+     * The remote list decides the order, and may add providers, with two
+     * limits (#466): a bundled provider it leaves out stays, at the end, and a
+     * new one whose name [copies] a bundled one's is refused. Together they
+     * keep a tampered list from swapping a provider for a look-alike that
+     * collects its keys.
      */
     fun pinBuiltInSites(
         bundled: List<CloudProvider>,
         remote: List<CloudProvider>,
     ): List<CloudProvider> {
         val bundledById = bundled.associateBy { it.id }
-        return remote.map { provider ->
+        val known = remote.filter { it.id in bundledById || bundled.none { builtIn -> copies(it.displayName, builtIn.displayName) } }
+        val remoteIds = remote.mapTo(HashSet()) { it.id }
+        return known.map { provider ->
             val builtIn = bundledById[provider.id] ?: return@map provider
             if (sameSite(builtIn.baseUrl, provider.baseUrl)) {
                 provider
             } else {
                 provider.copy(baseUrl = builtIn.baseUrl, movedOffSite = true)
             }
-        }
+        } + bundled.filterNot { it.id in remoteIds }
     }
+
+    /**
+     * Whether [name] could pass for [bundled]: it holds that name, whatever
+     * the case, spacing or look-alike digits ("0penAI", "OpenAI Official"),
+     * or it has characters outside ASCII, whose look-alikes are endless (a
+     * Cyrillic "о"). A real new provider with such a name has to come with an
+     * app update.
+     */
+    private fun copies(name: String, bundled: String): Boolean =
+        name.any { it !in ' '..'~' } || letterShapes(bundled) in letterShapes(name)
+
+    private fun letterShapes(name: String): String = name.lowercase(Locale.ROOT)
+        .map { c -> LOOK_ALIKES.indexOf(c).let { if (it < 0) c else LOOKS_LIKE[it] } }
+        .filter(Char::isLetterOrDigit)
+        .joinToString("")
+
+    /** Each character of the first is drawn much like the one below it. */
+    private const val LOOK_ALIKES = "01358i|!$@"
+    private const val LOOKS_LIKE = "olesblllsa"
 
     /**
      * Hold every provider the user saved a key for to the site of the
@@ -349,13 +374,13 @@ object CloudProviders {
         return (0 until data.length()).mapNotNull { i ->
             val m = data.getJSONObject(i)
             val id = m.optString("id")
-            if (id.isBlank()) return@mapNotNull null
+            if (id.isBlank() || id.length > MAX_NAME_CHARS) return@mapNotNull null
             val spec = m.optJSONObject("model_spec")
             val voices = spec?.optJSONArray("voices").toStringList()
             if (voices.isEmpty()) return@mapNotNull null
             CloudModel(
                 id = id,
-                displayName = spec?.optString("name").orEmpty().ifBlank { id },
+                displayName = spec?.optString("name").orEmpty().ifBlank { id }.take(MAX_NAME_CHARS),
                 voices = voices,
             )
         }
@@ -388,11 +413,13 @@ object CloudProviders {
 
     private fun parseModels(arr: JSONArray?): List<CloudModel> {
         arr ?: return emptyList()
-        return (0 until arr.length()).map { i ->
+        return (0 until arr.length()).mapNotNull { i ->
             val m = arr.getJSONObject(i)
+            val id = m.getString("id")
+            if (id.length > MAX_NAME_CHARS) return@mapNotNull null
             CloudModel(
-                id = m.getString("id"),
-                displayName = m.optString("displayName").ifBlank { m.getString("id") },
+                id = id,
+                displayName = m.optString("displayName").ifBlank { id }.take(MAX_NAME_CHARS),
                 voices = m.optJSONArray("voices").toStringList(),
                 sampleRate = m.optInt("sampleRate", CloudModel.DEFAULT_SAMPLE_RATE),
                 latency = LatencyBucket.parse(m.optString("latency").ifBlank { null }),
@@ -402,6 +429,21 @@ object CloudProviders {
 
     private fun JSONArray?.toStringList(): List<String> {
         this ?: return emptyList()
-        return (0 until length()).map { getString(it) }
+        return (0 until length()).asSequence().map { getString(it) }
+            .filter { it.length <= MAX_NAME_CHARS }
+            .take(MAX_VOICES_PER_MODEL)
+            .toList()
     }
+
+    /**
+     * Limits on what a list may put into the voice table (#469). Every start
+     * reads that table whole, so one huge name, or endless names, would crash
+     * the app and system TTS each time. Real names are under 20 characters
+     * and the longest list has 54 voices (2026-12-24). What is over is left out.
+     */
+    private const val MAX_NAME_CHARS = 200
+    private const val MAX_VOICES_PER_MODEL = 1_000
+
+    /** The most cloud voices the table takes, all providers together ([CloudProviderStore]). */
+    const val MAX_VOICES = 5_000
 }

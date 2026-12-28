@@ -1,6 +1,7 @@
 package app.marmalade.tts.perf
 
 import app.marmalade.tts.data.db.VoiceAlias
+import kotlin.math.abs
 
 // -----------------------------------------------------------------------------
 // The speed-up performance warning — RTF-aware, not a static threshold.
@@ -44,10 +45,12 @@ object SpeedPerfWarning {
      * Whether an engine rendering at [rtf] (render time ÷ audio time at
      * 1.0×; null when nothing is known) falls behind streaming at
      * [effectiveSpeed]: the warning shows and the engine plays whole pieces.
+     * [limit] is the played RTF [rtf] may reach; only system TTS's own
+     * measure has another one ([RenderPace.SYSTEM_TTS_LIMIT]).
      */
-    fun behind(rtf: Double?, effectiveSpeed: Float): Boolean =
+    fun behind(rtf: Double?, effectiveSpeed: Float, limit: Double = EFFECTIVE_RTF_THRESHOLD): Boolean =
         if (rtf != null && rtf > 0.0) {
-            rtf * effectiveSpeed > EFFECTIVE_RTF_THRESHOLD
+            rtf * effectiveSpeed > limit
         } else {
             effectiveSpeed > VoiceAlias.SPEED_PERF_WARNING_THRESHOLD
         }
@@ -91,4 +94,16 @@ object RollingRtf {
      */
     fun update(previous: Double?, sample: Double): Double =
         if (previous == null) sample else previous + ALPHA * (sample - previous)
+
+    /**
+     * How far the average must move from the figure in use before it replaces
+     * it (system TTS's measure, #404). An average that rests on a mode's line
+     * crosses it on noise alone: a loaded Pixel 6a at 0.59–0.61 against a line
+     * of 0.6 switched modes 5 times in 9 sentences.
+     */
+    const val DEADBAND: Double = 0.10
+
+    /** The figure to use from now on: [average], once it is clear of [current], the one in use. */
+    fun settle(current: Double?, average: Double): Double =
+        if (current != null && abs(average - current) <= DEADBAND * current) current else average
 }

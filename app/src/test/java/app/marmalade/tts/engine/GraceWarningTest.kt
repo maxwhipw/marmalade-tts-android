@@ -238,7 +238,7 @@ class GraceWarningTest {
     }
 
     @Test
-    fun `the batched path prepends it too`() = runTest {
+    fun `a whole-text render prepends it too`() = runTest {
         ScreenReaderGrace.write(files, setOf(bella))
         val inner = WordEngine()
         val audio = warning().wrap(inner).synthesize("hi", bella, 1f, null, 0)

@@ -268,4 +268,28 @@ class ArticleCleanupTest {
         val blocks = listOf(p(prose(1)), h("Sources: how we counted"), li("Credit: A. Smith"))
         assertEquals(blocks, clean(blocks))
     }
+
+    // -- openings that are short but real (#435) --------------------------------
+
+    @Test
+    fun `an article that opens with a list keeps every item`() {
+        val blocks = listOf(li("2 cups flour"), li("1 tsp salt"), li("3 eggs"), p(prose(1)))
+        assertEquals(blocks, clean(blocks))
+    }
+
+    @Test
+    fun `a line ending in a colon stops the cruft scan`() {
+        for (intro in listOf("What you will need:", "Zutaten „für zwei“:", "材料：")) {
+            val blocks = listOf(p(intro), li("2 cups flour"), p("Butter"), p(prose(1)))
+            assertEquals(intro, blocks, clean(blocks))
+        }
+        assertEquals(listOf(p("You need:"), p(prose(1))), clean(listOf(p("marmalade"), p("You need:"), p(prose(1)))))
+    }
+
+    @Test
+    fun `endsSentence recognizes German closing quotes`() {
+        assertTrue(ArticleCleanup.endsSentence("„Wir schaffen das.“"))
+        assertTrue(ArticleCleanup.endsSentence("‚Wirklich?‘"))
+        assertFalse(ArticleCleanup.endsSentence("„Kommentare werden geladen…“"))
+    }
 }

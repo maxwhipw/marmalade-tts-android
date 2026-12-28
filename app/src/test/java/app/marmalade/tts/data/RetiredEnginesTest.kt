@@ -644,10 +644,7 @@ class RetiredEnginesTest {
     /** Withheld targets #200 must replace (Rasa's clip isn't hers, data-curator #86). */
     private val AWAITING_200 = setOf("rasa_female", "rasa_male")
 
-    /** `scripts/voice-library/config.json`'s `withheld` keys (#203), read as SharedVoicesTest does. */
-    private val withheld: Set<String> = Regex(""""([a-z0-9_]+)": "[^"]*"""")
-        .findAll(File("../scripts/voice-library/config.json").readText().substringAfter("\"withheld\": {").substringBefore("}"))
-        .mapTo(HashSet()) { it.groupValues[1] }
+    private val withheld: Set<String> = VoiceListFile.withheld
 
     @Test
     fun `every Kokoro target is a voice its engine offers, never withheld, with no fallback`() {

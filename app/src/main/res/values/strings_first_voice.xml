@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The title and channel of the notification an update posts when the phone has no voice (#235; its text is strings_downloads.xml). -->
-    <string name="first_voice_title">Marmalade needs a voice</string>
+    <!-- The notification channel of service/FirstVoiceNotification.kt and service/SpeechNotices.kt. -->
     <string name="first_voice_channel">Voice setup</string>
 </resources>

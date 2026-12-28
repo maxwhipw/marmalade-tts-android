@@ -6,7 +6,9 @@
   domain is excluded here too, so the two can't disagree.
 
   Device-to-device transfer (a new phone, by cable or Wi-Fi): everything but
-  the cloud API keys. Aliases, engines and settings move; the keys sit in
+  the cloud API keys. Aliases, engines and settings move (what only describes
+  the old phone, its speed measurements and app uids, is dropped at the first
+  start: SettingsRepository.forgetOtherPhone, #445); the keys sit in
   their own Keystore-encrypted file under files/secrets/ (EncryptedCloudApiKeys),
   which stays behind, and are re-entered on the new phone. allowBackup="false"
   may not stop this transfer on Android 12+ (the docs: "on devices from some

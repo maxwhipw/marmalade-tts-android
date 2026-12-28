@@ -25,8 +25,17 @@ import org.junit.runner.RunWith
  *
  * # How to run
  *
+ * With `am instrument`, never `connected…AndroidTest`: that targets every
+ * device and uninstalls the app under test, with its data. `$DEVICE` is the
+ * serial of an emulator or test phone, never the daily phone.
+ *
  * ```
- * ./gradlew :app:connectedDebugAndroidTest --tests '*ShareInstrumentedTest*'
+ * ./gradlew :app:assembleFdroidDebug :app:assembleFdroidDebugAndroidTest
+ * adb -s $DEVICE install -r app/build/outputs/apk/fdroid/debug/app-fdroid-debug.apk
+ * adb -s $DEVICE install -r app/build/outputs/apk/androidTest/fdroid/debug/app-fdroid-debug-androidTest.apk
+ * adb -s $DEVICE shell am instrument -w \
+ *   -e class app.marmalade.tts.integration.ShareInstrumentedTest \
+ *   app.marmalade.tts.debug.test/androidx.test.runner.AndroidJUnitRunner
  * ```
  *
  * Requires a connected Android device (or emulator) with `adb` access. The
@@ -39,7 +48,7 @@ import org.junit.runner.RunWith
  *
  * Two things make these tests "real":
  *
- *  1. The APK is installed (`./gradlew :app:installDebug`).
+ *  1. Both APKs are installed, as above.
  *  2. The user has walked through onboarding once and downloaded English
  *     Pocket, so `${filesDir}/engines/pocket-tts-en-v2026_04/bundle.json`
  *     exists (the APK carries no voice, #112, #235). The audible-output

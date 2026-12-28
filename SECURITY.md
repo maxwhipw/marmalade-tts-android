@@ -1,11 +1,10 @@
 # Security Policy
 
-_Last reviewed: 2026-07-27._
+_Last reviewed: 2026-12-26._
 
 ## Supported versions
 
-This project is pre-1.0. Only the latest released version receives
-security fixes.
+Only the latest released version receives security fixes.
 
 ## Reporting a vulnerability
 
@@ -23,8 +22,9 @@ practical.
 
 Marmalade registers as an Android system TTS engine, so **any installed
 app** can hand it text via `android.speech.tts.TextToSpeech`. Caller text
-is treated as untrusted: control characters are stripped and length is
-capped before it reaches an engine.
+is treated as untrusted, and its length is capped before it reaches an
+engine: Android refuses a request over its own limit (4,000 characters),
+and text shared to the app is cut at 10,000.
 
 ### On-device synthesis
 
@@ -40,10 +40,11 @@ There are exactly four outbound paths. All are HTTPS; there is no
 cleartext path (see below).
 
 1. **Engine downloads** — `EngineInstaller` fetches voice models and
-   espeak-ng pronunciation data from GitHub Releases. Each archive is
-   verified against a **SHA-256 hash pinned in the catalog source**
-   before it lands on disk, so a poisoned mirror cannot substitute model
-   weights without the verifier rejecting them. Bundles carry no
+   their pronunciation data from GitHub Releases. Each archive is
+   downloaded to a temporary file and verified against a **SHA-256 hash
+   pinned in the catalog source** before anything is unpacked or loaded,
+   so a poisoned mirror cannot substitute model weights without the
+   verifier rejecting them. Bundles carry no
    executable code at rest.
 2. **Cloud provider descriptor** — a small JSON list of available cloud
    providers, fetched from the same repository so a new provider can ship
@@ -52,13 +53,15 @@ cleartext path (see below).
    the bundled asset in force — one bad entry cannot half-apply.
 3. **Cloud synthesis (opt-in only)** — if the user configures a provider,
    the text to be spoken and the user's own API key are POSTed to that
-   provider. Nothing is sent unless the user has entered a key and
+   provider. No text is sent unless the user has entered a key and
    selected one of that provider's voices, which is gated behind a
-   consent screen they must accept.
+   consent screen they must accept. Saving a key, or refreshing the voice
+   list, asks the provider which models and voices it offers, with the key.
 4. **Reader mode** — `ArticleFetcher` GETs a page the user shares, and the
    hosts it redirects to; nothing else. Known tracking query parameters are
    dropped first. No link is fetched from a host that resolves to a
-   loopback, private, link-local or carrier-NAT address, on the first hop
+   loopback, private, link-local or carrier-NAT address, or to the phone's
+   own or its local network's IPv6 addresses, on the first hop
    or any redirect, and a link or redirect whose host part carries user
    info (`user@`) or a backslash, where URL parsers disagree on the host,
    is refused. This holds for the user's own shares too: any app can hand
@@ -97,8 +100,10 @@ cleartext path (see below).
 
 ### Log hygiene
 
-- User text is **never** logged at info/warn/error level. The synthesis
-  path logs a character count, not content.
+- The text being spoken is **never** logged at info/warn/error level. The
+  synthesis path logs a character count, not content.
+- The voice name an app asks for **is** logged at info level, in release
+  builds too. For an alias, that is the name the user gave it.
 - Debug builds do log text at `Log.d` for phonemizer diagnostics. Release
   builds strip `Log.d`/`Log.v` entirely via R8 `-assumenosideeffects`;
   this is verified against the built APK, not assumed from the config.
@@ -112,7 +117,8 @@ cleartext path (see below).
 
 - The app exposes **no** HTTP or network API of any kind — no server,
   loopback or otherwise. All processing is in-process and on-device.
-- Voice cloning is **not shipped** in this release (no cloning UI).
+- **No voice cloning.** The app and the engine downloads it offers contain
+  no voice encoder, and no code turns audio into a voice.
 - No `QUERY_ALL_PACKAGES`. The per-app voice feature enumerates only apps
   with a launcher icon, and the mapping stays on the device.
 
@@ -131,8 +137,6 @@ Not in scope (report upstream):
 - Bugs in voice model files distributed by upstream engine maintainers
 - Vulnerabilities in a third-party cloud provider's own service — report
   those to that provider, with whom the user contracts directly
-- The marmalade-tts CLI (separate repo — report at
-  https://github.com/maxwhipw/marmalade-tts/security/advisories/new)
 
 See [PRIVACY.md](PRIVACY.md) for the user-facing summary of what leaves
 the device and when.

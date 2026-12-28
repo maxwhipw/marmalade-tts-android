@@ -27,13 +27,26 @@ import kotlinx.coroutines.launch
 import org.robolectric.Robolectric
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ActivityController
 import org.robolectric.shadows.ShadowDialog
 
 /**
  * A [ComposeView] in a fresh Robolectric activity, on a dispatcher and frames
  * of this test's own, without Compose's test library. [settle] runs frames.
  */
-internal class ComposeHost(val view: ComposeView, private val frames: BroadcastFrameClock) {
+internal class ComposeHost(
+    val view: ComposeView,
+    private val frames: BroadcastFrameClock,
+    private val controller: ActivityController<ComponentActivity>,
+) {
+
+    /** Leave the activity for another screen, run [away] there, and come back. */
+    fun leaveAndReturn(away: () -> Unit) {
+        controller.pause()
+        away()
+        controller.resume()
+        settle()
+    }
 
     /** [count] frames of 16 ms: snapshot writes applied, the main looper run, the frame sent. */
     fun settle(count: Int = 8) = repeat(count) {
@@ -82,7 +95,7 @@ internal fun <T> composeInActivity(content: @Composable () -> Unit, use: Compose
             setContent(content)
         }
         controller.get().setContentView(view)
-        return ComposeHost(view, frames).apply { settle() }.use()
+        return ComposeHost(view, frames, controller).apply { settle() }.use()
     } finally {
         recomposer.cancel()
         scope.cancel()

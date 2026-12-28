@@ -40,6 +40,8 @@ internal data class SpeechAsk(
     /** The request's language and country as Android sends them (ISO-639-1 or -3). */
     val language: String? = null,
     val country: String? = null,
+    /** The text may be an app's that the user keeps on the phone, so no cloud voice gets it (#472). */
+    val onDeviceOnly: Boolean = false,
 )
 
 /**
@@ -161,7 +163,7 @@ internal class SpeakerResolver(
         // 3 and 4
         val inText = languageOfText(ask, voicelessToo = true)
         val language = inText.code
-        ofLanguage(language, ask)?.let { return it }
+        ofLanguage(language, ask, cloudToo = !ask.onDeviceOnly)?.let { return it }
         // 5: the stand-in reads it with its own voice; the text stays in its own language (#370).
         standInFor(language, ask.text)?.let { (_, alias) -> return asked(alias, ask, language) }
         // 6: never a cloud voice (Max 2026-12-03, #325)

@@ -83,7 +83,7 @@ class SpeakShimTest {
         h.narrator.close()
     }
 
-    /** Share sheet, Tasker: no id, nothing awaiting — their errors are the service's notification. */
+    /** Share sheet: no id, nothing awaiting — their errors are the service's notification. */
     @Test
     fun `an external request posts nothing`() = runTest {
         val (h, shim) = rig()

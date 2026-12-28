@@ -65,8 +65,9 @@ class EffectEditorViewModelTest {
         player: RecordingPlayer = RecordingPlayer(),
         settings: FakeSettings = FakeSettings(initialId = "voice-x"),
         voiceDao: VoiceMetaDao = FakeDao(emptyList()),
+        saved: SavedStateHandle? = null,
     ): EffectEditorViewModel {
-        val handle = SavedStateHandle(
+        val handle = saved ?: SavedStateHandle(
             buildMap {
                 editId?.let { put(EffectEditorViewModel.ARG_EDIT_ID, it) }
                 dupeId?.let { put(EffectEditorViewModel.ARG_DUPE_ID, it) }
@@ -95,6 +96,18 @@ class EffectEditorViewModelTest {
         assertTrue(state.isEdit)
         assertEquals("My effect", state.name)
         assertEquals(customChain, state.blocks)
+    }
+
+    /** #486: the app never opens a built-in for editing, but whatever names one must not replace it. */
+    @Test
+    fun `saving over a built-in makes a new effect instead`() = runTest {
+        val cave = Effect(BuiltinEffects.CAVE_ID, "Cave", isBuiltin = true, blocksJson = EffectBlockJson.encode(customChain), createdAt = 0L)
+        val dao = FakeEffectDao(initial = listOf(cave))
+        val vm = newViewModel(dao = dao, editId = BuiltinEffects.CAVE_ID)
+        vm.addBlock(EffectBlock.Vol(2f))
+        vm.save {}
+        assertEquals(cave, dao.findById(BuiltinEffects.CAVE_ID))
+        assertEquals(1, dao.getAll().first().count { !it.isBuiltin })
     }
 
     @Test
@@ -303,5 +316,22 @@ class EffectEditorViewModelTest {
         vm.preview()
 
         assertEquals("はじめまして。よろしくお願いします。", player.calls.single().text)
+    }
+    /** #449 8-11: Android closed the app in the background with the editor open. */
+    @Test
+    fun `an unsaved effect is back after the app was closed in the background`() = runTest {
+        val dao = daoWithCustom()
+        val saved = SavedStateHandle(mapOf(EffectEditorViewModel.ARG_EDIT_ID to "custom:abc"))
+        val before = newViewModel(dao = dao, saved = saved)
+        before.onNameChange("Louder")
+        before.removeBlock(1)
+
+        val after = newViewModel(dao = dao, saved = saved)
+        assertEquals("Louder" to customChain.take(1), after.state.value.let { it.name to it.blocks })
+
+        // Still the same effect, not a second one.
+        after.save {}
+        val row = dao.findById("custom:abc")!!
+        assertEquals("Louder" to 100L, row.name to row.createdAt)
     }
 }

@@ -111,61 +111,72 @@ object EffectBlockJson {
     }
 
     private fun decodeBlock(obj: JSONObject): EffectBlock? = when (obj.optString("type")) {
-        TYPE_REVERB -> EffectBlock.Reverb(obj.getDouble("reverberance").toFloat())
+        TYPE_REVERB -> EffectBlock.Reverb(obj.value("reverberance", 0f..100f))
         TYPE_ECHO -> EffectBlock.Echo(
-            gainIn = obj.getDouble("gainIn").toFloat(),
-            gainOut = obj.getDouble("gainOut").toFloat(),
-            delayMs = obj.getDouble("delayMs").toFloat(),
-            decay = obj.getDouble("decay").toFloat(),
+            gainIn = obj.value("gainIn", 0f..1f),
+            gainOut = obj.value("gainOut", 0f..1f),
+            delayMs = obj.value("delayMs", 0f..500f),
+            decay = obj.value("decay", 0f..1f),
         )
-        TYPE_OVERDRIVE -> EffectBlock.Overdrive(obj.getDouble("gainDb").toFloat())
-        TYPE_PITCH -> EffectBlock.Pitch(obj.getDouble("cents").toFloat())
-        TYPE_TEMPO -> EffectBlock.Tempo(obj.getDouble("factor").toFloat())
+        TYPE_OVERDRIVE -> EffectBlock.Overdrive(obj.value("gainDb", 0f..40f))
+        TYPE_PITCH -> EffectBlock.Pitch(obj.value("cents", -1200f..1200f))
+        TYPE_TEMPO -> EffectBlock.Tempo(obj.value("factor", 0.5f..2f))
         TYPE_BANDPASS -> EffectBlock.Bandpass(
-            lowHz = obj.getDouble("lowHz").toFloat(),
-            highHz = obj.getDouble("highHz").toFloat(),
+            lowHz = obj.value("lowHz", 50f..4000f),
+            highHz = obj.value("highHz", 1000f..8000f),
         )
-        TYPE_VOL -> EffectBlock.Vol(obj.getDouble("factor").toFloat())
-        TYPE_TREBLE -> EffectBlock.Treble(obj.getDouble("db").toFloat())
-        TYPE_BASS -> EffectBlock.Bass(obj.getDouble("db").toFloat())
+        TYPE_VOL -> EffectBlock.Vol(obj.value("factor", 0f..3f))
+        TYPE_TREBLE -> EffectBlock.Treble(obj.value("db", -20f..20f))
+        TYPE_BASS -> EffectBlock.Bass(obj.value("db", -20f..20f))
         TYPE_MID -> EffectBlock.Mid(
-            freqHz = obj.getDouble("freqHz").toFloat(),
-            gainDb = obj.getDouble("gainDb").toFloat(),
+            freqHz = obj.value("freqHz", 100f..8000f),
+            gainDb = obj.value("gainDb", -20f..20f),
         )
-        TYPE_LOWPASS -> EffectBlock.Lowpass(obj.getDouble("freqHz").toFloat())
-        TYPE_HIGHPASS -> EffectBlock.Highpass(obj.getDouble("freqHz").toFloat())
+        TYPE_LOWPASS -> EffectBlock.Lowpass(obj.value("freqHz", 500f..12000f))
+        TYPE_HIGHPASS -> EffectBlock.Highpass(obj.value("freqHz", 20f..2000f))
         TYPE_TREMOLO -> EffectBlock.Tremolo(
-            speedHz = obj.getDouble("speedHz").toFloat(),
-            depth = obj.getDouble("depth").toFloat(),
+            speedHz = obj.value("speedHz", 0.5f..20f),
+            depth = obj.value("depth", 0f..1f),
         )
         TYPE_FLANGER -> EffectBlock.Flanger(
-            speedHz = obj.getDouble("speedHz").toFloat(),
-            depthMs = obj.getDouble("depthMs").toFloat(),
+            speedHz = obj.value("speedHz", 0.1f..5f),
+            depthMs = obj.value("depthMs", 0f..10f),
         )
         TYPE_CHORUS -> EffectBlock.Chorus(
-            speedHz = obj.getDouble("speedHz").toFloat(),
-            depthMs = obj.getDouble("depthMs").toFloat(),
+            speedHz = obj.value("speedHz", 0.1f..5f),
+            depthMs = obj.value("depthMs", 0f..10f),
         )
         TYPE_PHASER -> EffectBlock.Phaser(
-            speedHz = obj.getDouble("speedHz").toFloat(),
-            decay = obj.getDouble("decay").toFloat(),
+            speedHz = obj.value("speedHz", 0.1f..5f),
+            decay = obj.value("decay", 0f..0.9f),
         )
         TYPE_COMPRESSOR -> EffectBlock.Compressor(
-            thresholdDb = obj.getDouble("thresholdDb").toFloat(),
-            ratio = obj.getDouble("ratio").toFloat(),
+            thresholdDb = obj.value("thresholdDb", -60f..0f),
+            ratio = obj.value("ratio", 1f..20f),
         )
         TYPE_BITCRUSH -> EffectBlock.Bitcrush(
-            bits = obj.getDouble("bits").toFloat(),
-            downsample = obj.getDouble("downsample").toFloat(),
+            bits = obj.value("bits", 1f..16f),
+            downsample = obj.value("downsample", 1f..32f),
         )
         TYPE_RINGMOD -> EffectBlock.RingMod(
-            freqHz = obj.getDouble("freqHz").toFloat(),
-            mix = obj.getDouble("mix").toFloat(),
+            freqHz = obj.value("freqHz", 10f..2000f),
+            mix = obj.value("mix", 0f..1f),
         )
         TYPE_MONOTONE -> EffectBlock.Monotone(
-            targetHz = obj.getDouble("targetHz").toFloat(),
+            targetHz = obj.value("targetHz", 50f..400f),
         )
         else -> null // unknown block type — skip for forward compatibility
+    }
+
+    /**
+     * [key] within [range], the editor's slider range: a delay sizes a buffer
+     * and a gain multiplies the sound, so a value from anywhere but the
+     * sliders must not reach the DSP as it is (#486). Not a number
+     * counts as 0.
+     */
+    private fun JSONObject.value(key: String, range: ClosedFloatingPointRange<Float>): Float {
+        val value = getDouble(key).toFloat()
+        return if (value.isNaN()) 0f.coerceIn(range) else value.coerceIn(range)
     }
 
     private const val TYPE_REVERB = "reverb"

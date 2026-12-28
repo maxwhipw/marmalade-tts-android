@@ -99,7 +99,15 @@ interface SpeechPlayer {
      */
     suspend fun preview(phrase: String, voiceId: String): Result<Unit> = speak(phrase, voiceId)
 
+    /**
+     * Stop this client's own request: the latest [speak] or [preview] made
+     * through it. Each ViewModel is given a client of its own (#421), so one
+     * screen's Stop neither misses its read nor stops another screen's.
+     */
     fun cancel()
+
+    /** Stop every in-app request, whichever screen made it: a preview about to play takes over. */
+    fun cancelAll() = cancel()
 
     /**
      * Eagerly load the engine that backs [voiceId] so a subsequent
@@ -134,18 +142,21 @@ interface SpeechPlayer {
  * ([preload]/[isWarm]) stays here because the engines are
  * process-wide singletons shared with the service.
  *
+ * Not a singleton: every ViewModel gets its own, so [cancel] knows whose
+ * request to stop when two are in flight (an effect preview queued behind a
+ * Speak read, #421). [InAppRequests] is what they share.
+ *
  * One playback at a time from the UI's perspective: the Speak screen
- * gates its button, and [cancel] stops the service's current job and
- * queue. (A speak issued while a share-sheet or reader read is playing
- * queues behind it — same transport, same queue; while that read is
- * paused, the speak replaces it.)
+ * gates its button. (A speak issued while shared text is playing queues behind
+ * it, and one issued while the reader plays reads over it; a read the user
+ * paused is replaced, #418.)
  */
-@Singleton
 class Synthesizer @Inject constructor(
     @ApplicationContext private val appContext: Context,
     private val engines: EngineRegistry,
     private val residency: app.marmalade.tts.service.EngineResidency,
     private val completions: PreviewCompletions,
+    private val requests: InAppRequests,
 ) : SpeechPlayer {
 
     /**
@@ -166,7 +177,7 @@ class Synthesizer @Inject constructor(
         sentencePauseMs: Int,
     ): Result<Unit> = send(text, voiceId, speed, effectBlocks, phonemizationLanguage, sentencePauseMs, preview = false)
 
-    // No suspension before send() sets activeRequestId: a stop or another
+    // No suspension before send() registers the request: a stop or another
     // preview right after the tap must find this request to cancel (#204's
     // review: a manifest lookup here let a stopped preview play on).
     override suspend fun preview(phrase: String, voiceId: String): Result<Unit> =
@@ -198,7 +209,8 @@ class Synthesizer @Inject constructor(
         val requestId = completions.newRequestId()
         // Before the first suspension (#204's review, B L2): a Stop during the
         // large-text file write below must find this request.
-        activeRequestId = requestId
+        requests.active += requestId
+        ownRequestId = requestId
         val done = try {
             // Subscribe BEFORE the service starts so a fast completion can't
             // slip through between startForegroundService and the collector.
@@ -226,7 +238,7 @@ class Synthesizer @Inject constructor(
                 null
             }
             // Stopped while the file was written: nothing to send.
-            if (stoppedRequestId == requestId) {
+            if (requestId !in requests.active) {
                 textFile?.delete()
                 completion.cancel()
                 return@coroutineScope Result.success(Unit)
@@ -262,11 +274,11 @@ class Synthesizer @Inject constructor(
             } catch (e: CancellationException) {
                 // Caller's scope died (ViewModel teardown) — nobody is left
                 // to hear the result, so stop this request on the way out.
-                cancel()
+                stop(requestId)
                 throw e
             }
         } finally {
-            if (activeRequestId == requestId) activeRequestId = 0L
+            requests.active -= requestId
         }
         when (done.error) {
             null -> Result.success(Unit)
@@ -284,7 +296,8 @@ class Synthesizer @Inject constructor(
         // The engine the service will speak [voiceId] on: a retired voice maps
         // to its replacement's (#264: a held Kokoro Hindi voice to Pocket Hindi,
         // not installed, rather than English Pocket, the default engine).
-        val engineName = EngineRegistry.engineNameFor(liveVoiceId(voiceId, appContext.filesDir))
+        val live = liveVoiceId(voiceId, appContext.filesDir)
+        val engineName = EngineRegistry.engineNameFor(live)
         // The Speak screen pre-loads on every voice change, which makes this
         // the in-app "currently selected engine" signal residency protects —
         // and the moment the previously selected engine stops being special.
@@ -292,7 +305,7 @@ class Synthesizer @Inject constructor(
         // evict for it.
         residency.select(engineName)
         try {
-            engines[engineName].ensureModelLoaded()
+            engines[engineName].ensureModelLoaded(live)
             true
         } catch (t: Throwable) {
             // Pre-load is best-effort. ModelMissing is the common case
@@ -304,40 +317,45 @@ class Synthesizer @Inject constructor(
         }
     }
 
-    override fun isWarm(voiceId: String): Boolean =
-        engines[EngineRegistry.engineNameFor(liveVoiceId(voiceId, appContext.filesDir))].isLoaded()
+    override fun isWarm(voiceId: String): Boolean {
+        val live = liveVoiceId(voiceId, appContext.filesDir)
+        return engines[EngineRegistry.engineNameFor(live)].isLoaded(live)
+    }
 
     override fun cancel() {
-        // Scoped stop: only THIS class's active request is cancelled —
+        // Scoped stop: only this client's own request is cancelled —
         // never the whole service queue. ViewModels call cancel() from
         // lifecycle teardown (onCleared, preview pre-cancel),
         // and a global ACTION_STOP there would kill an unrelated
         // share-sheet read in progress, which is exactly the long-form
         // playback the foreground service exists to protect. The awaiting
         // speak() resolves through its completion (cancel = success).
-        // No-op when no in-app request is active; runCatching because a
-        // background-state start can legitimately be refused — in which
-        // case the service isn't running and there is nothing to stop.
-        val id = activeRequestId
-        if (id == 0L) return
-        // A request still writing its text file isn't at the service yet; send() checks this.
-        stoppedRequestId = id
+        // No-op once that request has ended.
+        stop(ownRequestId)
+    }
+
+    override fun cancelAll() = requests.active.toList().forEach { stop(it, forNewSpeech = true) }
+
+    private fun stop(id: Long, forNewSpeech: Boolean = false) {
+        // A request still writing its text file isn't at the service yet:
+        // send() finds it gone from the list and sends nothing.
+        if (!requests.active.remove(id)) return
+        // runCatching because a background-state start can legitimately be
+        // refused — in which case the service isn't running and there is
+        // nothing to stop.
         runCatching {
             appContext.startService(
                 Intent(appContext, MarmaladeSynthService::class.java)
                     .setAction(MarmaladeSynthService.ACTION_STOP_REQUEST)
-                    .putExtra(MarmaladeSynthService.EXTRA_REQUEST_ID, id),
+                    .putExtra(MarmaladeSynthService.EXTRA_REQUEST_ID, id)
+                    .putExtra(MarmaladeSynthService.EXTRA_FOR_NEW_SPEECH, forNewSpeech),
             )
         }
     }
 
-    /** The in-flight in-app request, so [cancel] can target exactly it. */
+    /** The latest request made through this client; ids are never reused. */
     @Volatile
-    private var activeRequestId: Long = 0L
-
-    /** The last request [cancel] stopped. */
-    @Volatile
-    private var stoppedRequestId: Long = 0L
+    private var ownRequestId: Long = 0L
 
     companion object {
         private const val TAG = "Synthesizer"
@@ -346,4 +364,10 @@ class Synthesizer @Inject constructor(
         private const val LARGE_TEXT_CHARS = 50_000
 
     }
+}
+
+/** The in-app requests in flight, of every [Synthesizer]; one that was stopped is no longer in it. */
+@Singleton
+class InAppRequests @Inject constructor() {
+    internal val active: MutableSet<Long> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 }

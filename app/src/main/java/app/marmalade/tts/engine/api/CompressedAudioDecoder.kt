@@ -97,14 +97,13 @@ class MediaCodecAudioDecoder(private val cacheDir: File) : CompressedAudioDecode
             val rate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
             val channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
 
+            if (channels !in 1..MAX_CHANNELS) throw IOException("Compressed response has $channels channels")
+
             val codec = MediaCodec.createDecoderByType(mime)
             try {
                 codec.configure(format, null, null, 0)
                 codec.start()
-                val pcm = drain(codec, extractor, maxSamples = rate.toLong() * channels * MAX_DECODED_SECONDS)
-                // Providers occasionally return stereo despite mono TTS;
-                // downmix rather than fail, since the engine contract is mono.
-                return DecodedAudio(if (channels > 1) downmix(pcm, channels) else pcm, rate)
+                return DecodedAudio(drain(codec, extractor, channels), rate)
             } finally {
                 runCatching { codec.stop() }
                 codec.release()
@@ -115,12 +114,15 @@ class MediaCodecAudioDecoder(private val cacheDir: File) : CompressedAudioDecode
     }
 
     /**
-     * Feed the extractor's samples through [codec] and collect the PCM. A
+     * Feed the extractor's samples through [codec] and collect the PCM, mono.
+     * Providers occasionally return stereo despite mono TTS; each block is
+     * downmixed as it arrives rather than failing, since the engine contract
+     * is mono, and only the mono audio is kept (#473). A
      * codec that never reports the end of the stream fails after
      * [DRAIN_DEADLINE_MS], and a cancelled caller (an interrupt) stops it
      * between buffers (#309 L17): the loop used to spin on forever.
      */
-    private fun drain(codec: MediaCodec, extractor: MediaExtractor, maxSamples: Long): ShortArray {
+    private fun drain(codec: MediaCodec, extractor: MediaExtractor, channels: Int): ShortArray {
         val info = MediaCodec.BufferInfo()
         val out = ArrayList<ShortArray>()
         var samples = 0L
@@ -161,11 +163,11 @@ class MediaCodecAudioDecoder(private val cacheDir: File) : CompressedAudioDecode
                         if (buf != null) {
                             buf.position(info.offset)
                             buf.limit(info.offset + info.size)
-                            val shorts = buf.order(ByteOrder.LITTLE_ENDIAN).toShorts()
-                            samples += shorts.size
                             // A small reply can decode to hours of audio (Fa L13).
-                            if (samples > maxSamples) throw IOException("Decoded reply longer than $MAX_DECODED_SECONDS s")
-                            out += shorts
+                            samples += buf.remaining() / 2 / channels
+                            if (samples > MAX_DECODED_SAMPLES) throw IOException("Decoded reply longer than $MAX_DECODED_SAMPLES samples")
+                            val shorts = buf.order(ByteOrder.LITTLE_ENDIAN).toShorts()
+                            out += if (channels > 1) downmix(shorts, channels) else shorts
                         }
                     }
                     codec.releaseOutputBuffer(outIndex, false)
@@ -210,7 +212,14 @@ class MediaCodecAudioDecoder(private val cacheDir: File) : CompressedAudioDecode
         /** Utterance-sized payloads decode in well under a second. */
         const val DRAIN_DEADLINE_MS = 30_000L
 
-        /** A request is a minute or two of speech; ten minutes leaves room for slow voices. */
-        const val MAX_DECODED_SECONDS = 600L
+        /** Mono or stereo: nothing that speaks sends more. */
+        const val MAX_CHANNELS = 2
+
+        /**
+         * A request is a minute or two of speech; ten minutes at 48 kHz, the
+         * highest rate a model has, leaves room for slow voices. In samples,
+         * so the rate a reply claims can't raise it (#473).
+         */
+        const val MAX_DECODED_SAMPLES = 600L * 48_000
     }
 }

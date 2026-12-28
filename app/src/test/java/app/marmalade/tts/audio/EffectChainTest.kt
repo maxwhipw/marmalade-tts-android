@@ -110,25 +110,9 @@ class EffectChainTest {
     // ── identity paths ───────────────────────────────────────────────────────
 
     @Test
-    fun `NONE preset returns input element-for-element`() {
-        val input = sine(1000.0, 100, Short.MAX_VALUE / 2)
-        val out = EffectChain.apply(input, sampleRate, EffectPreset.NONE)
-        assertTrue("NONE must return the input unchanged", out.contentEquals(input))
-    }
-
-    @Test
     fun `empty chain returns the input array unchanged`() {
         val input = sine(1000.0, 100, Short.MAX_VALUE / 2)
         assertTrue("empty chain must not copy or alter", EffectChain.applyChain(input, sampleRate, emptyList()) === input)
-    }
-
-    @Test
-    fun `CAVE preset bridge equals applyChain with CAVE_BLOCKS`() {
-        val input = sine(440.0, 120, Short.MAX_VALUE / 2)
-        assertTrue(
-            EffectChain.apply(input, sampleRate, EffectPreset.CAVE)
-                .contentEquals(EffectChain.applyChain(input, sampleRate, EffectChain.CAVE_BLOCKS)),
-        )
     }
 
     // ── block-level DSP sanity ───────────────────────────────────────────────
@@ -181,10 +165,10 @@ class EffectChainTest {
     @Test
     fun `TELEPHONE preserves length and CAVE extends it`() {
         val input = sine(440.0, 200, 8_192)
-        assertEquals(input.size, EffectChain.apply(input, sampleRate, EffectPreset.TELEPHONE).size)
+        assertEquals(input.size, EffectChain.applyChain(input, sampleRate, EffectChain.TELEPHONE_BLOCKS).size)
         assertTrue(
             "CAVE should extend the buffer (reverb + echo tail)",
-            EffectChain.apply(input, sampleRate, EffectPreset.CAVE).size > input.size,
+            EffectChain.applyChain(input, sampleRate, EffectChain.CAVE_BLOCKS).size > input.size,
         )
     }
 
@@ -192,9 +176,9 @@ class EffectChainTest {
 
     @Test
     fun `presets do not crash on empty input`() {
-        for (preset in EffectPreset.entries) {
-            val out = EffectChain.apply(ShortArray(0), sampleRate, preset)
-            assertTrue("empty in → no negative length for $preset", out.isEmpty() || out.all { it == 0.toShort() })
+        for (blocks in listOf(EffectChain.CAVE_BLOCKS, EffectChain.TELEPHONE_BLOCKS)) {
+            val out = EffectChain.applyChain(ShortArray(0), sampleRate, blocks)
+            assertTrue("empty in → silence at most for $blocks", out.isEmpty() || out.all { it == 0.toShort() })
         }
     }
 

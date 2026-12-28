@@ -1,5 +1,6 @@
 package app.marmalade.tts.ui.screen
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.marmalade.tts.audio.SpeechPlayer
@@ -71,9 +72,8 @@ import kotlinx.coroutines.launch
 //     │                          │ MutableStateFlow
 //     │                          │
 //     │            openEditor(existing?) / dismissEditor()
-//     │            onEditor{Name,Engine,Voice,Speed,Effect}Change(...)
+//     │            onEditor{Name,Speed,Effect}Change(...) / pickVoice(voice)
 //     │
-//     ├── engines   ◄────── AliasViewModel.engines (EngineCatalog, dev-filtered)
 //     ├── primaries ◄──── AliasViewModel.primaries (PrimaryAliasRepository:
 //     │                   each language's primary alias, #319)
 //     │
@@ -97,7 +97,7 @@ import kotlinx.coroutines.launch
 
 /** Why an attempted save was rejected. UI shows this inline under the name field. */
 sealed class SaveError {
-    /** Name fails the `^[a-z][a-z0-9_-]*$` regex (blank, has spaces, etc). */
+    /** [VoiceAlias.isValidName] says no: blank, too long, or a character it doesn't allow. */
     object InvalidName : SaveError()
 
     /**
@@ -187,6 +187,7 @@ class AliasViewModel @Inject constructor(
     private val engineAliasUpkeep: EngineAliasUpkeep,
     engineFiles: EngineFilesSignal,
     private val aliasNotices: AliasNotices,
+    private val savedState: SavedStateHandle,
     @IoDispatcher io: CoroutineDispatcher,
 ) : ViewModel() {
 
@@ -373,40 +374,11 @@ class AliasViewModel @Inject constructor(
      * "can the user actually pick this" signal.
      */
     private val _installedAssets = MutableStateFlow(InstalledVoiceAssets())
-    private val _installedEngines = _installedAssets.map { it.engines }
 
-    /**
-     * Engines offered in the alias editor's engine picker: installed engines
-     * only, further filtered by the "show developer engines" setting. We hide
-     * uninstalled engines so the user can't create an alias pointing at an
-     * engine they can't run — the bug that produced a stuck "Tap to install"
-     * banner with no obvious cause. An alias already saved against a
-     * now-hidden engine (uninstalled or dev-only) still works (routing via
-     * [EngineCatalog.byName] is unfiltered, and [EngineDropdown] falls back to
-     * the raw name); it just won't appear as a fresh pick.
-     */
-    val engines: StateFlow<List<EngineOption>> = combine(
-        settings.showDeveloperEngines,
-        _installedEngines,
-    ) { showDeveloper, installed ->
-        val options = EngineCatalog.visibleTo(showDeveloper)
-            .filter { it.name in installed }
-            .map { EngineOption(it.name, it.displayName) }
-        // Cloud API engine lives outside EngineCatalog (no bundle);
-        // offer it when its key is configured, after the local engines.
-        if (CloudApiVoiceCatalog.ENGINE in installed) {
-            options + EngineOption(CloudApiVoiceCatalog.ENGINE, CloudApiVoiceCatalog.DISPLAY_NAME)
-        } else {
-            options
-        }
-    }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = emptyList(),
-        )
-
-    private val _editorState = MutableStateFlow(EditorState())
+    /** The open editor, back as it was when Android closed the app in the background (#449 8-11). */
+    private val _editorState = MutableStateFlow(
+        savedState.get<HashMap<String, String>>(SAVED_EDITOR)?.let(::editorStateFrom) ?: EditorState(),
+    )
     val editorState: StateFlow<EditorState> = _editorState.asStateFlow()
 
     /**
@@ -433,7 +405,8 @@ class AliasViewModel @Inject constructor(
         )
 
     /** The editor as [openEditor] filled it in; [hasUnsavedEdits] compares against it. */
-    private var editorBaseline: EditorState? = null
+    private var editorBaseline: EditorState? =
+        savedState.get<HashMap<String, String>>(SAVED_BASELINE)?.let(::editorStateFrom)
 
     /**
      * True when the open editor differs from how it opened (#131): leaving it
@@ -464,6 +437,8 @@ class AliasViewModel @Inject constructor(
         _deviceProbe,
         settings.engineRtf,
     ) { state, probe, rtfByEngine ->
+        // A cloud voice's speed is the network's, not the phone's (#449 8-9).
+        if (state.engine == CloudApiVoiceCatalog.ENGINE) return@combine false
         val measured = rtfByEngine[state.engine]
         val predicted = probe?.let { EngineRecommender.predictedRtf(state.engine, it) }
         SpeedPerfWarning.shouldWarn(measured, predicted, state.speed)
@@ -623,10 +598,13 @@ class AliasViewModel @Inject constructor(
         )
     }
 
-    /** Whether [state]'s "Primary for" switch is a pending one, applied by Save ([primarySwitches]). */
-    private fun pendingSwitch(state: EditorState): Boolean {
+    /**
+     * Whether [state]'s "Primary for" switch is a pending one, applied by Save
+     * ([primarySwitches]). [saved] is the alias as it is stored, null for a new one.
+     */
+    private fun pendingSwitch(state: EditorState, saved: VoiceAlias?): Boolean {
         val language = state.language ?: return false
-        val saved = aliases.value.firstOrNull { it.id == state.editingId } ?: return true
+        if (saved == null) return true
         return saved.voiceId != state.voiceId || primaryAliases.languageOf(saved) != language
     }
 
@@ -713,6 +691,13 @@ class AliasViewModel @Inject constructor(
         // the critical path — the warning falls back to the static rule until
         // it lands.
         viewModelScope.launch { _deviceProbe.value = deviceProbe.probe() }
+        // The baseline is always set before the editor, so both are read here.
+        viewModelScope.launch {
+            _editorState.collect { state ->
+                savedState[SAVED_EDITOR] = state.takeIf { it.isOpen }?.toSaved()
+                savedState[SAVED_BASELINE] = editorBaseline?.takeIf { state.isOpen }?.toSaved()
+            }
+        }
         // While an alias is open in the editor, its row as it changes underneath (#362).
         viewModelScope.launch {
             @OptIn(ExperimentalCoroutinesApi::class)
@@ -726,7 +711,7 @@ class AliasViewModel @Inject constructor(
 
     /**
      * Re-probe each catalog engine's on-disk install state and update
-     * [_installedEngines], so the engine picker only offers engines the user
+     * [_installedAssets], so the voice picker only offers voices the user
      * can actually run. Mirrors [VoicePickerViewModel.refresh] — the screen
      * calls this when it becomes active so installing an engine elsewhere and
      * returning surfaces it without an app restart.
@@ -745,21 +730,15 @@ class AliasViewModel @Inject constructor(
     /**
      * Open the editor.
      *
-     * @param existing  null  ⇒ create-new mode. Defaults to the first
-     *                        engine in the catalog so the user only has
-     *                        to pick a voice + name to save.
+     * @param existing  null  ⇒ create-new mode. The user picks a voice
+     *                        and a name to save.
      *                  non-null ⇒ edit mode — fields prefilled, name is
      *                            still editable but uniqueness check
      *                            ignores its own old row.
      */
     fun openEditor(existing: VoiceAlias? = null) {
         val opened = if (existing == null) {
-            val defaultEngine = engines.value.firstOrNull()?.name.orEmpty()
-            EditorState(
-                isOpen = true,
-                isNew = true,
-                engine = defaultEngine,
-            )
+            EditorState(isOpen = true, isNew = true)
         } else {
             editorStateFor(existing)
         }
@@ -801,6 +780,7 @@ class AliasViewModel @Inject constructor(
         if (fresh == baseline) return
         fun <T> follow(field: (EditorState) -> T): T = if (field(state) == field(baseline)) field(fresh) else field(state)
         val voice = follow { Triple(it.engine, it.voiceId, it.language) }
+        editorBaseline = fresh
         _editorState.value = state.copy(
             originalName = fresh.originalName,
             name = follow { it.name },
@@ -812,7 +792,6 @@ class AliasViewModel @Inject constructor(
             fallbackAliasId = follow { it.fallbackAliasId },
             sentencePause = follow { it.sentencePause },
         )
-        editorBaseline = fresh
     }
 
     /** Close the editor without saving — discards any unsaved field edits. */
@@ -825,23 +804,7 @@ class AliasViewModel @Inject constructor(
         val current = _editorState.value
         _editorState.value = current.copy(
             name = value,
-            error = clearIfRelatedTo(current.error, NameField),
-        )
-    }
-
-    fun onEditorEngineChange(value: String) {
-        // Switching engine clears the voice selection — picking a Pocket
-        // voice and then flipping the engine to VITS would otherwise
-        // silently keep the now-invalid voice ID.
-        val current = _editorState.value
-        _editorState.value = current.copy(engine = value, voiceId = "", error = null)
-    }
-
-    fun onEditorVoiceChange(voiceId: String) {
-        val current = _editorState.value
-        _editorState.value = current.copy(
-            voiceId = voiceId,
-            error = clearIfRelatedTo(current.error, VoiceField),
+            error = current.error.unlessAboutTheName(),
         )
     }
 
@@ -890,14 +853,11 @@ class AliasViewModel @Inject constructor(
             return false
         }
 
-        val existing = state.editingId?.let { id -> aliases.value.firstOrNull { it.id == id } }
-        val createdAt = existing?.createdAt ?: now()
-
         val alias = VoiceAlias(
             // An edit keeps its id, which is the entire point: a rename is
             // now an UPDATE of one column, and everything pointing at this
             // alias keeps pointing at it.
-            id = existing?.id ?: VoiceAlias.newId(),
+            id = state.editingId ?: VoiceAlias.newId(),
             name = name,
             engine = state.engine,
             voiceId = state.voiceId,
@@ -906,7 +866,7 @@ class AliasViewModel @Inject constructor(
             // path reads. effectPreset is the retired legacy column — kept
             // non-null ("NONE") only to satisfy the schema; nothing reads it.
             effectPreset = "NONE",
-            createdAt = createdAt,
+            createdAt = now(), // An edit keeps its own, below.
             // No engine acts on a phonemization language any more: Kitten,
             // the one that read auto-detect, left in #235 (and Kokoro, which
             // read the others, in #209). Whatever an older alias carried is
@@ -932,8 +892,11 @@ class AliasViewModel @Inject constructor(
             alias.withLanguage(state.language ?: CloudApiVoiceCatalog.languageOf(state.voiceId) ?: primaries.value.home)
         }
 
-        val pending = pendingSwitch(state)
         viewModelScope.launch {
+            // From the database, not [aliases]: an editor restored after a
+            // process death can be saved before the list has loaded.
+            val stored = aliasDao.findById(alias.id)
+            val pending = pendingSwitch(state, stored)
             // A rename is now a plain upsert on the same id — one UPDATE,
             // no delete-and-reinsert. Per-app routing, other aliases'
             // fallback pointers and the primary pointers all reference the
@@ -941,7 +904,7 @@ class AliasViewModel @Inject constructor(
             // left naming a row that no longer exists. The settle before it
             // pins who is primary now, so this save can't displace anyone.
             primaryAliases.settle()
-            aliasDao.upsert(alias)
+            aliasDao.upsert(alias.copy(createdAt = stored?.createdAt ?: alias.createdAt))
             // An alias moved to another engine's voice, or a cloud one, leaves
             // its old engine none: that engine gets a fresh one (#357).
             engineAliasUpkeep.ensure()
@@ -1048,17 +1011,13 @@ class AliasViewModel @Inject constructor(
 
     // -- internals -------------------------------------------------------------
 
-    // Field tags so a successful name edit clears a "name invalid" error
-    // but not a "voice missing" error, and vice versa. Keeps the UI from
-    // jumping if the user fixes one of two simultaneous problems.
-    private object NameField
-    private object VoiceField
+    /** A name edit clears a name error, but not a "voice missing" one: only picking a voice does. */
+    private fun SaveError?.unlessAboutTheName(): SaveError? =
+        takeUnless { it is SaveError.InvalidName || it is SaveError.NameTaken }
 
-    private fun clearIfRelatedTo(error: SaveError?, field: Any): SaveError? = when {
-        error == null -> null
-        field === NameField && (error is SaveError.InvalidName || error is SaveError.NameTaken) -> null
-        field === VoiceField && error is SaveError.MissingVoice -> null
-        else -> error
+    private companion object {
+        const val SAVED_EDITOR = "editor"
+        const val SAVED_BASELINE = "editorBaseline"
     }
 }
 
@@ -1070,11 +1029,3 @@ data class EditorVoice(val empty: EmptyVoice? = null, val primarySwitches: List<
  * off ([PrimaryAliasRepository.canTurnOff]); [pending]: Save applies it.
  */
 data class PrimarySwitch(val language: String, val on: Boolean, val locked: Boolean = false, val pending: Boolean = false)
-
-/**
- * Engine choice for the alias editor's picker — decoupled from
- * [app.marmalade.tts.install.EngineDescriptor] so engines without an installable bundle (the Cloud
- * API engine) can be offered alongside catalog engines.
- */
-data class EngineOption(val name: String, val displayName: String)
-

@@ -43,4 +43,4 @@ Marmalade 的语音来自 Kyutai 的 Pocket TTS：自然的节奏和语调，在
 即使息屏，Marmalade 也会继续朗读长文本，并支持锁屏和蓝牙控制。从任意应用分享文本，或选中文字后选择“用 Marmalade 朗读”即可。
 
 <b>开源</b>
-Marmalade 自己的源代码采用 MIT 许可，不含任何 GPL 代码。发布的应用还包含从源代码编译的 espeak-ng 音素转换库，因此你安装的应用以 GPL-3.0-or-later 许可分发。每个组件的许可详情都可以在应用内查看。
+Marmalade 自己的源代码采用 Apache 2.0 许可，不含任何 GPL 代码。发布的应用还包含从源代码编译的 espeak-ng 音素转换库，因此你安装的应用以 GPL-3.0-or-later 许可分发。每个组件的许可详情都可以在应用内查看。

@@ -53,8 +53,8 @@ class AppAliasMappingDaoTest {
 
     @Test
     fun editingAnAlias_keepsItsApps() = runTest {
-        // Why there's no foreign-key cascade: the alias upsert is a REPLACE,
-        // a delete + insert, so a cascade would drop these rows on every edit.
+        // The alias upsert changes its row in place: no delete and insert,
+        // which would take rows that hang on it along.
         aliases.upsert(alias("narrator"))
         mappings.upsert(AppAliasMapping("com.moon.reader", "narrator", null, 1L))
 

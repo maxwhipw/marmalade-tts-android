@@ -431,4 +431,55 @@ class CloudProvidersTest {
             .getResourceAsStream("assets/cloud-providers.json")
             ?.use { it.readBytes().toString(Charsets.UTF_8) }
             ?: java.io.File("src/main/assets/cloud-providers.json").readText()
+
+    // ── #466: a downloaded list can't swap a provider for a look-alike ──────
+
+    private fun named(id: String, name: String) =
+        CloudProvider(id, name, "https://$id.example/v1", "", false, emptyList())
+
+    @Test
+    fun `a bundled provider the downloaded list leaves out stays`() {
+        val bundled = listOf(named("venice", "Venice"), named("openai", "OpenAI"))
+        val listed = CloudProviders.pinBuiltInSites(bundled, listOf(named("newco", "NewCo"), named("venice", "Venice")))
+        assertEquals(listOf("newco", "venice", "openai"), listed.map { it.id })
+        assertEquals("https://openai.example/v1", listed.last().baseUrl)
+    }
+
+    @Test
+    fun `a downloaded provider with a bundled one's name is refused`() {
+        val bundled = listOf(named("venice", "Venice"), named("openai", "OpenAI"))
+        for (name in listOf("OpenAI", "openai", "Open AI", "0penAI", "OpenAl", "Op\u0435nAI", "Open\u200BAI", "OpenA|", "OpenAI Official", "V\u00E9nice", "\u1D0FpenAI")) {
+            val listed = CloudProviders.pinBuiltInSites(bundled, bundled + named("other", name))
+            assertEquals(name, listOf("venice", "openai"), listed.map { it.id })
+        }
+        for (name in listOf("NewCo", "ElevenLabs", "Deepgram", "Open Voice")) {
+            assertEquals(name, 3, CloudProviders.pinBuiltInSites(bundled, bundled + named("other", name)).size)
+        }
+    }
+
+    // ── #469: what a list may put into the voice table ──────────────────────
+
+    @Test
+    fun `huge names and endless lists are left out of a provider's voices`() {
+        val huge = "x".repeat(1_500_000)
+        fun found(voices: String, name: String = "Kokoro") =
+            CloudProviders.parseDiscoveredModels("""{"data":[{"id":"m","model_spec":{"name":"$name","voices":[$voices]}}]}""")
+        assertEquals(listOf("af_heart"), found("\"$huge\",\"af_heart\"").single().voices)
+        assertEquals(emptyList<CloudModel>(), found("\"$huge\""))
+        assertTrue(found("\"v\"", name = huge).single().displayName.length <= 200)
+        assertEquals(1_000, found((1..5_000).joinToString(",") { "\"v$it\"" }).single().voices.size)
+    }
+
+    @Test
+    fun `huge names in the provider list are left out`() {
+        val huge = "x".repeat(1_500_000)
+        val doc = CloudProviders.parse(
+            """{"version":1,"providers":[{"id":"p","displayName":"P","baseUrl":"https://p.example","models":[
+               {"id":"$huge","voices":["v"]},{"id":"m","displayName":"$huge","voices":["$huge","v"]}]}]}""",
+        )
+        val model = doc.single().models.single()
+        assertEquals("m", model.id)
+        assertEquals(listOf("v"), model.voices)
+        assertTrue(model.displayName.length <= 200)
+    }
 }

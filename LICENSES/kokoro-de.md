@@ -118,9 +118,9 @@ applied (`ʏ`→`y`, the only espeak-de symbol absent from the model's vocab).
 
 Because espeak-ng (GPL-3.0-or-later) is compiled into the APK
 (`libespeak-ng.so`, from the pinned `third_party/espeak-ng` submodule,
-`dlopen()`d by the MIT JNI shim `app/src/main/cpp/espeak_jni.c`), the
+`dlopen()`d by the Apache-2.0 JNI shim `app/src/main/cpp/espeak_jni.c`), the
 distributed APK is a **GPL-3.0-or-later combined work**; Marmalade's own source
-files remain MIT. See [`kitten-direct.md`](kitten-direct.md) for the full
+files are Apache-2.0. See [`kitten-direct.md`](kitten-direct.md) for the full
 espeak-ng posture and [`../NOTICE.md`](../NOTICE.md) for the repository-wide
 notice and the espeak corresponding-source pointer.
 

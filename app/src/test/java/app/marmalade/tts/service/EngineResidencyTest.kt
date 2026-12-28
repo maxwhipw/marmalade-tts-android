@@ -5,6 +5,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -373,6 +374,40 @@ class EngineResidencyTest {
         updater.join(5_000)
         synth.join(5_000)
         assertTrue(swapped)
+    }
+
+    /** #442 1-6: another engine's sweep found the swapped engine idle, released it and unmarked it, mid-swap. */
+    @Test
+    fun `a sweep during a swap leaves the swapped engine to the swap`() {
+        val released = java.util.Collections.synchronizedList(ArrayList<String>())
+        val r = EngineResidency(
+            releasers = linkedMapOf<String, () -> Unit>(pocket to { released += pocket }, vits to { released += vits }),
+            keepaliveMode = { KeepaliveMode.Off },
+            clock = { 0L },
+            scope = CoroutineScope(Dispatchers.Unconfined),
+        )
+        val swapping = CountDownLatch(1)
+        val swapMayFinish = CountDownLatch(1)
+        val updater = thread {
+            r.swapIfIdle(pocket) {
+                swapping.countDown()
+                swapMayFinish.await()
+            }
+        }
+        assertTrue(swapping.await(5, TimeUnit.SECONDS))
+        runBlocking { r.sweepNow() }
+        assertEquals("the sweep released an engine whose files are being swapped", listOf(vits), released.toList())
+        assertTrue("the swap's mark is gone", r.inUse(pocket))
+        val synthStarted = CountDownLatch(1)
+        val synth = thread {
+            r.beginSynth(pocket)
+            synthStarted.countDown()
+        }
+        assertFalse("a synthesis started mid-swap", synthStarted.await(300, TimeUnit.MILLISECONDS))
+        swapMayFinish.countDown()
+        assertTrue("beginSynth never returned", synthStarted.await(5, TimeUnit.SECONDS))
+        updater.join(5_000)
+        synth.join(5_000)
     }
 
     /**

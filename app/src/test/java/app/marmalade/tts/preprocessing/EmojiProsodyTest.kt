@@ -1,8 +1,6 @@
 package app.marmalade.tts.preprocessing
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -17,10 +15,9 @@ import org.junit.Test
  *    the string, not by enum order or insertion order.
  *  - stripEmojis() leaves non-emoji text unchanged and produces single-
  *    space-collapsed output when emojis are removed.
- *  - isEmotionEmoji() distinguishes the 11 recognized emojis from
- *    similarly-shaped but unrecognized emojis (📱) and ordinary chars.
+ *  - The 11 recognized emojis are told from an unrecognized one (📱).
  *
- * Not tested here (out of scope for this module — see STUBS.md):
+ * Not tested here (out of scope for this module):
  *  - Integration with the audio-modulation layer (v0.2 work).
  *  - End-to-end TTS dispatch using the detected emotion.
  */
@@ -145,32 +142,14 @@ class EmojiProsodyTest {
         )
     }
 
-    // ── isEmotionEmoji ───────────────────────────────────────────────
-
     @Test
-    fun `isEmotionEmoji true for recognized emoji`() {
-        assertTrue(EmojiProsody.isEmotionEmoji("🤣"))
-    }
-
-    @Test
-    fun `isEmotionEmoji false for ordinary letter`() {
-        assertFalse(EmojiProsody.isEmotionEmoji("a"))
-    }
-
-    @Test
-    fun `isEmotionEmoji false for non-emotion emoji like phone`() {
-        // Phone is an emoji but not in the emotion-bearing set.
-        assertFalse(EmojiProsody.isEmotionEmoji("📱"))
-    }
-
-    @Test
-    fun `isEmotionEmoji recognizes the full upstream eleven`() {
+    fun `detect recognizes the full upstream eleven`() {
         // The 11 emoji that the EmojiVoice "paige" checkpoint conditions
         // on. If any of these regress, the audio-modulation layer would
         // silently lose an emotion. Worth locking in.
         val all = listOf("😍", "😡", "😎", "😭", "🙄", "😁", "🙂", "🤣", "😮", "😅", "🤔")
-        for (e in all) {
-            assertTrue("Expected $e to be recognized", EmojiProsody.isEmotionEmoji(e))
-        }
+        for (e in all) assertEquals("Expected $e to be recognized", 1f / 3f, EmojiProsody.detect(e).intensity, 1e-4f)
+        // An emoji, but not in the emotion-bearing set.
+        assertEquals(0f, EmojiProsody.detect("📱").intensity, 0f)
     }
 }

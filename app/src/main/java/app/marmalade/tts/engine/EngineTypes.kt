@@ -30,13 +30,15 @@ data class SynthAudio(
      * RTF leaves them out, or a long pause would make the engine look fast.
      */
     val addedSilence: Int = 0,
+    /** Which piece of the request's text this is from, so a later render can go on there ([SkipPieces], #420); null when the engine doesn't say. */
+    val piece: TextPiece? = null,
 ) {
 
     /** The audio the model rendered, in ms: [pcm] without [addedSilence]. */
     val renderedMs: Double get() = (pcm.size - addedSilence) * 1000.0 / sampleRate
 
     // Generated equality so test fixtures can compare audio buffers directly
-    // (audio only: [resumePoint], [extraRenderMs] and [addedSilence] are hints, not part of the sound).
+    // (audio only: [resumePoint], [extraRenderMs], [addedSilence] and [piece] are hints, not part of the sound).
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is SynthAudio) return false

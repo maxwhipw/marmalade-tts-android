@@ -96,7 +96,6 @@ class PocketLimiterTest {
     @Test
     fun `holds back its look-ahead until the chunk ends`() {
         val lim = PocketLimiter(sr)
-        assertEquals(120, lim.latencySamples)
         assertEquals(0, lim.next(FloatArray(100) { 0.1f }, last = false).size)
         assertEquals(80, lim.next(FloatArray(100) { 0.1f }, last = false).size)
         assertEquals(120 + 5, lim.next(FloatArray(5) { 0.1f }, last = true).size)

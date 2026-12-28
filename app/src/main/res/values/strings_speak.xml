@@ -13,6 +13,7 @@
     <string name="speak_text_field_cd">Text to speak. Enter or paste the text Marmalade will read aloud.</string>
     <string name="speak_button_speak">Speak</string>
     <string name="speak_button_stop">Stop</string>
+    <string name="speak_button_open_reader">Open web reader</string>
     <string name="speak_status_speaking">Speaking…</string>
     <string name="speak_status_loading">Loading %1$s…</string>
     <string name="speak_install_cta_engine">Tap to install %1$s</string>

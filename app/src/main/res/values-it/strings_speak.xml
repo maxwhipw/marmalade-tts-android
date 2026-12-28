@@ -12,6 +12,7 @@
     <string name="speak_text_field_cd">Testo da leggere. Scrivi o incolla il testo che Marmalade leggerà ad alta voce.</string>
     <string name="speak_button_speak">Leggi</string>
     <string name="speak_button_stop">Interrompi</string>
+    <string name="speak_button_open_reader">Apri vista di lettura</string>
     <string name="speak_status_speaking">Lettura in corso…</string>
     <string name="speak_status_loading">Caricamento di %1$s…</string>
     <string name="speak_install_cta_engine">Tocca per installare %1$s</string>

@@ -166,6 +166,23 @@ class VitsPhonemeIdsTest {
         )
     }
 
+    /** #443 2-8: the model makes some sound of markers and marks alone, so such a chunk isn't rendered. */
+    @Test
+    fun aChunkWithNoLetterInTheMapSaysNothing() {
+        fun speaks(text: String) = VitsPhonemeIds.encodeText(text, textIdMap).speaks
+        assertTrue(speaks("Привіт!"))
+        assertTrue("one letter is enough", speaks("ok, а."))
+        // The space, the full stop and "é"'s accent are in the map; the letters aren't.
+        for (text in listOf("Hello world.", "café", "…", "?!", " ", "")) assertEquals(text, false, speaks(text))
+    }
+
+    @Test
+    fun aPinyinChunkOfOnlyMarksSaysNothing() {
+        val pinyinMap = VitsTestFixtures.config("zh-chaowen-medium").phonemeIdMap
+        assertEquals(false, VitsPhonemeIds.encodePinyin(listOf(PinyinUnit.Mark("。")), pinyinMap).speaks)
+        assertTrue(VitsPhonemeIds.encodePinyin(listOf(MandarinPinyin.syllable("hao3"), PinyinUnit.Mark("。")), pinyinMap).speaks)
+    }
+
     @Test
     fun pinyinPadsPerSyllableWithNoPadAfterBos() {
         // Desktop ids (Piper 1.8 + g2pW, chaowen) for 今天天气很好。:

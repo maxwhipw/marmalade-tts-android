@@ -1,9 +1,7 @@
 package app.marmalade.tts.ui.screen
 
 import android.app.Application
-import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
-import android.graphics.drawable.Drawable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.marmalade.tts.data.db.AppAliasMapping
@@ -44,7 +42,7 @@ import kotlinx.coroutines.withContext
 //     │
 //     └── actions
 //          ├── openSheet(aliasId)    — loads apps, seeds ticks from `mappings`
-//          ├── toggle(packageName)   — tick/untick (Pro-gated on tick only)
+//          ├── toggle(packageName)   — tick/untick
 //          └── saveRouting()         — diffs ticks against the alias's current
 //                                      rows: upsert additions, delete removals
 //
@@ -65,16 +63,13 @@ import kotlinx.coroutines.withContext
  *
  * @property packageName  PK / lookup key — feeds into [AppAliasMapping.packageName].
  * @property displayName  Cached `applicationInfo.loadLabel(pm).toString()`.
- * @property icon         Resolved Drawable for the launcher icon. Loaded on
- *                        the IO dispatcher alongside the label so the LazyColumn
- *                        in the sheet doesn't have to do PackageManager work
- *                        per-row during fling. May be null if the package
- *                        has no resolvable icon — fall back to a placeholder.
+ *
+ * No icon: each row on screen loads its own ([AppIcon]). Kept here, every
+ * launchable app's would stay in memory as long as the tab lives.
  */
 data class InstalledApp(
     val packageName: String,
     val displayName: String,
-    val icon: Drawable?,
 )
 
 /**
@@ -114,21 +109,10 @@ class PackageManagerAppsProvider @Inject constructor(
                 info.packageName != app.packageName &&
                     pm.getLaunchIntentForPackage(info.packageName) != null
             }
-            .map { info -> info.toInstalledApp(pm) }
+            // loadLabel falls back to the package name if no label is set.
+            .map { info -> InstalledApp(info.packageName, info.loadLabel(pm).toString()) }
             .sortedBy { it.displayName.lowercase() }
             .toList()
-    }
-
-    private fun ApplicationInfo.toInstalledApp(pm: PackageManager): InstalledApp {
-        // loadLabel falls back to the package name if no label is set;
-        // never returns null per the framework contract.
-        val label = loadLabel(pm).toString()
-        val icon = try {
-            pm.getApplicationIcon(packageName)
-        } catch (_: PackageManager.NameNotFoundException) {
-            null
-        }
-        return InstalledApp(packageName = packageName, displayName = label, icon = icon)
     }
 }
 
@@ -224,12 +208,6 @@ class AppRoutingViewModel @Inject constructor(
     /**
      * Open the routing sheet for [aliasId], ticking the apps already routed
      * there.
-     *
-     * Not Pro-gated: free users can open the sheet, see which apps are routed
-     * where, and untick rows. Only *adding* a route is gated (see [toggle]).
-     * That preserves the pre-existing rule that a refunded user can always
-     * clean up mappings they made while subscribed, and it puts the paywall at
-     * the moment of intent rather than on the door.
      */
     fun openSheet(aliasId: String, aliasName: String, removeOnly: Boolean = false) {
         loadInstalledApps()

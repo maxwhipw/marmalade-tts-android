@@ -92,6 +92,15 @@ data class ServiceUi(
             listOf(state.oneShot?.status, state.article?.status).any { it == Status.Buffering || it == Status.Playing }
 
         /**
+         * Watch for headphones being unplugged: while anything is heard or about
+         * to be, and while a call or prompt has paused it, since it resumes by
+         * itself afterwards (#479).
+         */
+        fun watchesForUnplug(state: NarratorState): Boolean =
+            wantsWakeLock(state) ||
+                listOf(state.oneShot?.status, state.article?.status).any { it == Status.Paused(PausedBy.Focus) }
+
+        /**
          * The error to post for a UI-less one-shot, once per id. The notice
          * stays set in the Narrator until the shell acknowledges it
          * (`onNoticeShown`) or a session starts; [lastPostedId] covers the

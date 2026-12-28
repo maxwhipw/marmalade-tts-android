@@ -1,5 +1,7 @@
 package app.marmalade.tts.reader
 
+import app.marmalade.tts.preprocessing.RegexClasses.SPACE
+
 // -----------------------------------------------------------------------------
 // ArticleCleanup — the junk-block rules applied to an extracted block list.
 //
@@ -147,9 +149,11 @@ internal object ArticleCleanup {
      * proper: a bare site name ("marmalade" on a docs page), a comment
      * widget's "Loading comments" / "Getting the conversation ready…".
      *
-     * Stops at the first block that looks like writing — any heading, anything
-     * long, anything that ends a sentence — so a legitimately short opening
-     * line ("It began with a fire.") is never touched. Capped at
+     * Stops at the first block that looks like writing — any heading or list
+     * item, anything long, anything that ends a sentence or in a colon — so a
+     * legitimately short opening line ("It began with a fire."), a recipe's
+     * ingredients or the "You will need:" over them is never touched (#435;
+     * menus that are lists go by their links, see LinkFurniture). Capped at
      * [MAX_LEADING_CRUFT_BLOCKS] so a badly-extracted page can't lose its
      * opening section one line at a time.
      */
@@ -157,10 +161,9 @@ internal object ArticleCleanup {
         var dropped = 0
         while (dropped < MAX_LEADING_CRUFT_BLOCKS && blocks.isNotEmpty()) {
             val block = blocks.first()
-            val droppable = (
-                block is ArticleBlock.Paragraph || block is ArticleBlock.ListItem
-                ) &&
+            val droppable = block is ArticleBlock.Paragraph &&
                 block.text.length < LEADING_CRUFT_MAX_CHARS &&
+                block.text.last() !in COLONS &&
                 !endsSentence(block.text)
             if (!droppable) return
             blocks.removeAt(0)
@@ -208,7 +211,7 @@ internal object ArticleCleanup {
             .replace(WHITESPACE, " ")
             .trim()
 
-    private val WHITESPACE = Regex("\\s+")
+    private val WHITESPACE = Regex("[$SPACE]+")
 
     /** A leading block must be ≥90% of the title to count as its echo. */
     private const val TITLE_ECHO_MIN_OVERLAP = 0.9
@@ -246,6 +249,9 @@ internal object ArticleCleanup {
     /** A credit line is a caption's worth of text, never a paragraph's. */
     private const val CREDIT_MAX_CHARS = 120
 
+    /** A line ending in one introduces what follows it. */
+    private val COLONS = setOf(':', '：')
+
     private val SENTENCE_ENDINGS = charArrayOf('.', '!', '?', '。', '！', '？', '।', '॥')
 
     /**
@@ -253,16 +259,17 @@ internal object ArticleCleanup {
      * CJK closing brackets and corner quotes so 「こんにちは。」 (the ender sits
      * before the closer) is recognized as a sentence end. Mirrors the trailing-
      * closer set in the CLI's `endsSentence` (ts/src/stream_session.ts
-     * TRAILING_CLOSERS) — keep the two in sync.
+     * TRAILING_CLOSERS), plus the German closing quotes (“ and ‘, as in
+     * „So.“), which that one lacks.
      */
     private val TRAILING_WRAPPERS = charArrayOf(
-        ' ', '"', '\'', '”', '’', ')', ']', '»',
+        ' ', '"', '\'', '”', '’', '“', '‘', ')', ']', '»',
         '」', '』', '〕', '》', '】', '〉', '｣', '）',
     )
 
     private val IMAGE_CREDIT = Regex(
         "^(?:photo credit|image credit|photograph|illustration|photo|image|credit|source)" +
-            "\\s*[:.]\\s+\\S",
+            "[$SPACE]*[:.][$SPACE]+[^$SPACE]",
         RegexOption.IGNORE_CASE,
     )
 }

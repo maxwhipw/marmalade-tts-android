@@ -6,17 +6,16 @@ English, Spanish, French, Italian, Portuguese and German a piece of Latin-script
 text is written in. Japanese, Chinese and Hindi are recognised by their
 script and need no table.
 
-- **License:** MIT, as part of the Marmalade source. The table holds only
-  trigram statistics Marmalade computed itself; it contains no passages
-  from the books below.
+- **License:** Apache-2.0, as part of the Marmalade source (MIT up to
+  v2.0.0). The table holds only trigram statistics Marmalade computed
+  itself; it contains no passages from the books below.
 - **Trained on:** public-domain books from [Project Gutenberg](https://www.gutenberg.org),
   each written in (or translated into) the language it trains. German
   (added in 2026) uses only German originals whose authors died more than
   70 years ago, so they are in the public domain in Europe as well as the
   United States.
-- **Training tools:** built with the training scripts in
-  `tools/langdetect-train/` of the marmalade-tts-cli repository, with German
-  added to their language list and the books below pinned by number.
+- **Training tools:** built with Marmalade's own training scripts, from the
+  books below, pinned by number.
 
 ## Books (Project Gutenberg ebook numbers)
 

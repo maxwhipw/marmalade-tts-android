@@ -70,7 +70,7 @@ class VoicePreviewer(
 
     fun play(voice: VoiceMeta, phrase: String) {
         // Don't stack previews — cancel anything in flight first.
-        player.cancel()
+        player.cancelAll()
         val token = ++generation
         _state.value = PreviewState.Playing(voice.id)
 
@@ -100,10 +100,7 @@ class VoicePreviewer(
     }
 
     /**
-     * Stop the preview and forget any error it left. Cancels the player only
-     * while a preview is playing: `cancel()` stops the player's in-flight
-     * request, and when no preview plays that request is someone else's (a
-     * Speak-screen read).
+     * Stop the preview and forget any error it left.
      */
     fun stop() {
         if (_state.value is PreviewState.Playing) {

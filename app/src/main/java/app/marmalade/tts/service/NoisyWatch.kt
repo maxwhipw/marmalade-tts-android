@@ -14,9 +14,9 @@ import androidx.core.content.ContextCompat
  * app; without it, a private message being read on earbuds carried on aloud
  * on the speaker.
  *
- * Registered only while something is being read ([listening], driven by the
- * service from the Narrator's state), as Android's media guide advises: an
- * idle app has nothing to pause.
+ * Registered only while something is being read or waits for a call to end
+ * ([listening], driven by the service from [ServiceUi.watchesForUnplug]), as
+ * Android's media guide advises: an idle app has nothing to pause.
  */
 internal class NoisyWatch(private val context: Context, private val onNoisy: () -> Unit) {
 
@@ -26,7 +26,7 @@ internal class NoisyWatch(private val context: Context, private val onNoisy: () 
         }
     }
 
-    /** Whether the receiver is registered: set it while a session wants audio. */
+    /** Whether the receiver is registered: see [ServiceUi.watchesForUnplug]. */
     var listening = false
         set(value) {
             if (value == field) return

@@ -4,6 +4,8 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -14,8 +16,8 @@ import kotlinx.coroutines.flow.Flow
  * screen and the speak-screen chip row; the suspend `findByName` is
  * used on the synthesis path (one-shot lookup before applying).
  *
- * Upserts use `OnConflictStrategy.REPLACE` so editing an alias is just
- * an `upsert(alias.copy(...))` with the same name as PK.
+ * Writes go through [upsert]: the id is the key, and the name is unique too,
+ * so a REPLACE insert would delete another alias that has the name (#445).
  */
 @Dao
 interface VoiceAliasDao {
@@ -34,8 +36,34 @@ interface VoiceAliasDao {
     @Query("SELECT * FROM voice_alias WHERE name = :name LIMIT 1")
     suspend fun findByName(name: String): VoiceAlias?
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsert(alias: VoiceAlias)
+    /**
+     * Add [alias], or change the row with its id. When another alias has its
+     * name by now (two writers at once: the user's save and an installed
+     * engine's own alias), it is stored as "Name 2", so neither is lost
+     * (#445 4-5). Callers check the name first; this is what holds between
+     * their check and the write.
+     */
+    @Transaction
+    suspend fun upsert(alias: VoiceAlias) {
+        val row = alias.copy(name = freeName(alias))
+        if (update(row) == 0) insert(row)
+    }
+
+    /** [alias]'s name, or with " 2", " 3" … when another alias has it, cut to an alias name's length. */
+    private suspend fun freeName(alias: VoiceAlias): String {
+        val numbered = generateSequence(2) { it + 1 }.map { " $it" }
+            .map { alias.name.take(VoiceAlias.MAX_NAME_LENGTH - it.length).trimEnd() + it }
+        return (sequenceOf(alias.name) + numbered)
+            .first { name -> findByName(name).let { it == null || it.id == alias.id } }
+    }
+
+    /** For [upsert]. */
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insert(alias: VoiceAlias)
+
+    /** For [upsert]: how many rows had [alias]'s id. */
+    @Update
+    suspend fun update(alias: VoiceAlias): Int
 
     @Query("DELETE FROM voice_alias WHERE id = :id")
     suspend fun delete(id: String)

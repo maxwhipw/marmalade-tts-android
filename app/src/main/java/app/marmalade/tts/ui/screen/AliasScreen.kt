@@ -28,6 +28,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -193,7 +195,6 @@ private val PillShape = RoundedCornerShape(999.dp)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AliasScreen(
-    onBack: () -> Unit,
     onNavigateToVoices: () -> Unit,
     /** An alias id whose voice picker to open on arrival (the voices-changed card on Speak, #170). */
     chooseVoiceFor: String? = null,
@@ -237,7 +238,8 @@ fun AliasScreen(
         if (voiceChange != null && listState.firstVisibleItemIndex <= 1) listState.scrollToItem(0)
     }
 
-    var pendingDelete by remember { mutableStateOf<VoiceAlias?>(null) }
+    // By id, so the confirmation survives rotation and other config changes (#449 8-14).
+    var pendingDeleteId by rememberSaveable { mutableStateOf<String?>(null) }
     val lastOnEngine by viewModel.lastOnEngine.collectAsStateWithLifecycle()
 
     // "Choose another voice" on the voices-changed card (#170): that alias's
@@ -399,7 +401,7 @@ fun AliasScreen(
                             },
                             onDownload = downloadEngineFor(emptyVoices[alias.id], visibleEngines)
                                 ?.let { engine -> { onOpenEngine(engine) } },
-                            onRemove = { pendingDelete = alias },
+                            onRemove = { pendingDeleteId = alias.id },
                         )
                     }
                 }
@@ -434,7 +436,7 @@ fun AliasScreen(
             onSentencePauseChange = viewModel::onEditorSentencePauseChange,
             onEffectChange = viewModel::onEditorEffectChange,
             onDelete = {
-                pendingDelete = aliases.firstOrNull { it.id == editorState.editingId }
+                pendingDeleteId = editorState.editingId
             },
             onSave = viewModel::save,
             hasUnsavedEdits = viewModel::hasUnsavedEdits,
@@ -473,9 +475,9 @@ fun AliasScreen(
         )
     }
 
-    pendingDelete?.let { alias ->
+    aliases.firstOrNull { it.id == pendingDeleteId }?.let { alias ->
         AlertDialog(
-            onDismissRequest = { pendingDelete = null },
+            onDismissRequest = { pendingDeleteId = null },
             title = { Text(stringResource(R.string.alias_delete_title, alias.name)) },
             text = {
                 val message = stringResource(R.string.alias_delete_message)
@@ -487,7 +489,7 @@ fun AliasScreen(
                 Button(
                     onClick = {
                         viewModel.delete(alias.id)
-                        pendingDelete = null
+                        pendingDeleteId = null
                         // The editor sheet is still open behind this dialog,
                         // editing the row we just deleted.
                         viewModel.dismissEditor()
@@ -499,7 +501,7 @@ fun AliasScreen(
                 ) { Text(stringResource(R.string.alias_delete)) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) {
+                TextButton(onClick = { pendingDeleteId = null }) {
                     Text(stringResource(R.string.alias_cancel))
                 }
             },
@@ -1393,7 +1395,7 @@ private fun EffectPicker(
     // grown past 20 entries — the dropdown's popup clipped at the bottom of
     // its container and hid items like Walkie-talkie. AlertDialog's
     // scrollable content surface handles arbitrary list length reliably.
-    var showPicker by remember { mutableStateOf(false) }
+    var showPicker by rememberSaveable { mutableStateOf(false) }
     val noEffect = stringResource(R.string.alias_no_effect)
     val selectedLabel = effects.firstOrNull { it.id == selectedId }
         ?.let { effectDisplayName(it.id, it.name) } ?: noEffect
@@ -1414,10 +1416,13 @@ private fun EffectPicker(
             onDismissRequest = { showPicker = false },
             title = { Text(stringResource(R.string.alias_pick_effect)) },
             text = {
-                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                    EffectPickerRow(noEffect) { onPick(null); showPicker = false }
+                Column(modifier = Modifier.verticalScroll(rememberScrollState()).selectableGroup()) {
+                    EffectPickerRow(noEffect, selected = effects.none { it.id == selectedId }) { onPick(null); showPicker = false }
                     for (effect in ordered) {
-                        EffectPickerRow(effectDisplayName(effect.id, effect.name)) { onPick(effect.id); showPicker = false }
+                        EffectPickerRow(effectDisplayName(effect.id, effect.name), selected = effect.id == selectedId) {
+                            onPick(effect.id)
+                            showPicker = false
+                        }
                     }
                 }
             },
@@ -1432,13 +1437,14 @@ private fun EffectPicker(
 }
 
 @Composable
-private fun EffectPickerRow(label: String, onClick: () -> Unit) {
+private fun EffectPickerRow(label: String, selected: Boolean, onClick: () -> Unit) {
     Text(
         text = label,
         style = MaterialTheme.typography.bodyLarge,
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            // One choice of the list: TalkBack says which effect is set (#449 8-15).
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .padding(vertical = 14.dp),
     )
 }

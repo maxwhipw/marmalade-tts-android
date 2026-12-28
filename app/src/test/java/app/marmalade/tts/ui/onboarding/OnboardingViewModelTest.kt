@@ -1793,7 +1793,7 @@ class OnboardingViewModelTest {
 }
 
 /** Canned [DeviceProbeSource] — the real one needs an ORT session + sysfs. */
-private class FakeDeviceProbe(private val result: DeviceProbe) : DeviceProbeSource {
+internal class FakeDeviceProbe(private val result: DeviceProbe) : DeviceProbeSource {
     override suspend fun probe(): DeviceProbe = result
 }
 
@@ -1811,7 +1811,7 @@ private class NeverAnswers : DeviceProbeSource {
  * [app.marmalade.tts.install.EngineInstallerTest]); that's already
  * covered elsewhere.
  */
-private class RecordingInstaller(
+internal class RecordingInstaller(
     private val behaviour: () -> Result<Unit>,
     /** When set, every install waits for it and returns its result. */
     private val waitFor: CompletableDeferred<Result<Unit>>? = null,
@@ -1863,7 +1863,7 @@ private class RecordingInstaller(
 }
 
 /** Nothing on disk, but the disk check waits for [disk]: a slow phone's Skip. */
-private class SlowDiskInstaller(private val disk: CompletableDeferred<Unit>) : EngineInstaller(
+internal class SlowDiskInstaller(private val disk: CompletableDeferred<Unit>) : EngineInstaller(
     filesDir = { java.io.File("/tmp/onboarding-test-unused") },
     engineHandle = { /* no-op release */ },
     httpFetcher = { _ -> throw java.io.IOException("not used") },
@@ -1881,16 +1881,22 @@ private class SlowDiskInstaller(private val disk: CompletableDeferred<Unit>) : E
  * installed, and so do [packs] of a pack-based engine. Both overrides resolve
  * synchronously so the alias step's disk probe needs no real files.
  */
-private class DiskInstaller(
+internal class DiskInstaller(
     private val engines: Set<String>,
     private val packs: Set<String>,
+    /** On disk and speaking, with a newer download in the catalog. */
+    private val outdated: Set<String> = emptySet(),
 ) : EngineInstaller(
     filesDir = { java.io.File("/tmp/onboarding-test-unused") },
     engineHandle = { /* no-op release */ },
     httpFetcher = { _ -> throw java.io.IOException("not used") },
 ) {
     override suspend fun verify(engineName: String): InstallState =
-        if (engineName in engines) InstallState.Installed else InstallState.NotInstalled
+        when (engineName) {
+            in engines -> InstallState.Installed
+            in outdated -> InstallState.Outdated(installedSha256 = "old", expectedSha256 = "new")
+            else -> InstallState.NotInstalled
+        }
 
     override suspend fun verifyPack(packId: String): InstallState =
         if (packId in packs) InstallState.Installed else InstallState.NotInstalled

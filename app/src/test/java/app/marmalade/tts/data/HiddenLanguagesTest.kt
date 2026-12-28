@@ -122,10 +122,8 @@ class HiddenLanguagesTest {
     }
 
     @Test
-    fun `a Hindi phone's first voice is English Pocket, and Pocket Hindi on disk isn't a first voice`() {
+    fun `a Hindi phone's first voice is English Pocket`() {
         assertEquals(PocketVoiceCatalog.ENGINE, FirstVoice.engineFor("hi-IN").name)
         assertEquals(PocketLanguages.JAPANESE.engine, FirstVoice.engineFor("ja").name)
-        assertTrue(FirstVoice.needed { it == hindi })
-        assertFalse(FirstVoice.needed { it == PocketVoiceCatalog.ENGINE })
     }
 }

@@ -17,20 +17,26 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.PlayArrow
@@ -207,6 +213,9 @@ fun ReaderScreen(
     // tocEntriesOf); everything else would open a list of nothing.
     val tocEntries = remember(ready) { tocEntriesOf(ready?.blocks.orEmpty()) }
 
+    // In landscape a three-button navigation bar stands beside the page.
+    val sideBarInsets = WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)
+
     ReaderTocDrawer(
         drawerState = tocDrawer,
         entries = tocEntries,
@@ -226,7 +235,9 @@ fun ReaderScreen(
         Scaffold(
             // Nested-Scaffold inset handoff — AppRoot's outer Scaffold owns the
             // status-bar insets; opt out here so the bar doesn't double-pad.
-            contentWindowInsets = WindowInsets(0),
+            // It leaves the navigation bar to the reader (the page's colour runs
+            // behind it): beside the page here, below it in each body (#452).
+            contentWindowInsets = sideBarInsets,
             containerColor = articlePalette?.background
                 ?: MaterialTheme.colorScheme.background,
             topBar = {
@@ -237,7 +248,7 @@ fun ReaderScreen(
                             modifier = Modifier.semantics { heading() },
                         )
                     },
-                    windowInsets = WindowInsets(0),
+                    windowInsets = sideBarInsets,
                     navigationIcon = {
                         IconButton(onClick = leaveReader) {
                             Icon(
@@ -350,6 +361,11 @@ fun ReaderScreen(
     }
 }
 
+/** Room under a card's last button for the navigation bar below it; one beside it is the Scaffold's (#452). */
+@Composable
+private fun Modifier.aboveNavigationBar(): Modifier =
+    windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
+
 /**
  * A link another app handed over (#128): name the site and fetch nothing until
  * the user taps Read. Cancel leaves the reader like Back.
@@ -357,7 +373,7 @@ fun ReaderScreen(
 @Composable
 private fun ConfirmBody(host: String, onRead: () -> Unit, onCancel: () -> Unit) {
     Column(
-        modifier = Modifier.fillMaxSize().padding(READING_MARGIN),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).aboveNavigationBar().padding(READING_MARGIN),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -393,7 +409,7 @@ private fun ConfirmBody(host: String, onRead: () -> Unit, onCancel: () -> Unit) 
 @Composable
 private fun LoadingBody(host: String) {
     Column(
-        modifier = Modifier.fillMaxSize().padding(READING_MARGIN),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).aboveNavigationBar().padding(READING_MARGIN),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -421,7 +437,7 @@ private fun FailedBody(
     onReadAsIs: (() -> Unit)?,
 ) {
     Column(
-        modifier = Modifier.fillMaxSize().padding(READING_MARGIN),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).aboveNavigationBar().padding(READING_MARGIN),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -698,6 +714,7 @@ private fun PlaybackErrorLine(error: ReaderPlaybackError, palette: ReaderPalette
             modifier = Modifier
                 .fillMaxWidth()
                 .then(tap)
+                .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal))
                 .padding(horizontal = 16.dp, vertical = 8.dp)
                 .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
             verticalAlignment = Alignment.CenterVertically,

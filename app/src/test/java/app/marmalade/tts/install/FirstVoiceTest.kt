@@ -35,17 +35,6 @@ class FirstVoiceTest {
     }
 
     @Test
-    fun `it is needed only while no engine at all is installed`() {
-        assertTrue(FirstVoice.needed { false })
-        assertFalse(FirstVoice.needed { it == PocketVoiceCatalog.ENGINE })
-        assertFalse(FirstVoice.needed { it == PocketLanguages.JAPANESE.engine })
-        // A hidden language's engine isn't (#264: Pocket Hindi from a test build).
-        assertTrue(FirstVoice.needed { it == PocketLanguages.HINDI.engine })
-        // A VITS voice pack alone is a voice too.
-        assertFalse(FirstVoice.needed { it == VoicePackCatalog.VITS_MARMALADE_ENGINE })
-    }
-
-    @Test
     fun `the Pocket engine for a language, never English in its place, nothing for a hidden one`() {
         assertEquals(PocketVoiceCatalog.ENGINE, FirstVoice.pocketEngineFor("eng")?.name)
         assertEquals(PocketLanguages.GERMAN.engine, FirstVoice.pocketEngineFor("de")?.name)
@@ -57,13 +46,7 @@ class FirstVoiceTest {
     }
 
     @Test
-    fun `Pocket is needed while no Pocket engine is installed, whatever else is (#267)`() {
-        assertTrue(FirstVoice.pocketNeeded { false })
-        assertTrue(FirstVoice.pocketNeeded { it == VoicePackCatalog.VITS_MARMALADE_ENGINE })
-        assertTrue(FirstVoice.pocketNeeded { it == PocketLanguages.HINDI.engine })
-        assertFalse(FirstVoice.pocketNeeded { it == PocketVoiceCatalog.ENGINE })
-        assertFalse(FirstVoice.pocketNeeded { it == PocketLanguages.JAPANESE.engine })
-        assertFalse(FirstVoice.pocketNeeded { it == app.marmalade.tts.data.SmallPocket.ENGINE })
+    fun `Small Pocket is a Pocket engine, a VITS pack isn't`() {
         assertTrue(FirstVoice.isPocket(app.marmalade.tts.data.SmallPocket.ENGINE))
         assertFalse(FirstVoice.isPocket(VoicePackCatalog.VITS_MARMALADE_ENGINE))
     }
@@ -71,8 +54,7 @@ class FirstVoiceTest {
     /**
      * #241: after an update from 1.3.x, a Pocket download from before v35 is
      * on disk but can't speak. The state flow starts at "its directory
-     * exists" (Installed); the check verifies instead, so the first voice is
-     * still offered.
+     * exists" (Installed); the check verifies instead.
      */
     @Test
     fun `a Pocket download that can't speak is no voice`() = kotlinx.coroutines.test.runTest {
@@ -87,8 +69,6 @@ class FirstVoiceTest {
                 if (engineName == PocketVoiceCatalog.ENGINE) InstallState.Outdated("v29", "v35", usable = false) else InstallState.NotInstalled
         }
         assertEquals(InstallState.Installed, installer.state(PocketVoiceCatalog.ENGINE).value)
-        val usable = FirstVoice.usableEngines(installer)
-        assertEquals(emptySet<String>(), usable)
-        assertTrue(FirstVoice.needed { it in usable })
+        assertEquals(emptySet<String>(), FirstVoice.usableEngines(installer))
     }
 }

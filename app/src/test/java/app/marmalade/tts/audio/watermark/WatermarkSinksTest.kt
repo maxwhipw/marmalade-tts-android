@@ -55,7 +55,7 @@ class WatermarkSinksTest {
     fun `system TTS hands the callback only marked audio`() {
         val service = File(main, "app/marmalade/tts/service/MarmaladeTtsService.kt").readText()
         val calls = Regex("""streamPcm\(callback, """).findAll(service).toList()
-        assertEquals(2, calls.size) // streaming and batched
+        assertEquals(1, calls.size)
         for (c in calls) {
             val before = service.substring(maxOf(0, c.range.first - 400), c.range.first)
             assertTrue("streamPcm outside markedInOrder's consume", before.contains("consume = {"))

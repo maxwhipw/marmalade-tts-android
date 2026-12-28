@@ -377,5 +377,5 @@ class AppRoutingViewModelTest {
     )
 
     private fun installed(packageName: String, displayName: String) =
-        InstalledApp(packageName = packageName, displayName = displayName, icon = null)
+        InstalledApp(packageName = packageName, displayName = displayName)
 }

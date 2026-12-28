@@ -43,4 +43,4 @@ Over 20 built-in effect presets like 8-bit, cyborg, megaphone, and vintage radio
 Marmalade keeps reading long text with the screen off, with lock-screen and Bluetooth controls. Share text from any app, or select text and choose "Speak with Marmalade".
 
 <b>OPEN SOURCE</b>
-Marmalade's own source code is MIT licensed and contains no GPL code. The published app also contains the espeak-ng phonemizer, compiled from source, so the app you install is distributed under GPL-3.0-or-later. License details for every component are shown in the app.
+Marmalade's own source code is licensed under the Apache License 2.0 and contains no GPL code. The published app also contains the espeak-ng phonemizer, compiled from source, so the app you install is distributed under GPL-3.0-or-later. License details for every component are shown in the app.

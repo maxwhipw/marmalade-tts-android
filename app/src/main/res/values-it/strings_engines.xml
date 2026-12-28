@@ -55,7 +55,6 @@
     <string name="engines_uninstall_failed">Disinstallazione non riuscita</string>
 
     <!-- Scheda del motore cloud (EnginesScreen) -->
-    <string name="engines_configure">Configura</string>
     <string name="engines_voices">Voci</string>
 
     <!-- EngineDetailScreen -->
@@ -82,7 +81,7 @@
     <string name="engines_cloud_disclaimer_other_apps_body">Marmalade può essere la voce di tutto il sistema. Se imposti una voce cloud come principale, o vi assegni un\'app, anche il testo di quelle app — ebook, messaggi, qualsiasi cosa ti venga letta — viene inviato a quel fornitore. Le voci sul dispositivo non sono coinvolte.</string>
     <string name="engines_cloud_disclaimer_billing_title">Paghi loro, non noi</string>
     <string name="engines_cloud_disclaimer_billing_body">Ogni fornitore addebita sul tuo account quello che consumi. Marmalade è gratuita e non trattiene nulla.</string>
-    <string name="engines_cloud_disclaimer_footer">Trovi tutto questo anche nell\'informativa sulla privacy, raggiungibile da Impostazioni → Informazioni, dove puoi rileggerla quando vuoi.</string>
+    <string name="engines_cloud_disclaimer_footer">Trovi tutto questo anche nell\'informativa sulla privacy, raggiungibile da Opzioni → Informazioni, dove puoi rileggerla quando vuoi.</string>
     <string name="engines_cloud_disclaimer_agree">Ho capito e accetto</string>
     <string name="engines_cloud_disclaimer_decline">Non ora</string>
 

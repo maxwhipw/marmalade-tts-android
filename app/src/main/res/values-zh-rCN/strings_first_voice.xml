@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="first_voice_title">Marmalade 需要一个语音</string>
     <string name="first_voice_channel">语音设置</string>
 </resources>

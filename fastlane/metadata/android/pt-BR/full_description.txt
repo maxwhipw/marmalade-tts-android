@@ -43,4 +43,4 @@ Mais de 20 predefinições de efeito integradas, como 8 bits, ciborgue, megafone
 O Marmalade continua lendo textos longos com a tela desligada, com controles na tela de bloqueio e por Bluetooth. Compartilhe texto de qualquer app, ou selecione-o e escolha "Falar com o Marmalade".
 
 <b>CÓDIGO ABERTO</b>
-O código-fonte do próprio Marmalade usa a licença MIT e não contém código GPL. O app publicado também inclui o fonemizador espeak-ng, compilado do código-fonte, então o app que você instala é distribuído sob GPL-3.0-or-later. O app mostra a licença de cada componente.
+O código-fonte do próprio Marmalade usa a licença Apache 2.0 e não contém código GPL. O app publicado também inclui o fonemizador espeak-ng, compilado do código-fonte, então o app que você instala é distribuído sob GPL-3.0-or-later. O app mostra a licença de cada componente.

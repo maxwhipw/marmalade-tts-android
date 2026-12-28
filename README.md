@@ -5,16 +5,12 @@
 <h1 align="center">Marmalade TTS</h1>
 
 <p align="center">
-  <a href="https://github.com/maxwhipw/marmalade-tts">🍊 marmalade-tts — the Linux CLI this grew from</a>
-</p>
-
-<p align="center">
   <b>Fast, natural, private text-to-speech for your whole phone. Works offline.</b>
 </p>
 
 <p align="center">
-  <img alt="status" src="https://img.shields.io/badge/status-2.0.0-F5A623">
-  &nbsp;<img alt="source" src="https://img.shields.io/badge/source-MIT-3DA639">
+  <img alt="status" src="https://img.shields.io/badge/status-2.0.1-F5A623">
+  &nbsp;<img alt="source" src="https://img.shields.io/badge/source-Apache--2.0-3DA639">
   &nbsp;<img alt="binary" src="https://img.shields.io/badge/APK-GPL--3.0--or--later-blue">
   &nbsp;<img alt="privacy" src="https://img.shields.io/badge/privacy-on--device_by_default-2EA44F">
 </p>
@@ -88,14 +84,11 @@ ever sees your text. Details in [PRIVACY.md](PRIVACY.md).
 
 ## License
 
-Marmalade's own source code is MIT licensed and contains no GPL code. The
-published app also contains the espeak-ng phonemizer, compiled from source,
+Marmalade's own source code is licensed under the Apache License 2.0
+([LICENSE](LICENSE)) and contains no GPL code; releases up to v2.0.0 were
+MIT. Apache-2.0 grants no rights to the project's name or logo (section
+6). The published app also contains the espeak-ng phonemizer, compiled from source,
 so the app you install is distributed under GPL-3.0-or-later. Engine
 downloads carry models and pronunciation data only. Every third-party
 license is browsable inside the app at **Settings → About → Open-source
 licenses**, and in [NOTICE.md](NOTICE.md) / [LICENSES/](LICENSES/).
-
-## Related projects
-
-- **[marmalade-tts](https://github.com/maxwhipw/marmalade-tts)** — the Linux CLI ancestor: daemon mode, scripting-first, multi-engine.
-- **[marmalade-android](https://github.com/maxwhipw/marmalade-android)** — the OpenClaw AI assistant client it shares its mascot and visual language with.

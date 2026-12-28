@@ -157,7 +157,7 @@ class NarratorSessionsTest {
         h.done()
     }
 
-    /** Intent callers (Tasker's EXTRA_SPEED, the Speak screen) get system TTS's range, not the reader's. */
+    /** One-shots (an alias's or the Speak screen's EXTRA_SPEED) get system TTS's range, not the reader's. */
     @Test
     fun `a one-shot's speed is clamped to 0_25-4, not the reader's 0_5-3`() = runTest {
         val h = harness()
@@ -720,6 +720,536 @@ class NarratorSessionsTest {
         h.checkInvariants()
         h.narrator.play()
         h.runUntil { h.heardStarts().any { it.first > t && it.second.sessionId == id } }
+        h.done()
+    }
+
+    /** #417: nor may a share waiting behind it, or an article waiting behind that. */
+    @Test
+    fun `Q7f - a share paused for 30 minutes stops the share queued behind it too`() = runTest {
+        val h = harness()
+        h.open(article(4))
+        val id = h.narrator.articleId()!!
+        h.runUntil { h.firstHeard(id, 1) != null }
+        val first = h.narrator.speakOneShot(share(paragraphs = 3))
+        val second = h.narrator.speakOneShot(share(fill = 'u'))
+        h.runUntil { h.state.oneShot?.status == Status.Playing }
+        h.narrator.pause()
+        h.settle()
+        val t = h.now()
+        h.run(31 * 60_000L)
+        assertEquals(0.0, h.audibleMs(Track.Interrupt, from = t + 50) + h.audibleMs(Track.Main, from = t + 50), 0.0)
+        assertEquals(Outcome.Stopped, first.outcome.getCompleted())
+        assertEquals(Outcome.Stopped, second.outcome.getCompleted())
+        assertNull(h.state.oneShot)
+        assertEquals(Status.Idle, h.article.status)
+        assertFalse(h.state.focusHeld)
+        h.done()
+    }
+
+    @Test
+    fun `Q7g - an article waiting behind a paused share stays silent when the share times out`() = runTest {
+        val h = harness()
+        h.open(article(4), autoplay = false)
+        val shot = h.narrator.speakOneShot(share(paragraphs = 3))
+        h.runUntil { h.state.oneShot?.status == Status.Playing }
+        h.narrator.playArticle()
+        h.narrator.pause()
+        h.settle()
+        val t = h.now()
+        h.run(29 * 60_000L)
+        assertEquals("it waits", Status.Buffering, h.article.status)
+        h.run(2 * 60_000L)
+        assertEquals(0.0, h.audibleMs(Track.Main, from = t + 50), 0.0)
+        assertEquals(Outcome.Stopped, shot.outcome.getCompleted())
+        assertEquals(Status.Idle, h.article.status)
+        h.done()
+    }
+
+    /** #444 3-11: the 30 minutes' `delay` stands still while the phone sleeps. */
+    @Test
+    fun `Q7h - an article paused through 31 minutes of sleep is forgotten when the screen comes on`() = runTest {
+        val h = harness()
+        h.open(article(4))
+        val id = h.narrator.articleId()!!
+        h.runUntil { h.firstHeard(id, 1) != null }
+        h.narrator.pause()
+        h.settle()
+        h.sleptMs += 29 * 60_000L
+        h.narrator.onScreenOn()
+        h.settle()
+        assertEquals("not yet", Status.Paused(PausedBy.User), h.article.status)
+        h.sleptMs += 2 * 60_000L
+        h.narrator.onScreenOn()
+        h.settle()
+        assertNull(h.state.article)
+        assertFalse(h.state.focusHeld)
+        h.done()
+    }
+
+    @Test
+    fun `Q7i - the screen coming on during a long read ends nothing`() = runTest {
+        val h = harness()
+        h.open(article(4))
+        val id = h.narrator.articleId()!!
+        h.runUntil { h.firstHeard(id, 0) != null }
+        h.narrator.pause()
+        h.settle()
+        h.narrator.play()
+        h.settle()
+        h.sleptMs += 31 * 60_000L
+        h.narrator.onScreenOn()
+        h.settle()
+        assertEquals(Status.Playing, h.article.status)
+        h.done()
+    }
+
+    /** The pause is the heard share's, not the older one's under it (#476), so the time-out is for all of them. */
+    @Test
+    fun `Q7j - a share paused over an older one stops both when it times out`() = runTest {
+        val h = harness(NarratorConfig(pausedTimeoutMs = 5_000))
+        h.open(article(4), autoplay = false)
+        val old = h.narrator.speakOneShot(share(paragraphs = 3))
+        h.runUntil { h.state.oneShot?.status == Status.Playing }
+        h.narrator.playArticle() // waits behind the share
+        val new = h.narrator.speakOneShot(share(fill = 'u', paragraphs = 4)) // so it reads over the article
+        h.runUntil { h.firstHeard(new.id, 0) != null }
+        h.narrator.pause()
+        h.settle()
+        val t = h.now()
+        h.run(5_100)
+        assertEquals(Outcome.Stopped, new.outcome.getCompleted())
+        assertEquals(Outcome.Stopped, old.outcome.getCompleted())
+        h.run(5_000)
+        assertEquals(0.0, h.audibleMs(Track.Interrupt, from = t + 20) + h.audibleMs(Track.Main, from = t + 20), 0.0)
+        h.done()
+    }
+
+    @Test
+    fun `Q7k - an article asked to play under a share stays silent when that share, paused, times out`() = runTest {
+        val h = harness()
+        h.open(article(4))
+        val id = h.narrator.articleId()!!
+        h.runUntil { h.firstHeard(id, 1) != null }
+        val shot = h.narrator.speakOneShot(share(paragraphs = 3))
+        h.runUntil { h.state.oneShot?.status == Status.Playing }
+        h.narrator.pauseArticle()
+        h.narrator.playArticle() // Playing, but silent until the share is done
+        h.narrator.pause()
+        h.settle()
+        val t = h.now()
+        h.run(31 * 60_000L)
+        assertEquals(0.0, h.audibleMs(Track.Main, from = t + 50), 0.0)
+        assertEquals(Outcome.Stopped, shot.outcome.getCompleted())
+        assertEquals(Status.Idle, h.article.status)
+        h.done()
+    }
+
+    // -- 22: new speech behind a one-shot the user paused (#418) ---------------------------------
+
+    /** A share, heard and then paused by the user; [over] an article that was playing. */
+    private fun NarratorHarness.pausedShare(over: Boolean = false): OneShotHandle {
+        if (over) {
+            open(article(3))
+            runUntil { article.status == Status.Playing }
+        }
+        val shot = narrator.speakOneShot(share(paragraphs = 3))
+        runUntil { state.oneShot?.status == Status.Playing }
+        narrator.pause()
+        settle()
+        assertEquals(Status.Paused(PausedBy.User), state.oneShot?.status)
+        return shot
+    }
+
+    @Test
+    fun `22a - new speech plays at once instead of a share the user paused, which ends as stopped`() = runTest {
+        for (origin in Origin.entries) { // Speak, a preview; another share
+            val h = harness()
+            val old = h.pausedShare()
+            val t = h.now()
+            val new = h.narrator.speakOneShot(share(fill = 'u', origin = origin))
+            h.settle()
+            assertEquals(Outcome.Stopped, old.outcome.getCompleted())
+            h.runUntil(maxMs = 5_000, what = "the new speech is heard") { h.firstHeard(new.id, 0) != null }
+            h.runUntil { new.outcome.isCompleted }
+            assertEquals(Outcome.Played, new.outcome.getCompleted())
+            assertTrue(h.heardStarts().none { it.first > t && it.second.sessionId == old.id })
+            assertNull(h.state.oneShot)
+            h.done()
+        }
+    }
+
+    @Test
+    fun `22b - new speech plays at once over the article a paused share had interrupted, which then resumes`() = runTest {
+        val h = harness()
+        val old = h.pausedShare(over = true)
+        val new = h.narrator.speakOneShot(share(fill = 'u'))
+        h.settle()
+        assertEquals(Outcome.Stopped, old.outcome.getCompleted())
+        assertEquals(Status.Paused(PausedBy.Interrupt), h.article.status)
+        val t = h.now()
+        h.runUntil(maxMs = 5_000, what = "the new speech is heard") { h.firstHeard(new.id, 0) != null }
+        h.runUntil { new.outcome.isCompleted }
+        assertEquals("article silent meanwhile", 0.0, h.audibleMs(Track.Main, from = t, to = h.now()), 0.0)
+        h.runUntil { h.article.status == Status.Playing }
+        h.done()
+    }
+
+    /** The one waiting behind the paused share would otherwise be what starts. */
+    @Test
+    fun `22c - a share queued behind the paused one stops with it`() = runTest {
+        val h = harness()
+        val old = h.narrator.speakOneShot(share(paragraphs = 3))
+        val queued = h.narrator.speakOneShot(share(fill = 's'))
+        h.runUntil { h.state.oneShot?.status == Status.Playing }
+        h.narrator.pause()
+        val new = h.narrator.speakOneShot(share(fill = 'u'))
+        h.runUntil(maxMs = 5_000, what = "the new speech is heard") { h.firstHeard(new.id, 0) != null }
+        assertEquals(Outcome.Stopped, old.outcome.getCompleted())
+        assertEquals(Outcome.Stopped, queued.outcome.getCompleted())
+        h.runUntil { new.outcome.isCompleted }
+        h.done()
+    }
+
+    @Test
+    fun `22d - Play on an article plays it at once instead of a share the user paused`() = runTest {
+        val ways = mapOf<String, NarratorHarness.() -> Unit>(
+            "play" to { narrator.playArticle() },
+            "tap a block" to { narrator.jumpTo(1, play = true) },
+            "next" to { narrator.next() },
+            "previous" to { narrator.previous() },
+        )
+        for ((way, start) in ways) {
+            val h = harness()
+            h.open(article(3), autoplay = false)
+            val id = h.narrator.articleId()!!
+            val old = h.pausedShare()
+            h.start()
+            h.runUntil(maxMs = 5_000, what = "the article is heard after $way") {
+                h.heardStarts().any { it.second.sessionId == id }
+            }
+            assertEquals(way, Outcome.Stopped, old.outcome.getCompleted())
+            assertEquals(Status.Playing, h.article.status)
+            h.done()
+        }
+    }
+
+    @Test
+    fun `22e - an article opened to play is heard at once instead of a share the user paused`() = runTest {
+        val h = harness()
+        val old = h.pausedShare()
+        h.open(article(2))
+        val id = h.narrator.articleId()!!
+        h.runUntil(maxMs = 5_000, what = "the article is heard") { h.firstHeard(id, 0) != null }
+        assertEquals(Outcome.Stopped, old.outcome.getCompleted())
+        h.done()
+    }
+
+    @Test
+    fun `22f - Play on the article a paused share had interrupted resumes it at once`() = runTest {
+        val h = harness()
+        val old = h.pausedShare(over = true)
+        val id = h.narrator.articleId()!!
+        val t = h.now()
+        h.narrator.playArticle()
+        h.runUntil(maxMs = 5_000, what = "the article is heard") { h.heardStarts().any { it.first > t && it.second.sessionId == id } }
+        assertEquals(Outcome.Stopped, old.outcome.getCompleted())
+        h.done()
+    }
+
+    /** The reader shows such an article as playing, so its Next and Previous mean "read on from there". */
+    @Test
+    fun `22n - Next or Previous on the article a paused share had interrupted is heard at once`() = runTest {
+        for (next in listOf(true, false)) {
+            val h = harness()
+            val old = h.pausedShare(over = true)
+            val id = h.narrator.articleId()!!
+            val t = h.now()
+            if (next) h.narrator.next() else h.narrator.previous()
+            h.runUntil(maxMs = 5_000, what = "the article is heard, next=$next") {
+                h.firstHeard(id, if (next) 1 else 0, after = t + 1) != null
+            }
+            assertEquals(Outcome.Stopped, old.outcome.getCompleted())
+            h.done()
+        }
+    }
+
+    /** A preview first stops what the app reads: the share behind a paused read mustn't start then. */
+    @Test
+    fun `22o - a preview's stop of a paused read lets nothing else start before the preview`() = runTest {
+        val h = harness()
+        val read = h.narrator.speakOneShot(share(origin = Origin.InApp, paragraphs = 3))
+        val queued = h.narrator.speakOneShot(share(fill = 's'))
+        h.runUntil { h.state.oneShot?.status == Status.Playing }
+        h.narrator.pause()
+        h.narrator.cancelOneShot(read.id, forNewSpeech = true)
+        h.run(500)
+        val preview = h.narrator.speakOneShot(share(fill = 'u', origin = Origin.InApp))
+        h.runUntil(maxMs = 5_000, what = "the preview is heard") { h.firstHeard(preview.id, 0) != null }
+        assertEquals(Outcome.Stopped, queued.outcome.getCompleted())
+        assertNull(h.firstHeard(queued.id, 0))
+        h.runUntil { preview.outcome.isCompleted }
+        h.done()
+    }
+
+    @Test
+    fun `22p - a preview's stop of a playing read leaves the share behind it`() = runTest {
+        val h = harness()
+        val read = h.narrator.speakOneShot(share(origin = Origin.InApp, paragraphs = 3))
+        val queued = h.narrator.speakOneShot(share(fill = 's'))
+        h.runUntil { h.state.oneShot?.status == Status.Playing }
+        h.narrator.cancelOneShot(read.id, forNewSpeech = true)
+        h.runUntil { queued.outcome.isCompleted }
+        assertEquals(Outcome.Stopped, read.outcome.getCompleted())
+        assertEquals(Outcome.Played, queued.outcome.getCompleted())
+        h.done()
+    }
+
+    /** Already asked to play while the share was playing: its button shows Pause, a block tap means now. */
+    @Test
+    fun `22g - a tap on a block of an article waiting behind a paused share is heard at once`() = runTest {
+        val h = harness()
+        h.open(article(3), autoplay = false)
+        val id = h.narrator.articleId()!!
+        val old = h.narrator.speakOneShot(share(paragraphs = 3))
+        h.runUntil { h.state.oneShot?.status == Status.Playing }
+        h.narrator.playArticle()
+        h.narrator.pause()
+        h.narrator.jumpTo(2, play = true)
+        h.runUntil(maxMs = 5_000, what = "the block is heard") { h.firstHeard(id, 2) != null }
+        assertEquals(Outcome.Stopped, old.outcome.getCompleted())
+        h.done()
+    }
+
+    @Test
+    fun `22h - opening, seeking or stepping an article without playing it leaves a paused share alone`() = runTest {
+        val h = harness()
+        val old = h.pausedShare(over = true)
+        h.narrator.pauseArticle()
+        h.narrator.jumpTo(1, play = false)
+        h.narrator.next() // keeps the article's pause
+        h.narrator.previous()
+        h.open(article(2), autoplay = false, key = "other")
+        assertFalse(old.outcome.isCompleted)
+        assertEquals(Status.Paused(PausedBy.User), h.state.oneShot?.status)
+        h.narrator.play()
+        h.runUntil { old.outcome.isCompleted }
+        assertEquals(Outcome.Played, old.outcome.getCompleted())
+        h.done()
+    }
+
+    @Test
+    fun `22i - a share that is playing keeps its place in front of new speech and of an article`() = runTest {
+        val h = harness()
+        h.open(article(1), autoplay = false)
+        val id = h.narrator.articleId()!!
+        val first = h.narrator.speakOneShot(share(paragraphs = 2))
+        h.runUntil { h.state.oneShot?.status == Status.Playing }
+        val second = h.narrator.speakOneShot(share(fill = 'u'))
+        h.narrator.playArticle()
+        h.runUntil { h.firstHeard(id, 0) != null }
+        assertEquals(Outcome.Played, first.outcome.getCompleted())
+        assertEquals(Outcome.Played, second.outcome.getCompleted())
+        h.done()
+    }
+
+    @Test
+    fun `22m - new speech replaces the paused share that was heard, and an older one under it`() = runTest {
+        val h = harness()
+        h.open(article(1), autoplay = false)
+        val old = h.narrator.speakOneShot(share(paragraphs = 3))
+        h.runUntil { h.state.oneShot?.status == Status.Playing }
+        h.narrator.playArticle()
+        val heard = h.narrator.speakOneShot(share(fill = 'u', paragraphs = 3)) // over the waiting article
+        h.runUntil { h.firstHeard(heard.id, 0) != null }
+        h.narrator.pause() // the one heard (#476)
+        val new = h.narrator.speakOneShot(share(fill = 'x'))
+        h.runUntil { new.outcome.isCompleted }
+        assertEquals(Outcome.Stopped, heard.outcome.getCompleted())
+        assertEquals(Outcome.Stopped, old.outcome.getCompleted())
+        assertEquals(Outcome.Played, new.outcome.getCompleted())
+        h.done()
+    }
+
+    /** A call is not the user's pause: the share carries on after it, the new speech after that. */
+    @Test
+    fun `22j - new speech during a call waits behind the share the call paused`() = runTest {
+        val h = harness()
+        val old = h.narrator.speakOneShot(share(paragraphs = 2))
+        h.runUntil { h.state.oneShot?.status == Status.Playing }
+        h.narrator.onFocusChange(FocusChange.LossTransient)
+        val new = h.narrator.speakOneShot(share(fill = 'u'))
+        h.run(3_000)
+        assertFalse(old.outcome.isCompleted)
+        assertNull(h.firstHeard(new.id, 0))
+        h.narrator.onFocusChange(FocusChange.Gain)
+        h.runUntil { new.outcome.isCompleted }
+        assertEquals(Outcome.Played, old.outcome.getCompleted())
+        assertEquals(Outcome.Played, new.outcome.getCompleted())
+        h.done()
+    }
+
+    @Test
+    fun `22k - new speech during a call replaces a share the user had paused, and plays after the call`() = runTest {
+        val h = harness()
+        val old = h.pausedShare()
+        h.narrator.onFocusChange(FocusChange.LossTransient)
+        val new = h.narrator.speakOneShot(share(fill = 'u'))
+        h.run(3_000)
+        assertEquals(Outcome.Stopped, old.outcome.getCompleted())
+        assertNull(h.firstHeard(new.id, 0))
+        h.narrator.onFocusChange(FocusChange.Gain)
+        h.runUntil(maxMs = 5_000, what = "heard after the call") { h.firstHeard(new.id, 0) != null }
+        assertEquals(1, h.focus.requests)
+        h.runUntil { new.outcome.isCompleted }
+        h.done()
+    }
+
+    /** Text with nothing in it starts no speech, so it stops none. */
+    @Test
+    fun `22l - blank text leaves a paused share alone`() = runTest {
+        val h = harness()
+        val old = h.pausedShare()
+        h.narrator.speakOneShot(share().copy(text = " \n "))
+        h.settle()
+        assertFalse(old.outcome.isCompleted)
+        h.done()
+    }
+
+    // -- a pause between the audio being written and its first sound ---------------------------------
+
+    /** Runs until [sessionId]'s audio is at the writer, before any of it was heard. */
+    private fun NarratorHarness.untilWritten(sessionId: Long) {
+        runUntil(what = "written") { output.commands.any { (it.second as? OutputCommand.Begin)?.sessionId == sessionId } }
+        assertNull(firstHeard(sessionId, 0))
+    }
+
+    @Test
+    fun `an article paused before its first sound plays when asked again`() = runTest {
+        val h = harness()
+        h.open(article(2), autoplay = false)
+        val id = h.narrator.articleId()!!
+        val shot = h.narrator.speakOneShot(share())
+        h.runUntil { h.state.oneShot?.status == Status.Playing }
+        h.narrator.playArticle() // written behind the share, long before it is heard
+        h.untilWritten(id)
+        h.narrator.pauseArticle()
+        h.settle()
+        h.narrator.playArticle()
+        h.runUntil(what = "the share played") { shot.outcome.isCompleted }
+        h.runUntil(what = "the article is heard") { h.firstHeard(id, 0) != null }
+        h.runUntil(what = "finished") { h.article.status == Status.Finished }
+        h.done()
+    }
+
+    @Test
+    fun `a pause or a focus loss right after the start is made good by Play or the gain`() = runTest {
+        for (byFocus in listOf(false, true)) {
+            val h = harness()
+            h.foreground = false // the writer gets nothing until the host is up
+            h.open(article(2))
+            val id = h.narrator.articleId()!!
+            h.run(3_000)
+            h.foreground = true
+            h.narrator.onHostChanged(true)
+            // Written in this very pass; the writer hasn't had a slice's time to play it.
+            h.untilWritten(id)
+            if (byFocus) h.narrator.onFocusChange(FocusChange.LossTransient) else h.narrator.pause()
+            h.settle()
+            if (byFocus) h.narrator.onFocusChange(FocusChange.Gain) else h.narrator.play()
+            h.runUntil(what = "heard, byFocus=$byFocus") { h.firstHeard(id, 0) != null }
+            h.done()
+        }
+    }
+
+    // -- #476, #479: pausing what is heard --------------------------------------------
+
+    /** Share A plays with the article waiting behind it; share B is shared over them and is heard. */
+    private fun NarratorHarness.shareHeardOverAnOlderOne() {
+        narrator.speakOneShot(share('q', paragraphs = 3))
+        runUntil { state.oneShot?.status == Status.Playing }
+        open(article(3))
+        assertEquals("the article waits behind the first share", Status.Buffering, article.status)
+        val b = narrator.speakOneShot(share('m', paragraphs = 3))
+        runUntil(what = "the second share heard") { firstHeard(b.id, 0) != null }
+        run(200)
+        assertEquals("the state shows the share that is heard", b.id, state.oneShot?.id)
+        assertEquals(Status.Playing, state.oneShot?.status)
+    }
+
+    @Test
+    fun `23a - pause silences the share that is heard, not an older one under it`() = runTest {
+        val h = harness()
+        h.shareHeardOverAnOlderOne()
+        val heard = h.state.oneShot!!.id
+        h.narrator.pause()
+        h.settle()
+        val t = h.now()
+        h.run(5_000)
+        assertEquals("nothing is heard after the pause", 0.0, h.audibleMs(Track.Interrupt, from = t + 20) + h.audibleMs(Track.Main, from = t + 20), 0.0)
+        assertEquals(Status.Paused(PausedBy.User), h.state.oneShot?.status)
+        h.narrator.play()
+        h.runUntil(what = "the paused share again") { h.state.oneShot?.status == Status.Playing }
+        assertEquals(heard, h.state.oneShot?.id)
+        h.run(500)
+        assertTrue(h.audibleMs(Track.Interrupt, from = t + 5_000) > 0)
+        h.narrator.stop()
+        h.settle()
+        h.done()
+    }
+
+    @Test
+    fun `23b - headphones unplugged during a call - the read stays paused after it`() = runTest {
+        val h = harness()
+        h.open(article(3))
+        h.runUntil { h.article.status == Status.Playing }
+        h.narrator.onFocusChange(FocusChange.LossTransient)
+        h.settle()
+        h.narrator.pause(PauseReason.Unplugged)
+        h.settle()
+        val t = h.now()
+        h.narrator.onFocusChange(FocusChange.Gain)
+        h.run(5_000)
+        assertEquals(Status.Paused(PausedBy.User), h.article.status)
+        assertEquals(0.0, h.audibleMs(Track.Main, from = t + 20), 0.0)
+        h.narrator.play()
+        h.runUntil { h.article.status == Status.Playing }
+        h.done()
+    }
+
+    @Test
+    fun `23c - headphones unplugged during a call - a share and the article under it stay quiet`() = runTest {
+        val h = harness()
+        h.open(article(3))
+        h.runUntil { h.article.status == Status.Playing }
+        val shot = h.narrator.speakOneShot(share())
+        h.runUntil { h.state.oneShot?.status == Status.Playing }
+        h.narrator.onFocusChange(FocusChange.LossTransient)
+        h.settle()
+        h.narrator.pause(PauseReason.Unplugged)
+        h.settle()
+        val t = h.now()
+        h.narrator.onFocusChange(FocusChange.Gain)
+        h.run(5_000)
+        assertEquals(Status.Paused(PausedBy.User), h.state.oneShot?.status)
+        assertEquals(0.0, h.audibleMs(Track.Interrupt, from = t + 20) + h.audibleMs(Track.Main, from = t + 20), 0.0)
+        h.narrator.play()
+        h.runUntil { shot.outcome.isCompleted }
+        assertEquals("the article follows the share, as ever", Outcome.Played, shot.outcome.getCompleted())
+        h.runUntil { h.article.status == Status.Playing }
+        h.done()
+    }
+
+    @Test
+    fun `23d - headphones unplugged while a share plays pauses it like the button`() = runTest {
+        val h = harness()
+        h.shareHeardOverAnOlderOne()
+        h.narrator.pause(PauseReason.Unplugged)
+        h.settle()
+        val t = h.now()
+        h.run(5_000)
+        assertEquals(0.0, h.audibleMs(Track.Interrupt, from = t + 20) + h.audibleMs(Track.Main, from = t + 20), 0.0)
+        h.narrator.stop()
+        h.settle()
         h.done()
     }
 }

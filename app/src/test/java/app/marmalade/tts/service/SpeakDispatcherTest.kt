@@ -12,7 +12,7 @@ import org.junit.Test
  *
  * The dispatch() path also calls ContextCompat.startForegroundService,
  * which needs a real Android Context; that's covered by manual testing
- * on device (see STUBS.md). Here we only exercise the input-validation
+ * on device. Here we only exercise the input-validation
  * rules, where bugs would be subtle and hard to spot at runtime
  * (silently dropped speech, off-by-one truncation, etc.).
  */

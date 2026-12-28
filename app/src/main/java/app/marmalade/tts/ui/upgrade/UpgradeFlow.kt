@@ -120,14 +120,14 @@ fun UpgradeFlow(onFinished: () -> Unit) {
     val grace by produceState(initialValue = false) {
         value = withContext(Dispatchers.IO) { ScreenReaderGrace.awaitDecision(context.filesDir).isNotEmpty() }
     }
-    fun startSetup() {
+    fun startSetup(resume: Boolean = false) {
         val appContext = context.applicationContext
         // "Update completed" means done (#290): the intro stops opening by itself.
-        setup.startUpgrade(missingPermissionSteps(context), onComplete = { FirstVoiceNotification.upgradeCompleted(appContext) })
+        setup.startUpgrade(missingPermissionSteps(context), onComplete = { FirstVoiceNotification.upgradeCompleted(appContext) }, resume = resume)
     }
-    // Rebuilt after process death mid-setup: back into upgrader mode.
+    // Rebuilt after process death mid-setup: back into upgrader mode, at the step it was on (#390).
     LaunchedEffect(stage) {
-        if (stage == Stage.Setup && !setup.isUpgrader) startSetup()
+        if (stage == Stage.Setup && !setup.isUpgrader) startSetup(resume = true)
     }
     val upgrading by setup.upgrading.collectAsStateWithLifecycle()
     when (stage) {
@@ -138,7 +138,7 @@ fun UpgradeFlow(onFinished: () -> Unit) {
         // Nothing until upgrader mode is back (#308 L15): a ViewModel rebuilt
         // after process death opens on the fresh-install Welcome step, which
         // flashed (and TalkBack could announce) for a frame before the effect
-        // above moved it to the engine step.
+        // above moved it on.
         Stage.Setup -> if (upgrading) {
             OnboardingScreen(
                 onComplete = { stage = Stage.Done },

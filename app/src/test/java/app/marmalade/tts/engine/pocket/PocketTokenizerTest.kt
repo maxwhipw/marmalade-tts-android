@@ -38,4 +38,13 @@ class PocketTokenizerTest {
             assertArrayEquals(text, intArrayOf(1) + byteIds(text), tokenizer.encode(text))
         }
     }
+
+    /** #443 2-9: the control pieces score 0, above any real piece, so text spelling one always became it. */
+    @Test
+    fun `text that spells a control or byte piece stays text`() {
+        val tokenizer = byteFallbackModel()
+        for (text in listOf("<unk>", "a<0x41>b")) {
+            assertArrayEquals(text, intArrayOf(1) + byteIds(text), tokenizer.encode(text))
+        }
+    }
 }

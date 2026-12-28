@@ -50,8 +50,20 @@ class LicenseCatalogTest {
     fun theLanguageDetectionTableHasAnEntry() {
         val table = LicenseCatalog.components.singleOrNull { it.key == "langdetect" }
         assertNotNull(table)
-        assertEquals("MIT", table!!.licenseId)
+        assertEquals("Apache-2.0", table!!.licenseId)
         assertTrue(File("src/main/assets/langdetect.tab").isFile)
+    }
+
+    /** #402: the app's own entries are Apache-2.0, with the copyright line the repo's NOTICE file states. */
+    @Test
+    fun marmaladesOwnEntriesMatchTheNoticeFile() {
+        val notice = File("../NOTICE").readLines()
+        assertTrue(LicenseCatalog.MARMALADE_COPYRIGHT in notice)
+        for (key in listOf("marmalade", "langdetect")) {
+            val own = LicenseCatalog.components.single { it.key == key }
+            assertEquals(key, "Apache-2.0", own.licenseId)
+            assertEquals(key, listOf(LicenseCatalog.MARMALADE_COPYRIGHT), own.copyright)
+        }
     }
 
     @Test
@@ -137,7 +149,7 @@ class LicenseCatalogTest {
 
     /**
      * Per-component texts embed one holder's copyright, so two components
-     * sharing one (misaki / cutlet once reused Marmalade's own MIT.txt) means
+     * sharing one (misaki / cutlet once reused Marmalade's old MIT.txt) means
      * at least one shows the wrong holder.
      */
     @Test

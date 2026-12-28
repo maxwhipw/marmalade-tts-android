@@ -218,4 +218,158 @@ class SharedUrlDetectorTest {
         assertNull(SharedUrlDetector.findLinkShare(long))
         assertEquals("https://a.b/x", SharedUrlDetector.findLinkShare("https://a.b/x"))
     }
+
+    // -- findBareLink: is the Speak box holding only a link? (#400) -----------
+
+    @Test
+    fun `a bare link in the Speak box is a link`() {
+        for (url in listOf(
+            "https://example.com/a",
+            "http://example.com",
+            "HTTPS://Example.com/A",
+            "https://example.com/a/",
+            "https://example.com/search?q=marmalade&page=2#top",
+            "https://en.wikipedia.org/wiki/Mercury_(planet)",
+            "https://ja.wikipedia.org/wiki/日本",
+        )) {
+            assertEquals(url, url, SharedUrlDetector.findBareLink(url))
+        }
+    }
+
+    @Test
+    fun `whitespace and newlines around a bare link are ignored`() {
+        assertEquals("https://example.com/a", SharedUrlDetector.findBareLink("  \n https://example.com/a \n\n"))
+        assertEquals("https://example.com/a", SharedUrlDetector.findBareLink("\u00a0https://example.com/a\u3000"))
+    }
+
+    /** A link alone on its line is taken as it is (#433), so the button and the share agree. */
+    @Test
+    fun `a bare link ending in punctuation is still a link`() {
+        assertEquals("https://example.com/a.", SharedUrlDetector.findBareLink("https://example.com/a."))
+        assertEquals(
+            "https://en.wikipedia.org/wiki/Washington,_D.C.",
+            SharedUrlDetector.findBareLink("https://en.wikipedia.org/wiki/Washington,_D.C."),
+        )
+    }
+
+    @Test
+    fun `two links are spoken, not opened`() {
+        assertNull(SharedUrlDetector.findBareLink("https://first.example/a https://second.example/b"))
+        assertNull(SharedUrlDetector.findBareLink("https://first.example/a\nhttps://second.example/b"))
+    }
+
+    /** No "title and URL" allowance here: Max's rule is the link alone. */
+    @Test
+    fun `a link with any other word is spoken, not opened`() {
+        for (typed in listOf(
+            "read https://example.com/a",
+            "https://example.com/a please",
+            "Title\nhttps://example.com/a",
+            "(https://example.com/a)",
+            "\"https://example.com/a\"",
+            "https://example.com/a .",
+            "https://example.com/a。",
+        )) {
+            assertNull(typed, SharedUrlDetector.findBareLink(typed))
+        }
+    }
+
+    /** Only http(s) with a scheme, as for shares: a shared "www.example.com" is spoken too. */
+    @Test
+    fun `www only and non http text is not a link`() {
+        for (typed in listOf(
+            "www.example.com",
+            "example.com/a",
+            "ftp://example.com/file.txt",
+            "mailto:someone@example.com",
+            "file:///sdcard/a.html",
+            "https://",
+            "http://.",
+            "",
+            "   \n ",
+            "Just words.",
+        )) {
+            assertNull(typed, SharedUrlDetector.findBareLink(typed))
+        }
+        assertNull(SharedUrlDetector.findBareLink(null))
+    }
+
+    /** The box can hold a whole book: the check runs on every keystroke. */
+    @Test(timeout = 5_000)
+    fun `very long input is checked in linear time`() {
+        assertNull(SharedUrlDetector.findBareLink("https://a.b/" + ")".repeat(300_000)))
+        assertNull(SharedUrlDetector.findBareLink("https://a.b/x ".repeat(100_000)))
+        assertNull(SharedUrlDetector.findBareLink("a".repeat(1_000_000)))
+    }
+
+    @Test
+    fun `the longest link is the longest the share path opens`() {
+        val atLimit = "https://a.b/" + "x".repeat(SharedUrlDetector.MAX_URL_CHARS - "https://a.b/".length)
+        assertEquals(atLimit, SharedUrlDetector.findBareLink(atLimit))
+        assertNull(SharedUrlDetector.findBareLink(atLimit + "x"))
+    }
+
+    /** More stray closing brackets than a share's label may hold would be read aloud, so it isn't offered. */
+    @Test
+    fun `a link the share path would speak is not offered`() {
+        val typed = "https://a.b/" + ")".repeat(SharedUrlDetector.MAX_LABEL_CHARS + 1)
+        assertNull(SharedUrlDetector.findLinkShare(typed))
+        assertNull(SharedUrlDetector.findBareLink(typed))
+    }
+
+    // -- links whose last character is punctuation, or that hold an apostrophe (#433) --
+
+    @Test
+    fun `a url alone on its line is taken as it is`() {
+        for (url in listOf(
+            "https://en.wikipedia.org/wiki/Airplane!",
+            "https://en.wikipedia.org/wiki/Washington,_D.C.",
+            "https://site.example/wiki/Murphy's_law",
+            "https://site.example/wiki/The_Boys'",
+            "https://site.example/search?q=why?",
+        )) {
+            for (shared in listOf(url, " $url\n", "A film — Encyclopedia\n$url", "A film\r\n$url\r\nvia @app", "$url\nA film")) {
+                assertEquals(shared, url, SharedUrlDetector.findLinkShare(shared))
+            }
+        }
+    }
+
+    @Test
+    fun `an apostrophe inside a word of the url is kept in a line of text too`() {
+        val url = "https://site.example/wiki/Murphy's_law"
+        assertEquals(url, SharedUrlDetector.findLinkShare("Murphy's law $url via @app"))
+        assertEquals("https://site.example/l’été", SharedUrlDetector.findUrl("lire https://site.example/l’été."))
+    }
+
+    @Test
+    fun `text on the url's line still ends it at a quote or full stop`() {
+        for (text in listOf(
+            "'https://example.com/a'",
+            "href='https://example.com/a'>",
+            "it's at 'https://example.com/a', he said",
+            "look: https://example.com/a!",
+            "https://example.com/a. Read it",
+            "https://example.com/a。",
+            "https://example.com/a.」",
+            "https://example.com/a's best bit",
+            "(at https://example.com/a's)",
+            "'https://example.com/a'and'https://example.com/b'",
+        )) {
+            assertEquals(text, "https://example.com/a", SharedUrlDetector.findUrl(text))
+        }
+    }
+
+    /** An apostrophe is never part of a host name. */
+    @Test
+    fun `an apostrophe after the host ends the url in a line of text`() {
+        assertEquals("https://example.com", SharedUrlDetector.findUrl("See https://example.com's new layout"))
+        assertEquals("https://good.example", SharedUrlDetector.findUrl("at https://good.example'x@evil.example/ now"))
+    }
+
+    /** Closing brackets no opener explains still come off a bare url. */
+    @Test
+    fun `an unbalanced bracket comes off a bare url`() {
+        assertEquals("https://example.com/a", SharedUrlDetector.findUrl("https://example.com/a)"))
+        assertEquals("https://example.com/a_(b)!", SharedUrlDetector.findUrl("https://example.com/a_(b)!"))
+    }
 }

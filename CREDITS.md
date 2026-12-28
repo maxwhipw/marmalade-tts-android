@@ -8,18 +8,19 @@ attribution that some licenses (notably CC-BY-4.0) require.
 
 ## Voice data — attribution required
 
-**The shared Pocket voices (#175).** Every Pocket engine can speak with
-every voice in data-curator's consented voice library: recordings their
+**The shared Pocket voices (#175).** The Pocket engines speak with the
+voices in data-curator's consented voice library: recordings their
 speakers or makers released for speech synthesis or speech research. Each
-voice's source, credit and licence is in
+voice is offered only by the engine of the language its recording is in
+(#259). Each voice's source, credit and licence is in
 [`LICENSES/pocket-voices.md`](LICENSES/pocket-voices.md); every library
 voice in 2.0.0 is CC0, thanked there. Voices whose consent is still being
 reviewed aren't in 2.0.0 (#274), nor are those whose copy didn't sound
 enough like their speaker in listening tests (#276), and neither is listed. The paragraphs below cover the voices that came before.
 
 The v27–v34 Pocket bundles hold 10 predefined reference voices, of which
-the app ships three (`alba`, `rita`, `ramone`; `jenny` and `javert`, #276,
-are withheld, `mary` and `stephen` left in #269). Two sources carry
+2.0.0 offers two: `alba` and `ramone`, shown as "Lukas" (`jenny`, `javert`,
+#276, and `rita`, #385, are withheld; `mary` and `stephen` left in #269). Two sources carry
 **CC-BY-4.0**, which requires attribution:
 
 - **VCTK Corpus** — `azelma`, `eponine`, `fantine` are derived from the
@@ -35,12 +36,13 @@ are withheld, `mary` and `stephen` left in #269). Two sources carry
   **jenny-tts-dataset**, recorded and released by **Jenny** (dioco-group)
   for TTS training (https://github.com/dioco-group/jenny-tts-dataset).
   Its custom licence requires the voice be called "Jenny", and where
-  practical "Jenny (Dioco)": the app names it "Jenny (Dioco)".
+  practical "Jenny (Dioco)", the name the app gave it. It isn't in 2.0.0.
 
 Two more (`rita`, `ramone`) come from the **Unmute Voice
 Donation Project** and are **CC0** — no attribution required, but the
 volunteers who donated their voices have our thanks. (`mary` and `stephen`,
-from the same project, left the app in #269; `javert` isn't in 2.0.0, #276.)
+from the same project, left the app in #269; `javert`, #276, and `rita`,
+#385, aren't in 2.0.0.)
 
 ### Pocket TTS Hindi and Japanese voices
 
@@ -136,9 +138,9 @@ Full detail, including the MIT notice for the weights:
   trigram table is trained on, listed in
   [`LICENSES/langdetect.md`](LICENSES/langdetect.md).
 
-## Kept for screen-reader users in 2.0.0
+## Kept for screen-reader users in 2.0.0 and 2.0.1
 
-Kitten (#235) and the Kokoro engines (#209) left the app, but 2.0.0 keeps
+Kitten (#235) and the Kokoro engines (#209) left the app, but 2.0.0 and 2.0.1 keep
 them, with espeak-ng and Open JTalk, for screen-reader users who already
 speak with them, until they switch (#266):
 

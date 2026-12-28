@@ -68,11 +68,11 @@ class ChunkModeTest {
     @Test
     fun `the log line names the mode, the rtf and where it came from`() {
         assertEquals(
-            "pocket-tts-en-v2026_04 mode=chunk rtf=0.43 (predicted) speed=2.00 played=0.86 path=sliced",
+            "pocket-tts-en-v2026_04 mode=chunk rtf=0.43 (predicted) speed=2.00 played=0.86 path=sliced limit=0.60 piece=0 why=past-limit",
             RenderMode.decide(0.43, "predicted", 2.0f).line("pocket-tts-en-v2026_04"),
         )
         assertEquals(
-            "pocket-tts-de mode=stream rtf=- (none) speed=1.00 played=- path=whole",
+            "pocket-tts-de mode=stream rtf=- (none) speed=1.00 played=- path=whole limit=- piece=0 why=keeps-up",
             RenderMode.decide(null, "measured", 1.0f).line("pocket-tts-de", path = "whole"),
         )
     }
@@ -414,8 +414,8 @@ class ChunkModeTest {
         assertEquals(2f, pace.rate())
         assertEquals(
             listOf(
-                "pocket-tts-en-v2026_04 mode=stream rtf=0.43 (measured) speed=1.00 played=0.43 path=sliced",
-                "pocket-tts-en-v2026_04 mode=chunk rtf=0.43 (measured) speed=2.00 played=0.86 path=sliced",
+                "pocket-tts-en-v2026_04 mode=stream rtf=0.43 (measured) speed=1.00 played=0.43 path=sliced limit=0.60 piece=0 why=keeps-up",
+                "pocket-tts-en-v2026_04 mode=chunk rtf=0.43 (measured) speed=2.00 played=0.86 path=sliced limit=0.60 piece=2 why=past-limit",
             ),
             logged,
         )

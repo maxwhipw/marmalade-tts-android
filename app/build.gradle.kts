@@ -57,8 +57,8 @@ android {
         // Written as a plain literal (not the formula as arithmetic):
         // F-Droid's checkupdates parses this line with a regex and only
         // sees the first number of an expression.
-        versionCode = 20000000
-        versionName = "2.0.0"
+        versionCode = 20000010
+        versionName = "2.0.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -80,7 +80,7 @@ android {
         // Play forbids downloading executable code, so the espeak lib must
         // ship in the APK; building it from source also satisfies F-Droid.
         // Shipping it makes the distributed APK a GPL-3.0-or-later combined
-        // work — the source tree stays MIT. See cpp/espeak-ng/CMakeLists.txt,
+        // work — the source tree stays Apache-2.0. See cpp/espeak-ng/CMakeLists.txt,
         // cpp/espeak_jni.c + NOTICE.md.
         externalNativeBuild {
             cmake {
@@ -936,7 +936,7 @@ abstract class NoTrackingGuardsSelfTest : DefaultTask() {
             without,
             extra,
         )
-        val prose = setOf("assets/PRIVACY.md", "assets/licenses/MIT.txt")
+        val prose = setOf("assets/PRIVACY.md", "assets/licenses/Apache-2.0.txt")
         fun scan(vararg files: File, mappings: List<File> = emptyList(), minified: Boolean = false): List<String> =
             try {
                 PackagedBytesGuard.scan(files.toList(), prose, mappings, minified, mutableListOf())
@@ -1040,7 +1040,7 @@ abstract class NoTrackingGuardsSelfTest : DefaultTask() {
         caught("a minified AAB without proguard.map and dependencies.pb", "no proguard.map/dependencies.pb", scan(aab(), minified = true))
         caught("META-INF: a library's file naming a denied SDK", "META-INF/sdk.properties: io.sentry.", scan(apk("META-INF/sdk.properties" to bytes("client=io.sentry.android"))))
         caught("assets/licenses: a file that isn't one of ours", "assets/licenses/sdk.txt: sentry.io", scan(apk("assets/licenses/sdk.txt" to bytes("Reports to sentry.io"))))
-        passed("assets/licenses: our own licence text", scan(apk("assets/licenses/MIT.txt" to bytes("Reports to sentry.io"))))
+        passed("assets/licenses: our own licence text", scan(apk("assets/licenses/Apache-2.0.txt" to bytes("Reports to sentry.io"))))
         // STT's added names: its fc0f77d8 (firebaselogging, crashlytics, TelemetryInitializer under any package,
         // all of io.branch) and 26e61161 (ORT 1.29+'s 1DS client, Tag Manager).
         for ((name, why) in listOf(

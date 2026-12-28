@@ -33,4 +33,13 @@ class LockScreenWatchTest {
     fun `a late SCREEN_ON never undoes USER_PRESENT while the keyguard still reads locked`() {
         assertEquals(true, afterBroadcast(Intent.ACTION_SCREEN_ON, true, locked))
     }
+
+    /** #477: the phone locks behind a screensaver with the screen still on. */
+    @Test
+    fun `a screensaver hides the quote until the phone is seen unlocked`() {
+        assertEquals(false, afterBroadcast(Intent.ACTION_DREAMING_STARTED, true, notLocked))
+        assertEquals(false, afterBroadcast(Intent.ACTION_DREAMING_STOPPED, false, locked))
+        assertEquals(true, afterBroadcast(Intent.ACTION_DREAMING_STOPPED, false, notLocked))
+        assertEquals(true, afterBroadcast(Intent.ACTION_USER_PRESENT, false, locked))
+    }
 }

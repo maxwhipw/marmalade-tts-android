@@ -9,7 +9,8 @@ import kotlin.math.sin
 
 /**
  * Look-ahead brickwall limiter on Pocket's output (#233), so voices can play
- * at −14 LUFS without the true peak passing −1 dBTP.
+ * at their level ([PocketVoiceGainData.TARGET_LUFS]) without the true peak
+ * passing −1 dBTP.
  *
  * A detector estimates each sample interval's peak: the sample and three
  * points between it and the next (4× oversampling by a 12-tap Hann-windowed
@@ -73,9 +74,6 @@ internal class PocketLimiter(
     private val delay = FloatArray(latency)
     private var delayPos = 0
     private var virtual = latency
-
-    /** Samples between a sample going in and coming out. */
-    val latencySamples: Int get() = latency
 
     /** The limited audio for one slice ([pcm] may be empty); [last] ends the chunk and flushes the look-ahead. */
     fun next(pcm: FloatArray, last: Boolean): FloatArray {

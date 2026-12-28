@@ -4,16 +4,19 @@ This file summarizes the licensing of **marmalade-tts-android** and the
 third-party components it builds on. It is informational; the binding
 texts are the per-component licenses referenced below.
 
-## Source code: MIT
+## Source code: Apache-2.0
 
 The Marmalade source code in this repository is licensed under the
-**MIT License** — see [`LICENSE`](LICENSE). Every `.kt` file, the JNI
-shims, and the build configuration are MIT. This is unchanged by
-anything below.
+**Apache License 2.0** — see [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE).
+Every `.kt` file, the JNI shims, and the build configuration are
+Apache-2.0. This is unchanged by anything below. Releases up to and
+including v2.0.0 were published under the MIT License, and stay under it.
+
+Apache-2.0 grants no rights to the project's name or logo (section 6).
 
 ## Distributed binary: GPL-3.0-or-later (espeak-ng is compiled in)
 
-The **store build** of 2.0.0 (the APK published to Google Play and
+The **store build** of 2.0.0 and 2.0.1 (the APK published to Google Play and
 F-Droid) includes **espeak-ng**, compiled from source into
 `libespeak-ng.so`, and **Open JTalk + MeCab** (BSD-3-Clause), as 1.3.x
 did. espeak-ng is **GPL-3.0-or-later**, so the APK as a whole is
@@ -22,9 +25,9 @@ of code and data in the APK is under a GPL-3.0-compatible license (MIT,
 BSD, Apache-2.0, MPL-2.0, or the Unicode license; the voice latents and
 audition samples, CC0-1.0 or CC-BY-4.0). The brand fonts are
 OFL-1.1 and ride along as separate font files under their own terms. The
-Marmalade source files themselves remain MIT (see above).
+Marmalade source files themselves are Apache-2.0 (see above).
 
-2.0.0 carries them only for a grace period (#266): screen-reader users who
+They are in it only for a grace period (#266): screen-reader users who
 speak with Kitten or Kokoro and have no Pocket voice for that language
 keep those voices until they switch. Nobody else can use, download or
 install Kitten or Kokoro, and a later release removes all three. Shipping
@@ -68,8 +71,8 @@ license text reachable for each component. License texts that embed the
 licensor's copyright (MIT, BSD, the Unicode license) ship **per component
 with the correct holder**: the verbatim Open JTalk / MeCab `COPYING` and
 open_jtalk dictionary notice, espeak-ng's verbatim `COPYING.UCD` (Unicode,
-Inc.), and the MIT text with each project's own copyright line (Marmalade,
-ONNX Runtime / Microsoft, AudioSeal / Meta, Pocket / Kyutai, jsoup / Jonathan
+Inc.), and the MIT text with each project's own copyright line (ONNX
+Runtime / Microsoft, AudioSeal / Meta, Pocket / Kyutai, jsoup / Jonathan
 Hedley, SLF4J / QOS.ch, cutlet / Paul O'Leary McCann). ONNX Runtime 1.26.0's
 `ThirdPartyNotices.txt` is reproduced verbatim for the libraries linked
 into `libonnxruntime.so`; each entry names its own license and holder,
@@ -107,8 +110,8 @@ engines release v35 carry no voices, only each model's speaker projection.
 
 | Component | Role | Where it ships | License |
 |---|---|---|---|
-| Marmalade app code | The app | APK (source) | **MIT** |
-| Language-detection table (`assets/langdetect.tab`) | Picks the language of each piece of text | APK | **MIT** (Marmalade's own statistics, trained on public-domain Project Gutenberg books — see [`LICENSES/langdetect.md`](LICENSES/langdetect.md)) |
+| Marmalade app code | The app | APK (source) | **Apache-2.0** (MIT up to v2.0.0) |
+| Language-detection table (`assets/langdetect.tab`) | Picks the language of each piece of text | APK | **Apache-2.0** (Marmalade's own statistics, trained on public-domain Project Gutenberg books — see [`LICENSES/langdetect.md`](LICENSES/langdetect.md)) |
 | ONNX Runtime Mobile | Inference runtime | APK | MIT |
 | ONNX Runtime third-party notices | Libraries statically linked into ONNX Runtime (XNNPACK, protobuf, Abseil, FlatBuffers, Eigen, …) | APK (inside `libonnxruntime.so`) | Per entry, as published with ONNX Runtime 1.26.0 (MIT, BSD, Apache-2.0, **MPL-2.0** for Eigen, …) |
 | AudioSeal (Meta) | Audio watermark generator: marks all on-device speech | APK (`assets/watermark/`) | MIT (see [`LICENSES/audioseal.md`](LICENSES/audioseal.md)) |
@@ -146,7 +149,6 @@ engines release v35 carry no voices, only each model's speaker projection.
 | AndroidX / Compose / Kotlin / Hilt / Room | App framework | APK | Apache-2.0 |
 | Material Design icons and Material Symbols (google/material-design-icons) | UI glyphs drawn from Material's path data, including the reader's alias dial (`record_voice_over`) (see [`LICENSES/runtime-libraries.md`](LICENSES/runtime-libraries.md)) | APK (source) | Apache-2.0 |
 | Manrope + Momo Trust Display fonts | Brand typography | APK | OFL-1.1 (see [`LICENSES/fonts.md`](LICENSES/fonts.md)) |
-| Fredoka font | Caption font of the store screenshots (`scripts/store-screenshots/fonts/`) | Source repo only (not in the APK) | OFL-1.1 (see [`LICENSES/fonts.md`](LICENSES/fonts.md)) |
 
 Full per-component notices, file lists, and upstream URLs are in
 [`LICENSES/`](LICENSES/).

@@ -116,4 +116,113 @@ class NarratorResumePointTest {
         h.runUntil(what = "finished") { h.article.status == Status.Finished }
         h.done()
     }
+
+    // -- #420: the paragraph's render was still running ------------------------------------------
+
+    private val long = listOf(paragraph(12), paragraph(2, fill = 'b'))
+
+    /** Near real time, so [long]'s first paragraph is never rendered far ahead; read until its [sentence] is on air. */
+    private fun TestScope.midParagraph(sentence: Int): NarratorHarness {
+        val h = NarratorHarness(this, NarratorConfig(todaysDepthOnly = true))
+        h.engine.slicesPerChunk = 4
+        h.engine.msPerToken = 50.0
+        h.open(long)
+        h.runUntil(what = "sentence $sentence heard") { h.heardStarts().any { it.second.chunk == (sentence - 1) * 4 + 1 } }
+        assertTrue("still rendering", h.engine.rendersOf(long[0]).size < 12 * 4)
+        return h
+    }
+
+    /** The share takes the engine from the unfinished paragraph; returns when it has been read. */
+    private fun NarratorHarness.shareNow() {
+        val shot = narrator.speakOneShot(share())
+        runUntil(what = "the share played") { shot.outcome.isCompleted }
+    }
+
+    private fun NarratorHarness.audibleArticleMs(from: Long) = audibleMs(Track.Main, from = from)
+
+    @Test
+    fun `an interrupt before the paragraph is fully rendered resumes at the interrupted sentence`() = runTest {
+        val h = midParagraph(sentence = 6)
+        h.shareNow()
+        val done = h.now()
+        val wait = h.runUntil(what = "the article resumed") { h.audibleArticleMs(done) > 0 }
+        assertTrue("silent for $wait ms", wait < 10_000)
+        assertEquals("rendered from sentence 6 on", 5, h.engine.skips.last())
+        h.runUntil(what = "the next paragraph") { h.firstHeard(h.narrator.articleId()!!, 1, after = done) != null }
+        val rest = h.audibleArticleMs(done)
+        assertEquals("sentences 6 to 12", 7 * 3_630.0, rest, 500.0)
+        h.runUntil(what = "finished") { h.article.status == Status.Finished }
+        h.done()
+    }
+
+    @Test
+    fun `a second interrupt keeps the place too`() = runTest {
+        val h = midParagraph(sentence = 4)
+        h.shareNow()
+        val done = h.now()
+        // Sentence 6: the third since sentence 4 began again.
+        h.runUntil(what = "sentence 6") { h.heardStarts().any { it.first >= done && it.second.segment == 0 && it.second.chunk == 2 * 4 + 1 } }
+        h.shareNow()
+        h.runUntil(what = "the article resumed") { h.engine.skips.last() != 0 && h.article.status == Status.Playing }
+        assertEquals(5, h.engine.skips.last())
+        h.done()
+    }
+
+    @Test
+    fun `leaving the reader mid-paragraph and playing again goes on at the sentence`() = runTest {
+        val h = midParagraph(sentence = 6)
+        h.narrator.pause(PauseReason.Navigation)
+        h.run(60_000)
+        h.narrator.play()
+        h.runUntil(what = "it plays") { h.article.status == Status.Playing }
+        assertEquals(5, h.engine.skips.last())
+        h.done()
+    }
+
+    @Test
+    fun `after such a resume, Previous still restarts the paragraph from its beginning`() = runTest {
+        val h = midParagraph(sentence = 6)
+        h.shareNow()
+        h.runUntil(what = "the article resumed") { h.article.status == Status.Playing }
+        h.run(3_000)
+        val t = h.now()
+        h.narrator.previous()
+        h.runUntil(what = "it plays") { h.heardStarts().any { it.first > t } }
+        assertEquals(0, h.article.index)
+        assertEquals("from its beginning", 0, h.engine.skips.last())
+        h.done()
+    }
+
+    @Test
+    fun `a speed change while the share reads doesn't move the place`() = runTest {
+        val h = midParagraph(sentence = 6)
+        val shot = h.narrator.speakOneShot(share())
+        h.settle()
+        h.narrator.setSpeed(2f)
+        h.runUntil(what = "the share played") { shot.outcome.isCompleted }
+        h.runUntil(what = "the article resumed") { h.article.status == Status.Playing }
+        assertEquals(5, h.engine.skips.last())
+        h.done()
+    }
+
+    /** Chunk mode: the same sentences, sent in other slices than before. */
+    @Test
+    fun `slices of another length in the second render don't move the place`() = runTest {
+        val h = midParagraph(sentence = 6)
+        h.engine.slicesPerChunk = 9
+        h.shareNow()
+        h.runUntil(what = "the article resumed") { h.article.status == Status.Playing }
+        assertEquals(5, h.engine.skips.last())
+        h.done()
+    }
+
+    @Test
+    fun `text cut in other places the second time is read from its beginning`() = runTest {
+        val h = midParagraph(sentence = 6)
+        h.engine.tokenCap = 40 // every sentence now falls into two pieces
+        h.shareNow()
+        h.runUntil(what = "the article resumed") { h.article.status == Status.Playing }
+        assertEquals(0, h.engine.skips.last())
+        h.done()
+    }
 }

@@ -231,15 +231,6 @@ private fun playMs(samples: Long, sampleRate: Int, playbackRate: Float): Long =
     (samples * 1000 / sampleRate / playbackRate.coerceAtLeast(0.1f)).toLong()
 
 /**
- * [inner] with [GraceWarning]'s warning in front of the speech when it is
- * due: the warning, [GraceWarning.GAP_MS] of silence, then the text. It
- * counts as heard once it has played [ScreenReaderGrace.HEARD_AFTER_MS]
- * (or to its end) without the request being stopped
- * ([GraceWarning.heardUnlessStopped]): a screen reader cutting it off
- * sooner (a swipe cancels the request) leaves it due, so the next speech
- * starts with it again.
- */
-/**
  * How [due] is read on [voiceId] for a request read in [requested]: its own
  * reading when it names one; else the request's while that is in the voice's
  * own language (an en-gb Kitten alias reads it en-gb); else the voice's own.
@@ -251,6 +242,15 @@ private fun warningReading(due: GraceWarning.WarningText, voiceId: String, reque
     due.phonemizationLanguage
         ?: requested?.takeIf { it.substringBefore('-').lowercase() == ScreenReaderGrace.languageOf(voiceId) }
 
+/**
+ * [inner] with [GraceWarning]'s warning in front of the speech when it is
+ * due: the warning, [GraceWarning.GAP_MS] of silence, then the text. It
+ * counts as heard once it has played [ScreenReaderGrace.HEARD_AFTER_MS]
+ * (or to its end) without the request being stopped
+ * ([GraceWarning.heardUnlessStopped]): a screen reader cutting it off
+ * sooner (a swipe cancels the request) leaves it due, so the next speech
+ * starts with it again.
+ */
 private class WarningEngine(private val inner: TtsEngine, private val warning: GraceWarning) : TtsEngine by inner {
 
     override suspend fun synthesize(

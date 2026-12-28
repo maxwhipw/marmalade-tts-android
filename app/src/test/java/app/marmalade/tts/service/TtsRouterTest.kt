@@ -84,6 +84,8 @@ class TtsRouterTest {
         override suspend fun findById(id: String) = rows.firstOrNull { it.id == id }
         override suspend fun findByName(name: String) = rows.firstOrNull { it.name == name }
         override suspend fun upsert(alias: VoiceAlias) = Unit
+        override suspend fun insert(alias: VoiceAlias) = Unit
+        override suspend fun update(alias: VoiceAlias) = 0
         override suspend fun delete(id: String) = Unit
         override suspend fun repointEngine(fromEngine: String, toEngine: String) = Unit
         override suspend fun repointVoice(fromVoiceId: String, toVoiceId: String, toEngine: String) = Unit

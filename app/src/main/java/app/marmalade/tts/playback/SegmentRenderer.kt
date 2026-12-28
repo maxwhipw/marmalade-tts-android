@@ -73,8 +73,8 @@ internal class SegmentRenderer(
                 return
             }
             // Model load is not render speed: load first, then time chunks.
-            val warm = engine.isLoaded()
-            engine.ensureModelLoaded()
+            val warm = engine.isLoaded(voice.voiceId)
+            engine.ensureModelLoaded(voice.voiceId)
             // Fuses with the engines' channelFlow (64 by default): while the
             // permit is closed the engine renders at most this far ahead.
             val stream = engine.synthesizeStream(

@@ -344,4 +344,26 @@ class NarratorBudgetTest {
         assertEquals("paragraph 1 rendered once", 4, h.engine.rendersOf(segs[1]).size)
         h.done()
     }
+
+    /** #415: the heard audio kept for Back used up the budget, so the restarted block never rendered. */
+    @Test
+    fun `24c - restarting a huge segment whose start is no longer held reads it again`() = runTest {
+        val h = harness(NarratorConfig(todaysDepthOnly = true))
+        val huge = List(166) { sentence(60, fill = 'a' + (it % 26)) }.joinToString(" ")
+        h.open(listOf(huge))
+        val id = h.narrator.articleId()!!
+        h.runUntil { h.firstHeard(id, 0) != null }
+        h.run(90_000)
+        val t = h.now()
+        h.narrator.previous()
+        val took = h.runUntil(maxMs = 30_000, what = "the start heard again") {
+            h.heardStarts().any { it.first > t && it.second.chunk == 0 }
+        }
+        assertTrue("silent for $took ms", took < 5_000)
+        val restart = h.now()
+        h.run(120_000)
+        assertEquals(Status.Playing, h.article.status)
+        assertEquals("it reads on", 0.0, h.gapsMs(from = restart), 0.0)
+        h.done()
+    }
 }

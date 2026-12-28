@@ -39,7 +39,7 @@ their own permissive licences and listed below.
 
 | Layer | Contents | License |
 |---|---|---|
-| Marmalade APK | Kotlin VITS engine (`engine/vits/`), ORT bindings | MIT source; the 2.0.0 APK, like 1.3.x's, compiles in espeak-ng (for the screen-reader grace period, #266) and is GPL-3.0-or-later as a whole |
+| Marmalade APK | Kotlin VITS engine (`engine/vits/`), ORT bindings | Apache-2.0 source; the 2.0.x APK, like 1.3.x's, compiles in espeak-ng (for the screen-reader grace period, #266) and is GPL-3.0-or-later as a whole |
 | Voice pack (downloaded) | `model.onnx`, `model.onnx.json`, `MODEL_CARD`, `PROVENANCE.md` (and `pinyin-zh.txt` in the Mandarin pack) | Weights MIT (Piper checkpoints; up to 1.3.x also the custom-attribution English "Jenny (Dioco)" build); training data per pack — Apache-2.0, CC BY 4.0, CC0, or a custom attribution licence; the Mandarin pinyin dictionary CC BY-SA 4.0 as a precaution (see below) |
 
 Some of the corpora behind these packs are **CC BY 4.0, which requires
@@ -353,7 +353,7 @@ copy left on disk. The section numbers stay so references elsewhere hold.
 
 - **Role:** the Han → pinyin table the Mandarin front end reads. Data only,
   a separate file in the pack; never in the APK.
-- **Built by:** `scripts/vits-pack-zh/build_pinyin_dict.py` (Marmalade, MIT)
+- **Built by:** `scripts/vits-pack-zh/build_pinyin_dict.py` (Marmalade, Apache-2.0)
   from:
   - **mozillazg/pinyin-data** `pinyin.txt` at
     `fe29ad32bdf352b31a02b9936e537f575432e9a6` — **MIT**, Copyright (c)
@@ -383,7 +383,7 @@ VITS Marmalade phonemizes its **espeak-mode** packs (every pack above
 except `uk-ukrainian_tts-medium` and `zh-chaowen-medium`) through the same app-level espeak-ng
 integration as the Kitten engine: `libespeak-ng.so` is
 compiled from source into the APK from the pinned
-`third_party/espeak-ng` submodule and `dlopen()`d at runtime by the MIT
+`third_party/espeak-ng` submodule and `dlopen()`d at runtime by the Apache-2.0
 JNI shim (`app/src/main/cpp/espeak_jni.c`), with the build-generated
 full `espeak-ng-data` tree in APK assets.
 
@@ -408,7 +408,7 @@ None for the packs. Voice packs contain **no GPL material**: weights are MIT,
 every training corpus is Apache-2.0, CC BY 4.0, CC0, or a custom
 attribution licence, and the Mandarin pack's pinyin dictionary is CC BY-SA
 4.0 data, all of which permit commercial use. The voice packs don't use
-espeak-ng. The 2.0.0 APK compiles it in for the screen-reader grace
+espeak-ng. The 2.0.x APK compiles it in for the screen-reader grace
 period's Kitten and Kokoro (#266), so, like 1.3.x, it is a
-GPL-3.0-or-later combined work; 2.0.1 removes it. Marmalade's own source
-files are MIT.
+GPL-3.0-or-later combined work; a later release removes it. Marmalade's own source
+files are Apache-2.0.

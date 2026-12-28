@@ -40,7 +40,7 @@ import org.robolectric.annotation.Config
  *
  * Robolectric hosts an Android runtime so Room can compile its generated
  * DAO + open SQLite. The bare `junit:4.13.2` setup can't host an in-memory
- * Room DB on its own — see STUBS.md ("VoiceMetaDao Room queries"). Use
+ * Room DB on its own. Use
  * SDK 34 because that's the only `android-all-instrumented` JAR available
  * in the local Maven cache.
  *

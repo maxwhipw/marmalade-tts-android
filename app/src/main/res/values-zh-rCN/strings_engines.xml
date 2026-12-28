@@ -54,7 +54,6 @@
     <string name="engines_uninstall_failed">卸载失败</string>
 
     <!-- Cloud API engine card (EnginesScreen) -->
-    <string name="engines_configure">配置</string>
     <string name="engines_voices">语音</string>
 
     <!-- EngineDetailScreen -->

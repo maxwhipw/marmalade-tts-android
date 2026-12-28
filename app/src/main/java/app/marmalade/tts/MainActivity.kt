@@ -21,6 +21,7 @@ import app.marmalade.tts.ui.AppRoot
 import app.marmalade.tts.ui.AppRootViewModel
 import app.marmalade.tts.ui.OpenEnginesRequest
 import app.marmalade.tts.ui.ReaderRequest
+import app.marmalade.tts.ui.intent.OutsideIntent
 import app.marmalade.tts.ui.theme.MarmaladeTtsTheme
 import app.marmalade.tts.ui.theme.ThemePreset
 import app.marmalade.tts.ui.theme.resolveThemeIsDark
@@ -52,6 +53,10 @@ class MainActivity : ComponentActivity() {
     private val openAliasRequest = mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Before anything can read it, the ViewModels and Navigation included.
+        // On every creation: after a process death Android hands back the
+        // original intent.
+        intent = OutsideIntent.cleaned(intent)
         super.onCreate(savedInstanceState)
         readerRequest.value = when {
             // A recreation — rotation, dark mode or locale change, a restore
@@ -105,12 +110,13 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        readerRequest.value = readerRequestFrom(intent)
-        handleFirstVoiceNotification(intent)
-        if (FirstVoiceNotification.opensIntro(this, intent)) upgradeIntroRequest.value = true
-        SpeechNotices.aliasToOpen(this, intent)?.let { openAliasRequest.value = it }
+        val clean = OutsideIntent.cleaned(intent)
+        super.onNewIntent(clean)
+        setIntent(clean)
+        readerRequest.value = readerRequestFrom(clean)
+        handleFirstVoiceNotification(clean)
+        if (FirstVoiceNotification.opensIntro(this, clean)) upgradeIntroRequest.value = true
+        SpeechNotices.aliasToOpen(this, clean)?.let { openAliasRequest.value = it }
     }
 
     /**

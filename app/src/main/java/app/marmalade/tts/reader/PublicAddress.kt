@@ -4,6 +4,7 @@ import java.net.Inet4Address
 import java.net.Inet6Address
 import java.net.IDN
 import java.net.InetAddress
+import java.util.Locale
 
 /**
  * Is a host on the public internet? The reader asks before every hop of
@@ -15,10 +16,9 @@ import java.net.InetAddress
  * The check resolves the name the same way the connection will
  * ([InetAddress.getAllByName]; Android caches the answer for a couple of
  * seconds, which keeps a DNS-rebinding window narrow but not closed) and
- * requires every address to be public. A name rebound to a private address
- * inside that window still gets no request: every hop is https, and the
- * device there can't present a certificate for the name, so the TLS
- * handshake fails before anything is sent (B L5).
+ * requires every address to be public. [PublicPeerSockets] checks again once
+ * connected: a name rebound to a private address inside that window gets a
+ * connection, but nothing is sent over it (#471).
  */
 internal object PublicAddress {
 
@@ -49,42 +49,52 @@ internal object PublicAddress {
      * either way; the reader reports them as a network failure, since being
      * offline is the usual cause and every share now passes through here.
      */
-    fun isPublicHost(host: String): Boolean {
+    fun isPublicHost(host: String, isPublic: (InetAddress) -> Boolean = { PublicAddress.isPublic(it) }): Boolean {
         val bare = asciiHost(host) ?: return false
         val addresses = InetAddress.getAllByName(bare)
-        return addresses.isNotEmpty() && addresses.all(::isPublic)
+        return addresses.isNotEmpty() && addresses.all(isPublic)
     }
 
     /**
      * [host] as the connection will look it up: brackets off an IPv6 literal,
      * and a Unicode name in punycode (java.net.URL keeps `bücher.de` as typed;
-     * the OkHttp that connects converts it). Null for an empty or invalid name.
+     * the OkHttp that connects converts it), in lower case as it does too:
+     * Android's address cache tells `A.example` from `a.example`, so the
+     * connection would ask the DNS server afresh (#471). Null for an empty or
+     * invalid name.
      */
     fun asciiHost(host: String): String? {
         val bare = host.removePrefix("[").removeSuffix("]")
         if (bare.isEmpty()) return null
         if (':' in bare) return bare // an IPv6 literal
         return try {
-            IDN.toASCII(bare).ifEmpty { null }
+            IDN.toASCII(bare).lowercase(Locale.US).ifEmpty { null }
         } catch (e: IllegalArgumentException) {
             null
         }
     }
 
-    fun isPublic(address: InetAddress): Boolean {
+    /** [network]: where the phone is; without it only the address's own range is judged. */
+    fun isPublic(address: InetAddress, network: LocalNetwork = LocalNetwork()): Boolean {
         if (address.isAnyLocalAddress || address.isLoopbackAddress || address.isLinkLocalAddress ||
             address.isSiteLocalAddress || address.isMulticastAddress
         ) {
             return false
         }
         val b = address.address.map { it.toInt() and 0xff }
+        // NAT64 (IPv6-only networks) wraps an IPv4 address: judge that.
+        if (network.nat64?.contains(address) == true) return isPublicV4(wrappedV4(b, network.nat64.length))
+        if (network.here.any { address in it }) return false
         return when (address) {
             is Inet4Address -> isPublicV4(b)
             is Inet6Address -> when {
-                (b[0] and 0xfe) == 0xfc -> false // fc00::/7, unique local
-                // 64:ff9b::/96 (NAT64, IPv6-only networks): judge the IPv4 inside.
                 b.take(12) == NAT64_PREFIX -> isPublicV4(b.takeLast(4))
-                else -> true
+                // The range for networks' own prefixes, this one's unknown: a /48 or a
+                // /96, whose IPv4 addresses sit apart. The layout not used holds zeros.
+                b.take(6) == NAT64_LOCAL_PREFIX ->
+                    listOf(48, 96).map { wrappedV4(b, it) }.filter { it[0] != 0 }.let { it.isNotEmpty() && it.all(::isPublicV4) }
+                // 2000::/3 is all the public internet uses; fc00::/7 and the rest aren't routed on it.
+                else -> (b[0] and 0xe0) == 0x20
             }
             else -> false
         }
@@ -103,5 +113,10 @@ internal object PublicAddress {
         else -> true
     }
 
+    /** The IPv4 address after a NAT64 prefix of [length] bits; byte 8 is always skipped (RFC 6052). */
+    private fun wrappedV4(b: List<Int>, length: Int): List<Int> =
+        b.indices.filter { it >= length / 8 && it != 8 }.take(4).map(b::get)
+
+    private val NAT64_LOCAL_PREFIX = listOf(0, 0x64, 0xff, 0x9b, 0, 1)
     private val NAT64_PREFIX = listOf(0, 0x64, 0xff, 0x9b, 0, 0, 0, 0, 0, 0, 0, 0)
 }

@@ -1,6 +1,7 @@
 package app.marmalade.tts.preprocessing
 
 import android.util.Log
+import java.util.regex.Matcher
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -44,17 +45,14 @@ import javax.inject.Singleton
  * Applies a configured subset of [PreprocessingRules] to a string.
  *
  * Wraps the rule catalog as an injectable singleton so the synth call
- * sites can take it through Hilt. Stateless — the only field is the
- * rules-by-name lookup, populated once at construction time.
+ * sites can take it through Hilt. Stateless.
  *
  * Hilt provides this via [app.marmalade.tts.di.AppModule.providePreprocessor].
  * The constructor is also public so JVM unit tests can build one
  * directly without going through Hilt.
  */
 @Singleton
-class Preprocessor @Inject constructor(
-    private val rulesByName: Map<String, PreprocessingRule>,
-) {
+class Preprocessor @Inject constructor() {
 
     /**
      * Run every rule in [enabledRules] against [text] in
@@ -81,7 +79,7 @@ class Preprocessor @Inject constructor(
 
     /**
      * [raw] as [voiceId] of [engineName] gets it, for every path that speaks
-     * (system TTS streaming, batched and offline fallback; the Narrator's
+     * (system TTS and its offline fallback; the Narrator's
      * segments): [enabledRules], the emotion-emoji strip, and what the voice
      * can't read skipped ([ReadableText], #295). Called with the voice that
      * finally speaks, after every reroute.
@@ -128,8 +126,25 @@ private fun shortenLongRuns(text: String): String =
         run.take(10) + run.substring(10, run.length - 10).filter { it == '\n' }.take(4) + run.takeLast(10)
     }
 
-/** A whole whitespace run. `\s` is the platform's (Java's on the JVM, ICU's on Android, which has the no-break space too). */
-private val WHITESPACE_RUN = Regex("\\s+")
+/** A whole whitespace run, the no-break space included. */
+private val WHITESPACE_RUN = Regex("[${RegexClasses.SPACE}]+")
+
+/**
+ * [Regex.replace] with one matcher for the whole text. Kotlin's makes a new
+ * one for every match, and Android's copies the text each time, so a text
+ * with thousands of matches took time with the square of its length (#456).
+ */
+internal fun Regex.replaceEach(text: String, replacement: (Matcher) -> String): String {
+    val matcher = toPattern().matcher(text)
+    if (!matcher.find()) return text
+    val sb = StringBuilder(text.length)
+    var end = 0
+    do {
+        sb.append(text, end, matcher.start()).append(replacement(matcher))
+        end = matcher.end()
+    } while (end < text.length && matcher.find())
+    return sb.append(text, end, text.length).toString()
+}
 
 /**
  * Collapse whitespace runs while keeping the newline structure the
@@ -143,9 +158,9 @@ private val WHITESPACE_RUN = Regex("\\s+")
  * for a newline inside a run rescanned a long run of spaces from each space.
  */
 internal fun collapseWhitespacePreservingNewlines(text: String): String =
-    text
-        .replace(WHITESPACE_RUN) { run ->
-            when (run.value.count { it == '\n' }) {
+    WHITESPACE_RUN
+        .replaceEach(text) { run ->
+            when (run.group().count { it == '\n' }) {
                 0 -> " "
                 1 -> "\n"
                 else -> "\n\n"

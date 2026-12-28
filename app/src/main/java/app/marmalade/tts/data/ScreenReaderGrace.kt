@@ -1,8 +1,10 @@
 package app.marmalade.tts.data
 
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.content.ComponentName
 import android.content.Context
 import android.os.LocaleList
+import android.provider.Settings
 import android.util.Log
 import android.view.accessibility.AccessibilityManager
 import app.marmalade.tts.data.db.VoiceMeta
@@ -26,14 +28,15 @@ import java.util.Locale
  * otherwise lose speech at the update. For them, and only them, the voices
  * they already use keep working until they switch, with a spoken warning
  * every 10 minutes ([GraceWarning]). Nobody can newly get Kitten or Kokoro:
- * neither is in any catalog, picker or download list. 2.0.1 removes all of
- * this.
+ * neither is in any catalog, picker or download list. The release after 2.0.1
+ * removes all of this.
  *
  * **Decision point.** Start-up ([updateAtStart]), every start while one of
  * the engines is on disk (Max, 2026-12-05, #342): after Kitten Mini's
  * aliases move onto Kitten's ids and before any retirement or file deletion
  * runs. With a screen reader on ([SpeechNotices.screenReaderOn]: TalkBack or
- * any other that explores by touch, not Select to Speak) it keeps the
+ * any other that explores by touch, not Select to Speak; one that is turned
+ * on but not connected yet is waited for, [settledScreenReaderOn]) it keeps the
  * Kitten/Kokoro voices an alias, the default voice or system TTS for one of
  * the phone's languages names ([decide]; an unset default is 1.3.x's Bella,
  * [defaultVoiceAtUpdate], and a kept one is then stored, since 2.0.0's unset
@@ -107,7 +110,7 @@ object ScreenReaderGrace {
     /**
      * Siwis is the grace period's Kokoro voice (#272). **Ruled (Max,
      * 2026-11-27, option b): a grace-period bridge only.** She keeps speaking
-     * for screen-reader users who already have Kokoro, until 2.0.1 removes
+     * for screen-reader users who already have Kokoro, until the release after 2.0.1 removes
      * the grace period, and is never offered as a voice to pick: no picker
      * lists a removed engine's voice ([pickableVoices]), and system TTS
      * advertises her only on a grace device ([isKept]). What already named
@@ -761,6 +764,102 @@ object ScreenReaderGrace {
         SpeechNotices.screenReaderOn(
             context.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true,
         ) { NoVoiceLine.enabledServices(context) }
+
+    /** What a service the user has turned on, and Android isn't connected to, can be ([unconnectedReader]). */
+    enum class Unconnected {
+        /** A screen reader, as [screenReaderOn] counts one. */
+        SCREEN_READER,
+
+        /** Not in the list of installed services: its app is being updated, or the setting is out of date. */
+        UNKNOWN,
+    }
+
+    /**
+     * Whether a service of [enabled] (what the user has turned on, kept
+     * across an update or a crash of the service) that isn't in [connected]
+     * is, or may be, a screen reader; null when none is. [installed]: each
+     * installed service, and whether it is a screen reader.
+     */
+    internal fun unconnectedReader(enabled: Set<String>, connected: Set<String>, installed: Map<String, Boolean>): Unconnected? {
+        val waiting = enabled - connected
+        return when {
+            waiting.any { installed[it] == true } -> Unconnected.SCREEN_READER
+            waiting.any { it !in installed } -> Unconnected.UNKNOWN
+            else -> null
+        }
+    }
+
+    /** [unconnectedReader] on this phone, by component name. */
+    private fun unconnectedReader(context: Context): Unconnected? {
+        val manager = context.getSystemService(AccessibilityManager::class.java) ?: return null
+        fun nameOf(info: AccessibilityServiceInfo) =
+            info.resolveInfo?.serviceInfo?.let { ComponentName(it.packageName, it.name).flattenToString() }
+        val enabled = Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
+            .split(':').mapNotNullTo(HashSet()) { ComponentName.unflattenFromString(it)?.flattenToString() }
+        if (enabled.isEmpty()) return null
+        return unconnectedReader(
+            enabled,
+            connected = manager.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK).mapNotNullTo(HashSet(), ::nameOf),
+            installed = manager.installedAccessibilityServiceList.mapNotNull { info ->
+                nameOf(info)?.let {
+                    it to (info.feedbackType and AccessibilityServiceInfo.FEEDBACK_SPOKEN != 0 && NoVoiceLine.exploresByTouch(info))
+                }
+            }.toMap(),
+        )
+    }
+
+    /** How often [settledScreenReaderOn] looks again. */
+    private const val READER_POLL_MS = 1_000L
+
+    /** How long, without a break, an [Unconnected.UNKNOWN] service counts. */
+    private const val UNKNOWN_READER_MS = 2 * 60_000L
+
+    /** How long [settledScreenReaderOn] waits before it says so. */
+    private const val LONG_WAIT_MS = 30_000L
+
+    /**
+     * [screenReaderOn] for start-up's decision, which can't be taken back:
+     * "no" deletes engines nobody can download again (#422). Android's own
+     * answer is about the services it is connected to right now, so it is
+     * "no" while TalkBack is being updated, restarts after a crash, or
+     * belongs to a user in the background. So a "no" counts only once no
+     * service the user has turned on is a screen reader waiting for its
+     * connection ([unconnected]). Until then this waits, and the install
+     * stays undecided: the old voices speak ([isKept]), and nothing moves or
+     * is deleted. A process that ends meanwhile asks again at its next start.
+     * An [Unconnected.UNKNOWN] service counts for [UNKNOWN_READER_MS] only: an
+     * app's update takes seconds, but the setting can name a service that is
+     * gone for good, and with no screen reader the old engines do go.
+     *
+     * Waits only where the answer can delete something: with a grace engine
+     * on disk and no voice kept yet. [onLongWait]: called once, after
+     * [LONG_WAIT_MS].
+     */
+    suspend fun settledScreenReaderOn(
+        filesDir: File,
+        screenReaderOn: () -> Boolean,
+        unconnected: () -> Unconnected?,
+        onLongWait: () -> Unit = {},
+    ): Boolean {
+        val decides = ENGINES.any { File(filesDir, "engines/$it").isDirectory } && read(filesDir).isNullOrEmpty()
+        var waitedMs = 0L
+        var unknownMs = 0L
+        while (!screenReaderOn()) {
+            val waiting = if (decides) unconnected() else null
+            // Asked again: it may have connected between the two questions.
+            if (waiting == null || unknownMs >= UNKNOWN_READER_MS) return screenReaderOn()
+            if (waitedMs == 0L) Log.i(TAG, "undecided: an accessibility service that is turned on isn't connected ($waiting)")
+            if (waitedMs == LONG_WAIT_MS) onLongWait()
+            delay(READER_POLL_MS)
+            waitedMs += READER_POLL_MS
+            unknownMs = if (waiting == Unconnected.UNKNOWN) unknownMs + READER_POLL_MS else 0L
+        }
+        return true
+    }
+
+    /** [settledScreenReaderOn] on this phone. */
+    suspend fun settledScreenReaderOn(context: Context, onLongWait: () -> Unit): Boolean =
+        settledScreenReaderOn(context.filesDir, { screenReaderOn(context) }, { unconnectedReader(context) }, onLongWait)
 
     /** The packages of the enabled spoken-feedback accessibility services (for [WARN_ON_ANY_CALLER] off). */
     fun screenReaderPackages(context: Context): Set<String> =

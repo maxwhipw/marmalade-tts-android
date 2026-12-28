@@ -37,7 +37,7 @@ object RenderPlanner {
          * [NarratorConfig.todaysDepthOnly] is set.
          */
         val depthLimited: Boolean,
-        /** 0 for the segment the listener is in (or will start with), 1 for the next… */
+        /** 0 for the segment the listener is in (or will start with), 1 for the next… A segment that rendered to nothing isn't counted. */
         val segmentsAhead: Int,
         /** Played ms buffered ahead of the listener BEFORE this item, along the play order. */
         val aheadMsBefore: Double,

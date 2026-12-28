@@ -84,7 +84,7 @@ class EffectEditorViewModel @Inject constructor(
     private val settings: SettingsRepository,
     private val synthesizer: app.marmalade.tts.audio.SpeechPlayer,
     private val voiceDao: VoiceMetaDao,
-    savedStateHandle: SavedStateHandle,
+    private val savedStateHandle: SavedStateHandle,
     @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
 
@@ -111,12 +111,15 @@ class EffectEditorViewModel @Inject constructor(
                 editId != null -> {
                     val existing = effectDao.findById(editId)
                     if (existing != null) {
-                        saveId = existing.id
-                        originalCreatedAt = existing.createdAt
+                        // A built-in is never edited in place, so Save makes a new effect (#486).
+                        if (!existing.isBuiltin) {
+                            saveId = existing.id
+                            originalCreatedAt = existing.createdAt
+                        }
                         _state.value = EffectEditorState(
                             name = existing.name,
                             blocks = decode(existing.blocksJson),
-                            isEdit = true,
+                            isEdit = !existing.isBuiltin,
                             loaded = true,
                         )
                     } else {
@@ -141,28 +144,42 @@ class EffectEditorViewModel @Inject constructor(
                 }
                 else -> _state.value = EffectEditorState(loaded = true)
             }
+            // Over what was stored: the unsaved work from before Android
+            // closed the app in the background (#449 8-11).
+            val name: String? = savedStateHandle[SAVED_NAME]
+            val blocks: String? = savedStateHandle[SAVED_BLOCKS]
+            if (name != null && blocks != null) {
+                _state.value = _state.value.copy(name = name, blocks = decode(blocks))
+            }
         }
     }
 
+    /** An edit to the draft, kept in the saved state too. */
+    private fun edit(draft: EffectEditorState) {
+        _state.value = draft
+        savedStateHandle[SAVED_NAME] = draft.name.take(MAX_SAVED_NAME)
+        savedStateHandle[SAVED_BLOCKS] = EffectBlockJson.encode(draft.blocks)
+    }
+
     fun onNameChange(value: String) {
-        _state.value = _state.value.copy(name = value, nameError = false)
+        edit(_state.value.copy(name = value, nameError = false))
     }
 
     fun addBlock(block: EffectBlock) {
-        _state.value = _state.value.copy(blocks = _state.value.blocks + block)
+        edit(_state.value.copy(blocks = _state.value.blocks + block))
     }
 
     fun removeBlock(index: Int) {
         val blocks = _state.value.blocks
         if (index !in blocks.indices) return
-        _state.value = _state.value.copy(blocks = blocks.toMutableList().apply { removeAt(index) })
+        edit(_state.value.copy(blocks = blocks.toMutableList().apply { removeAt(index) }))
     }
 
     /** Replace the block at [index] (the per-block sliders call this on change). */
     fun updateBlock(index: Int, block: EffectBlock) {
         val blocks = _state.value.blocks
         if (index !in blocks.indices) return
-        _state.value = _state.value.copy(blocks = blocks.toMutableList().apply { this[index] = block })
+        edit(_state.value.copy(blocks = blocks.toMutableList().apply { this[index] = block }))
     }
 
     fun moveUp(index: Int) = swap(index, index - 1)
@@ -171,9 +188,7 @@ class EffectEditorViewModel @Inject constructor(
     private fun swap(a: Int, b: Int) {
         val blocks = _state.value.blocks
         if (a !in blocks.indices || b !in blocks.indices) return
-        _state.value = _state.value.copy(
-            blocks = blocks.toMutableList().apply { this[a] = blocks[b]; this[b] = blocks[a] },
-        )
+        edit(_state.value.copy(blocks = blocks.toMutableList().apply { this[a] = blocks[b]; this[b] = blocks[a] }))
     }
 
     /**
@@ -256,8 +271,7 @@ class EffectEditorViewModel @Inject constructor(
 
     override fun onCleared() {
         super.onCleared()
-        // Only this screen's own preview: the player is a singleton, and an
-        // unguarded cancel stopped a Speak read still playing (#312 M6).
+        // Only a preview still playing; the player stops nobody else's request (#421).
         if (_state.value.preview is EffectPreviewState.Playing) synthesizer.cancel()
     }
 
@@ -269,5 +283,7 @@ class EffectEditorViewModel @Inject constructor(
     companion object {
         const val ARG_EDIT_ID = "editId"
         const val ARG_DUPE_ID = "dupeId"
+        private const val SAVED_NAME = "draftName"
+        private const val SAVED_BLOCKS = "draftBlocks"
     }
 }

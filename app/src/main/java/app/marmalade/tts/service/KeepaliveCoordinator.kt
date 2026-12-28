@@ -2,6 +2,7 @@ package app.marmalade.tts.service
 
 import android.content.Context
 import android.util.Log
+import app.marmalade.tts.data.ScreenReaderGrace
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.install.EngineInstaller
 import app.marmalade.tts.install.FirstVoice
@@ -35,7 +36,7 @@ class KeepaliveCoordinator internal constructor(
     /** [MarmaladeKeepaliveService.refresh] in production. */
     private val refresh: (KeepaliveMode) -> Unit,
     private val warmInstalled: () -> Unit,
-    /** Whether any on-device engine is installed and can speak. */
+    /** Whether any on-device engine is installed and can speak; asked only under Persistent. */
     private val engineInstalled: suspend () -> Boolean,
     private val scope: CoroutineScope,
 ) {
@@ -48,7 +49,10 @@ class KeepaliveCoordinator internal constructor(
         keepaliveMode = { settings.keepaliveMode.first() },
         refresh = { mode -> MarmaladeKeepaliveService.refresh(context, mode) },
         warmInstalled = engineWarmup::warmInstalledAsync,
-        engineInstalled = { FirstVoice.usableEngines(installer).isNotEmpty() },
+        engineInstalled = {
+            // A screen-reader grace user's kept Kitten or Kokoro is in no engine catalog (#446).
+            FirstVoice.usableEngines(installer).isNotEmpty() || !ScreenReaderGrace.read(context.filesDir).isNullOrEmpty()
+        },
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
     )
 
@@ -98,7 +102,9 @@ class KeepaliveCoordinator internal constructor(
      * since #235 every app update starts the process (PackageReplacedReceiver),
      * and the broadcast's foreground-service allowance let it post "Engine
      * stays loaded for the next 10 minutes" after each update. With no engine
-     * installed there is nothing to keep loaded, Persistent included.
+     * installed there is nothing to keep loaded, Persistent included. At the
+     * update's first start the grace period hasn't decided yet; start-up calls
+     * this again when it then keeps a voice (#446).
      *
      * When the process starts in the background (the system binding the TTS
      * service), the foreground-service start is refused and logged inside
@@ -108,7 +114,7 @@ class KeepaliveCoordinator internal constructor(
         scope.launch {
             try {
                 val mode = keepaliveMode()
-                if (restoresOnProcessStart(mode, engineInstalled())) {
+                if (mode == KeepaliveMode.Persistent && engineInstalled()) {
                     refresh(mode)
                     warmInstalled()
                 }
@@ -120,9 +126,5 @@ class KeepaliveCoordinator internal constructor(
 
     companion object {
         private const val TAG = "KeepaliveCoordinator"
-
-        /** Whether a process start brings the keepalive back ([onProcessStart]). */
-        internal fun restoresOnProcessStart(mode: KeepaliveMode, engineInstalled: Boolean): Boolean =
-            mode == KeepaliveMode.Persistent && engineInstalled
     }
 }

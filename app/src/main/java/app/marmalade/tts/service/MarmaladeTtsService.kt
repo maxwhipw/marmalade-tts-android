@@ -3,6 +3,7 @@ package app.marmalade.tts.service
 import android.os.SystemClock
 import android.media.AudioFormat
 import android.os.Looper
+import android.os.Process
 import android.speech.tts.SynthesisCallback
 import android.speech.tts.SynthesisRequest
 import android.speech.tts.TextToSpeech
@@ -11,12 +12,11 @@ import android.speech.tts.Voice
 import android.util.Log
 import app.marmalade.tts.audio.EffectBlock
 import app.marmalade.tts.audio.EffectResolver
-import app.marmalade.tts.audio.PipelineResult
-import app.marmalade.tts.audio.runSynthesisPipeline
 import app.marmalade.tts.data.ScreenReaderGrace
 import app.marmalade.tts.data.SentencePause
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.VoiceLatencyTracker
+import app.marmalade.tts.data.db.AppAliasMapping
 import app.marmalade.tts.data.db.VoiceAlias
 import app.marmalade.tts.data.db.VoiceMeta
 import app.marmalade.tts.data.db.VoiceMetaDao
@@ -49,6 +49,7 @@ import app.marmalade.tts.audio.watermark.markedInOrder
 import app.marmalade.tts.engine.EngineRegistry
 import app.marmalade.tts.engine.GraceWarning
 import app.marmalade.tts.engine.PocketEngine
+import app.marmalade.tts.engine.RenderMeter
 import app.marmalade.tts.engine.pocket.PocketVoiceFiles
 import app.marmalade.tts.engine.SpeechRequest
 import app.marmalade.tts.engine.SynthAudio
@@ -57,12 +58,15 @@ import app.marmalade.tts.lang.LangDetector
 import app.marmalade.tts.lang.LanguageRoute
 import app.marmalade.tts.lang.UtteranceLanguage
 import app.marmalade.tts.lang.VoiceForLanguage
+import app.marmalade.tts.perf.RenderPace
 import app.marmalade.tts.preprocessing.EmojiProsody
 import app.marmalade.tts.preprocessing.Emotion
 import app.marmalade.tts.preprocessing.EngineProfiles
 import app.marmalade.tts.preprocessing.PreparedText
 import app.marmalade.tts.preprocessing.Preprocessor
+import app.marmalade.tts.preprocessing.ProsodyApplier
 import dagger.hilt.android.AndroidEntryPoint
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -74,7 +78,9 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
@@ -107,14 +113,14 @@ import kotlinx.coroutines.withContext
 //   callback.start(sampleRateFor(engineName), ENCODING_PCM_16BIT, mono)
 //      │
 //      ▼
-//   synthesizeForEngine(engineName, text, voiceId)   (runBlocking)
-//      │   └── EngineRegistry[engineName].synthesize(...)
-//      │  produces SynthAudio(pcm: ShortArray, sampleRate)
+//   streamingSynthesis: EngineRegistry[engineName].synthesizeStream(...)
+//      │  (runBlocking) SynthAudio(pcm: ShortArray, sampleRate) chunks, each
+//      │  passed on as it is rendered
 //      ▼
-//   ProsodyApplier.apply(pcm, sampleRate, detectedEmotion)
+//   ProsodyApplier.Stream(sampleRate, detectedEmotion)
 //      │  pitch/rate/volume/extras per emotion; Neutral is identity.
 //      ▼
-//   EffectChain.applyChain(pcm, sampleRate, effectBlocks)
+//   StreamingEffectChain(speed + effectBlocks, sampleRate)
 //      │  the chain resolved from the alias's effectId via EffectResolver.
 //      │  An empty chain is identity (no allocation).
 //      ▼
@@ -304,7 +310,8 @@ class MarmaladeTtsService : TextToSpeechService() {
         // on the service scope so it stays in sync with later upserts (e.g.
         // an engine install seeds new rows after launch).
         serviceScope.launch {
-            voiceDao.getAll().collect { voices ->
+            // A failed read costs the caches, whose readers ask the database themselves, not the process (#469).
+            voiceDao.getAll().catch { Log.e(TAG, "reading the voice list failed", it) }.collect { voices ->
                 // Rebuild rather than incrementally update — the catalog is
                 // tiny (≤ 20 entries) and a full replace keeps removals
                 // honest if a future revision deletes voices.
@@ -491,7 +498,8 @@ class MarmaladeTtsService : TextToSpeechService() {
             // trip the ~10 s watchdog.
             for (engineName in EngineRegistry.SYSTEM_TTS_ENGINE_NAMES) {
                 serviceScope.launch {
-                    settings.enabledRules(engineName).collect { rules ->
+                    // Every settings write re-emits, the measured speed's after each request too (#404).
+                    settings.enabledRules(engineName).distinctUntilChanged().collect { rules ->
                         rulesCache[engineName] = rules
                         lineAudio.clear() // the rules shape a line's words (re-check F4)
                     }
@@ -523,7 +531,7 @@ class MarmaladeTtsService : TextToSpeechService() {
                 // The marker too (#163), unless the voice is a cloud one; a
                 // Persistent warm-up gets it from EngineWarmup.
                 if (routed != CloudApiVoiceCatalog.ENGINE) watermark.warmUpAsync()
-                engineHandleFor(routed).ensureModelLoaded()
+                engineHandleFor(routed).ensureModelLoaded(voiceId)
             } catch (ex: Exception) {
                 // Not-installed is the common case; a real failure resurfaces
                 // with context on the first synthesis.
@@ -579,7 +587,10 @@ class MarmaladeTtsService : TextToSpeechService() {
     override fun onLoadVoice(voiceName: String?): Int =
         if (!voiceName.isNullOrEmpty() && appVoices().any { it.name == voiceName }) TextToSpeech.SUCCESS else TextToSpeech.ERROR
 
-    override fun onIsValidVoiceName(voiceName: String?): Int = onLoadVoice(voiceName)
+    override fun onIsValidVoiceName(voiceName: String?): Int = onLoadVoice(voiceName).also {
+        // Called on the app's own binder call, unlike onLoadVoice, so the caller is known.
+        if (it == TextToSpeech.SUCCESS) notePick(callingUid(), voiceName!!)
+    }
 
     /**
      * [voiceName], or its replacement when its catalog retired it: the voice
@@ -608,6 +619,43 @@ class MarmaladeTtsService : TextToSpeechService() {
     }
 
     private fun namedDefault(uid: Int, name: String) = "$uid:$name"
+
+    /**
+     * The [namedDefaults] an app has picked itself since (#465). A request
+     * naming one is still taken for our echo, except where that would send
+     * the text to a cloud voice ([resolveSpeaker]). Read from
+     * [SettingsRepository.pickedDefaults] on first use, written back.
+     */
+    private val pickedDefaults: MutableSet<String> by lazy {
+        ConcurrentHashMap.newKeySet<String>().apply {
+            addAll(runCatching { runBlocking { settings.pickedDefaults.first() } }.getOrDefault(emptySet()))
+        }
+    }
+
+    /** The default each app was given last in this process, and the language and country it was for. */
+    private val lastGiven = ConcurrentHashMap<Int, Triple<String, String?, String?>>()
+
+    /**
+     * The app [uid] loads the voice [name]: its own pick (`setVoice`), or
+     * part of a `setLanguage`, which first asks our default for the language
+     * and then loads just that name (AOSP's TextToSpeech, Android 9 to 16).
+     * So a name that isn't what we gave the app last, or that we wouldn't give
+     * it for that language any more, is a pick for certain. The default's own
+     * name stays unclear and counts as our echo (#351 L1).
+     */
+    private fun notePick(uid: Int, name: String) {
+        val entry = namedDefault(uid, name)
+        if (entry !in namedDefaults) return // no echo to tell it from
+        val given = lastGiven[uid]
+        if (given != null && given.first == name && defaultFor(given.second, given.third)?.name == name) return
+        keepPicked(entry, true)
+    }
+
+    private fun keepPicked(entry: String, picked: Boolean) {
+        if (if (picked) !pickedDefaults.add(entry) else !pickedDefaults.remove(entry)) return
+        runCatching { runBlocking { settings.setPickedDefault(entry, picked) } }
+            .onFailure { Log.w(TAG, "couldn't keep the pick $entry", it) }
+    }
 
     /**
      * The language (a tag, "en-US") each [namedDefaults] entry was last given
@@ -645,7 +693,11 @@ class MarmaladeTtsService : TextToSpeechService() {
         variant: String?,
     ): String {
         val listed = defaultFor(lang, country) ?: return ""
-        val entry = namedDefault(callingUid(), listed.name)
+        val uid = callingUid()
+        val entry = namedDefault(uid, listed.name)
+        lastGiven[uid] = Triple(listed.name, lang, country)
+        // Android may stamp it on from here, which a pick from before can't be told from.
+        keepPicked(entry, false)
         if (namedDefaults.add(entry)) {
             // Written before the client can stamp it into a request.
             runCatching { runBlocking { settings.addNamedDefault(entry) } }
@@ -904,11 +956,7 @@ class MarmaladeTtsService : TextToSpeechService() {
 
         audioDelivered = false
         try {
-            // Streaming eligibility mirrors Synthesizer.speak: effects run
-            // on the streaming path (StreamingEffectChain carries DSP state
-            // across chunk seams); only non-neutral emotion still needs the
-            // batched path, because ProsodyApplier shapes the whole PCM and
-            // has no streaming form yet.
+            // Off the raw text: the voice's text has its emoji stripped.
             val emotion = EmojiProsody.detect(rawText).emotion
             // The screen-reader grace warning (#266) reads this request's
             // job, which onStop cancels, to tell a heard warning from a
@@ -931,11 +979,7 @@ class MarmaladeTtsService : TextToSpeechService() {
                     try {
                         ensureActive()
                         withContext(SpeechRequest(caller, job)) {
-                            if (emotion == Emotion.Neutral) {
-                                streamingSynthesis(callback, prepared.text, engineName, params, activeSampleRate)
-                            } else {
-                                batchedSynthesis(callback, rawText, prepared.text, engineName, params)
-                            }
+                            streamingSynthesis(callback, prepared.text, engineName, params, activeSampleRate, emotion)
                         }
                     } finally {
                         residency.endSynth(engineName)
@@ -1117,14 +1161,19 @@ class MarmaladeTtsService : TextToSpeechService() {
         val prepared = textFor(params.text ?: rawText, engine, params.voiceId, params.phonemizationLanguage)
         val closed = try {
             callback.start(rate, AudioFormat.ENCODING_PCM_16BIT, 1)
+            val caller = if (ScreenReaderGrace.WARN_ON_ANY_CALLER) null else resolveCallerPackage(request)
             runBlocking {
-                synthJob = coroutineContext[Job]
-                if (stopRequested) coroutineContext[Job]!!.cancel()
+                val job = coroutineContext[Job]!!
+                synthJob = job
+                if (stopRequested) job.cancel()
                 try {
                     ensureActive()
                     residency.beginSynth(engine)
                     try {
-                        streamingSynthesis(callback, prepared.text, engine, params, rate)
+                        // As on the main path: a grace voice's warning reads the job (#442).
+                        withContext(SpeechRequest(caller, job)) {
+                            streamingSynthesis(callback, prepared.text, engine, params, rate)
+                        }
                     } finally {
                         residency.endSynth(engine)
                     }
@@ -1157,9 +1206,8 @@ class MarmaladeTtsService : TextToSpeechService() {
     }
 
     /**
-     * Streaming synthesis (the common, emotion-neutral case): collect the
-     * engine's chunk flow and hand each chunk to the framework as soon as
-     * it exists. First audio reaches the client after the first chunk's
+     * Collect the engine's chunk flow and hand each chunk to the framework
+     * as soon as it exists. First audio reaches the client after the first chunk's
      * inference instead of after the whole utterance, the utterance never
      * sits on the heap in full, and [onStop] gets a real cancellation
      * point between chunks (per AR frame on Pocket).
@@ -1170,6 +1218,10 @@ class MarmaladeTtsService : TextToSpeechService() {
      * [committedRate] is what `callback.start()` declared. Chunks are
      * written raw whatever their own rate, so a mismatch is only logged —
      * it is a [sampleRateFor] bug, audible as a pitch/tempo shift.
+     *
+     * [emotion], from the request's emoji, shapes each chunk before the speed
+     * and effects ([ProsodyApplier.Stream]), so one emoji doesn't hold the
+     * whole request back until it is rendered (#120 CORRECT-7).
      */
     private suspend fun streamingSynthesis(
         callback: SynthesisCallback,
@@ -1177,6 +1229,7 @@ class MarmaladeTtsService : TextToSpeechService() {
         engineName: String,
         params: SynthParams,
         committedRate: Int,
+        emotion: Emotion = Emotion.Neutral,
     ) {
         if (text.isBlank()) {
             callback.done()
@@ -1185,6 +1238,7 @@ class MarmaladeTtsService : TextToSpeechService() {
         // The chain is built lazily on the first chunk (its filter
         // coefficients need the sample rate). Empty chain = pass-through.
         var chain: StreamingEffectChain? = null
+        var shaper: ProsodyApplier.Stream? = null
         val plan = applySpeedFallback(engineHandleFor(engineName), params.speed, params.effectBlocks)
         // Where each piece (a sentence or clause: a chunk flagged as a resume
         // point) starts in the audio handed to the client, in samples, for
@@ -1192,7 +1246,7 @@ class MarmaladeTtsService : TextToSpeechService() {
         // other is a stall inside one (#54).
         var sent = 0L
         val pieceStarts = StringBuilder()
-        // A piece whose first chunk the chain held back entirely starts with
+        // A piece whose first chunk the shaper or chain held back entirely starts with
         // the next audio that comes out.
         var pieceStartHeld = false
         // The watermark is the last step, after speed and effects (#163),
@@ -1209,7 +1263,8 @@ class MarmaladeTtsService : TextToSpeechService() {
                     params.voiceId,
                     plan.speed,
                     params.phonemizationLanguage,
-                    plan.playbackRate,
+                    // The emotion's resample plays it faster or slower on top.
+                    plan.playbackRate * ProsodyApplier.playbackRate(emotion),
                     pauseFor(engineName, params),
                 ).collect { audio ->
                     val c = chain ?: StreamingEffectChain(plan.blocks, audio.sampleRate).also {
@@ -1222,13 +1277,17 @@ class MarmaladeTtsService : TextToSpeechService() {
                             )
                         }
                     }
-                    val shaped = c.process(audio.pcm)
+                    val st = shaper ?: ProsodyApplier.Stream(audio.sampleRate, emotion).also { shaper = it }
+                    val shaped = c.process(st.process(audio.pcm))
                     val pieceStart = audio.resumePoint || pieceStartHeld
                     pieceStartHeld = pieceStart && shaped.isEmpty()
                     if (shaped.isNotEmpty()) emit(shaped, pieceStart)
                 }
-                // Drain the effect tail (e.g. reverb ring-out) as a final chunk.
-                chain?.flush()?.takeIf { it.isNotEmpty() }?.let { tail -> emit(tail, pieceStartHeld) }
+                // The shaper's last sample or two, then the effect tail (e.g. reverb ring-out), as a final chunk.
+                chain?.let { c ->
+                    val tail = c.process(shaper!!.finish()) + c.flush()
+                    if (tail.isNotEmpty()) emit(tail, pieceStartHeld)
+                }
             },
             consume = { pcm, pieceStart, first ->
                 if (pieceStart && first) {
@@ -1242,41 +1301,6 @@ class MarmaladeTtsService : TextToSpeechService() {
         // Info, so release builds keep it: the release gate reads it.
         Log.i(TAG, "pieces: starts=$pieceStarts samples=$sent")
         callback.done()
-    }
-
-    /**
-     * Batched synthesis — only for non-neutral emotion, where
-     * ProsodyApplier needs the complete PCM before shaping.
-     */
-    private suspend fun batchedSynthesis(
-        callback: SynthesisCallback,
-        rawText: String,
-        text: String,
-        engineName: String,
-        params: SynthParams,
-    ) {
-        val plan = applySpeedFallback(engineHandleFor(engineName), params.speed, params.effectBlocks)
-        val result = runSynthesisPipeline(
-            rawText = rawText,
-            text = text,
-            voiceId = params.voiceId,
-            speed = plan.speed,
-            effectBlocks = plan.blocks,
-            synthesize = { t, v, s ->
-                synthesizeForEngine(engineName, t, v, s, params.phonemizationLanguage, pauseFor(engineName, params))
-            },
-        )
-        when (result) {
-            is PipelineResult.Empty -> callback.done()
-            is PipelineResult.Audio -> {
-                markedInOrder(
-                    stage = { ready -> markStage(engineName, result.sampleRate, ready) },
-                    produce = { emit -> emit(result.pcm, Unit) },
-                    consume = { pcm, _, _ -> streamPcm(callback, pcm) },
-                )
-                callback.done()
-            }
-        }
     }
 
     // Widened to public for MarmaladeTtsServiceTest, like onSynthesizeText.
@@ -1363,7 +1387,8 @@ class MarmaladeTtsService : TextToSpeechService() {
         // A file scan, asked at most once per request and only off the common path.
         val onPhone = lazy(LazyThreadSafetyMode.NONE) { installedVoices() }
         val resolver = speakerResolver(primaries, onPhone = onPhone::value)
-        val route = resolveCallerPackage(request)?.let { caller -> stored.routes.firstOrNull { it.packageName == caller } }
+        val route = routeOf(callerPackages(request), stored.routes)
+        val keepOnPhone = route == null && mayBeKeptOnPhone(request.callerUid, stored.routes, primaries)
         // The alias the app picked by name (#343): not one we named as its default, which Android
         // stamps on by itself. Any other name (an old voice id, a renamed alias's) is no name (q10).
         val name = request.voiceName?.takeIf { it.isNotBlank() }
@@ -1371,14 +1396,21 @@ class MarmaladeTtsService : TextToSpeechService() {
         val picked = name?.takeIf { echo == null }?.let { primaries.ordered.firstOrNull { alias -> alias.name == it } }
         // Our echo carries its alias's locale, which Android stamped on: the app asked for this one (#370).
         val asked = echo?.let { askedBy(it, name, primaries, resolver, onPhone::value) }
-        val ask = SpeechAsk(
+        val asRouted = SpeechAsk(
             text = request.charSequenceText?.toString().orEmpty(),
             // The alias the user routed the app to, else the one it picked: both are the app's own.
-            appAlias = route?.let { r -> primaries.ordered.firstOrNull { it.id == r.aliasId } } ?: picked,
+            appAlias = route?.let { r -> primaries.ordered.firstOrNull { it.id == r.aliasId } }
+                ?: picked?.takeUnless { keepOnPhone && PrimaryAliases.isCloud(it) },
             language = asked?.substringBefore('-') ?: request.language,
             country = if (asked != null) asked.substringAfter('-', "").ifEmpty { null } else request.country,
+            onDeviceOnly = keepOnPhone,
         )
-        val choice = resolver.choose(ask)
+        val first = resolver.choose(asRouted)
+        // Our echo's routing leads to a cloud voice, but the app picked that on-device alias itself (#465).
+        val kept = echo?.takeIf { route == null && it in pickedDefaults && reachesCloud(first) }
+            ?.let { primaries.ordered.firstOrNull { alias -> alias.name == name && !PrimaryAliases.isCloud(alias) } }
+        val ask = if (kept == null) asRouted else asRouted.copy(appAlias = kept, language = request.language, country = request.country)
+        val choice = if (kept == null) first else resolver.choose(ask)
         fun lineParams(said: LineChoice?, which: NoVoiceLine.Line, label: String): SynthParams? = said?.let {
             val params = runBlocking { paramsOf(said.choice, said.ask, primaries, request) }
             // The line is ours, never the user's text; its language and voice only.
@@ -1411,6 +1443,10 @@ class MarmaladeTtsService : TextToSpeechService() {
         Log.d(TAG, "speaker: lang=${request.language}${asked?.let { " (asked $it)" }.orEmpty()} text=${choice.language} requested=${request.voiceName} → alias=${(choice.speaker as? Speaker.OfAlias)?.alias?.id} voice=${params.voiceId} speed=${params.speed}${if (choice.unreachable != null) " (its cloud voice is offline)" else ""}")
         params.copy(noVoiceLine = noVoiceLine, cloudUnreachable = choice.unreachable != null, unavailableLine = unavailableLine)
     }
+
+    /** Whether [choice] is a cloud voice, or the stand-in for one that is offline. */
+    private fun reachesCloud(choice: SpeakerChoice): Boolean =
+        choice.unreachable != null || (choice.speaker as? Speaker.OfAlias)?.alias?.let(PrimaryAliases::isCloud) == true
 
     /**
      * [choice]'s synthesis parameters for [ask], with the stand-in for its
@@ -1475,6 +1511,7 @@ class MarmaladeTtsService : TextToSpeechService() {
     /** Keep [primariesSnapshot] current while the service lives; a failure drops it, so nothing old is kept. */
     internal fun followPrimaries(): Job = serviceScope.launch {
         primaryAliases.stored
+            .distinctUntilChanged() // any settings write re-emits (#404), and the lines below would go
             .catch { Log.w(TAG, "following the primaries failed, reading them per request", it) }
             .onCompletion { primariesSnapshot = null }
             .collect {
@@ -1639,21 +1676,60 @@ class MarmaladeTtsService : TextToSpeechService() {
             engines.find(engineName)?.isInstalled() == true
 
     /**
-     * Look up the calling app's package name from
-     * [SynthesisRequest.getCallerUid]. Returns null when the UID is
-     * shared between multiple apps (PackageManager returns null in that
-     * case): no route then.
+     * The package that sent [request], or null when Android doesn't say or
+     * it could be one of several ([callerPackages]).
+     */
+    private fun resolveCallerPackage(request: SynthesisRequest): String? = callerPackages(request).singleOrNull()
+
+    /**
+     * The packages [request] can come from: one, or several that share a user
+     * id (`sharedUserId`), since a request carries only the uid. Android
+     * names all of them once it lets us see one (the manifest's `<queries>`:
+     * apps with a launcher icon), so an app alone in this list is alone
+     * (checked with a companion without an icon, Android 14). None for a uid
+     * below the app range (Settings' `android.uid.system`): system packages
+     * of all kinds share those.
      *
      * Wrapped in a try/catch because PackageManager can throw on hostile
      * input; we degrade gracefully rather than crashing the synth worker.
      */
-    private fun resolveCallerPackage(request: SynthesisRequest): String? {
-        return try {
-            packageManager.getNameForUid(request.callerUid)
+    private fun callerPackages(request: SynthesisRequest): List<String> {
+        val uid = request.callerUid
+        return if (uid % UIDS_PER_USER < Process.FIRST_APPLICATION_UID) emptyList() else packagesOf(uid)
+    }
+
+    /** Every package Android names for [uid]. */
+    private fun packagesOf(uid: Int): List<String> =
+        try {
+            packageManager.getPackagesForUid(uid)?.toList().orEmpty()
         } catch (t: Throwable) {
-            Log.w(TAG, "getNameForUid failed for uid=${request.callerUid}", t)
-            null
+            Log.w(TAG, "getPackagesForUid failed for uid=$uid", t)
+            emptyList()
         }
+
+    /**
+     * Whether a request of [uid], which has no route of its own ([routeOf]),
+     * can come from an app the user routed to an on-device alias: one of
+     * several behind a shared id, or behind a system one. Which app asks
+     * can't be told, so its text stays on the phone (#472).
+     */
+    private fun mayBeKeptOnPhone(uid: Int, routes: List<AppAliasMapping>, primaries: PrimaryAliases): Boolean {
+        if (routes.isEmpty()) return false
+        val packages = packagesOf(uid)
+        return routes.any { route ->
+            route.packageName in packages && primaries.ordered.any { it.id == route.aliasId && !PrimaryAliases.isCloud(it) }
+        }
+    }
+
+    /**
+     * The route of the app among [callers] that is asking. With several, only
+     * where all of them are routed to the same alias: whichever asks, the user
+     * chose that voice for it (#442). Otherwise null: the primary speaks, but
+     * see [mayBeKeptOnPhone].
+     */
+    private fun routeOf(callers: List<String>, routes: List<AppAliasMapping>): AppAliasMapping? {
+        val theirs = callers.map { caller -> routes.firstOrNull { it.packageName == caller } }
+        return theirs.firstOrNull()?.takeIf { first -> theirs.all { it?.aliasId == first.aliasId } }
     }
 
     /**
@@ -1705,32 +1781,10 @@ class MarmaladeTtsService : TextToSpeechService() {
         if (SentencePause.appliesTo(engineName)) params.sentencePauseMs else 0
 
     /**
-     * Route synthesis to the engine identified by [engineName]. Suspending
-     * because each engine hands off to `Dispatchers.Default` internally,
-     * which the caller `runBlocking`s on the system-TTS worker thread.
-     *
-     * Unknown engine names degrade to English Pocket — same fallback as
-     * [engineNameFor]; the upstream voice-negotiation paths already
+     * The chunk flow of the engine identified by [engineName], for
+     * [streamingSynthesis] to collect, timed and metered. An unknown name is
+     * English Pocket, as in [engineNameFor]; voice negotiation has already
      * filtered out engines we don't know about.
-     */
-    private suspend fun synthesizeForEngine(
-        engineName: String,
-        text: String,
-        voiceId: String,
-        speed: Float,
-        phonemizationLanguage: String? = null,
-        sentencePauseMs: Int = 0,
-    ): SynthAudio {
-        val startedAt = SystemClock.elapsedRealtime()
-        val audio = engineHandleFor(engineName)
-            .synthesize(text, voiceId, speed, phonemizationLanguage, sentencePauseMs)
-        recordLatency(engineName, voiceId, text, SystemClock.elapsedRealtime() - startedAt)
-        return audio
-    }
-
-    /**
-     * Streaming counterpart of [synthesizeForEngine] — same routing, but
-     * returns the engine's chunk flow for [streamingSynthesis] to collect.
      */
     private fun streamForEngine(
         engineName: String,
@@ -1741,18 +1795,45 @@ class MarmaladeTtsService : TextToSpeechService() {
         playbackRate: Float = 1f,
         sentencePauseMs: Int = 0,
     ): Flow<SynthAudio> {
-        val stream = engineHandleFor(engineName)
+        val engine = engineHandleFor(engineName)
+        val meter = RenderMeter()
+        val stream = engine
             .synthesizeStream(text, voiceId, speed, phonemizationLanguage, playbackRate, sentencePauseMs)
+            .flowOn(meter)
         var startedAt = 0L
         var recorded = false
+        var warm = false
         return stream
-            .onStart { startedAt = SystemClock.elapsedRealtime() }
+            .onStart {
+                startedAt = SystemClock.elapsedRealtime()
+                warm = engine.isLoaded(voiceId)
+            }
             .onEach {
                 if (!recorded) {
                     recorded = true
                     recordLatency(engineName, voiceId, text, SystemClock.elapsedRealtime() - startedAt)
                 }
             }
+            // A stopped request too: every piece the meter counts was rendered to its end.
+            .onCompletion { if (warm) meter.rtf()?.let { recordRtf(engineName, it) } }
+    }
+
+    /**
+     * File a request's measured render speed (#404), so the next request's
+     * chunk mode knows how fast this phone really renders (its ABI, its
+     * load), not only what its CPU promises. Fire-and-forget: the request that
+     * measured it keeps the mode it started with. Warm requests only: the
+     * first render after a load is slower. The average starts from what the
+     * requests until now decided on, so one bad first reading can't set it.
+     */
+    private fun recordRtf(engineName: String, rtf: Double) {
+        serviceScope.launch {
+            val inUse = runCatching {
+                settings.recordSystemTtsRtf(engineName, rtf, seed = RenderPace.estimate(settings, engineName)?.rtf)
+            }.getOrNull()
+            fun f(x: Double?) = x?.let { String.format(Locale.ROOT, "%.2f", it) } ?: "-"
+            Log.d(TAG, "measured rtf=${f(rtf)} in use=${f(inUse)} engine=$engineName")
+        }
     }
 
     /**
@@ -1824,6 +1905,8 @@ class MarmaladeTtsService : TextToSpeechService() {
         /** Longest window the watermark marks at once on this path (#163). */
         private const val MARK_MAX_WINDOW_MS = 1_000
 
+        /** A uid is its Android user's number times this, plus the app's id (`UserHandle.PER_USER_RANGE`). */
+        private const val UIDS_PER_USER = 100_000
 
         /**
          * The rows of [voices] the system TTS surfaces may advertise — both

@@ -170,13 +170,6 @@ object EmojiProsody {
     }
 
     /**
-     * Whether a given codepoint sequence is a recognized emotion emoji.
-     * Internal helper, but exposed for tests.
-     */
-    internal fun isEmotionEmoji(emoji: String): Boolean =
-        EMOJI_TO_EMOTION.containsKey(emoji)
-
-    /**
      * Walk [text] one Unicode code point at a time and invoke [block]
      * for every recognized emotion emoji, passing the matched [Emotion]
      * and the UTF-16 index of the emoji's first code unit (used as a

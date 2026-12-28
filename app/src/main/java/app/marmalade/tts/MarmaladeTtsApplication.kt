@@ -16,7 +16,6 @@ import app.marmalade.tts.data.KokoroDirectVoiceCatalog
 import app.marmalade.tts.install.AppUpgrade
 import app.marmalade.tts.install.AutoUpdates
 import app.marmalade.tts.install.EngineCatalog
-import app.marmalade.tts.install.FirstVoice
 import app.marmalade.tts.service.FirstVoiceNotification
 import app.marmalade.tts.service.UpgradeReminder
 import app.marmalade.tts.data.ScreenReaderGrace
@@ -141,9 +140,6 @@ class MarmaladeTtsApplication : Application() {
     lateinit var cloudProviders: Provider<CloudProviderStore>
 
     @Inject
-    lateinit var installer: Provider<EngineInstaller>
-
-    @Inject
     lateinit var residency: Provider<app.marmalade.tts.service.EngineResidency>
 
     @Inject
@@ -191,6 +187,10 @@ class MarmaladeTtsApplication : Application() {
         // logcat shows the route. The constant is empty in every other build.
         if (BuildConfig.RC_DOWNLOAD_BASE.isNotEmpty()) {
             Log.i("MarmaladeTtsApplication", "rc download base: ${BuildConfig.RC_DOWNLOAD_BASE}")
+        }
+        // Moved here from another phone (#445): its measurements and app uids go.
+        applicationScope.launch {
+            settings.get().forgetOtherPhone(packageManager.getPackageInfo(packageName, 0).firstInstallTime)
         }
         // Bring Persistent keepalive back after a process death (its
         // foreground service and warm models). Smart and Off do nothing here:
@@ -254,6 +254,11 @@ class MarmaladeTtsApplication : Application() {
             // Kokoro voice in use stays out of the retirements and its engine's
             // files stay, until nothing names it or its replacement Pocket
             // speaks; with none on (or none left) the files go below.
+            // This can wait for a screen reader that is restarting (#422), so it
+            // comes before anything is read. The aliases' readers wait for
+            // ensure() below meanwhile, so the screen reader finds its aliases
+            // when it is back; in a long wait they are let go.
+            val screenReaderOn = ScreenReaderGrace.settledScreenReaderOn(this@MarmaladeTtsApplication) { engineAliases.get().startupDone() }
             val storedDefault = prefs.storedDefaultVoiceId.first()
             val defaultVoice = ScreenReaderGrace.defaultVoiceAtUpdate(storedDefault, filesDir) ?: prefs.defaultVoiceId.first()
             // Kokoro speaks only as Siwis (#267): her row must be there for
@@ -263,6 +268,7 @@ class MarmaladeTtsApplication : Application() {
             }
             // System TTS's voice for each of the phone's other languages.
             val advertisable = ScreenReaderGrace.advertisableAtStart(dao.getAll().first(), filesDir)
+            val firstDecision = ScreenReaderGrace.read(filesDir) == null
             val grace = ScreenReaderGrace.updateAtStart(
                 filesDir,
                 // Kitten's Bella too while none of these can speak (#302G).
@@ -275,9 +281,11 @@ class MarmaladeTtsApplication : Application() {
                         ),
                     filesDir,
                 ),
-                screenReaderOn = { ScreenReaderGrace.screenReaderOn(this@MarmaladeTtsApplication) },
+                screenReaderOn = { screenReaderOn },
             )
             val kept = grace.kept
+            // The call in onCreate couldn't know of a voice kept only now (#446).
+            if (firstDecision && kept.isNotEmpty()) keepalive.get().onProcessStart()
             // 1.3.x's unset default was Kitten's Bella, 2.0.0's is Pocket's
             // Alba (#269). Bella is stored, so a kept Bella keeps speaking and
             // any other moves to English's default for women, Kathleen, below,
@@ -358,11 +366,9 @@ class MarmaladeTtsApplication : Application() {
             // also purges the CATALOG_VERSION-25 static seed's stale
             // 2-part-id rows on upgrade.
             cloudProviders.get().sync()
-            // The first start after an upgrade, now that the grace period has
-            // decided who still speaks: from 1.3.x or earlier, the upgrade notice
-            // (#268); a later one, the install-Pocket notification when no
-            // Pocket engine is installed (#267). Never on a fresh install.
-            FirstVoiceNotification.postAfterUpgrade(this@MarmaladeTtsApplication) { FirstVoice.usableEngines(installer.get()) }
+            // The first start after an update: the upgrade notice (#268) while an
+            // upgrade from 1.3.x or earlier isn't set up. Never anything else (#293).
+            FirstVoiceNotification.postAfterUpgrade(this@MarmaladeTtsApplication)
             // The upgrade notice again every 12 hours until the upgrade is set up (#342).
             UpgradeReminder.check(this@MarmaladeTtsApplication)
         }.invokeOnCompletion {

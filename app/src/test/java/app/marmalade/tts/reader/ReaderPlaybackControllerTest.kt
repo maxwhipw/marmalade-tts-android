@@ -1093,16 +1093,36 @@ class ReaderPlaybackControllerTest {
         playing()
         h.runUntil { heard(0) != null }
 
-        controller.pickAlias(primary.value!!)
+        val own = primary.value!!
+        controller.pickAlias(own)
         h.settle()
         assertTrue(state.voicePicked)
-        assertEquals(VoiceChoice.Primary, state.voice)
-        assertEquals(1, articleVoices().size)
+        assertEquals(VoiceChoice.Alias(own.id, own.voiceId, own.engine, own.speed), state.voice)
+        assertEquals("the block being read doesn't restart", 1, articleVoices().size)
 
         primary.value = alias("chaowen", NarratorHarness.VITS_ENGINE)
         h.settle()
         assertEquals(0, picks)
         assertEquals(1, articleVoices().size)
+        done()
+    }
+
+    /** #483: nothing had been read yet, so "the primary" would still have meant whichever is primary at Play. */
+    @Test
+    fun `an alias pinned before the first Play reads, whatever is primary by then`() = runTest {
+        newController()
+        controller.open(article(KEY, blocks))
+        h.settle()
+        val own = primary.value!!
+        controller.pickAlias(own)
+        h.settle()
+
+        primary.value = alias("cloudy", NarratorHarness.CLOUD_ENGINE)
+        h.settle()
+        controller.play()
+        h.runUntil { heard(0) != null }
+
+        assertEquals(listOf<VoiceChoice>(VoiceChoice.Alias(own.id, own.voiceId, own.engine, own.speed)), articleVoices())
         done()
     }
 

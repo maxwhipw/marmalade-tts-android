@@ -54,7 +54,7 @@
     },
     {
       "input": "Er zahlte £3 und später ¥500 sowie $20.",
-      "expected": "Er zahlte drei Pfund und später fünfhundert Yen sowie zwanzig Dollar"
+      "expected": "Er zahlte drei Pfund und später fünfhundert Yen sowie zwanzig Dollar."
     },
     {
       "input": "Der Zug fährt um 9:05 Uhr und kommt um 23:59 an.",

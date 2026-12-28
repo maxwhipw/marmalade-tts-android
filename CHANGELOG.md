@@ -3,6 +3,167 @@
 All notable changes to **marmalade-tts-android** will be documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+## [2.0.1] - 2026-12-28
+
+### Added
+
+- Paste a link into the Speak box and the button reads "Open web reader":
+  tap it to open the page in the reader, as sharing the link does (#400).
+  Text with anything besides the one link is spoken as before.
+
+### Changed
+
+- Marmalade's own source code is now licensed under the Apache License 2.0
+  instead of MIT (#402). Releases up to and including 2.0.0 stay MIT.
+  Apache-2.0 grants no rights to the project's name or logo. The in-app
+  licence screen shows the Apache-2.0 text for the app and its
+  language-detection table. The app you install is still GPL-3.0-or-later,
+  because it includes espeak-ng for the voices screen-reader users keep.
+
+### Fixed
+
+- Updating from 1.3.x while TalkBack is itself being updated or restarted no
+  longer deletes the Kitten or Kokoro voice it speaks with (#422).
+- "Keep engine loaded: Always" comes back after a restart for screen-reader
+  users who still speak with Kitten or Kokoro (#446).
+- Japanese, Chinese, Korean or Thai text written right after a web address
+  is read instead of dropped with the address (#457).
+- Setup goes on at the step it was on when Android closed the app in the
+  background, instead of starting over at the welcome screen (#390).
+- The web reader reads whole sentences on pages that don't mark their
+  paragraphs as such. It left out linked and bold words there, which could
+  turn a sentence into its opposite (#409).
+- The web reader reads pages that older site software wraps in one big form
+  (#431), pages with a quote mark in a hidden image's address (#448),
+  definition lists, and text in old table layouts (#436).
+- An article that opens with a list, such as a recipe's ingredients, or with
+  a line ending in a colon, no longer loses its first lines (#435).
+- Links that end in punctuation or hold an apostrophe open the right page
+  in the web reader (#433).
+- Sharing a link again after it failed to load tries again (#432).
+- The web reader's voice and speed controls work on an article paused for
+  more than 30 minutes (#434).
+- The web reader's error and confirmation screens scroll, so their buttons
+  stay reachable with large text in landscape (#448).
+- Reading no longer stops for good at a paragraph the voice has nothing to say
+  for, such as a "***" scene break or a line of only emoji: it goes on with
+  the next one. Previous steps back over such a paragraph too (#408).
+- Starting a very long paragraph again after more than a minute of it no
+  longer leaves the reader silent (#415).
+- A shared text with nothing to say in it, queued behind another, no longer
+  blocks everything shared after it (#416).
+- Speak, a preview, another share or Play in the web reader starts right away
+  when a shared text is paused, instead of waiting silently behind it: the
+  paused one is stopped (#418).
+- A share paused for 30 minutes no longer sets off the one queued behind it:
+  both are stopped (#417).
+- A paused read's notification goes away after 30 minutes even if the phone
+  slept meanwhile: when the screen next comes on (#444).
+- A cloud voice reading a paragraph or text of more than 1,000 characters no
+  longer, very rarely, falls silent partway without an error (#459). Since
+  1.3.4.
+- The watermark checker (`tools/watermark/check.py`) recognises Marmalade's
+  audio when its start was cut off or playback jumped in it, instead of
+  calling it someone else's (#460).
+- After a shared text interrupts a long paragraph, the article goes on at the
+  sentence it was in, not at the paragraph's start (#420). A cloud voice still
+  starts the paragraph again, unless it is a very long one.
+- Stop on the Speak screen stops the read again after an effect was previewed
+  meanwhile (#421).
+- English reads "42 Elm St." as "Elm street" and "Mulholland Dr. is" as
+  "drive"; "St. Louis" and "Dr. Smith" stay as they were (#396).
+- English reads ".5 mg" as "point five mg", not "five mg", and "$.50" as
+  fifty cents (#429).
+- English reads a currency sign after the amount ("50 €") (#412).
+- English reads a minus before a number, versions such as "14.0.1",
+  "1,000th" and "US$100", and keeps the full stop after a web address. An
+  address in angle brackets is no longer skipped (#447).
+- Text with hard line breaks no longer gets a sentence end before a line that
+  starts with an accented letter, nor a second full stop after 。 (#430).
+- English reads a time, date, price or e-mail address right next to a Japanese,
+  Chinese or other non-Latin letter ("12:00、" in "昼食は12:00、"), and e-mail
+  addresses with an accented name (#455).
+- A very long number in a text no longer holds up speech for seconds (#456).
+- The web reader reads posts on Google's blogs, where it found only the
+  comments or a few words (#453).
+- French, Italian, Spanish, Portuguese and Dutch read "n° 5" as "number five",
+  and Italian, Spanish and Portuguese "1° maggio" as the first of May, not as
+  degrees (#411).
+- German no longer reads a number at the end of a line or sentence as an
+  ordinal ("Er ist 45. Sie ist 43.") (#426).
+- German reads "$9.99" as nine dollars and ninety-nine cents, not 999 dollars,
+  and keeps the full stop after a price (#427).
+- German reads dates with a two-digit year ("24.12.25"), "1234,56" and "1 €"
+  properly (#447).
+- A cloud API key pasted with a line break in it no longer closes the app, and
+  no longer reaches the phone's log: line breaks and spaces are left out when
+  the key is saved (#423).
+- A voice download the server or a network in between cuts short with an
+  ordinary close is tried again by itself, like any dropped connection, instead
+  of only saying "Install failed" (#425).
+- Updating from 1.3.x on a nearly full phone no longer gets stuck in setup:
+  when the space its replacement lacks is held by the old Pocket download,
+  which 2.0.0 can't speak with, that download is deleted first (#424).
+- Two voice downloads started together on a nearly full phone no longer both
+  fail for lack of space: the one that doesn't fit says so before it starts
+  (#446).
+- Setup's notification step notices when notifications were turned on in
+  Android's settings meanwhile (#446).
+- The Speak screen uses an effect as it is now after it was edited or deleted
+  on the Effects tab, not its old version (#437).
+- Deleting the alias in use on Speak no longer leaves its speed and effect on
+  the plain voice: Speak goes to the alias it opens with (#438).
+- Picking a voice directly on Speak works when it's the voice the current
+  alias already uses: the alias's speed and effect go (#449).
+- Save and Cancel stay on screen when choosing an alias's apps in landscape,
+  with large text or with the keyboard up (#439), and the install and API-key
+  dialogs scroll (#449).
+- Text typed on Speak and unsaved aliases and effects are still there after
+  Android closed the app in the background (#449).
+- An alias saved while a voice download finishes can no longer be replaced by
+  the alias made for that download (#445).
+- The install, uninstall and delete-alias questions stay open when the phone
+  is rotated (#449).
+- A notification about an engine or an alias opens the right page even when
+  another page of that tab was open (#449).
+- A cloud alias no longer warns that the phone may be too slow for its speed
+  (#449).
+- TalkBack says which effect an alias has in the effect list, and reads out
+  a failed effect preview (#449).
+- In the web reader, nothing sits under the navigation buttons in landscape
+  any more (#452).
+- Italian and Brazilian Portuguese call the Settings tab and its page by the
+  same name, and the Japanese hint for alias names says any letters are
+  allowed (#449).
+- Pause, and unplugging headphones, silence what is being heard: with two
+  shared texts and an article waiting they could pause the wrong one (#476).
+- Headphones unplugged during a call no longer let the read go on over the
+  loudspeaker when the call ends (#479).
+- Choosing the voice that already reads an article keeps it for that article
+  even if another alias becomes the primary before you press Play (#483).
+- The text being read no longer shows on the lock screen when the phone locks
+  behind a screensaver (#477).
+- One emoji such as 😍 or 😭 no longer holds back everything an app or screen
+  reader asked to be read until the whole of it was ready: speech starts as
+  soon as it does without the emoji (#120).
+- A cloud voice paused in the middle of a paragraph goes on after a long pause
+  or a change of network, instead of stopping with an error (#414).
+- A voice chosen for an app is also used where the app has an Android user id
+  that apps can share (#442).
+- Pocket voices need far less memory while they load on 32-bit phones, where
+  the app could run out of its share and fail to load them (#413).
+- An on-device voice picked in another app's own voice list is used even when a
+  cloud voice is the language's primary, so the text stays on the phone (#465).
+- A cloud provider's voice list or reply that is far too large or never ends
+  no longer crashes or blocks speech; the stand-in voice reads instead (#469,
+  #473, #475, #484).
+- An update of the cloud provider list can no longer remove a built-in provider
+  or add one under its name (#466).
+- Kitten and Kokoro no longer crash on control characters or extremely long
+  runs of unpunctuated text (#464).
+
 ## [2.0.0] - 2026-12-10
 
 Pocket TTS becomes the engine for every language, each voice on the engine

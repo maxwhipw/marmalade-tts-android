@@ -30,6 +30,18 @@ class ShareRoutingTest {
         )
     }
 
+    /** #400: the Speak box's "Open web reader" sends its link as a share. */
+    @Test
+    fun `whatever the Speak box calls a bare link routes to the reader`() {
+        for ((typed, url) in listOf(
+            " https://example.com/article\n" to "https://example.com/article",
+            "https://example.com/article." to "https://example.com/article.",
+        )) {
+            val link = SharedUrlDetector.findBareLink(typed)!!
+            assertEquals(ShareRoute.Reader(url, link), ShareRouting.routeFor(Intent.ACTION_SEND, link))
+        }
+    }
+
     @Test
     fun `send with title and url keeps the whole payload for the fallback`() {
         val shared = "Marmalade Ships\nhttps://example.com/article"

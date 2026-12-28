@@ -36,4 +36,11 @@ class PocketLineBreaksTest {
         assertEquals("a, b", PocketLineBreaks.apply("a,\r\nb"))
         assertEquals("Title. Body", PocketLineBreaks.apply("Title\r\n\r\nBody"))
     }
+
+    @Test
+    fun `the marks and closers of every script count (#430)`() {
+        assertEquals("はい。」 次", PocketLineBreaks.apply("はい。」\n次"))
+        assertEquals("« Oui ! » Il part", PocketLineBreaks.apply("« Oui ! »\nIl part"))
+        assertEquals("項目： 一", PocketLineBreaks.apply("項目：\n一"))
+    }
 }

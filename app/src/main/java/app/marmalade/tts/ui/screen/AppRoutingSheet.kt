@@ -8,10 +8,10 @@ import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,7 +21,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -37,16 +39,19 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.painter.BitmapPainter
-import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -62,6 +67,8 @@ import app.marmalade.tts.data.db.AppAliasMapping
 import app.marmalade.tts.ui.components.MarmaladeSheet
 import app.marmalade.tts.ui.theme.MarmaladeMotion
 import app.marmalade.tts.ui.theme.depth
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 // -----------------------------------------------------------------------------
 // Per-alias routing sheet — "which apps speak as <alias>?"
@@ -93,7 +100,7 @@ internal fun routingRows(
     val listed = installedApps.mapTo(HashSet()) { it.packageName }
     val gone = mappings
         .filter { it.packageName in routed && it.packageName !in listed }
-        .map { InstalledApp(it.packageName, it.displayName ?: it.packageName, icon = null) }
+        .map { InstalledApp(it.packageName, it.displayName ?: it.packageName) }
     return (installedApps + gone)
         .filter { app ->
             wanted.isEmpty() ||
@@ -109,7 +116,7 @@ internal fun routingRows(
  * Ticked rows float to the top so the alias's current routing is visible
  * without scrolling; the rest keep the roster's alphabetical order.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun AppRoutingSheet(
     state: RoutingSheetState,
@@ -140,79 +147,62 @@ fun AppRoutingSheet(
         routingRows(installedApps, mappings, initiallyRouted, state.query)
     }
 
-    MarmaladeSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Column(modifier = Modifier.padding(horizontal = 24.dp)) {
-            Text(
-                text = stringResource(
-                    R.string.alias_routing_title,
-                    state.aliasName,
-                ),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.semantics { heading() },
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = stringResource(R.string.alias_routing_subtitle),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(16.dp))
-            // Placeholder-only fields lose their name as soon as the user
-            // types; name this one for a screen reader without showing a label.
-            val searchLabel = stringResource(R.string.alias_routing_search)
-            OutlinedTextField(
-                value = state.query,
-                onValueChange = onQueryChange,
-                placeholder = { Text(searchLabel) },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                singleLine = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .semantics { contentDescription = searchLabel },
-            )
-            Spacer(Modifier.height(8.dp))
-        }
+    val listState = rememberLazyListState()
+    // The title and search stay put while the apps scroll under them, unless
+    // the sheet is so short (landscape, large text, the keyboard up) that they
+    // would leave the apps no room: then they scroll away with the list.
+    val density = LocalDensity.current
+    val rowsBesideHeader = with(density) { MIN_ROWS_HEIGHT.roundToPx() }
+    // The first frame's guess; the header's own height follows at once.
+    var headerHeight by remember { mutableIntStateOf(with(density) { 160.dp.roundToPx() }) }
+    val headerDp = with(density) { headerHeight.toDp() }
+    val headerPinned by remember(rowsBesideHeader) {
+        derivedStateOf { headerHeight + rowsBesideHeader <= listState.layoutInfo.viewportSize.height }
+    }
 
-        // Height-capped rather than free-growing so the Save/Cancel footer
-        // below stays on screen while the roster scrolls inside.
-        Box(modifier = Modifier.heightIn(min = 180.dp, max = 420.dp)) {
+    MarmaladeSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        // One lambda for both ways of placing it, so the search field keeps its
+        // focus, and the keyboard, when the one gives way to the other.
+        val header: @Composable LazyItemScope.() -> Unit = {
+            RoutingHeader(
+                aliasName = state.aliasName,
+                query = state.query,
+                onQueryChange = onQueryChange,
+                modifier = Modifier.onSizeChanged { headerHeight = it.height },
+            )
+        }
+        // The weight measures Save and Cancel below first, so they are always
+        // on screen (#439); the cap, 420 dp of apps, keeps the sheet from
+        // filling a tall one.
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.weight(1f, fill = false).heightIn(min = headerDp + 180.dp, max = headerDp + 420.dp),
+        ) {
+            if (headerPinned) stickyHeader(key = HEADER_KEY, content = header) else item(key = HEADER_KEY, content = header)
             if (installedApps.isEmpty()) {
-                Text(
-                    text = stringResource(R.string.alias_routing_loading),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
-                )
+                item { RoutingNote(stringResource(R.string.alias_routing_loading)) }
             } else if (visible.isEmpty()) {
-                Text(
-                    text = stringResource(R.string.alias_routing_no_match, state.query),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
-                )
+                item { RoutingNote(stringResource(R.string.alias_routing_no_match, state.query)) }
             } else {
-                LazyColumn {
-                    items(items = visible, key = { it.packageName }) { app ->
-                        val owner = otherOwners[app.packageName]
-                        AppRoutingRow(
-                            app = app,
-                            checked = app.packageName in state.selected,
-                            // Never the id: `mappings` holds live aliases
-                            // only, and a name still loading shows the
-                            // package name instead.
-                            currentOwner = owner?.let { aliasNames[it] },
-                            // An app resolves to exactly one alias, so a row
-                            // owned by another one is not tickable here.
-                            // Ticking used to silently steal it, which meant
-                            // the same app could appear "selectable" from two
-                            // aliases and the last save won. Un-route it there
-                            // first — the row names where to go.
-                            // An alias that can't speak takes no new apps (#294).
-                            enabled = owner == null && (!state.removeOnly || app.packageName in state.routedOnOpen),
-                            onToggle = { onToggle(app.packageName) },
-                        )
-                    }
+                items(items = visible, key = { it.packageName }) { app ->
+                    val owner = otherOwners[app.packageName]
+                    AppRoutingRow(
+                        app = app,
+                        checked = app.packageName in state.selected,
+                        // Never the id: `mappings` holds live aliases
+                        // only, and a name still loading shows the
+                        // package name instead.
+                        currentOwner = owner?.let { aliasNames[it] },
+                        // An app resolves to exactly one alias, so a row
+                        // owned by another one is not tickable here.
+                        // Ticking used to silently steal it, which meant
+                        // the same app could appear "selectable" from two
+                        // aliases and the last save won. Un-route it there
+                        // first — the row names where to go.
+                        // An alias that can't speak takes no new apps (#294).
+                        enabled = owner == null && (!state.removeOnly || app.packageName in state.routedOnOpen),
+                        onToggle = { onToggle(app.packageName) },
+                    )
                 }
             }
         }
@@ -229,6 +219,61 @@ fun AppRoutingSheet(
             Button(onClick = onSave) { Text(stringResource(R.string.alias_save_routing)) }
         }
     }
+}
+
+private const val HEADER_KEY = "header"
+
+/** About two apps: with less than this beside the header, it scrolls with them. */
+private val MIN_ROWS_HEIGHT = 120.dp
+
+/** The sheet's title, its one line of help and the search field, on the sheet's own colour: rows scroll under it. */
+@Composable
+private fun RoutingHeader(
+    aliasName: String,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier.fillMaxWidth().background(MaterialTheme.depth.sheet).padding(horizontal = 24.dp)) {
+        Text(
+            text = stringResource(R.string.alias_routing_title, aliasName),
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.semantics { heading() },
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = stringResource(R.string.alias_routing_subtitle),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(16.dp))
+        // Placeholder-only fields lose their name as soon as the user
+        // types; name this one for a screen reader without showing a label.
+        val searchLabel = stringResource(R.string.alias_routing_search)
+        OutlinedTextField(
+            value = query,
+            onValueChange = onQueryChange,
+            placeholder = { Text(searchLabel) },
+            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+            singleLine = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics { contentDescription = searchLabel },
+        )
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+/** What stands in for the apps while they load, or when none matches. */
+@Composable
+private fun RoutingNote(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+    )
 }
 
 @Composable
@@ -263,7 +308,7 @@ private fun AppRoutingRow(
             .alpha(if (enabled) 1f else 0.45f),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AppIconTile(drawable = app.icon, size = 40.dp)
+        AppIcon(packageName = app.packageName, size = 40.dp)
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -290,21 +335,27 @@ private fun AppRoutingRow(
 }
 
 /**
- * Look up [packageName]'s icon via PackageManager and render it at [size].
- * Falls back to an empty tile when the lookup fails or the package isn't
- * installed any more (e.g. a mapping left behind by an uninstalled app).
+ * [packageName]'s launcher icon at [size]: an empty tile until it is read, off
+ * the main thread, and for good when the package isn't installed any more
+ * (e.g. a mapping left behind by an uninstalled app).
+ *
+ * Rasterised at the tile's real pixel size: the bitmap then lands 1:1 in the
+ * Image and needs no rescaling.
  */
 @Composable
 fun AppIcon(packageName: String, size: Dp) {
     val pm = LocalContext.current.packageManager
-    val drawable by produceState<Drawable?>(initialValue = null, packageName) {
-        value = try {
-            pm.getApplicationIcon(packageName)
-        } catch (_: PackageManager.NameNotFoundException) {
-            null
+    val sizePx = with(LocalDensity.current) { size.roundToPx() }
+    val icon by produceState<ImageBitmap?>(initialValue = null, packageName, sizePx) {
+        value = withContext(Dispatchers.IO) {
+            try {
+                pm.getApplicationIcon(packageName).toIconBitmap(sizePx).asImageBitmap()
+            } catch (_: PackageManager.NameNotFoundException) {
+                null
+            }
         }
     }
-    AppIconTile(drawable = drawable, size = size)
+    AppIconTile(icon, size)
 }
 
 /**
@@ -318,11 +369,13 @@ fun AppIcon(packageName: String, size: Dp) {
 fun rememberAppLabels(packageNames: List<String>): List<String> {
     val pm = LocalContext.current.packageManager
     val labels by produceState(initialValue = packageNames, packageNames) {
-        value = packageNames.map { name ->
-            try {
-                pm.getApplicationLabel(pm.getApplicationInfo(name, 0)).toString()
-            } catch (_: PackageManager.NameNotFoundException) {
-                name
+        value = withContext(Dispatchers.IO) {
+            packageNames.map { name ->
+                try {
+                    pm.getApplicationLabel(pm.getApplicationInfo(name, 0)).toString()
+                } catch (_: PackageManager.NameNotFoundException) {
+                    name
+                }
             }
         }
     }
@@ -342,13 +395,7 @@ fun rememberAppLabels(packageNames: List<String>): List<String> {
  * letterbox.
  */
 @Composable
-private fun AppIconTile(drawable: Drawable?, size: Dp) {
-    // Rasterise at the tile's real pixel size: the bitmap then lands 1:1 in
-    // the Image and needs no rescaling, which is both sharper and the only
-    // way the two sizes we draw (30 dp on the card, 40 dp in the sheet) can
-    // share one cache-free path.
-    val sizePx = with(LocalDensity.current) { size.roundToPx() }
-    val painter = drawable?.let { rememberDrawablePainter(it, sizePx) }
+private fun AppIconTile(icon: ImageBitmap?, size: Dp) {
     // Flat, edged with a hairline: the theme's soft shadows are sized for
     // cards and pull in by more than a 30-40 dp tile is wide, so they would
     // draw nothing here. The hairline keeps a white icon off a light page.
@@ -358,28 +405,14 @@ private fun AppIconTile(drawable: Drawable?, size: Dp) {
         border = BorderStroke(1.dp, MaterialTheme.depth.line),
         modifier = Modifier.size(size),
     ) {
-        if (painter != null) {
+        if (icon != null) {
             Image(
-                painter = painter,
+                bitmap = icon,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.size(size),
             )
         }
-    }
-}
-
-/**
- * Minimal `Drawable → Painter` adapter. We avoid pulling in
- * accompanist-drawablepainter (one more dependency for a single use case)
- * by rasterising the Drawable to a square [sizePx] Bitmap once and wrapping
- * it — an `AdaptiveIconDrawable` has no useful intrinsic size to defer to,
- * so the caller names the size it wants.
- */
-@Composable
-private fun rememberDrawablePainter(drawable: Drawable, sizePx: Int): Painter {
-    return remember(drawable, sizePx) {
-        BitmapPainter(drawable.toIconBitmap(sizePx).asImageBitmap())
     }
 }
 

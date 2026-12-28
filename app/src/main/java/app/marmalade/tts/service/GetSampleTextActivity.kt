@@ -6,6 +6,7 @@ import android.content.res.Configuration
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import app.marmalade.tts.R
+import app.marmalade.tts.ui.intent.OutsideIntent.readOrNull
 import java.util.Locale
 
 /**
@@ -24,7 +25,7 @@ class GetSampleTextActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val asked = intent?.getStringExtra(EXTRA_LANGUAGE)?.takeIf { it.isNotBlank() } ?: Locale.getDefault().language
+        val asked = intent?.readOrNull { getStringExtra(EXTRA_LANGUAGE) }?.takeIf { it.isNotBlank() } ?: Locale.getDefault().language
         val locale = sampleLocaleFor(asked)
         if (locale == null) {
             setResult(TextToSpeech.LANG_NOT_SUPPORTED)

@@ -14,7 +14,7 @@ package app.marmalade.tts.phonemizer
 // detail.
 //
 // This is a clean-room Kotlin port of misaki/cutlet.py's conversion layer
-// (MIT). It ports two pieces:
+// (Apache-2.0, itself from polm/cutlet, MIT). It ports two pieces:
 //   1. HEPBURN — the hiragana→IPA table (167 kana entries + 22 punct).
 //   2. _get_single_mapping — context rules: ん→{m,n,ŋ,ɲ,ɴ} by following sound,
 //      っ→ʔ (sokuon), ー→ː (chouonpu), digraph merging (きゃ→kʲa), sutegana.

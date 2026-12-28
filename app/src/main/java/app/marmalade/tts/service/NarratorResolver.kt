@@ -194,8 +194,8 @@ class NarratorResolver internal constructor(
 }
 
 /**
- * Per-segment text preparation, in the render job: the canonical order of
- * [app.marmalade.tts.audio.runSynthesisPipeline] — emotion from the raw text
+ * Per-segment text preparation, in the render job: as system TTS does it,
+ * emotion from the raw text
  * (the emoji are the signal), then [Preprocessor.prepare]: the user's
  * preprocessing rules, the emoji strip and the script filter (#295). The phonemizer language is resolved per segment
  * ([UtteranceLanguage]), so a mixed-language page follows its paragraphs,

@@ -4,8 +4,8 @@ import java.io.File
 
 /**
  * Whether this install was upgraded from an older version, as opposed to
- * freshly installed (#267, Max 2026-11-27: the install-Pocket notification,
- * [app.marmalade.tts.service.FirstVoiceNotification], is for upgrades only;
+ * freshly installed (#267, Max 2026-11-27: the notifications of
+ * [app.marmalade.tts.service.FirstVoiceNotification] are for upgrades;
  * a fresh install keeps its first-run path with no notification).
  *
  * Each process start records the version that runs in [VERSION_FILE]
@@ -104,9 +104,6 @@ object AppUpgrade {
      * ([app.marmalade.tts.service.FirstVoiceNotification.engineMissingFor]).
      */
     fun wasUpgraded(filesDir: File): Boolean = File(filesDir, UPGRADED_FILE).exists()
-
-    /** Whether an upgrade's notice is pending, without taking it. */
-    fun noticePending(filesDir: File): Boolean = File(filesDir, NOTICE_PENDING_FILE).exists()
 
     /** Whether an upgrade's notice is pending; taking it clears it, so it is true once per upgrade. */
     fun takeNotice(filesDir: File): Boolean = File(filesDir, NOTICE_PENDING_FILE).delete()

@@ -67,7 +67,7 @@
     <string name="onboarding_system_hint">Toque no botão abaixo — na maioria dos celulares ele leva direto à página certa. Se não levar no seu, procure por \"Conversão de texto em voz\" em Sistema → Idiomas, Acessibilidade → Áudio ou Idiomas e entrada.</string>
     <string name="onboarding_system_open_settings">Abrir configurações de TTS do sistema</string>
     <string name="onboarding_system_finish_later">Concluir — faço isso depois</string>
-    <string name="onboarding_system_footnote">Você pode abrir isso de novo em Configurações → Definir como motor de TTS do sistema.</string>
+    <string name="onboarding_system_footnote">Você pode abrir isso de novo em Ajustes → Definir como motor de TTS do sistema.</string>
     <string name="onboarding_finish">Concluir</string>
     <string name="onboarding_install_failed">Falha na instalação</string>
 </resources>

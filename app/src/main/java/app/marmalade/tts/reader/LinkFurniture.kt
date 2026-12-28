@@ -41,10 +41,13 @@ internal object LinkFurniture {
 
     /** [block], emitted for [element], with the link facts [drop] needs. */
     fun walked(block: ArticleBlock, element: Element): Walked.Block =
-        Walked.Block(block, isLinkOnly(element), element.select("a").size)
+        Walked.Block(block, isLinkOnly(element) && !isDefinition(element), element.select("a").size)
+
+    /** A paragraph of a definition list: judged with its list ([isLinkList]), not as a row of its own. */
+    private fun isDefinition(element: Element): Boolean = element.closest("dt, dd") != null
 
     /**
-     * Is [list] (a `ul`/`ol`) a list of links to elsewhere — a menu, "read
+     * Is [list] (a `ul`/`ol`/`dl`) a list of links to elsewhere — a menu, "read
      * next", "latest news"? At least [LINK_LIST_MIN_ITEMS] items, and at least
      * [LINK_LIST_MIN_DENSITY] of its letters inside links: a headline linked
      * with an unlinked date beside it still counts, an item that links a word
@@ -55,7 +58,7 @@ internal object LinkFurniture {
      * many of its entries are links.
      */
     fun isLinkList(list: Element): Boolean {
-        if (list.children().count { it.normalName() == "li" } < LINK_LIST_MIN_ITEMS) return false
+        if (list.children().count { it.normalName() in ITEM_TAGS } < LINK_LIST_MIN_ITEMS) return false
         val letters = letters(list.text())
         if (letters == 0) return false
         val linked = list.select("a").sumOf { letters(it.text()) }
@@ -150,6 +153,8 @@ internal object LinkFurniture {
             block.text.length <= LINK_RUN_MAX_CHARS
 
     private fun letters(s: String): Int = s.count(Char::isLetterOrDigit)
+
+    private val ITEM_TAGS = setOf("li", "dt", "dd")
 
     private const val BLOCK_TAGS = "p, li, h1, h2, h3, h4, h5, h6, blockquote"
 

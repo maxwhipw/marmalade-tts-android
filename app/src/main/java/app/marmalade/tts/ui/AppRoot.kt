@@ -417,7 +417,7 @@ fun AppRoot(
 
     LaunchedEffect(openEngines) {
         if (!openEngines) return@LaunchedEffect
-        navController.navigateToTab(Routes.Engines)
+        navController.openTab(Routes.Engines)
         openEngines = false
     }
 
@@ -426,21 +426,21 @@ fun AppRoot(
     LaunchedEffect(openEnginesRequest) {
         val request = openEnginesRequest ?: return@LaunchedEffect
         enginesFocus = request.engine
-        navController.navigateToTab(Routes.Engines)
+        navController.openTab(Routes.Engines)
         onOpenEnginesConsumed()
     }
 
     // A tap on an alias notice (#302B, #302C): that alias's editor on the Aliases tab.
     LaunchedEffect(openAliasRequest) {
         val aliasId = openAliasRequest ?: return@LaunchedEffect
-        navController.navigateToTab(Routes.Aliases)
+        navController.openTab(Routes.Aliases)
         navController.getBackStackEntry(Routes.Aliases).savedStateHandle[OPEN_ALIAS] = aliasId
         onOpenAliasConsumed()
     }
 
     LaunchedEffect(openAliases) {
         if (!openAliases) return@LaunchedEffect
-        navController.navigateToTab(Routes.Aliases)
+        navController.openTab(Routes.Aliases)
         openAliases = false
     }
 
@@ -634,8 +634,8 @@ fun AppRoot(
                         // Voices is a detail route (off the bottom nav), so
                         // navigate() into it and let back pop to Speak.
                         onNavigateToVoices = { navController.navigate(Routes.Voices) },
-                        onNavigateToEngines = { navController.navigateToTab(Routes.Engines) },
-                        onNavigateToAliases = { navController.navigateToTab(Routes.Aliases) },
+                        onNavigateToEngines = { navController.openTab(Routes.Engines) },
+                        onNavigateToAliases = { navController.openTab(Routes.Aliases) },
                         onChooseVoiceInstead = { line -> navController.chooseAnotherVoice(line) },
                     )
                 }
@@ -692,10 +692,6 @@ fun AppRoot(
                 )
             }
             composable(Routes.Aliases) { entry ->
-                // v0.1.18 promoted Aliases to a top-level tab. onBack goes
-                // back to Speak (the canonical "home" tab) rather than
-                // popping the back stack — there's no detail-route ancestor
-                // anymore.
                 val chooseVoiceFor by entry.savedStateHandle
                     .getStateFlow<String?>(CHOOSE_VOICE_FOR, null)
                     .collectAsStateWithLifecycle()
@@ -703,7 +699,6 @@ fun AppRoot(
                     .getStateFlow<String?>(OPEN_ALIAS, null)
                     .collectAsStateWithLifecycle()
                 AliasScreen(
-                    onBack = { navController.navigateToTab(Routes.Speak) },
                     onNavigateToVoices = { navController.navigate(Routes.Voices) },
                     chooseVoiceFor = chooseVoiceFor,
                     onChooseVoiceForHandled = { entry.savedStateHandle[CHOOSE_VOICE_FOR] = null },
@@ -711,13 +706,12 @@ fun AppRoot(
                     onOpenAliasHandled = { entry.savedStateHandle[OPEN_ALIAS] = null },
                     onOpenEngine = { engine ->
                         enginesFocus = engine
-                        navController.navigateToTab(Routes.Engines)
+                        navController.openTab(Routes.Engines)
                     },
                 )
             }
             composable(Routes.Effects) {
                 EffectsScreen(
-                    onBack = { navController.navigateToTab(Routes.Speak) },
                     onCreate = { navController.navigate(Routes.effectEditorCreate()) },
                     onEdit = { id -> navController.navigate(Routes.effectEditorEdit(id)) },
                     onDuplicate = { id -> navController.navigate(Routes.effectEditorDuplicate(id)) },
@@ -760,7 +754,7 @@ fun AppRoot(
                     // when that is Engines, restoring Engines' stack would bring it back.
                     onOpenEngines = dropUnlessResumed {
                         navController.popBackStack()
-                        navController.navigateToTab(Routes.Engines)
+                        navController.openTab(Routes.Engines)
                     },
                 )
             }
@@ -805,7 +799,7 @@ fun AppRoot(
  */
 private fun NavHostController.chooseAnotherVoice(line: VoiceChangeLine) {
     val aliasId = line.aliasId ?: return navigate(Routes.Voices)
-    navigateToTab(Routes.Aliases)
+    openTab(Routes.Aliases)
     getBackStackEntry(Routes.Aliases).savedStateHandle[CHOOSE_VOICE_FOR] = aliasId
 }
 
@@ -825,4 +819,14 @@ private fun NavHostController.navigateToTab(route: String) {
         launchSingleTop = true
         restoreState = true
     }
+}
+
+/**
+ * [navigateToTab], to the tab's own page: for a notification or a button that
+ * sends the user there to see something. Restoring the tab brings back the
+ * detail page left open on it, which hid what they came for (#449 8-12).
+ */
+private fun NavHostController.openTab(route: String) {
+    navigateToTab(route)
+    popBackStack(route, inclusive = false)
 }

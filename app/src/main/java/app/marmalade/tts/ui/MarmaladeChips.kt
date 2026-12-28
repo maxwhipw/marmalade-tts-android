@@ -3,17 +3,14 @@ package app.marmalade.tts.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -59,39 +56,6 @@ fun MarmaladeFilterChip(
             selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
         ),
         border = null,
-    )
-}
-
-/**
- * Convenience wrapper that supplies a leading person/icon when [selected].
- * Mirrors the SpeakScreen alias-chip pattern.
- */
-@Composable
-fun MarmaladeFilterChip(
-    selected: Boolean,
-    onClick: () -> Unit,
-    label: @Composable () -> Unit,
-    leadingIconWhenSelected: ImageVector,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-) {
-    MarmaladeFilterChip(
-        selected = selected,
-        onClick = onClick,
-        label = label,
-        modifier = modifier,
-        enabled = enabled,
-        leadingIcon = if (selected) {
-            {
-                Icon(
-                    imageVector = leadingIconWhenSelected,
-                    contentDescription = null,
-                    modifier = Modifier.size(androidx.compose.material3.FilterChipDefaults.IconSize),
-                )
-            }
-        } else {
-            null
-        },
     )
 }
 

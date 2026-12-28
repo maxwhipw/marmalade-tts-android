@@ -24,6 +24,9 @@ class NarratorHarness(private val test: TestScope, config: NarratorConfig = Narr
     val now: () -> Long = { test.testScheduler.currentTime }
     val dispatcher = StandardTestDispatcher(test.testScheduler)
 
+    /** Time the phone slept: the Narrator's clock counts it, a coroutine's `delay` doesn't. */
+    var sleptMs = 0L
+
     /** The on-device engine every [voice] but a cloud or VITS one renders on. */
     val engine = FakeEngine(ENGINE, now)
     val cloudEngine = FakeEngine(CLOUD_ENGINE, now)
@@ -70,7 +73,7 @@ class NarratorHarness(private val test: TestScope, config: NarratorConfig = Narr
         },
         preparer = { text, v ->
             PreparedSegment(
-                text = EmojiProsody.stripEmojis(text),
+                text = if (cantSay(text, v)) "" else EmojiProsody.stripEmojis(text),
                 phonemizationLanguage = v.phonemizationLanguage,
                 emotion = EmojiProsody.detect(text).emotion,
             )
@@ -88,7 +91,7 @@ class NarratorHarness(private val test: TestScope, config: NarratorConfig = Narr
                 rtfs += engine to rtf
             }
         },
-        clock = now,
+        clock = { now() + sleptMs },
         loopDispatcher = dispatcher,
         workDispatcher = dispatcher,
         config = config,
@@ -104,6 +107,9 @@ class NarratorHarness(private val test: TestScope, config: NarratorConfig = Narr
             SynthAudio(ShortArray(48 * sampleMs) { 1000 }, 48_000)
         },
     )
+
+    /** Texts a voice has nothing to say for (a script it can't read): blank once prepared for it. */
+    var cantSay: (text: String, voice: ResolvedVoice) -> Boolean = { _, _ -> false }
 
     val state: NarratorState get() = narrator.state.value
     val article: ArticleView get() = state.article ?: error("no article")

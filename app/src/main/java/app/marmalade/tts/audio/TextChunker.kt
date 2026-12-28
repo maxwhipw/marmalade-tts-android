@@ -25,7 +25,7 @@ import app.marmalade.tts.engine.SentenceGaps
 // engine's own encoder. `splitToFit` is the separate, model-aware
 // fallback an engine applies to a chunk that overflows its token cap.
 //
-// Designed from first principles + paraphrased from our MIT-licensed
+// Designed from first principles + paraphrased from our own
 // CLI codebase. No GPL source consulted.
 // -----------------------------------------------------------------------------
 

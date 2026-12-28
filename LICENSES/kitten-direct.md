@@ -25,7 +25,7 @@ Bundles up to v22 carried the unmodified `kitten.onnx`.
 
 | Layer | Contents | License |
 |---|---|---|
-| Marmalade APK | Kotlin engine code, ORT bindings, JNI shim, **libespeak-ng.so (compiled from source)**, full espeak-ng-data (build-time generated); no model files | Source files MIT; **APK distributed under GPL-3.0-or-later** because of espeak-ng |
+| Marmalade APK | Kotlin engine code, ORT bindings, JNI shim, **libespeak-ng.so (compiled from source)**, full espeak-ng-data (build-time generated); no model files | Source files Apache-2.0; **APK distributed under GPL-3.0-or-later** because of espeak-ng |
 | Engine bundle (v31 download) | The model files: `planner.onnx`, `gen.onnx`, `genstats/`, `voices/`, `SHA256SUMS`; no code, no espeak-ng-data | Apache-2.0 |
 
 The JNI shim (`app/src/main/cpp/espeak_jni.c`) links no espeak code at
@@ -70,7 +70,8 @@ the pinned `third_party/espeak-ng` submodule. See
   Apache-2.0 as part of the modified `planner.onnx`. `genstats/` was
   recomputed with the new planner.
 - Each graph's `doc_string` states the change. Made by
-  `scripts/kitten-stream/split.py`; the source models' SHA-256 sums are
+  `scripts/kitten-stream/split.py` (no longer in the tree: it is in the git
+  history, before commit d640cb637); the source models' SHA-256 sums are
   pinned in it, and the outputs' sums are in the bundle's own `SHA256SUMS`.
 
 ## 2. Phonemizer — espeak-ng
@@ -101,7 +102,7 @@ the pinned `third_party/espeak-ng` submodule. See
 ## 3. JNI shim — Marmalade (this repo)
 
 - **File:** `app/src/main/cpp/espeak_jni.c` (~150 lines)
-- **License:** MIT (matches the rest of Marmalade)
+- **License:** Apache-2.0 (matches the rest of Marmalade)
 - **Role:** Resolves espeak's C API at runtime via `dlopen`/`dlsym`.
   Never linked against espeak at build time; contains zero lines of
   espeak code.
@@ -113,6 +114,6 @@ GPL-3.0-or-later combined work. Every other piece of code and data in
 the APK is under a GPL-3.0-compatible license (MIT, BSD, Apache-2.0,
 MPL-2.0, or the Unicode license; the voice latents and audition samples,
 CC0-1.0 or CC-BY-4.0), the brand fonts are OFL-1.1, and
-Marmalade's own source files remain MIT. Kitten bundles up to v22 also
+Marmalade's own source files are Apache-2.0. Kitten bundles up to v22 also
 carried GPL-licensed espeak-ng-data; the v31 bundle carries none. See
 [`../NOTICE.md`](../NOTICE.md).

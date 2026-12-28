@@ -1,5 +1,6 @@
 package app.marmalade.tts.ui.screen
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.togetherWith
@@ -36,11 +37,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -59,11 +63,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.marmalade.tts.R
 import app.marmalade.tts.data.db.VoiceMeta
 import app.marmalade.tts.install.EngineCatalog
+import app.marmalade.tts.reader.SharedUrlDetector
 import app.marmalade.tts.ui.MarmaladeIcons
 import app.marmalade.tts.ui.components.LiveDot
 import app.marmalade.tts.ui.components.Persona
 import app.marmalade.tts.ui.components.PersonaSheet
 import app.marmalade.tts.ui.components.WorkingDots
+import app.marmalade.tts.ui.intent.ShareIntentActivity
 import app.marmalade.tts.ui.theme.LocalWordmarkColor
 import app.marmalade.tts.ui.theme.MarmaladeMotion
 import app.marmalade.tts.ui.theme.Wordmark
@@ -81,6 +87,13 @@ import app.marmalade.tts.ui.theme.softShadow
 //     │
 //     ▼
 //   SpeakViewModel.text (StateFlow<String>) ──► OutlinedTextField value param
+//
+//   User taps "Open web reader" (the button's label while the box holds
+//   only a link, #400)
+//     │
+//     ▼
+//   ShareIntentActivity (ACTION_SEND to ourselves) ──► the reader, exactly
+//   as for a shared link
 //
 //   User taps "Speak"
 //     │
@@ -142,7 +155,9 @@ import app.marmalade.tts.ui.theme.softShadow
  *    flight, `mascot_happy` otherwise.
  *  - OutlinedTextField, multi-line (~5 lines visible).
  *  - CurrentVoiceRow — names the persona in play; opens PersonaSheet.
- *  - "Speak" Button — disabled when text is blank or model isn't installed.
+ *  - "Speak" Button — disabled when text is blank or model isn't installed;
+ *    "Open web reader" while the box holds only a link (#400), "Stop" while
+ *    speaking.
  *  - Status line below the button mirroring the ViewModel state.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -292,23 +307,29 @@ fun SpeakScreen(
             // chapter, slow chunk). When idle, requires non-blank text and
             // a present engine; while speaking it stays enabled regardless
             // so cancel is always reachable.
-            val canSpeak = isSpeaking || (text.isNotBlank() && !isModelMissing && !noVoice)
+            // A box holding only a link opens it in the reader instead (#400),
+            // which needs no engine: the reader says what's missing itself.
+            val link = remember(text) { SharedUrlDetector.findBareLink(text) }
+            val context = LocalContext.current
             Button(
-                onClick = { if (isSpeaking) viewModel.cancel() else viewModel.speak() },
-                enabled = canSpeak,
+                onClick = {
+                    when {
+                        isSpeaking -> viewModel.cancel()
+                        link != null -> context.startActivity(ShareIntentActivity.shareOf(context, link))
+                        else -> viewModel.speak()
+                    }
+                },
+                enabled = isSpeaking || link != null ||
+                    (text.isNotBlank() && !isModelMissing && !noVoice),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Crossfade(
-                    targetState = isSpeaking,
-                    animationSpec = MarmaladeMotion.base(),
-                    label = "speakLabel",
-                ) { speaking ->
-                    Text(
-                        stringResource(
-                            if (speaking) R.string.speak_button_stop else R.string.speak_button_speak,
-                        ),
-                    )
-                }
+                SpeakButtonLabel(
+                    when {
+                        isSpeaking -> R.string.speak_button_stop
+                        link != null -> R.string.speak_button_open_reader
+                        else -> R.string.speak_button_speak
+                    },
+                )
             }
 
             Spacer(Modifier.height(12.dp))
@@ -368,6 +389,38 @@ fun SpeakScreen(
             onCreate = onNavigateToAliases,
             onDismiss = { sheetOpen = false },
         )
+    }
+}
+
+/**
+ * The Speak button's label, crossfading between its three wordings. The
+ * longest one, "Open web reader", takes two lines on a narrow screen at the
+ * largest font sizes, so its height is held at all times: a paste never
+ * resizes the button (#400).
+ */
+@Composable
+private fun SpeakButtonLabel(@StringRes label: Int) {
+    Box(contentAlignment = Alignment.Center) {
+        Text(
+            text = stringResource(R.string.speak_button_open_reader),
+            textAlign = TextAlign.Center,
+            // Only holds the height: not drawn, not in the accessibility tree.
+            modifier = Modifier
+                .fillMaxWidth()
+                .alpha(0f)
+                .clearAndSetSemantics {},
+        )
+        Crossfade(
+            targetState = label,
+            animationSpec = MarmaladeMotion.base(),
+            label = "speakLabel",
+        ) { shown ->
+            Text(
+                text = stringResource(shown),
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 }
 

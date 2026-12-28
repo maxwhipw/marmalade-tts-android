@@ -32,7 +32,8 @@ import kotlinx.coroutines.sync.withLock
 //    shows ([app.marmalade.tts.perf.SpeedPerfWarning.behind], fed the same
 //    measured-else-predicted RTF through [app.marmalade.tts.perf.RenderPace]).
 //    While SpeedGuess is off (#145) the warning needs a measured RTF, so an
-//    unused engine can chunk without it.
+//    unused engine can chunk without it. System TTS decides on what it
+//    measured itself instead, once it has ([RenderMeter], #404).
 //    The decision is per piece ([RequestPace]): the in-app reader's speed can
 //    change mid-segment ([LivePlaybackRate]), and the next piece follows it.
 //  - In chunk mode a [PieceGate] holds each piece's slices until the rest of
@@ -54,13 +55,25 @@ data class RenderMode(
     val chunk: Boolean,
     /** Render ms per audio ms at 1.0× the decision used, or null when nothing was known. */
     val rtf: Double?,
-    /** Where [rtf] came from: `measured`, `predicted`, `none` or `forced`. */
+    /** Where [rtf] came from: `system` (system TTS's own measure, #404), `measured`, `predicted`, `none` or `forced`. */
     val source: String,
     val playbackRate: Float,
+    /** The played RTF ([rtf] × speed) past which whole pieces go out; null when [rtf] is unknown (the static speed rule). */
+    val limit: Double? = null,
+    /**
+     * Why: `keeps-up` or `past-limit` (or `forced`), and on system TTS's own
+     * measure, past the limit, `first-piece` (streams: more pieces follow) or
+     * `one-piece` (held: nothing follows), see [RequestPace.pieceMode].
+     */
+    val why: String = "",
+    /** The request's piece this mode starts at, from 0. */
+    val piece: Int = 0,
 ) {
     /**
      * One Info line per request:
-     * `<engine> mode=chunk rtf=0.43 (predicted) speed=2.00 played=0.86 path=sliced`. [path] `whole`:
+     * `<engine> mode=chunk rtf=0.43 (predicted) speed=2.00 played=0.86 path=sliced limit=0.60 piece=0 why=past-limit`,
+     * and another for each later piece whose mode or speed differs ([piece] says
+     * which: release-smoke judges each piece by its own line). [path] `whole`:
      * the engine renders every piece whole before sending it, so it plays
      * whole pieces in either mode (no engine does since Kokoro went, #209;
      * release-smoke still reads the field).
@@ -75,7 +88,8 @@ data class RenderMode(
         val played = rtf?.let { f(it * playbackRate) } ?: "-"
         return "$engineName mode=${if (chunk) "chunk" else "stream"} " +
             "rtf=${rtf?.let { f(it) } ?: "-"} ($source) " +
-            "speed=${f(playbackRate.toDouble())} played=$played path=$path"
+            "speed=${f(playbackRate.toDouble())} played=$played path=$path " +
+            "limit=${limit?.let { f(it) } ?: "-"} piece=$piece why=$why"
     }
 
     companion object {
@@ -86,31 +100,43 @@ data class RenderMode(
          * with SpeedGuess off, only once the RTF is measured).
          * [force] (a debug knob) overrides the decision.
          */
-        fun decide(rtf: Double?, source: String, playbackRate: Float, force: Boolean? = null): RenderMode {
+        fun decide(
+            rtf: Double?,
+            source: String,
+            playbackRate: Float,
+            force: Boolean? = null,
+            limit: Double = SpeedPerfWarning.EFFECTIVE_RTF_THRESHOLD,
+        ): RenderMode {
             val rate = if (playbackRate > 0f) playbackRate else 1f
-            if (force != null) return RenderMode(force, rtf, "forced", rate)
-            return RenderMode(SpeedPerfWarning.behind(rtf, rate), rtf, if (rtf == null) "none" else source, rate)
+            val line = limit.takeIf { rtf != null }
+            if (force != null) return RenderMode(force, rtf, "forced", rate, line, "forced")
+            val behind = SpeedPerfWarning.behind(rtf, rate, limit)
+            return RenderMode(behind, rtf, if (rtf == null) "none" else source, rate, line, if (behind) "past-limit" else "keeps-up")
         }
 
         /**
          * One request of [engineName]'s pace: the RTF the speed warning reads
-         * ([RenderPace]: the app's measured RTF, else the prediction), so the
+         * ([RenderPace]: the app's measured RTF, else the prediction; on
+         * system TTS its own measure first, #404), so in the app the
          * warning shows exactly when an engine plays whole pieces (with
          * SpeedGuess off, once measured), and the
          * rate it is heard at: [playbackRate], or the caller's
-         * [LivePlaybackRate]. Debug builds read the `chunkMode` knob.
+         * [LivePlaybackRate]. [pieces]: how many pieces the request has, when
+         * the engine knows. Debug builds read the `chunkMode` knob.
          */
         suspend fun paceFor(
             engineName: String,
             settings: SettingsRepository,
             filesDir: File,
             playbackRate: Float,
+            pieces: Int? = null,
         ): RequestPace = RequestPace(
             engineName,
-            RenderPace.estimate(settings, engineName),
+            RenderPace.estimate(settings, engineName, systemTts = currentCoroutineContext()[RenderMeter] != null),
             playbackRate,
             forced(EngineDevKnobs.get(filesDir, "chunkMode")),
             currentCoroutineContext()[LivePlaybackRate]?.rate,
+            pieces,
         )
 
         /** Debug knob `chunkMode=on|off` ([EngineDevKnobs]); null = decide. */
@@ -156,7 +182,8 @@ class MarkingDelay(val ms: () -> Long) : AbstractCoroutineContextElement(Marking
  * and the rate it is heard at, [rate] (live when [live] is given). An engine
  * asks [pieceMode] at each piece's start, so a speed change mid-segment
  * reaches the next piece; the [RENDER_MODE_TAG] line is logged for the
- * first piece and again whenever the mode or the rate changes.
+ * first piece and again whenever the mode or the rate changes. [pieces]: how
+ * many pieces the request has; null when the engine doesn't know up front.
  */
 class RequestPace(
     private val engineName: String,
@@ -164,6 +191,7 @@ class RequestPace(
     private val requestRate: Float,
     private val force: Boolean?,
     private val live: StateFlow<Float>? = null,
+    private val pieces: Int? = null,
     private val log: (RenderMode) -> Unit = { it.log(engineName) },
 ) {
     private var logged: RenderMode? = null
@@ -172,10 +200,37 @@ class RequestPace(
     fun rate(): Float = (live?.value ?: requestRate).takeIf { it > 0f } ?: 1f
 
     /** The mode at [rate] now, without logging. */
-    fun mode(): RenderMode = RenderMode.decide(estimate?.rtf, estimate?.source ?: "none", rate(), force)
+    fun mode(): RenderMode = RenderMode.decide(
+        estimate?.rtf, estimate?.source ?: "none", rate(), force,
+        estimate?.limit ?: SpeedPerfWarning.EFFECTIVE_RTF_THRESHOLD,
+    )
 
-    /** The mode for the piece starting now; logs it when it differs from the last one logged. */
-    fun pieceMode(): RenderMode = mode().also { if (it != logged) { log(it); logged = it } }
+    private var nextPiece = 0
+
+    /**
+     * The mode for the piece starting now; logs it when it differs from the
+     * last one logged. Past the limit a piece is held whole, with one
+     * exception, on system TTS's own measure (#404): the first piece of a
+     * request known to have more streams, so a long text starts as soon as it
+     * does on a fast phone. A request of one piece (a screen reader's label or
+     * sentence), or of an unknown number, is held: a wait falls before a
+     * sentence, never inside it (#54).
+     */
+    fun pieceMode(): RenderMode {
+        val piece = nextPiece++
+        val decided = mode().copy(piece = piece)
+        val mode = when {
+            force != null || !decided.chunk || estimate?.firstPieceStreams != true -> decided
+            pieces == 1 -> decided.copy(why = "one-piece")
+            piece == 0 && pieces != null -> decided.copy(chunk = false, why = "first-piece")
+            else -> decided
+        }
+        if (mode != logged?.copy(piece = piece)) {
+            log(mode)
+            logged = mode
+        }
+        return mode
+    }
 }
 
 /** One slice of a piece still to render: its render time (wall ms) and its audio length (ms at 1.0×). */

@@ -35,14 +35,21 @@ object VitsPhonemeIds {
          * count, in first-seen order. Empty on a clean encode.
          */
         val missing: Map<Int, Int>,
+        /**
+         * Whether [ids] hold anything to say: a letter or digit (a syllable
+         * in [encodePinyin]). False for a chunk of only punctuation and
+         * characters the map lacks, on which the model would make some sound
+         * all the same (#443).
+         */
+        val speaks: Boolean,
     ) {
         override fun equals(other: Any?): Boolean {
             if (this === other) return true
             if (other !is Encoded) return false
-            return ids.contentEquals(other.ids) && missing == other.missing
+            return ids.contentEquals(other.ids) && missing == other.missing && speaks == other.speaks
         }
 
-        override fun hashCode(): Int = 31 * ids.contentHashCode() + missing.hashCode()
+        override fun hashCode(): Int = 31 * (31 * ids.contentHashCode() + missing.hashCode()) + speaks.hashCode()
     }
 
     /**
@@ -89,15 +96,16 @@ object VitsPhonemeIds {
         ids.addAll(padIds)
 
         val normalized = Normalizer.normalize(text.lowercase(), Normalizer.Form.NFD)
+        var speaks = false
         var i = 0
         while (i < normalized.length) {
             val cp = normalized.codePointAt(i)
             i += Character.charCount(cp)
-            appendPhoneme(cp, idMap, padIds, ids, missing)
+            if (appendPhoneme(cp, idMap, padIds, ids, missing) && Character.isLetterOrDigit(cp)) speaks = true
         }
 
         ids.addAll(eosIds)
-        return Encoded(ids = ids.toIntArray(), missing = missing)
+        return Encoded(ids = ids.toIntArray(), missing = missing, speaks = speaks)
     }
 
     /**
@@ -117,6 +125,7 @@ object VitsPhonemeIds {
         val padIds = marker(idMap, VitsPackConfig.PAD)
         val ids = IntList(initialCapacity = units.size * 4 + 2)
         val missing = LinkedHashMap<Int, Int>()
+        var speaks = false
         ids.addAll(marker(idMap, VitsPackConfig.BOS))
         for (unit in units) {
             val tokens = when (unit) {
@@ -130,12 +139,13 @@ object VitsPhonemeIds {
                     missing[cp] = (missing[cp] ?: 0) + 1
                 } else {
                     ids.addAll(mapped)
+                    if (unit is PinyinUnit.Syllable) speaks = true
                 }
             }
             ids.addAll(padIds)
         }
         ids.addAll(marker(idMap, VitsPackConfig.EOS))
-        return Encoded(ids = ids.toIntArray(), missing = missing)
+        return Encoded(ids = ids.toIntArray(), missing = missing, speaks = speaks)
     }
 
     /** Format a missing-phoneme tally as `U+0069×2, U+02C8×1` for logging. */
@@ -148,21 +158,23 @@ object VitsPhonemeIds {
     private fun marker(idMap: Map<String, List<Int>>, key: String): List<Int> =
         idMap[key] ?: error("phoneme_id_map has no '$key' entry")
 
+    /** Whether [codePoint] is in [idMap]; its ids are then in [out]. */
     private fun appendPhoneme(
         codePoint: Int,
         idMap: Map<String, List<Int>>,
         padIds: List<Int>,
         out: IntList,
         missing: LinkedHashMap<Int, Int>,
-    ) {
+    ): Boolean {
         val key = String(Character.toChars(codePoint))
         val mapped = idMap[key]
         if (mapped == null) {
             missing[codePoint] = (missing[codePoint] ?: 0) + 1
-            return
+            return false
         }
         out.addAll(mapped)
         out.addAll(padIds)
+        return true
     }
 
     /**

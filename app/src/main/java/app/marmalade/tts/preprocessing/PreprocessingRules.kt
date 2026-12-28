@@ -1,6 +1,12 @@
 package app.marmalade.tts.preprocessing
 
 import app.marmalade.tts.R
+import app.marmalade.tts.preprocessing.RegexClasses.ENDS
+import app.marmalade.tts.preprocessing.RegexClasses.JOINED
+import app.marmalade.tts.preprocessing.RegexClasses.SPACE
+import app.marmalade.tts.preprocessing.RegexClasses.STARTS
+import app.marmalade.tts.preprocessing.RegexClasses.UNSPACED
+import app.marmalade.tts.preprocessing.RegexClasses.WORD
 
 // -----------------------------------------------------------------------------
 // Data flow
@@ -39,6 +45,9 @@ import app.marmalade.tts.R
  * filenames (both have dots), bare numbers last.
  */
 object PreprocessingRules {
+
+    // No `\s`, `\w`, `\d` or `\b` in these patterns: the phone reads them
+    // differently from the tests. [RegexClasses] has what to write instead.
 
     // -- Number spell-out -----------------------------------------------------
     //
@@ -181,9 +190,8 @@ object PreprocessingRules {
     // demands strict 1-3 digits then one or more `,DDD` groups, so "1,234" and
     // "12,345,678" match but "1,2,3" (short groups) and "2019, 300" (comma+
     // space, no group) do not. The plain branch handles ungrouped runs. Grouped
-    // branch first so the longer match wins. Mirrors the CLI's INT_GROUPED
-    // (Android uses ASCII `\d`, as the other Android number rules already do).
-    private const val INT_GROUPED = "(?:\\d{1,3}(?:,\\d{3})+|\\d+)"
+    // branch first so the longer match wins. Mirrors the CLI's INT_GROUPED.
+    private const val INT_GROUPED = "(?:\\p{Nd}{1,3}(?:,\\p{Nd}{3})+|\\p{Nd}+)"
 
     // The fraction capture spans the full run (`\d+`, not `\d{1,2}`) so
     // over-long decimals ($3.501) can be rejected in the callback rather than
@@ -194,8 +202,8 @@ object PreprocessingRules {
     // so is its abbreviation glued to the amount ("$1.5B", "$50M", "£2bn",
     // "$10k": #311 M4, which read "one dollar and fifty cents B").
     private val currencyRegex = Regex(
-        "([\$£€¥])($INT_GROUPED(?:\\.\\d+)?)" +
-            "(?:\\s+((?i:thousand|million|billion|trillion))\\b|((?i:[kmbt]|bn|mn|tn))\\b)?",
+        "([\$£€¥])($INT_GROUPED(?:\\.\\p{Nd}+)?|\\.\\p{Nd}+)" +
+            "(?:[$SPACE]+((?i:thousand|million|billion|trillion))$ENDS|((?i:[kmbt]|bn|mn|tn))$ENDS)?",
     )
     private val SCALE_ABBREVIATIONS = mapOf(
         "k" to "thousand", "m" to "million", "mn" to "million", "b" to "billion", "bn" to "billion",
@@ -224,47 +232,57 @@ object PreprocessingRules {
         "¥" to CurrencyNames("yen", "yen", "", ""),
     )
 
-    private fun expandCurrency(text: String): String =
-        currencyRegex.replace(text) { m ->
-            val sym = m.groupValues[1]
-            val amount = m.groupValues[2]
-            val names = currencySymbols[sym] ?: CurrencyNames("units", "units", "", "")
+    /** The sign after the amount, as much of Europe writes it ("50 €", #412). Not "$", nor a sign that belongs to the next amount. */
+    private val currencyAfterRegex =
+        Regex("(?<![$JOINED.,\$£€¥])($INT_GROUPED(?:\\.\\p{Nd}+)?)[ \u00A0\u202F]?([€£¥])(?![$JOINED]| ?\\p{Nd})")
+
+    private fun expandCurrency(text: String): String {
+        val signFirst = currencyRegex.replace(text) { m ->
             val scale = m.groupValues[3].ifEmpty { SCALE_ABBREVIATIONS[m.groupValues[4].lowercase()].orEmpty() }
-            if (scale.isNotEmpty()) {
-                "$amount $scale ${names.majorPlural}"
-            } else if ("." in amount) {
-                val parts = amount.split(".", limit = 2)
-                // Over-long decimal (>2 fraction digits) is not a currency minor
-                // unit — "$3.501" is not "3 dollars 50 cents 1". Leave the token
-                // for the number rule to verbalize as a plain decimal instead of
-                // partially matching.
-                if (parts[1].length > 2) return@replace m.value
-                // toLongOrNull: a >19-digit amount overflows Long; leave the
-                // match unchanged rather than throwing out of the pipeline
-                // (same policy as expandOrdinal / expandNumber).
-                val majorN = parts[0].replace(",", "").ifEmpty { "0" }.toLongOrNull() ?: return@replace m.value
-                // One fraction digit is tenths: "$3.5" is 50 cents, not 5 (#121).
-                val minorN = parts[1].padEnd(2, '0').toLongOrNull() ?: return@replace m.value
-                val pieces = mutableListOf<String>()
-                if (majorN > 0L) {
-                    pieces += "$majorN ${if (majorN == 1L) names.majorSingular else names.majorPlural}"
-                }
-                if (minorN > 0L && names.minorSingular.isNotEmpty()) {
-                    pieces += "$minorN ${if (minorN == 1L) names.minorSingular else names.minorPlural}"
-                }
-                // "$0.00": zero of the major unit, not a bare "0.00" (review L10).
-                if (pieces.isEmpty()) "0 ${names.majorPlural}" else pieces.joinToString(" and ")
-            } else {
-                val n = amount.replace(",", "").toLongOrNull() ?: return@replace m.value
-                "$n ${if (n == 1L) names.majorSingular else names.majorPlural}"
-            }
+            // "US$100": the letters keep a space before the amount (#447).
+            val gap = if (m.range.first > 0 && text[m.range.first - 1].isLetter()) " " else ""
+            money(m.groupValues[1], m.groupValues[2], scale)?.let { gap + it } ?: m.value
         }
+        return currencyAfterRegex.replace(signFirst) { m -> money(m.groupValues[2], m.groupValues[1]) ?: m.value }
+    }
+
+    /** [amount] of [sym]'s currency in words, or null to leave it as written. */
+    private fun money(sym: String, amount: String, scale: String = ""): String? {
+        val names = currencySymbols[sym] ?: CurrencyNames("units", "units", "", "")
+        if (scale.isNotEmpty()) return "$amount $scale ${names.majorPlural}"
+        if ("." in amount) {
+            val parts = amount.split(".", limit = 2)
+            // Over-long decimal (>2 fraction digits) is not a currency minor
+            // unit — "$3.501" is not "3 dollars 50 cents 1". Leave the token
+            // for the number rule to verbalize as a plain decimal instead of
+            // partially matching.
+            if (parts[1].length > 2) return null
+            // toLongOrNull: a >19-digit amount overflows Long; leave the
+            // match unchanged rather than throwing out of the pipeline
+            // (same policy as expandOrdinal / expandNumber).
+            val majorN = parts[0].replace(",", "").ifEmpty { "0" }.toLongOrNull() ?: return null
+            // One fraction digit is tenths: "$3.5" is 50 cents, not 5 (#121).
+            val minorN = parts[1].padEnd(2, '0').toLongOrNull() ?: return null
+            val pieces = mutableListOf<String>()
+            if (majorN > 0L) {
+                pieces += "$majorN ${if (majorN == 1L) names.majorSingular else names.majorPlural}"
+            }
+            if (minorN > 0L && names.minorSingular.isNotEmpty()) {
+                pieces += "$minorN ${if (minorN == 1L) names.minorSingular else names.minorPlural}"
+            }
+            // "$0.00": zero of the major unit, not a bare "0.00" (review L10).
+            return if (pieces.isEmpty()) "0 ${names.majorPlural}" else pieces.joinToString(" and ")
+        }
+        val n = amount.replace(",", "").toLongOrNull() ?: return null
+        return "$n ${if (n == 1L) names.majorSingular else names.majorPlural}"
+    }
 
     // -- Percentage rule ------------------------------------------------------
     //
-    // 50% → 50 percent. CLI: _percentage.
+    // 50% → 50 percent. CLI: _percentage. Only from a number's first digit: tried
+    // from each, a long run of digits took seconds (#456).
 
-    private val percentageRegex = Regex("(\\d+(?:\\.\\d+)?)%")
+    private val percentageRegex = Regex("(?<!\\p{Nd})(\\p{Nd}+(?:\\.\\p{Nd}+)?)%")
     private fun expandPercentage(text: String): String =
         percentageRegex.replace(text) { m -> "${m.groupValues[1]} percent" }
 
@@ -272,10 +290,11 @@ object PreprocessingRules {
     //
     // 1st → first, 23rd → twenty-third. CLI: _ordinal.
 
-    private val ordinalRegex = Regex("\\b(\\d+)(?:st|nd|rd|th)\\b")
+    // With its thousands commas ("1,000th", #447), never the tail of a number.
+    private val ordinalRegex = Regex("(?<![$JOINED])(?<!\\p{Nd}\\.)((?<!\\p{Nd},)$INT_GROUPED|\\p{Nd}{1,2})(?:st|nd|rd|th)$ENDS")
     private fun expandOrdinal(text: String): String =
         ordinalRegex.replace(text) { m ->
-            val n = m.groupValues[1].toLongOrNull() ?: return@replace m.value
+            val n = m.groupValues[1].replace(",", "").toLongOrNull() ?: return@replace m.value
             spellOrdinal(n)
         }
 
@@ -293,12 +312,12 @@ object PreprocessingRules {
     // Not a part of a longer colon run: "1:05:30" (a duration or timestamp)
     // was "one oh five:thirty" (review L10).
     private val timeRegex = Regex(
-        "(?<![\\d:])\\b(\\d{1,2}):(\\d{2})(?:[ \\t]*($MERIDIEM))?(?![\\w]|:\\d)",
+        "(?<![$JOINED:])(\\p{Nd}{1,2}):(\\p{Nd}{2})(?:[ \\t]*($MERIDIEM))?(?![$JOINED]|:\\p{Nd})",
     )
 
     // An hour with no minutes is a time only with its suffix: "7 pm", "7am".
     // Not the tail of a decimal or a longer number ("3.5 pm" stays).
-    private val hourRegex = Regex("(?<![\\w.,\\:])(\\d{1,2})[ \\t]?($MERIDIEM)(?!\\w)")
+    private val hourRegex = Regex("(?<![$JOINED.,\\:])(\\p{Nd}{1,2})[ \\t]?($MERIDIEM)(?![$JOINED])")
 
     // English Pocket (and espeak) read a lowercase "am" as the word ("seven oh
     // five am" came out "I am"), but "AM" and "a.m." as letters (#188). The
@@ -345,7 +364,7 @@ object PreprocessingRules {
     // A date neither order can read ("13/13/2025") stays whole: the number
     // rule leaves its parts alone rather than reading "thirteen/thirteen".
 
-    private val dateRegex = Regex("\\b(\\d{1,2})/(\\d{1,2})/(\\d{4})\\b")
+    private val dateRegex = Regex("$STARTS(\\p{Nd}{1,2})/(\\p{Nd}{1,2})/(\\p{Nd}{4})$ENDS")
     private val MONTHS = listOf(
         "January", "February", "March", "April", "May", "June",
         "July", "August", "September", "October", "November", "December",
@@ -383,8 +402,9 @@ object PreprocessingRules {
     // engine rescan the whole run at every start position (java.util.regex
     // backtracks the same way): a 64 KB token took tens of seconds. The caps are
     // far above any real address, so matching of genuine emails is unchanged.
+    // The name may have accents ("José@example.com"); the CLI's is ASCII only.
     private val emailRegex = Regex(
-        "\\b([a-zA-Z0-9_.+-]{1,64})@([a-zA-Z0-9-]{1,63}\\.[a-zA-Z0-9-.]{1,255})\\b",
+        "$STARTS(?=[$JOINED])([$JOINED.+-]{1,64})@([a-zA-Z0-9-]{1,63}\\.[a-zA-Z0-9-.]{1,255})(?<=[a-zA-Z0-9])$ENDS",
     )
     private fun expandEmail(text: String): String =
         emailRegex.replace(text) { m ->
@@ -395,10 +415,13 @@ object PreprocessingRules {
 
     // -- URL rule -------------------------------------------------------------
     //
-    // https://example.com/foo → example dot com. CLI: _url.
+    // https://example.com/foo → example dot com. CLI: _url. Marks at the
+    // address's end are the sentence's ("See https://example.com. Then", #447),
+    // and so is Japanese, Chinese or other text written on without a space
+    // ("https://example.com。次は", #457).
 
     private val urlRegex = Regex(
-        "https?://(www\\.)?([a-zA-Z0-9.-]+\\.[a-zA-Z]{2,})[^\\s]*",
+        "https?://(www\\.)?([a-zA-Z0-9.-]+\\.[a-zA-Z]{2,})(?:[^$SPACE$UNSPACED]*[^$SPACE$UNSPACED.,;:!?…)\\]}>\"'”’»])?",
     )
     private fun expandUrl(text: String): String =
         urlRegex.replace(text) { m ->
@@ -411,7 +434,7 @@ object PreprocessingRules {
     // example.txt → example dot T X T. Only fires for known extensions to
     // avoid mangling decimals / version strings. CLI: _filename.
 
-    private val filenameRegex = Regex("\\b(\\w+)\\.([a-zA-Z]{1,5})\\b")
+    private val filenameRegex = Regex("(?<![$WORD])([$WORD]+)\\.([a-zA-Z]{1,5})$ENDS")
     private val KNOWN_EXTS = setOf(
         "txt", "pdf", "doc", "docx", "xls", "xlsx", "csv", "json", "yaml", "yml",
         "xml", "html", "htm", "css", "js", "ts", "py", "rb", "go", "rs", "java",
@@ -438,15 +461,15 @@ object PreprocessingRules {
 
     // -- Abbreviation rule ----------------------------------------------------
     //
-    // U.S.A. → U S A, e.g. → for example, Dr. → doctor. CLI: _abbreviation.
+    // U.S.A. → U S A, e.g. → for example, Dr. → doctor. CLI: _abbreviation,
+    // which reads every "St." as "saint" and has no [contextReading] yet.
 
-    // The \b before the second group is load-bearing (and matches the CLI
-    // pattern): without it the short abbreviations matched mid-word, so any
-    // word ending in "st." at a sentence boundary — "smoke test. This" —
+    // The STARTS before the second group is load-bearing (the CLI has \b):
+    // without it the short abbreviations matched mid-word, so any word ending in "st." at a sentence boundary — "smoke test. This" —
     // became "te saint This", swallowing the period ("left." hit ft. the
     // same way).
     private val abbreviationRegex = Regex(
-        "\\b(?:[A-Z]\\.){2,}|\\b(?:e\\.g\\.|i\\.e\\.|etc\\.|vs\\.|" +
+        "$STARTS(?:[A-Z]\\.){2,}|$STARTS(?:e\\.g\\.|i\\.e\\.|etc\\.|vs\\.|" +
             "[Mm]r\\.|[Mm]rs\\.|Ms\\.|[Dd]r\\.|[Ss]r\\.|[Jj]r\\.|" +
             "[Ss]t\\.|ft\\.|lb\\.|oz\\.|[Ee]x\\.)",
     )
@@ -461,6 +484,7 @@ object PreprocessingRules {
         abbreviationRegex.replace(text) { m ->
             val matched = m.value
             val lower = matched.lowercase()
+            contextReading(text, m)?.let { return@replace it }
             // One that ends a sentence keeps the sentence's full stop (review
             // L10: "etc. The" ran on).
             val stop = if (lower in MAY_END_SENTENCE && SENTENCE_START.containsMatchIn(text.substring(m.range.last + 1))) "." else ""
@@ -475,6 +499,98 @@ object PreprocessingRules {
         }
 
     /**
+     * The readings that hang on the words around them (#396), null for every
+     * other abbreviation: "St." and "Dr." after a street's name are "street"
+     * and "drive", "ex." after "my" or at a sentence's end is the former
+     * partner, and these and "Jr." and "Sr." keep the full stop of a sentence
+     * they end. Text on both sides is looked at through a short window, so a
+     * long text stays linear.
+     */
+    private fun contextReading(text: String, m: MatchResult): String? {
+        val lower = m.value.lowercase()
+        if (lower !in CONTEXT_ABBREVIATIONS) return null
+        val before = text.substring(maxOf(0, m.range.first - 60), m.range.first)
+        val after = text.substring(m.range.last + 1, minOf(text.length, m.range.last + 61))
+        val previous = WORD_BEFORE.find(before)?.groupValues?.get(1).orEmpty()
+        val lineEnds = LINE_ENDS_HERE.containsMatchIn(after)
+        val opens = SENTENCE_OPENER.containsMatchIn(after)
+        val expanded = COMMON_ABBREVIATIONS.getValue(lower)
+        return when (lower) {
+            // "bands, ex. The Beatles" gives an example, whatever follows.
+            "ex." -> if (lineEnds || previous.lowercase() in BEFORE_AN_EX || (opens && before.trimEnd().takeLast(1) !in setOf(",", ";", "("))) {
+                m.value
+            } else {
+                expanded
+            }
+            "jr.", "sr." -> expanded + if (lineEnds || opens) "." else ""
+            else -> {
+                val way = streetWord(lower, before, after, previous, lineEnds, opens)
+                // "Ask Dr. He": a title before a capital never ends the sentence.
+                when {
+                    way != null -> way + if (lineEnds || NEXT_CAPITAL.containsMatchIn(after)) "." else ""
+                    else -> expanded + if (lineEnds) "." else ""
+                }
+            }
+        }
+    }
+
+    /**
+     * "street" or "drive" for a "St." or "Dr." right after a street's name
+     * ("Elm St. is", "5th St.,"), else null: a saint or a doctor ("Mom's Dr.
+     * called", "my second Dr."). A capital
+     * after it is a name ("Visit St. Louis") unless the name before it stands
+     * inside a sentence and the capital is a word that opens one ("on Main
+     * St. Then"), or the whole is an address ("42 Elm St. Springfield, IL").
+     */
+    private fun streetWord(
+        lower: String, before: String, after: String, previous: String, lineEnds: Boolean, opens: Boolean,
+    ): String? {
+        val named = previous.isNotEmpty() && previous !in NOT_A_STREET_NAME &&
+            if (previous[0].isUpperCase()) !(lower == "dr." && POSSESSIVE.containsMatchIn(previous))
+            else lower == "st." && ORDINAL_NAME.matches(previous)
+        if (!named) return null
+        val street = lineEnds || !NEXT_CAPITAL.containsMatchIn(after) ||
+            (opens && WORD_BEFORE.containsMatchIn(before.trimEnd().dropLast(previous.length))) ||
+            (HOUSE_NUMBER.containsMatchIn(before) && ADDRESS_GOES_ON.containsMatchIn(after))
+        return if (!street) null else if (lower == "st.") "street" else "drive"
+    }
+
+    private val CONTEXT_ABBREVIATIONS = setOf("st.", "dr.", "jr.", "sr.", "ex.")
+    private val WORD_BEFORE = Regex("(?:^|[^\\p{L}\\p{N}'’-])([\\p{L}\\p{N}'’-]+)[ \\t]+$")
+    /** The text or its line ends here, a closing quote or bracket first. */
+    private val LINE_ENDS_HERE = Regex("^[\"'”’)\\]]*[ \\t]*(?:\\n|$)")
+    /** "St. Louis", "St.-Germain", and a quotation that opens a sentence. */
+    private val NEXT_CAPITAL = Regex("^[$SPACE-]*[\"“‘]?\\p{Lu}")
+    /** A word that opens a sentence and is hardly ever a name after "St." or "Dr." (so not "Who", "No", "An"). */
+    private val SENTENCE_OPENER = Regex(
+        "^[ \\t]+[\"“‘]?(?:The|This|That|These|Those|He|She|It|We|They|I|You|There|Here|Then|When|While|If|But|And|" +
+            "His|Her|Its|Our|Their|My|Your|In|On|At|After|Before|From|For|As|Next|Turn|Take|Go|Walk|What|Where|Why|How|" +
+            "Meanwhile|However|Later|Today|Tomorrow|Yesterday)(?!\\p{L})",
+    )
+    /** A capital word before "St." or "Dr." that names no street: it opens the sentence, or is a title or place. */
+    private val NOT_A_STREET_NAME = setOf(
+        "The", "A", "This", "That", "In", "At", "On", "Near", "From", "To", "Of", "By", "For", "With", "And", "Or", "But",
+        "Is", "Was", "Visit", "See", "Ask", "Call", "Hi", "Hello", "Hey", "Dear", "Thanks", "Yes", "No", "Ok", "OK", "Sorry",
+        "My", "Your", "His", "Her", "Our", "Their", "Professor", "Prof", "Mount", "Fort", "Port", "Sault", "Saint",
+        "Every", "Each", "Any", "Some", "One", "Another", "Which", "What", "Whose", "Its", "New", "These", "Those",
+        "Okay", "Welcome", "Then", "Maybe", "Perhaps", "Yesterday", "Today", "Tomorrow", "Tonight", "Now", "Later", "Finally",
+        "When", "While", "If", "As", "After", "Before", "Since", "Because", "Although", "Until", "So", "Also", "Only", "Even",
+        "Did", "Does", "Has", "Had", "Can", "Could", "Would", "Should", "Are", "Were", "Where", "Why", "How", "Who",
+        "Tell", "Meet", "Thank", "However", "Meanwhile",
+    )
+    private val POSSESSIVE = Regex("['’]s?$")
+    private const val ORDINALS = "\\p{Nd}+(?:st|nd|rd|th)|(?:[a-z]+-)?(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth)|" +
+        "tenth|eleventh|twelfth|[a-z]+teenth|[a-z]+tieth|hundredth"
+    private val ORDINAL_NAME = Regex(ORDINALS)
+    /** "42 Elm ", "123 N. Main ", "350 fifth "; not a year ("In 2019 East St. Louis"). */
+    private val HOUSE_NUMBER = Regex(
+        "(?:^|[^\\p{L}\\p{N}.,])(?!(?:19|20)\\p{Nd}\\p{Nd} )\\p{Nd}{1,5}[A-Za-z]? (?:(?:\\p{Lu}[\\p{L}'’-]*\\.?|$ORDINALS) ){1,3}$",
+    )
+    /** " Springfield, IL", " Suite 5". */
+    private val ADDRESS_GOES_ON = Regex("^ (?:(?:Suite|Ste|Apt|Unit|Floor|Room)$ENDS|(?:\\p{Lu}[\\p{L}'’-]* ?){1,3}, ?[A-Z]{2}$ENDS)")
+    private val BEFORE_AN_EX = setOf("my", "your", "his", "her", "our", "their", "its", "an", "the", "whose", "this", "that")
+
+    /**
      * Abbreviations a capital after which starts a sentence. Not a title
      * ("Dr. Smith"), "vs." ("Ali vs. Frazier") or letters ("U.S. Army"),
      * which a capitalised word follows mid-sentence.
@@ -482,12 +598,12 @@ object PreprocessingRules {
     private val MAY_END_SENTENCE = setOf("etc.", "ft.", "lb.", "oz.")
 
     /** A space and a capital: the next sentence's start. */
-    private val SENTENCE_START = Regex("^\\s+\\p{Lu}")
+    private val SENTENCE_START = Regex("^[$SPACE]+\\p{Lu}")
 
     // -- Number rule ----------------------------------------------------------
     //
     // 42 → forty-two; 1,234 → one thousand two hundred thirty-four; 99.5 →
-    // ninety-nine point five. 4-digit years 1900-2099 are left as digits (the
+    // ninety-nine point five; .5 → point five. 4-digit years 1900-2099 are left as digits (the
     // CLI special-cases this to avoid "nineteen eighty-five" mid-sentence —
     // speech engines say "1985" more naturally). CLI: `number` rule in
     // ts/src/preprocessing.ts — keep the two in sync. INT_GROUPED accepts
@@ -506,52 +622,78 @@ object PreprocessingRules {
     // The cost: "in 2020 dollars" (prices of that year) reads as a count too.
     // Nor is a number with a thousands comma ("1,999 people", "2,000").
 
-    // \p{Nd} and lookarounds, not \d and \b: the phone's ICU \d and \b
-    // know every script's digits ("１.５"), the JVM's only ASCII, so this
-    // keeps tests and phones alike (#306 L9).
-    private val numberRegex =
-        Regex("(?<![\\p{L}\\p{N}_])(?:\\p{Nd}{1,3}(?:,\\p{Nd}{3})+|\\p{Nd}+)(?:\\.\\p{Nd}+)?(?![\\p{L}\\p{N}_])")
+    // Group 1 is a minus (#447): a hyphen or U+2212 at the start of a word,
+    // so not "COVID-19", "5-10", "(555)-1234", "1914 -1918" or "$5 -$10".
+    // A decimal with no whole part ("Take .5 mg", #429) needs a space, an
+    // opening mark or a sign before its point, so an ellipsis ("Wait...5")
+    // and a sentence end with no space after it ("left.5") stay marks.
+    private val numberRegex = Regex(
+        "(?:(?<=^|[$SPACE(\\[“‘=<>~]|(?:^|[$SPACE])[\"'])(?<!\\p{Nd}[$SPACE])" +
+            "(?<!(?:percent|dollars?|pounds?|euros?|cents?|yen)[$SPACE])([-\u2212]))?" +
+            "(?:(?<=^|[$SPACE(\\[\"'“‘=<>~\$£€/\u2212\u2013-])\\.\\p{Nd}+(?!\\.\\p{Nd})|" +
+            "(?<![\\p{L}\\p{N}_])(?:\\p{Nd}{1,3}(?:,\\p{Nd}{3})+|\\p{Nd}+)(?:\\.\\p{Nd}+)?)(?![\\p{L}\\p{N}_])",
+    )
     private val currencyNameAfter = Regex(
-        "\\s+(?:(?:thousand|million|billion|trillion)\\s+)?" +
-            "(?:dollars?|pounds?|euros?|yen|cents?|penny|pennies|units)\\b",
+        "[$SPACE]+(?:(?:thousand|million|billion|trillion)[$SPACE]+)?" +
+            "(?:dollars?|pounds?|euros?|yen|cents?|penny|pennies|units)$ENDS",
         RegexOption.IGNORE_CASE,
     ).toPattern()
     /** Up to 999 999 999 reads as one number; a longer run without thousands commas is digits. */
     private const val MAX_CARDINAL_DIGITS = 9
 
-    private fun expandNumber(text: String): String {
+    /** Three or more numbers joined by points: a version or an address ("14.0.1", "192.168.1.1", "v1.2.3"; #447). */
+    private val dottedNumberRegex =
+        Regex("(?<![\\p{N}_.,])\\p{Nd}+(?:\\.\\p{Nd}+){2,15}(?![\\p{L}\\p{N}_]|[.,]\\p{Nd})")
+    /** A dotted date or a dotted US phone number, which is neither. */
+    private val dottedDateOrPhoneRegex = Regex("\\p{Nd}{1,2}\\.\\p{Nd}{1,2}\\.\\p{Nd}{4}|\\p{Nd}{3}\\.\\p{Nd}{3}\\.\\p{Nd}{4}")
+
+    /** "14.0.1" → "fourteen point zero point one", its own word after a letter ("v1.2.3", "iOS14.0.1"). */
+    private fun expandDottedNumbers(text: String): String = dottedNumberRegex.replace(text) { m ->
+        if (dottedDateOrPhoneRegex.matches(m.value)) return@replace m.value
+        val words = m.value.split('.').joinToString(" point ") { part ->
+            if (part.length > MAX_CARDINAL_DIGITS || (part.length > 1 && part[0].digitToInt() == 0)) {
+                part.map { spellCardinal(it.digitToInt().toLong()) }.joinToString(" ")
+            } else {
+                part.toLong().let { if (it in 1900L..2099L) part else spellCardinal(it) }
+            }
+        }
+        if (m.range.first > 0 && text[m.range.first - 1].isLetter()) " $words" else words
+    }
+
+    private fun expandNumber(raw: String): String {
+        val text = expandDottedNumbers(raw)
         // A slash date the date rule couldn't read stays whole (#311 L13).
         val dates = if ('/' in text) dateRegex.findAll(text).map { it.range }.toList() else emptyList()
         return numberRegex.replace(text) { m ->
             if (dates.any { m.range.first >= it.first && m.range.last <= it.last }) return@replace m.value
-            val raw = m.value
+            val minus = if (m.groupValues[1].isEmpty()) "" else "minus "
+            val raw = m.value.removePrefix(m.groupValues[1])
             // The pattern only lets a comma appear as a strict 3-digit group
             // separator, so dropping them recovers the plain integer value.
             val bare = raw.replace(",", "")
             try {
                 if ("." in bare) {
                     val parts = bare.split(".", limit = 2)
-                    val whole = parts[0].ifEmpty { "0" }.toLong()
                     val frac = parts[1]
-                    val wholeWords = spellCardinal(whole)
+                    val wholeWords = if (parts[0].isEmpty()) "" else spellCardinal(parts[0].toLong()) + " "
                     val fracWords = frac.map { digit ->
                         spellCardinal(digit.digitToInt().toLong())
                     }.joinToString(" ")
-                    "$wholeWords point $fracWords"
+                    "$minus${wholeWords}point $fracWords"
                 } else if ("," !in raw && (bare.length > MAX_CARDINAL_DIGITS || (bare.length > 1 && bare[0] == '0'))) {
                     // A code, ZIP or ID ("048213", "02134", "1234567890"):
                     // digit by digit, as the Pocket languages read them (#311 M2).
-                    bare.map { spellCardinal(it.digitToInt().toLong()) }.joinToString(" ")
+                    minus + bare.map { spellCardinal(it.digitToInt().toLong()) }.joinToString(" ")
                 } else {
                     val n = bare.toLong()
                     // CLI year-protection band: 1900-2099 stays as digits,
                     // unless it has a thousands comma or is an amount of money.
-                    val year = n in 1900L..2099L && "," !in raw &&
+                    val year = n in 1900L..2099L && "," !in raw && minus.isEmpty() &&
                         !currencyNameAfter.matcher(text).region(m.range.last + 1, text.length).lookingAt()
-                    if (year) raw else spellCardinal(n)
+                    if (year) raw else minus + spellCardinal(n)
                 }
             } catch (_: Exception) {
-                raw
+                m.value
             }
         }
     }
@@ -581,8 +723,8 @@ object PreprocessingRules {
     // (tools/espeak-shim-check). Not in the CLI, whose number rule spells every
     // 1000-1899 as a count.
 
-    private const val YEAR = "(?<![\\d\$£€¥#.,:/'])(1\\d{3}|20\\d{2})(?![\\d%]|[.,:]\\d)"
-    private val YEAR_RANGE_TAIL = "(?:(\\s*[-–—]\\s*|\\s+(?:to|and|or|through|until)\\s+)$YEAR)?"
+    private const val YEAR = "(?<![\\p{Nd}\$£€¥#.,:/'])(1\\p{Nd}{3}|20\\p{Nd}{2})(?![\\p{Nd}%]|[.,:]\\p{Nd})"
+    private val YEAR_RANGE_TAIL = "(?:([$SPACE]*[-–—][$SPACE]*|[$SPACE]+(?:to|and|or|through|until)[$SPACE]+)$YEAR)?"
     private val YEAR_WORDS =
         "in|since|by|from|of|years|year|until|till|before|after|during|circa|between"
     private val YEAR_WORD_SET = YEAR_WORDS.split('|').toSet()
@@ -592,18 +734,18 @@ object PreprocessingRules {
     private val MONTH_NAMES =
         "January|February|March|April|May|June|July|August|September|October|November|December" +
             "|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec"
-    private val decadeRegex = Regex("$YEAR'?s\\b")
+    private val decadeRegex = Regex("$YEAR'?s$ENDS")
     private val yearAfterWordRegex = Regex(
-        "\\b((?i:$YEAR_WORDS)\\s+|(?:$MONTH_NAMES)(?:\\s+[\\w-]+)?,?\\s+|\\b(?:AD|CE)\\s+)$YEAR$YEAR_RANGE_TAIL(?!['\\w])",
+        "$STARTS((?i:$YEAR_WORDS)[$SPACE]+|(?:$MONTH_NAMES)(?:[$SPACE]+[$WORD-]+)?,?[$SPACE]+|$STARTS(?:AD|CE)[$SPACE]+)$YEAR$YEAR_RANGE_TAIL(?!['$JOINED])",
     )
-    private val yearBeforeEraRegex = Regex("$YEAR(?=\\s*(?:AD|BC|BCE|CE|A D|B C|B C E|C E)\\b)")
+    private val yearBeforeEraRegex = Regex("$YEAR(?=[$SPACE]*(?:AD|BC|BCE|CE|A D|B C|B C E|C E)$ENDS)")
     private val yearAloneRegex = Regex("(?m)^([ \\t]*)$YEAR(?=[ \\t]*[.!?]?[ \\t]*$)")
 
     // A year after a year word is followed by punctuation, a capital or a
     // small word ("In 1850 the town …"); a count by what it counts ("in 1201
     // cases"). A round hundred reads the same either way ("fifteen hundred
     // people"), so only the others are checked.
-    private val wordAfterRegex = Regex("^\\s+([a-z]+)\\b")
+    private val wordAfterRegex = Regex("^[$SPACE]+([a-z\\u00DF-\\u00F6\\u00F8-\\u00FF]+)$ENDS")
     private val WORDS_AFTER_A_YEAR = setOf(
         "a", "an", "the", "and", "or", "but", "so", "to", "at", "on", "in", "of", "for", "from", "by", "with",
         "as", "when", "while", "where", "after", "before", "until", "till", "since", "during", "through",
@@ -661,7 +803,7 @@ object PreprocessingRules {
     // " + " → " plus " etc. Only between spaces, so "ninety-nine" doesn't
     // lose its hyphen. CLI: _math_symbols.
 
-    private val mathRegex = Regex("(?<=\\s)([+×÷=≠<>≤≥±])(?=\\s)")
+    private val mathRegex = Regex("(?<=[$SPACE])([+×÷=≠<>≤≥±])(?=[$SPACE])")
     private val MATH_SYMBOLS: Map<String, String> = mapOf(
         "+" to "plus", "×" to "times", "÷" to "divided by",
         "=" to "equals", "≠" to "not equal to",
@@ -678,7 +820,7 @@ object PreprocessingRules {
     //
     // " & " → " and ". CLI: _ampersand.
 
-    private val ampersandRegex = Regex("\\s&\\s")
+    private val ampersandRegex = Regex("[$SPACE]&[$SPACE]")
     private fun expandAmpersand(text: String): String =
         ampersandRegex.replace(text, " and ")
 
@@ -698,8 +840,8 @@ object PreprocessingRules {
     // letter glued onto it would leave the digit unspoken. A "#" glued onto
     // a letter is neither (#125): "abc#def" stays as written.
 
-    private val sharpRegex = Regex("(?<!\\w)([A-G])#")
-    private val hashtagRegex = Regex("(?<!\\p{L})#(\\w+)")
+    private val sharpRegex = Regex("(?<![$JOINED])([A-G])#")
+    private val hashtagRegex = Regex("(?<!\\p{L})#([$WORD]+)")
 
     private fun expandNumberSign(text: String): String {
         val sharp = sharpRegex.replace(text) { m ->
@@ -732,6 +874,8 @@ object PreprocessingRules {
     // pattern (marmalade-tts-cli #46).
 
     private val htmlTagRegex = Regex("<!--[\\s\\S]*?-->|<[/!?]?[A-Za-z][^<>]*>")
+    /** An address in angle brackets, as mail and Markdown write it (<joe@example.org>, <https://example.com>): no tag, so it keeps its text (#447). */
+    private val autolinkRegex = Regex("<(?:mailto:)?((?:https?|ftp|tel):[^$SPACE<>]+|[$WORD.+-]+@[$WORD-]+(?:\\.[$WORD-]+){1,9})>")
     private val HTML_ENTITIES: Map<String, String> = mapOf(
         "&amp;" to "&",
         "&lt;" to "<",
@@ -740,13 +884,18 @@ object PreprocessingRules {
         "&apos;" to "'",
         "&nbsp;" to " ",
     )
-    private val numericEntityRegex = Regex("&#(\\d+);")
+    private val numericEntityRegex = Regex("&#(\\p{Nd}+);")
     private val hexEntityRegex = Regex("&#x([0-9a-fA-F]+);")
 
     private fun stripHtml(text: String): String {
         // Tag-strip first (kills real tags), THEN entity-decode so literal
         // &lt; in remaining text isn't re-eaten by a second strip.
-        var out = htmlTagRegex.replace(text, " ")
+        var out = autolinkRegex.replace(text) { m ->
+            val glued = m.range.first > 0 && text[m.range.first - 1].isLetterOrDigit()
+            val glues = text.getOrNull(m.range.last + 1)?.isLetterOrDigit() == true
+            (if (glued) " " else "") + m.groupValues[1] + if (glues) " " else ""
+        }
+        out = htmlTagRegex.replace(out, " ")
         // Named entities (small fixed set covers the high-value cases).
         for ((entity, replacement) in HTML_ENTITIES) {
             out = out.replace(entity, replacement)
@@ -778,7 +927,7 @@ object PreprocessingRules {
     // match, nor does "<" before a number ("<3%", "<3.5", "<3,000"). The CLI
     // still reads "<three".
 
-    private val heartRegex = Regex("(?<![^\\s(\\[\"'‘“])<3+(?=$|\\s|[.,!?;:)\\]\"'’”](?!\\w))")
+    private val heartRegex = Regex("(?<![^$SPACE(\\[\"'‘“])<3+(?=$|[$SPACE]|[.,!?;:)\\]\"'’”](?![$JOINED]))")
 
     private fun readHeart(text: String): String = heartRegex.replace(text, "heart")
 
@@ -842,18 +991,18 @@ object PreprocessingRules {
         "kotlin", "snap", "zip", "helm", "tee", "emacs", "poetry",
     )
 
-    private val CODE_URL = Regex("^(?:[A-Za-z][A-Za-z0-9+.-]*://|www\\.)\\S")
+    private val CODE_URL = Regex("^(?:[A-Za-z][A-Za-z0-9+.-]*://|www\\.)[^$SPACE]")
     private val CODE_PATH_START = Regex("^(?:/|~/|\\./|\\.\\./|[A-Za-z]:\\\\)")
     // A slash-separated name ending in a file extension: src/main.kt.
-    private val CODE_PATH_WITH_EXT = Regex("^[^\\s/\\\\]*(?:[/\\\\][^\\s/\\\\]+)+\\.[A-Za-z0-9]{1,10}$")
-    private val CODE_FILENAME = Regex("^[\\w.-]*\\w\\.[A-Za-z0-9]{1,10}$")
-    private val CODE_FLAG = Regex("(?:^|\\s)--?[A-Za-z]")
+    private val CODE_PATH_WITH_EXT = Regex("^[^$SPACE/\\\\]*(?:[/\\\\][^$SPACE/\\\\]+)+\\.[A-Za-z0-9]{1,10}$")
+    private val CODE_FILENAME = Regex("^[$WORD.-]*[$WORD]\\.[A-Za-z0-9]{1,10}$")
+    private val CODE_FLAG = Regex("(?:^|[$SPACE])--?[A-Za-z]")
     private val CODE_OPERATOR = Regex("\\||&&|>|\\$\\(|\\$\\{?[A-Za-z_]")
-    private val CODE_PROMPT = Regex("^\\$\\s+\\S")
+    private val CODE_PROMPT = Regex("^\\$[$SPACE]+[^$SPACE]")
     // An old-style quotation (`go away!' he cried, `or ...'): an unpaired
     // closing quote. A command's 'quoted args' come in pairs.
-    private val OLD_STYLE_QUOTE = Regex("'(?:\\s|$)")
-    private val WHITESPACE_RUN = Regex("\\s+")
+    private val OLD_STYLE_QUOTE = Regex("'(?:[$SPACE]|$)")
+    private val WHITESPACE_RUN = Regex("[$SPACE]+")
 
     /** Whether the content of an inline code span is a command, a path or a URL. */
     private fun looksLikeCode(span: String): Boolean {
@@ -873,8 +1022,8 @@ object PreprocessingRules {
 
     // Openers. Group 1 is the fence run, group 2 the info string.
     private val FENCE_OPEN_LINE = Regex("(?m)^[ \\t]*(`{3,})([^`\\n]*)$")
-    private val FENCE_OPEN_TILDE = Regex("(?m)^[ \\t]*(~{3,})([\\w+#.-]+)[ \\t]*$")
-    private val FENCE_OPEN_MIDLINE = Regex("(?m)(?<=[ \\t:])(`{3,})([\\w+#.-]*)[ \\t]*$")
+    private val FENCE_OPEN_TILDE = Regex("(?m)^[ \\t]*(~{3,})([$WORD+#.-]+)[ \\t]*$")
+    private val FENCE_OPEN_MIDLINE = Regex("(?m)(?<=[ \\t:])(`{3,})([$WORD+#.-]*)[ \\t]*$")
     private val FENCE_OPENERS = listOf(FENCE_OPEN_LINE, FENCE_OPEN_TILDE, FENCE_OPEN_MIDLINE)
 
     // Closers: a line of the fence character alone, or (backticks only) a
@@ -988,7 +1137,7 @@ object PreprocessingRules {
     // space, the end, more punctuation or a closing bracket or quote. Not a
     // word or an opening bracket, so the "!" of "![img](a.png)" isn't the
     // code's (#147, found by the CLI).
-    private const val PUNCT_END = "(?=[\\s.,;:!?…)\\]}\"'’”]|$)"
+    private const val PUNCT_END = "(?=[$SPACE.,;:!?…)\\]}\"'’”]|$)"
 
     // Gap tidying, in order ("G" below is the gap). Long runs of spaces must
     // stay linear: a rule that starts with optional spaces first checks it's
@@ -1000,20 +1149,20 @@ object PreprocessingRules {
         // A colon that introduced only code, on its line or on the lines
         // below (a list of commands): it ends the sentence instead. French
         // sets a space before it ("ceci :"); that goes too.
-        Regex("(?<![ \\t])[ \\t]*:(?=(?:[ \\t]*+(?:(?:\\n[ \\t]*+)++(?:(?:[-*+]|\\d+[.)])[ \\t]++)?)?$GAP[ \\t]*+[.,;:!?]*+){1,64}[ \\t]*+(?:\\n|$))") to ".",
+        Regex("(?<![ \\t])[ \\t]*:(?=(?:[ \\t]*+(?:(?:\\n[ \\t]*+)++(?:(?:[-*+]|\\p{Nd}+[.)])[ \\t]++)?)?$GAP[ \\t]*+[.,;:!?]*+){1,64}[ \\t]*+(?:\\n|$))") to ".",
         // Punctuation that closed a sentence of code goes with it:
         // "Run this, G." → "Run this.", "Done. G. Next" → "Done. Next".
         Regex("[,;:][ \\t]*+$GAP[ \\t]*+([.!?…])$PUNCT_END") to "$1",
         Regex("([.!?…])[ \\t]*+$GAP[ \\t]*+[.,;:!?…]+$PUNCT_END") to "$1",
         // A line (or list item) that was only code goes, newline and all.
-        Regex("(?m)^[ \\t]*+(?:(?:[-*+>]|\\d+[.)])[ \\t]++)?$GAP[ \\t]*+[.,;:!?…]*+[ \\t]*+(?:\\n|$)") to "",
+        Regex("(?m)^[ \\t]*+(?:(?:[-*+>]|\\p{Nd}+[.)])[ \\t]++)?$GAP[ \\t]*+[.,;:!?…]*+[ \\t]*+(?:\\n|$)") to "",
         // A line or list item that opened with code loses it and the
         // punctuation or dash after it ("- `--verbose`: prints more").
-        Regex("(?m)^([ \\t]*+(?:(?:[-*+]|\\d+[.)])[ \\t]++)?)$GAP[ \\t]*+(?:[.,;:!?…–—-]++$PUNCT_END)?[ \\t]*+") to "$1",
+        Regex("(?m)^([ \\t]*+(?:(?:[-*+]|\\p{Nd}+[.)])[ \\t]++)?)$GAP[ \\t]*+(?:[.,;:!?…–—-]++$PUNCT_END)?[ \\t]*+") to "$1",
         // No space before the punctuation that followed the code.
         Regex("(?<![ \\t])[ \\t]*+$GAP[ \\t]*+(?=[.,;:!?…]$PUNCT_END|[)\\]}\"'’”])") to "",
         // Between words, one space; at a line edge, none.
-        Regex("(?<=\\S)[ \\t]*+$GAP[ \\t]*+(?=\\S)") to " ",
+        Regex("(?<=[^$SPACE])[ \\t]*+$GAP[ \\t]*+(?=[^$SPACE])") to " ",
         Regex("(?<![ \\t])[ \\t]*$GAP[ \\t]*") to "",
     )
 
@@ -1045,8 +1194,8 @@ object PreprocessingRules {
     private val mdBoldStarRegex = Regex("\\*\\*([^*\\n]+?)\\*\\*")
     private val mdStrikeRegex = Regex("~~([^~\\n]+?)~~")
     private val mdItalStarRegex = Regex("(?<!\\*)\\*([^*\\n]+?)\\*(?!\\*)")
-    private val mdItalUnderRegex = Regex("(?<!\\w)_([^_\\n]+?)_(?!\\w)")
-    private val mdBoldUnderRegex = Regex("(?<!\\w)__([^_\\n]+?)__(?!\\w)")
+    private val mdItalUnderRegex = Regex("(?<![$WORD])_([^_\\n]+?)_(?![$WORD])")
+    private val mdBoldUnderRegex = Regex("(?<![$WORD])__([^_\\n]+?)__(?![$WORD])")
     private val mdHeadingRegex = Regex("(?m)^[ \\t]*#{1,6}[ \\t]+")
     private val mdBlockquoteRegex = Regex("(?m)^[ \\t]*>[ \\t]?")
     private val mdBulletRegex = Regex("(?m)^[ \\t]*[-*+][ \\t]+")
@@ -1117,8 +1266,9 @@ object PreprocessingRules {
             "]+",
     )
 
+    /** A joiner or variation selector with no emoji beside it goes without a space: Hindi writes one inside words ("क्‍या", #447). */
     private fun stripEmojis(text: String): String =
-        emojiRegex.replace(text, " ")
+        emojiRegex.replace(text) { m -> if (m.value.all { it == '\u200D' || it == '\uFE0F' }) "" else " " }
 
     /**
      * Ensure the input ends with prosodic punctuation (`.!?,;:`).
@@ -1130,18 +1280,8 @@ object PreprocessingRules {
     private fun ensureTerminalPunctuation(text: String): String {
         val trimmed = text.trimEnd()
         if (trimmed.isEmpty()) return text
-        return if (trimmed.last() in TERMINAL_PUNCT) text else "$trimmed."
+        return if (trimmed.last() in LineEnds.MARKS) text else "$trimmed."
     }
-
-    /**
-     * Characters that count as "already terminal" so we don't append a
-     * spurious `.`. Covers ASCII (`.!?,;:`), the Unicode ellipsis, CJK
-     * sentence/clause punctuation (。、！？, ideographic + fullwidth), and the
-     * fullwidth ASCII forms CJK input methods emit (．？！，：；).
-     * Spanish ¿¡ are sentence-INITIAL, not terminal, so they're intentionally
-     * absent — a "¿Cómo estás?" still ends in ASCII `?` and is recognised.
-     */
-    private const val TERMINAL_PUNCT = ".!?,;:…。、！？．，：；"
 
     /**
      * Collapse runs of terminal punctuation to their canonical form:
@@ -1187,7 +1327,7 @@ object PreprocessingRules {
     private val EQUALS_TILDE_RUN = Regex("[=~]{2,}")
     // A lone ~ between whitespace/line edges ("~ ~ ~" scene breaks). Tildes
     // glued to text (/~user, "~5") are left alone.
-    private val LONE_TILDE = Regex("(?<=^|\\s)~(?=\\s|$)")
+    private val LONE_TILDE = Regex("(?<=^|[$SPACE])~(?=[$SPACE]|$)")
     // Superscript footnote digits, deleted outright (no space) so
     // "note¹ here" becomes "note here".
     private val SUPERSCRIPT_DIGITS = Regex("[¹²³⁰-⁹]+")
@@ -1218,15 +1358,19 @@ object PreprocessingRules {
     // newline. Runs BEFORE markdown stripping so bullet/heading markers can
     // still be seen.
     //
-    // The CLI uses Python-exact strip/space semantics (pyRstrip/pyStrip). Here
-    // the fixtures are ASCII, so Kotlin's trimEnd()/trimStart()/isBlank() are a
-    // faithful-enough simplification. The `\u0000` soft-wrap sentinel +
+    // The end marks of every script count, and a soft wrap goes on with a
+    // lower-case letter of any alphabet ("allé\nà Paris"; #430). A German noun
+    // after a wrap still reads as a new line: nothing tells it from one. (The
+    // CLI knows ASCII marks and a-z only until it follows.)
+    //
+    // The CLI uses Python-exact strip/space semantics (pyRstrip/pyStrip); Kotlin's
+    // trimEnd()/trimStart()/isBlank() are close enough. The `\u0000` soft-wrap sentinel +
     // join("\n").replace(" \u0000\n", " ") mechanism and the fence-tracking
     // passthrough mirror the TS exactly.
 
     private val LINE_MARKER = Regex("^[ \\t]*(?:[-*+]|#{1,6}|>|\\p{Nd}+[.)])[ \\t]")
-    private val LINE_ENDS_PUNCT = Regex("[.!?;:,\u2014\u2026][\"'\u201d\u2019)\\]]*\$")
-    private val SOFT_WRAP_NEXT = Regex("^[a-z]")
+    private val LINE_ENDS_PUNCT = Regex("[${LineEnds.MARKS}\u2014]${LineEnds.CLOSED}$")
+    private val SOFT_WRAP_NEXT = Regex("^\\p{Ll}")
     // A triple-backtick fence delimiter line (with or without a language tag).
     private val FENCE_LINE = Regex("^[ \\t]*```")
 
@@ -1414,11 +1558,11 @@ object PreprocessingRules {
     // Start of an imperative clause: string start, after sentence-final
     // punctuation, or after "please"/"let's".
     private const val IMPERATIVE_PRE =
-        "(?:^\\s*|(?<=[.!?;:\\n])\\s*|\\blet['\u2019]?s\\s+|\\bplease\\s+)"
+        "(?:^[$SPACE]*|(?<=[.!?;:\\n])[$SPACE]*|${STARTS}let['\u2019]?s[$SPACE]+|${STARTS}please[$SPACE]+)"
     // A direct object right after the verb — determiner/possessive or object
     // pronoun. This separates "Close the door" (verb) from "Close to the
     // station" or "a close call" (adjective), so those need no extra guard.
-    private val OBJECT_AFTER = "\\s+(?:${alt(NOUN_CUE)}|${alt(OBJ_PRON)})\\b"
+    private val OBJECT_AFTER = "[$SPACE]+(?:${alt(NOUN_CUE)}|${alt(OBJ_PRON)})$ENDS"
 
     // [compiled context pattern with the word in group "w", respelling]. IPA in
     // the comments is the espeak output, before → after.
@@ -1426,8 +1570,8 @@ object PreprocessingRules {
         // "He read the report yesterday."  ɹˈiːd → ɹˈɛd
         // ("have/was read" is already ɹˈɛd in espeak, so no aux rule is needed.)
         Regex(
-            "\\b(?:${alt(SUBJ_PRON)})\\s+(?<w>read)\\b" +
-                "(?=[^.!?\\n]*\\b(?:${alt(PAST_TIME_CUE)})\\b)",
+            "$STARTS(?:${alt(SUBJ_PRON)})[$SPACE]+(?<w>read)$ENDS" +
+                "(?=[^.!?\\n]*$STARTS(?:${alt(PAST_TIME_CUE)})$ENDS)",
             RegexOption.IGNORE_CASE,
         ) to "red",
         // "Wind the clock before bed."  wˈɪnd → wˈaɪnd
@@ -1436,8 +1580,8 @@ object PreprocessingRules {
         // Object pronouns are excluded after the verb so "you wound me" (injure,
         // wˈuːnd) can't match; "you" is excluded as a subject for the same reason.
         Regex(
-            "\\b(?:i|he|she|we|they|it)\\s+(?<w>wound)" +
-                "\\s+(?:the|a|an|its|their|my|your|our|up|around|down|through)\\b",
+            "$STARTS(?:i|he|she|we|they|it)[$SPACE]+(?<w>wound)" +
+                "[$SPACE]+(?:the|a|an|its|their|my|your|our|up|around|down|through)$ENDS",
             RegexOption.IGNORE_CASE,
         ) to "wowned",
         // "Record the meeting please."  ɹˈɛkɚd → ɹˌiːkˈɔːɹd
@@ -1448,35 +1592,35 @@ object PreprocessingRules {
         Regex("$IMPERATIVE_PRE(?<w>tear)$OBJECT_AFTER", RegexOption.IGNORE_CASE) to "tair",
         // "A minute amount of dust remained."  mˈɪnɪt → maɪnˈuːt
         Regex(
-            "(?<![\\w-])(?<w>minute)\\s+(?:amounts?|quantit(?:y|ies)|details?|" +
-                "particles?|traces?|differences?|changes?|fractions?)\\b",
+            "(?<![$JOINED-])(?<w>minute)[$SPACE]+(?:amounts?|quantit(?:y|ies)|details?|" +
+                "particles?|traces?|differences?|changes?|fractions?)$ENDS",
             RegexOption.IGNORE_CASE,
         ) to "my-newt",
         // "The differences are minute."  mˈɪnɪt → maɪnˈuːt
         Regex(
-            "\\b(?:are|is|were|was|seems?|seemed|appears?|appeared|remains?|" +
-                "remained|so|very|extremely|quite)\\s+(?<w>minute)(?=\\s*[.,;:!?]|\\s*\$)",
+            "$STARTS(?:are|is|were|was|seems?|seemed|appears?|appeared|remains?|" +
+                "remained|so|very|extremely|quite)[$SPACE]+(?<w>minute)(?=[$SPACE]*[.,;:!?]|[$SPACE]*\$)",
             RegexOption.IGNORE_CASE,
         ) to "my-newt",
         // "Send me your resume."  ɹᵻzˈuːm → ɹˈɛzˈuːmˈeɪ
-        Regex("\\b(?:${alt(NOUN_CUE)})\\s+(?<w>resume)\\b", RegexOption.IGNORE_CASE) to "rez-oo-may",
+        Regex("$STARTS(?:${alt(NOUN_CUE)})[$SPACE]+(?<w>resume)$ENDS", RegexOption.IGNORE_CASE) to "rez-oo-may",
         // "The lead pipe was corroded."  lˈiːd → lˈɛd
         Regex(
-            "(?<![\\w-])(?<w>lead)\\s+(?:pipes?|paint|poisoning|pencils?|acid|" +
-                "shot|bullets?|weights?|solder)\\b",
+            "(?<![$JOINED-])(?<w>lead)[$SPACE]+(?:pipes?|paint|poisoning|pencils?|acid|" +
+                "shot|bullets?|weights?|solder)$ENDS",
             RegexOption.IGNORE_CASE,
         ) to "led",
         // "He dove into the pool."  dˈʌv → dˈoʊv
         // Needs a pronoun subject: "put the dove into the cage" is the bird.
         Regex(
-            "\\b(?:${alt(SUBJ_PRON)})\\s+(?<w>dove)" +
-                "\\s+(?:into|in|under|down|off|headfirst|straight|through|beneath)\\b",
+            "$STARTS(?:${alt(SUBJ_PRON)})[$SPACE]+(?<w>dove)" +
+                "[$SPACE]+(?:into|in|under|down|off|headfirst|straight|through|beneath)$ENDS",
             RegexOption.IGNORE_CASE,
         ) to "dohv",
         // "The sow had six piglets."  sˈoʊ → sˈaʊ
-        Regex("\\b(?:${alt(NOUN_CUE)})\\s+(?<w>sow)\\b", RegexOption.IGNORE_CASE) to "sau",
+        Regex("$STARTS(?:${alt(NOUN_CUE)})[$SPACE]+(?<w>sow)$ENDS", RegexOption.IGNORE_CASE) to "sau",
         // "Excuse me for a moment."  ɛkskjˈuːs → ɛkskjˈuːz
-        Regex("(?<![\\w-])(?<w>excuse)\\s+(?:me|us)\\b", RegexOption.IGNORE_CASE) to "excuze",
+        Regex("(?<![$JOINED-])(?<w>excuse)[$SPACE]+(?:me|us)$ENDS", RegexOption.IGNORE_CASE) to "excuze",
         // "Please excuse the delay."  ɛkskjˈuːs → ɛkskjˈuːz
         Regex("$IMPERATIVE_PRE(?<w>excuse)$OBJECT_AFTER", RegexOption.IGNORE_CASE) to "excuze",
     )
@@ -1697,8 +1841,4 @@ object PreprocessingRules {
             transform = ::ensureTerminalPunctuation,
         ),
     )
-
-    /** Look up a rule by its stable [PreprocessingRule.name]. */
-    fun byName(name: String): PreprocessingRule? =
-        ALL.firstOrNull { it.name == name }
 }

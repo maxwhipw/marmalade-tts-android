@@ -97,10 +97,16 @@ object LicenseCatalog {
         fun bodyEmbedsCopyright(): Boolean = textAsset != null
     }
 
+    /**
+     * Marmalade's own copyright line, as the repo-root `NOTICE` file states it
+     * (LicenseCatalogTest keeps the two equal): change both together (#402).
+     */
+    const val MARMALADE_COPYRIGHT = "Copyright (c) 2026 Maxwell Warren"
+
     /** The app's own two-layer licensing posture, shown at the top of the screen. */
     object POSTURE {
-        const val SOURCE = "Source code — MIT. Every source file in this " +
-            "project is MIT-licensed."
+        const val SOURCE = "Source code — Apache-2.0. Marmalade's own source " +
+            "files are licensed under the Apache License 2.0."
         const val BINARY = "App binary — GPL-3.0-or-later. The APK " +
             "compiles in espeak-ng (GPL-3.0-or-later, built from source), " +
             "so the app as distributed is a GPL combined work. Every other " +
@@ -198,9 +204,8 @@ object LicenseCatalog {
         Component(
             key = "marmalade",
             name = "Marmalade", role = "This app", shipsIn = "APK (source)",
-            licenseId = "MIT",
-            copyright = listOf("Copyright (c) 2026 marmalade-tts contributors"),
-            textAsset = "MIT.txt",
+            licenseId = "Apache-2.0",
+            copyright = listOf(MARMALADE_COPYRIGHT),
         ),
         // NOTICE.md's row and LICENSES/langdetect.md (R4 Fa L30).
         Component(
@@ -208,10 +213,8 @@ object LicenseCatalog {
             name = "Language-detection table (assets/langdetect.tab)",
             role = "Picks the language of each piece of text",
             shipsIn = "APK",
-            licenseId = "MIT",
-            copyright = listOf("Copyright (c) 2026 marmalade-tts contributors"),
-            // Its own copy of Marmalade's MIT text: no two entries share a text (LicenseCatalogTest).
-            textAsset = "langdetect.txt",
+            licenseId = "Apache-2.0",
+            copyright = listOf(MARMALADE_COPYRIGHT),
             note = "Marmalade's own character-trigram statistics, trained on " +
                 "public-domain Project Gutenberg books; it holds no text from them. " +
                 "The books are listed in LICENSES/langdetect.md in the source.",

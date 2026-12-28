@@ -18,7 +18,7 @@ import org.junit.Test
 /** Skipping what a voice can't read (#295, Max 2026-12-02), per voice class. */
 class ReadableTextTest {
 
-    private val preprocessor = Preprocessor(PreprocessingRules.ALL.associateBy { it.name })
+    private val preprocessor = Preprocessor()
 
     private fun prepare(text: String, engine: String, voiceId: String = "$engine:x"): PreparedText =
         preprocessor.prepare(text, EngineProfiles.forUtterance(engine, voiceId, EngineProfiles.defaultsFor(engine), null), engine, voiceId)
@@ -293,9 +293,9 @@ class ReadableTextTest {
 
     @Test
     fun `Hindi reads Devanagari and Latin, which it spells out`() {
-        // The terminal_punctuation rule doesn't know the danda, and adds its own full stop.
-        assertEquals("यह PDF है।.", hindi("यह PDF है।"))
-        assertEquals("यह है।.", hindi("यह 東京 है।"))
+        // The danda ends the text: no full stop is added after it (#430).
+        assertEquals("यह PDF है।", hindi("यह PDF है।"))
+        assertEquals("यह है।", hindi("यह 東京 है।"))
         assertEquals("", hindi("東京"))
     }
 

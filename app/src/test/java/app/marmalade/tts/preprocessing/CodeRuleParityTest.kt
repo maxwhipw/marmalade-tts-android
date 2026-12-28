@@ -38,7 +38,7 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class CodeRuleParityTest {
 
-    private val preprocessor = Preprocessor(rulesByName = PreprocessingRules.ALL.associateBy { it.name })
+    private val preprocessor = Preprocessor()
 
     private data class Row(val index: Int, val test: String, val run: String, val engine: String?, val input: String, val want: String)
 

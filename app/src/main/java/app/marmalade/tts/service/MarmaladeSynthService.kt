@@ -20,7 +20,6 @@ import app.marmalade.tts.MainActivity
 import app.marmalade.tts.R
 import app.marmalade.tts.audio.EffectBlockJson
 import app.marmalade.tts.audio.EffectChain
-import app.marmalade.tts.audio.EffectPreset
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.engine.EngineRegistry
 import app.marmalade.tts.playback.ErrorNotice
@@ -31,6 +30,7 @@ import app.marmalade.tts.playback.NarratorState
 import app.marmalade.tts.playback.OneShotRequest
 import app.marmalade.tts.playback.OneShotVoice
 import app.marmalade.tts.playback.Origin
+import app.marmalade.tts.playback.PauseReason
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
@@ -62,8 +62,6 @@ import kotlinx.coroutines.launch
 //                                          extras).
 //     EXTRA_SPEED  (Float, optional)    — length-scale style; 1.0 = native,
 //                                          > 1 = faster, 0.25–4.0. Default 1.0.
-//     EXTRA_EFFECT (String, optional)   — EffectPreset name (NONE / CAVE /
-//                                          TELEPHONE). Default NONE.
 //
 //   Transport actions (media button / lock-screen):
 //     ACTION_PAUSE / ACTION_RESUME / ACTION_STOP — wired via MediaSessionCompat.
@@ -106,7 +104,8 @@ import kotlinx.coroutines.launch
  * Foreground host for in-app speech. Use [ACTION_SPEAK] with [EXTRA_TEXT] (and
  * optionally [EXTRA_ENGINE], [EXTRA_VOICE], [EXTRA_SPEED]) to speak a text: it
  * plays at once, queues behind other spoken text, reads over an article that
- * is playing (which then resumes), and replaces an article the user paused.
+ * is playing (which then resumes), and replaces what the user paused, article
+ * or spoken text (#418).
  *
  * Returns `START_NOT_STICKY`: nothing survives process death.
  */
@@ -149,14 +148,14 @@ class MarmaladeSynthService : Service() {
     private var loading: String? = null
 
     /** Locking or unlocking re-renders the notification, with or without its quote (#128). */
-    private val lockWatch = LockScreenWatch(this) {
+    private val lockWatch = LockScreenWatch(this, onScreenOn = { narrator.onScreenOn() }) {
         ui?.takeIf { it.onAir }?.let { notificationManager?.notify(NOTIFICATION_ID, buildNotification(it)) }
     }
 
     /** Headphones unplugged or a headset gone mid-read: pause rather than carry on aloud (#309 M3). */
     private val noisyWatch = NoisyWatch(this) {
         Log.i(TAG, "audio becoming noisy: pausing")
-        narrator.pause()
+        narrator.pause(PauseReason.Unplugged)
     }
 
     override fun onCreate() {
@@ -218,7 +217,10 @@ class MarmaladeSynthService : Service() {
                 narrator.stop()
                 loading?.let(loadHold::cancel)
             }
-            ACTION_STOP_REQUEST -> shim.stop(intent.getLongExtra(EXTRA_REQUEST_ID, 0L))
+            ACTION_STOP_REQUEST -> shim.stop(
+                intent.getLongExtra(EXTRA_REQUEST_ID, 0L),
+                forNewSpeech = intent.getBooleanExtra(EXTRA_FOR_NEW_SPEECH, false),
+            )
             // Only shown while the article is on air, but a stale
             // PendingIntent can still land after it stopped.
             ACTION_READER_NEXT -> if (ui?.showNext == true) narrator.next()
@@ -307,7 +309,7 @@ class MarmaladeSynthService : Service() {
         val next = ServiceUi.render(state, mediaState)
         val wasOnAir = ui?.onAir == true
         ui = next
-        noisyWatch.listening = next.wakeLock
+        noisyWatch.listening = ServiceUi.watchesForUnplug(state)
         mediaState = next.mediaState
         updateMediaSession(next)
         ServiceUi.errorToPost(state, lastErrorId)?.let {
@@ -759,17 +761,10 @@ class MarmaladeSynthService : Service() {
          * 2026-12-03 21:53, #325 review M4).
          */
         internal fun voiceOf(intent: Intent): OneShotVoice {
-            val effectPreset = intent.getStringExtra(EXTRA_EFFECT)
-                // An unknown name (a preset since removed) falls back to NONE
-                // rather than failing the request.
-                ?.let { name -> EffectPreset.entries.firstOrNull { it.name == name } ?: EffectPreset.NONE }
-                ?: EffectPreset.NONE
-            // The intent contract speaks in presets; in-app requests carry
-            // their exact chain as JSON instead (custom effects have no preset
-            // name). A malformed payload degrades to the preset/dry chain.
+            // The exact chain as JSON; a malformed payload is spoken dry.
             val effectBlocks = intent.getStringExtra(EXTRA_EFFECT_BLOCKS)
                 ?.let { json -> runCatching { EffectBlockJson.decode(json) }.getOrNull() }
-                ?: EffectChain.blocksForPreset(effectPreset)
+                ?: emptyList()
             val named = intent.getStringExtra(EXTRA_VOICE)?.takeIf { it.isNotBlank() }
             val given = OneShotVoice.Explicit(
                 voiceId = named ?: PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID,
@@ -817,10 +812,9 @@ class MarmaladeSynthService : Service() {
         const val EXTRA_ENGINE: String = "app.marmalade.tts.extra.ENGINE"
         const val EXTRA_VOICE: String = "app.marmalade.tts.extra.VOICE"
         const val EXTRA_SPEED: String = "app.marmalade.tts.extra.SPEED"
-        const val EXTRA_EFFECT: String = "app.marmalade.tts.extra.EFFECT"
 
         // -- in-app contract (Synthesizer → service; not for third parties) ----
-        /** JSON-encoded List<EffectBlock> ([EffectBlockJson]); wins over [EXTRA_EFFECT]. */
+        /** JSON-encoded List<EffectBlock> ([EffectBlockJson]). */
         const val EXTRA_EFFECT_BLOCKS: String = "app.marmalade.tts.extra.EFFECT_BLOCKS"
 
         /** Phonemization-language override, which no engine reads since #235 — see [app.marmalade.tts.data.db.VoiceAlias.phonemizationLanguage]. */
@@ -834,6 +828,9 @@ class MarmaladeSynthService : Service() {
 
         /** [PreviewCompletions] request id (Long). */
         const val EXTRA_REQUEST_ID: String = "app.marmalade.tts.extra.REQUEST_ID"
+
+        /** Boolean on [ACTION_STOP_REQUEST]: the request makes way for a preview about to be spoken (#418). */
+        const val EXTRA_FOR_NEW_SPEECH: String = "app.marmalade.tts.extra.FOR_NEW_SPEECH"
 
         /**
          * Boolean, default false. True marks plain text shared into the app

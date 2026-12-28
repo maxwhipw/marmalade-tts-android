@@ -613,6 +613,508 @@ class ArticleExtractorTest {
         assertTrue(texts.all { it.startsWith("This is filler sentence") })
     }
 
+    // -- text loose in a div (#409) ------------------------------------------
+
+    private fun texts(html: String) = (extract(html) as ExtractionResult.Success).blocks.map { it.text }
+
+    private fun assertBlock(expected: String, texts: List<String>) =
+        assertTrue("missing '$expected' in $texts", expected in texts)
+
+    @Test
+    fun `a div paragraph with a link and bold words is one whole sentence`() {
+        val texts = texts(
+            page(
+                title = "Council",
+                body = """
+                    <div>${filler(3)}</div>
+                    <div>The council, led by <a href="/jones">Mayor Jones</a>, voted <b>against</b> the plan on Tuesday.</div>
+                    <div>${filler(3)}</div>
+                """.trimIndent(),
+            ),
+        )
+        assertBlock("The council, led by Mayor Jones, voted against the plan on Tuesday.", texts)
+        assertEquals("$texts", 3, texts.size)
+    }
+
+    @Test
+    fun `a div opening the article keeps its linked words`() {
+        val texts = texts(
+            page(
+                title = "Council",
+                body = """
+                    <div>The council, led by <a href="/jones">Mayor Jones</a>, voted <b>against</b> the plan on Tuesday.</div>
+                    <div>${filler(3)}</div>
+                    <div>${filler(3)}</div>
+                """.trimIndent(),
+            ),
+        )
+        assertEquals("The council, led by Mayor Jones, voted against the plan on Tuesday.", texts.first())
+    }
+
+    @Test
+    fun `a br br post keeps every linked and bold word, the first paragraph included`() {
+        val texts = texts(
+            page(
+                title = "Post",
+                body = """
+                    <div class="post-body">The <b>old</b> quay, says <a href="/a">the harbour office</a>, will stay shut. ${filler(1)}<br><br>
+                    A <i>second</i> thing, says <a href="/b">the mayor</a>, is the ferry.<br/>It still runs. ${filler(1)}<br />&nbsp;<br />
+                    ${filler(3)}</div>
+                """.trimIndent(),
+            ),
+        )
+        assertEquals("$texts", 3, texts.size)
+        assertTrue("$texts", texts[0].startsWith("The old quay, says the harbour office, will stay shut. This is"))
+        assertTrue("$texts", texts[1].startsWith("A second thing, says the mayor, is the ferry. It still runs. This is"))
+    }
+
+    @Test
+    fun `nested spans, and line breaks wrapped in them, are read as paragraphs`() {
+        val texts = texts(
+            page(
+                title = "Post",
+                body = """
+                    <div><span style="font-size: large"><span>The ferry <span><a href="/f">to the island</a></span> is <b><i>not</i></b> running.</span></span><span><br></span><span><br></span><span>It <a href="/r">resumes</a> in May, weather permitting. ${filler(1)}</span></div>
+                    <div><span>One long line, ${filler(1)}<br><br>Two, with <a href="/x">a link</a>, ${filler(1)}</span></div>
+                    <div>${filler(3)}</div>
+                """.trimIndent(),
+            ),
+        )
+        assertEquals("$texts", 5, texts.size)
+        assertEquals("The ferry to the island is not running.", texts[0])
+        assertTrue("$texts", texts[1].startsWith("It resumes in May, weather permitting."))
+        assertTrue("$texts", texts[2].startsWith("One long line, This is"))
+        assertTrue("$texts", texts[3].startsWith("Two, with a link, This is"))
+    }
+
+    @Test
+    fun `loose text between blocks of one div is kept whole, in order`() {
+        val texts = texts(
+            page(
+                title = "Mixed",
+                body = """
+                    <div>
+                      <p>${filler(3)}</p>
+                      Loose words, with <a href="/x">a link</a> and <em>stress</em>, follow the paragraph.
+                      <h2>Section</h2>
+                      <a href="/y">Linked first</a>, then plain words that end the sentence.
+                      <p>${filler(3)}</p>
+                    </div>
+                """.trimIndent(),
+            ),
+        )
+        assertEquals(
+            listOf(
+                "Loose words, with a link and stress, follow the paragraph.",
+                "Section",
+                "Linked first, then plain words that end the sentence.",
+            ),
+            texts.subList(1, 4),
+        )
+        assertEquals("$texts", 5, texts.size)
+    }
+
+    @Test
+    fun `rows of links in divs are still dropped`() {
+        val html = page(
+            title = "Harbour",
+            body = """
+                <div>${filler(3)}</div>
+                <div><a href="/more">More harbour stories</a></div>
+                <div><a href="/t/boats">Boats</a> <a href="/t/quay">Quay</a></div>
+                <div><a href="/t/fish">Fish</a> | <a href="/t/nets">Nets</a> &middot; <a href="/t/crew">Crew</a></div>
+                <div>» <a href="/next">Next page</a></div>
+                <div>Related: <a href="/r/1">Harbour wall collapses after the storm</a></div>
+                <div>Share this: <a href="/s/f">Facebook</a> <a href="/s/m">Email</a></div>
+                <div>Tags: <a href="/t/boats">boats</a>, <a href="/t/quay">quay</a>.</div>
+                <div>Read more: <a href="/r/2">Will the ferry fares rise?</a></div>
+                <div>Filed under <a href="/c/news">News</a> | <a href="/c#respond">Leave a comment</a></div>
+                <div><a href="/">Home</a> &gt; <a href="/news">News</a> &gt; <a href="/news/local">Local</a> &gt; The bridge that closed for repairs in the spring</div>
+                <div><svg><title>Clock icon</title></svg><template>Hello {{name}}</template></div>
+                <div><span><a href="/t/tide">Tide</a></span></div>
+                <div>${filler(3)}</div>
+            """.trimIndent(),
+        )
+        val texts = texts(html)
+        assertEquals("$texts", 2, texts.size)
+        assertTrue("$texts", texts.all { it.startsWith("This is filler sentence") })
+    }
+
+    // -- pages wrapped in one form (#431) -------------------------------------
+
+    /** WebForms and older SharePoint put the whole page in one form. */
+    @Test
+    fun `a page wrapped in one form is read, without its controls`() {
+        val html = """
+            <html><head><title>Bridge closed for repairs</title></head><body>
+              <form method="post" action="./story.aspx" id="aspnetForm">
+                <div class="aspNetHidden"><input type="hidden" name="__VIEWSTATE" value="abc"></div>
+                <div id="top"><input type="text" name="q"><input type="submit" value="Search"></div>
+                <div id="content">
+                  <h1>Bridge closed for repairs</h1>
+                  <p>The old bridge, which carries the coast road, is closed. ${filler(2)}</p>
+                  <p>${filler(3)}</p>
+                </div>
+              </form>
+            </body></html>
+        """.trimIndent()
+        val texts = texts(html)
+        assertTrue("$texts", texts.any { it.startsWith("The old bridge, which carries the coast road, is closed.") })
+        assertEquals("$texts", 2, texts.size)
+    }
+
+    @Test
+    fun `a form around only the article is read, not the furniture beside it`() {
+        val menu = (1..12).joinToString("") { "<p>Department $it of the town, with its own page and opening hours.</p>" }
+        val html = """
+            <html><head><title>Bridge closed</title></head><body>
+              <div id="menu">$menu</div>
+              <form action="./story.aspx"><article>
+                <p>The old bridge, which carries the coast road, is closed. ${filler(2)}</p>
+                <p>${filler(3)}</p>
+              </article></form>
+            </body></html>
+        """.trimIndent()
+        val texts = texts(html)
+        assertTrue("$texts", texts.any { it.startsWith("The old bridge, which carries the coast road, is closed.") })
+    }
+
+    @Test
+    fun `search, newsletter and comment forms are still dropped`() {
+        val html = page(
+            title = "Harbour",
+            body = """
+                <p>${filler(3)}</p>
+                <form action="/news"><h3>Our newsletter</h3><p>Get the harbour news every Friday, free of charge, in your inbox.</p><input name="mail"></form>
+                <p>${filler(3)}</p>
+                <form action="/comment"><h2>Leave a reply</h2><p>Your address will not be published, and required fields are marked.</p><textarea></textarea></form>
+            """.trimIndent(),
+        )
+        val texts = texts(html)
+        assertEquals("$texts", 2, texts.size)
+    }
+
+    @Test
+    fun `a sentence that is mostly a link is kept`() {
+        val texts = texts(
+            page(
+                title = "Council",
+                body = """
+                    <div>${filler(3)}</div>
+                    <div>Read <a href="/s">the council's full statement on the harbour wall</a>.</div>
+                    <div><a href="/m">Mayor Jones and the harbour master</a> said:</div>
+                    <div>${filler(3)}</div>
+                """.trimIndent(),
+            ),
+        )
+        assertEquals("$texts", 4, texts.size)
+        assertBlock("Read the council's full statement on the harbour wall.", texts)
+        assertBlock("Mayor Jones and the harbour master said:", texts)
+    }
+
+    /** Text that isn't a finished sentence is still text: no word of it may go missing. */
+    @Test
+    fun `loose text with links is kept when it ends without a full stop`() {
+        val texts = texts(
+            page(
+                title = "Steps",
+                body = """
+                    <div>${filler(3)}
+                      <h2>Step 1</h2>Download <a href="/i">the installer package</a> and do not run it yet
+                      <h2>Step 2</h2>Run <a href="/s">the setup program as an administrator</a>
+                      <h2>The vote</h2>The council, led by <a href="/j">the former mayor Jones</a>, voted against
+                      <ul><li>the new bridge, which would cost too much</li></ul>
+                      <h2>The quay</h2>The quay is shut, says <a href="/o">the harbour office</a>.<sup><a href="#1">1</a></sup>
+                      <p>${filler(3)}</p>
+                    </div>
+                """.trimIndent(),
+            ),
+        )
+        assertBlock("Download the installer package and do not run it yet", texts)
+        assertBlock("Run the setup program as an administrator", texts)
+        assertBlock("The council, led by the former mayor Jones, voted against", texts)
+        assertBlock("The quay is shut, says the harbour office.1", texts)
+    }
+
+    @Test
+    fun `a long cookie consent form beside the article is still dropped`() {
+        val html = page(
+            title = "Harbour",
+            body = """
+                <p>${filler(3)}</p>
+                <p>${filler(3)}</p>
+                <form action="/consent"><h2>Cookies</h2><p>We and our partners store data on your device. ${filler(5)}</p><button>Accept</button></form>
+            """.trimIndent(),
+        )
+        val texts = texts(html)
+        assertEquals("$texts", 2, texts.size)
+    }
+
+    /** Nothing but a sign-in form is still "no article", not its field labels read out. */
+    @Test
+    fun `a sign-in page is still no article`() {
+        val countries = (1..80).joinToString("") { "<option>Country number $it</option>" }
+        val html = """
+            <html><head><title>Sign in</title></head><body><form action="/login">
+              <h1>Sign in</h1><p>Use your library card to sign in.</p>
+              <label>Card number</label><input name="card"><select>$countries</select><button>Sign in</button>
+            </form></body></html>
+        """.trimIndent()
+        assertEquals(ExtractionResult.ExtractionFailed, extract(html))
+    }
+
+    // -- markup that broke the parse (#448) ------------------------------------
+
+    @Test
+    fun `a noscript image with a quote in its address does not fail the page`() {
+        for (quote in listOf("'", "&quot;")) {
+            val html = page(
+                title = "Town hall",
+                body = """
+                    <p>${filler(3)}</p>
+                    <noscript><img src="/img/mayor${quote}s-office.jpg"></noscript>
+                    <p>${filler(3)}</p>
+                """.trimIndent(),
+            )
+            assertEquals(quote, 2, texts(html).size)
+        }
+    }
+
+    // -- an article inside a noscript (#453) -------------------------------------
+
+    @Test
+    fun `a post kept in a noscript is read when the page has nothing else`() {
+        val html = """
+            <html><head><title>Testing on the toilet</title></head><body>
+              <noscript><img src="/count.gif"></noscript>
+              <div class="post"><h2>Testing on the toilet</h2><div class="post-body">
+                <script type="text/template"><p>${filler(3)}</p></script>
+                <noscript><p>${filler(3)}</p><img src="/a'b.png"><p>${filler(4)}</p></noscript>
+              </div></div>
+              <div id="comments"><h4>2 comments :</h4><p>Nice post, thanks.</p></div>
+            </body></html>
+        """.trimIndent()
+        val texts = texts(html)
+        assertTrue("$texts", filler(3).trim() in texts && filler(4).trim() in texts)
+    }
+
+    /** The comments count as text, so the page wasn't empty and only they were read. */
+    @Test
+    fun `a post kept in a noscript is read without its many comments`() {
+        val comments = "<div id=\"comments\"><ol>" + (1..20).joinToString("") { "<li><p>Reader $it says: ${filler(2)}</p></li>" } + "</ol></div>"
+        val post = "<noscript><p>${filler(3)}</p><p>${filler(4)}</p></noscript>"
+        val teaser = "<noscript><p>${filler(3).replace("filler", "teaser")}</p></noscript>"
+        for (body in listOf(
+            "<div itemprop=\"articleBody\">$post</div>$comments",
+            "<article><h2>Harbour</h2><span>3 May</span>$post$comments</article>",
+            "<main><h1>Harbour</h1>$post$comments</main>",
+            "<article>$teaser</article><article>$post$comments</article>",
+        )) {
+            val texts = texts("<html><head><title>Harbour</title></head><body>$body</body></html>")
+            assertEquals("$texts", listOf(filler(3), filler(4)), texts.filter { it != "Harbour" && it != "3 May" })
+        }
+    }
+
+    /** A page that shows its article stays as it is, whatever its noscripts hold. */
+    @Test
+    fun `a noscript in a card or full of headings leaves the article as it was`() {
+        val headings = (1..8).joinToString("") { "<h3>A heading of the hidden copy, number $it, that goes on for a good while</h3><p>Text.</p>" }
+        fun result(noscript: String, around: (String, String) -> String) =
+            extract("<html><head><title>Harbour</title></head><body>${around("<p>${filler(5)}</p><p>${filler(4)}</p>", noscript)}</body></html>")
+        for (around in listOf<(String, String) -> String>(
+            { post, noscript -> "<div>$post</div><article class=\"card\">$noscript</article>" },
+            { post, noscript -> "<article>$post$noscript</article>" },
+        )) {
+            for (inside in listOf("<p>${filler(3)}</p>", headings)) {
+                assertEquals(result("", around), result("<noscript>$inside</noscript>", around))
+            }
+        }
+    }
+
+    @Test
+    fun `a longer noscript that is a menu or a notice does not hide the post`() {
+        val post = "<article><noscript><p>${filler(3)}</p><p>${filler(4)}</p></noscript></article>"
+        for (other in listOf(
+            "<noscript><p>JavaScript is off in this browser. ${filler(5)}</p></noscript>",
+            "<nav><noscript><p>${filler(8)}</p></noscript></nav>",
+            "<div><noscript><p>${filler(8)}</p></noscript></div>",
+        )) {
+            assertEquals(listOf(filler(3), filler(4)), texts("<html><head><title>Harbour</title></head><body>$other$post</body></html>"))
+        }
+    }
+
+    @Test
+    fun `a short notice in a noscript is not the article, however empty the article is`() {
+        val notice = "<noscript><p>Please enable JavaScript to read this story. Subscribers can sign in.</p></noscript>"
+        val body = "<article>$notice</article><div><p>${filler(3)}</p><p>${filler(4)}</p></div>"
+        val texts = texts("<html><head><title>Harbour</title></head><body>$body</body></html>")
+        assertEquals("$texts", listOf(filler(3), filler(4)), texts)
+    }
+
+    @Test
+    fun `a noscript beside a readable page is left out`() {
+        val body = "<p>${filler(3)}</p><p>${filler(3)}</p>"
+        val plain = extract(page(title = "Harbour", body = body))
+        val notice = "<noscript><p>Our menu needs a script. ${filler(8)}</p></noscript>"
+        assertEquals(plain, extract(page(title = "Harbour", body = notice + body)))
+        assertEquals(plain, extract(page(title = "Harbour", body = body + notice)))
+    }
+
+    @Test
+    fun `a page that only asks for JavaScript is still no article`() {
+        val html = """
+            <html><head><title>App</title></head><body>
+              <noscript><p>You need to enable JavaScript to run this app.</p></noscript><div id="root"></div>
+            </body></html>
+        """.trimIndent()
+        assertEquals(ExtractionResult.ExtractionFailed, extract(html))
+        assertEquals(ExtractionResult.ExtractionFailed, extract(html.replace("this app.", "this app. ${filler(4)}")))
+    }
+
+    // -- definition lists and other loose text (#436) --------------------------
+
+    @Test
+    fun `a definition list is read, terms and definitions in order`() {
+        val texts = texts(
+            page(
+                title = "Glossary",
+                body = """
+                    <p>${filler(3)}</p>
+                    <dl>
+                      <dt>Neap tide</dt><dd>The <a href="/tide">tide</a> with the smallest range, a week after the spring tide.</dd>
+                      <dt><b>Slack water</b></dt><dd><p>The short time when the tide turns.</p></dd>
+                    </dl>
+                    <p>${filler(3)}</p>
+                """.trimIndent(),
+            ),
+        )
+        assertEquals(
+            listOf(
+                "Neap tide",
+                "The tide with the smallest range, a week after the spring tide.",
+                "Slack water",
+                "The short time when the tide turns.",
+            ),
+            texts.subList(1, 5),
+        )
+    }
+
+    @Test
+    fun `a definition that is only links is read, a menu written as a definition list is not`() {
+        val texts = texts(
+            page(
+                title = "Film",
+                body = """
+                    <p>${filler(3)}</p>
+                    <dl><dt>Director of the film</dt><dd><a href="/r">Jane Roe</a></dd>
+                      <dt>Actors in the film</dt><dd><a href="/a">Ann Poe</a>, <a href="/b">Bob Coe</a></dd><dt>Year</dt><dd>1980</dd>
+                      <dt>Music of the film</dt><dd><div><a href="/m">Max Doe</a></div></dd></dl>
+                    <p>${filler(3)}</p>
+                    <dl><dt><a href="/n">News</a></dt><dd><a href="/n/l">Local</a></dd><dt><a href="/s">Sport</a></dt></dl>
+                    <p>${filler(3)}</p>
+                """.trimIndent(),
+            ),
+        )
+        assertEquals(
+            listOf(
+                "Director of the film", "Jane Roe", "Actors in the film", "Ann Poe, Bob Coe",
+                "Year", "1980", "Music of the film", "Max Doe",
+            ),
+            texts.subList(1, 9),
+        )
+        assertEquals("$texts", 11, texts.size)
+    }
+
+    @Test
+    fun `text loose in a section or the article itself is read`() {
+        val texts = texts(
+            page(
+                title = "Loose",
+                body = """
+                    Loose in the article, with <a href="/x">a link</a> in it.
+                    <p>${filler(3)}</p>
+                    <section><span>Loose in a section, in a span.</span></section>
+                    <section>${filler(2)}</section>
+                """.trimIndent(),
+            ),
+        )
+        assertEquals("Loose in the article, with a link in it.", texts.first())
+        assertBlock("Loose in a section, in a span.", texts)
+        assertEquals("$texts", 4, texts.size)
+    }
+
+    /** Old sites lay the whole page out in a table: its cell is a container, not data. */
+    @Test
+    fun `text in a layout table's cell is read, br br paragraphs included`() {
+        val html = """
+            <html><head><title>Essay</title></head><body><table><tr valign="top"><td width="435"><font size="2">
+              It began with a boat, and <a href="/b">a borrowed oar</a>. ${filler(1)}<br><br>
+              Then came the <i>second</i> boat. ${filler(2)}<br><br>${filler(3)}
+            </font></td></tr></table></body></html>
+        """.trimIndent()
+        val texts = texts(html)
+        assertEquals("$texts", 3, texts.size)
+        assertTrue("$texts", texts[0].startsWith("It began with a boat, and a borrowed oar. This is"))
+        assertTrue("$texts", texts[1].startsWith("Then came the second boat. This is"))
+    }
+
+    @Test
+    fun `an image's caption is left out, in a figure or in Blogger's caption table`() {
+        val texts = texts(
+            page(
+                title = "Boats",
+                body = """
+                    <div>${filler(3)}</div>
+                    <table class="tr-caption-container"><tr><td><a href="/b.jpg"><img src="/b.jpg"></a></td></tr>
+                    <tr><td class="tr-caption">Boats at <a href="/q">the quay</a> in May.</td></tr></table>
+                    <figure><img src="/c.jpg"><figcaption>The <b>old</b> ferry, <a href="/f">moored</a>.</figcaption></figure>
+                    <div>${filler(3)}</div>
+                """.trimIndent(),
+            ),
+        )
+        assertEquals("$texts", 2, texts.size)
+    }
+
+    @Test
+    fun `a layout table that holds a data table still lays the page out`() {
+        val html = """
+            <html><head><title>Essay</title></head><body><table><tr><td>
+              It began with a boat, and <a href="/b">a borrowed oar</a>. ${filler(1)}<br><br>${filler(3)}
+              <table><tr><th>Day</th></tr><tr><td>Monday, <b>calm</b></td></tr></table>
+            </td></tr></table></body></html>
+        """.trimIndent()
+        val texts = texts(html)
+        assertTrue("$texts", texts[0].startsWith("It began with a boat, and a borrowed oar. This is"))
+        assertTrue("$texts", texts.none { "Monday" in it })
+    }
+
+    /** Whether tables of figures are read out is still undecided: nothing changes for them. */
+    @Test
+    fun `a data table's cells are still left out`() {
+        val texts = texts(
+            page(
+                title = "Tides",
+                body = """
+                    <p>${filler(3)}</p>
+                    <table><tr><th>Day</th><th>High water</th></tr><tr><td>Monday</td><td>Six <b>twenty</b></td></tr></table>
+                    <table><tr><td>Tuesday six forty, with a high water of four metres.</td></tr><tr><td>Wednesday seven, with <b>a lower one</b>.</td></tr></table>
+                    <p>${filler(3)}</p>
+                """.trimIndent(),
+            ),
+        )
+        assertEquals("$texts", 2, texts.size)
+    }
+
+    /** So are plain-text pages. */
+    @Test
+    fun `a plain text page is still not an article`() {
+        val text = (filler(4) + "\n\n" + filler(4)).toByteArray()
+        assertEquals(
+            ExtractionResult.ExtractionFailed,
+            extractor.extract(text, BASE_URL, contentType = "text/plain; charset=utf-8"),
+        )
+    }
+
     // -- failure modes -----------------------------------------------------
 
     @Test

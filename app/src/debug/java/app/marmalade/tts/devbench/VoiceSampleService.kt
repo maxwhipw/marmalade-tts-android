@@ -7,10 +7,15 @@ import android.os.IBinder
 import android.os.SystemClock
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.speech.tts.Voice
 import android.util.Log
+import app.marmalade.tts.audio.EffectPreset
 import app.marmalade.tts.data.PreviewLines
 import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.data.VoiceSampleSet
+import app.marmalade.tts.data.db.VoiceAlias
+import app.marmalade.tts.data.db.VoiceAliasDao
+import app.marmalade.tts.data.db.VoiceMeta
 import app.marmalade.tts.install.EngineInstaller
 import dagger.hilt.android.AndroidEntryPoint
 import java.io.File
@@ -20,11 +25,14 @@ import javax.inject.Inject
 import kotlin.coroutines.resume
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -51,8 +59,11 @@ import org.json.JSONObject
 //     disk already;
 //  3. renders each line through the app's system TTS (a TextToSpeech client
 //     bound to this package: the path TalkBack takes, AudioSeal mark
-//     included, no rate or alias, so Pocket samples at the voice's locked
-//     temperature, #232, else the default 0.3) to `<run>/<engine>/<key>.wav`, keeping WAVs already there.
+//     included) to `<run>/<engine>/<key>.wav`, keeping WAVs already there.
+//     Apps see only the user's aliases (#343), so each voice speaks through
+//     one of our own, at 1.0x, dry and with no pause added: Pocket samples at
+//     the voice's locked temperature (#232), else the default 0.3. It is one
+//     row ([ALIAS_ID]), moved from voice to voice and deleted at the end.
 //
 // Logs `VoiceSample:` lines; the last one is `done ok=<n> failed=<m> …`.
 // -----------------------------------------------------------------------------
@@ -61,6 +72,7 @@ import org.json.JSONObject
 class VoiceSampleService : Service() {
 
     @Inject lateinit var installer: EngineInstaller
+    @Inject lateinit var aliases: VoiceAliasDao
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -103,7 +115,6 @@ class VoiceSampleService : Service() {
 
         val tts = connect()
         try {
-            val advertised = tts.voices.orEmpty().associateBy { it.name }
             var ok = 0
             var failed = 0
             var skipped = 0
@@ -114,8 +125,8 @@ class VoiceSampleService : Service() {
                     continue
                 }
                 wav.parentFile?.mkdirs()
-                val voice = advertised[v.id]
-                val error = if (voice == null) "not advertised" else synthesize(tts, voice, PreviewLines.lineFor(v), wav)
+                val voice = aliasOn(v, tts)
+                val error = if (voice == null) "not listed" else synthesize(tts, voice, PreviewLines.lineFor(v), wav)
                 if (error == null) ok++ else {
                     failed++
                     wav.delete()
@@ -125,6 +136,31 @@ class VoiceSampleService : Service() {
             Log.i(TAG, "done ok=$ok failed=$failed skipped=$skipped")
         } finally {
             tts.shutdown()
+            withContext(NonCancellable) { aliases.delete(ALIAS_ID) }
+        }
+    }
+
+    /**
+     * Our alias, moved onto [v], as [tts] lists it; null when it never does
+     * (the voice can't speak here). Its name is new each time: system TTS
+     * picks the change up a moment later, and the old name would still find
+     * the voice before.
+     */
+    private suspend fun aliasOn(v: VoiceMeta, tts: TextToSpeech): Voice? {
+        val name = "voice sample ${SystemClock.elapsedRealtimeNanos()}"
+        aliases.upsert(
+            VoiceAlias(
+                id = ALIAS_ID, name = name, engine = v.engine, voiceId = v.id, speed = 1f,
+                effectPreset = EffectPreset.NONE.name, createdAt = System.currentTimeMillis(),
+            ),
+        )
+        return withTimeoutOrNull(LISTED_MS) {
+            var voice: Voice? = null
+            while (voice == null) {
+                voice = tts.voices.orEmpty().firstOrNull { it.name == name }
+                if (voice == null) delay(50)
+            }
+            voice
         }
     }
 
@@ -155,7 +191,7 @@ class VoiceSampleService : Service() {
     }
 
     /** One line to [wav] in [voice]; null on success, else what went wrong. */
-    private fun synthesize(tts: TextToSpeech, voice: android.speech.tts.Voice, text: String, wav: File): String? {
+    private fun synthesize(tts: TextToSpeech, voice: Voice, text: String, wav: File): String? {
         if (tts.setVoice(voice) != TextToSpeech.SUCCESS) return "setVoice failed"
         val done = CountDownLatch(1)
         var error: String? = null
@@ -175,7 +211,7 @@ class VoiceSampleService : Service() {
         val t0 = SystemClock.elapsedRealtime()
         if (tts.synthesizeToFile(text, Bundle(), wav, id) != TextToSpeech.SUCCESS) return "synthesizeToFile refused"
         if (!done.await(TIMEOUT_S, TimeUnit.SECONDS)) return "no result in $TIMEOUT_S s"
-        Log.i(TAG, "ok ${voice.name} ${wav.length()}B ${SystemClock.elapsedRealtime() - t0}ms")
+        if (error == null) Log.i(TAG, "ok ${wav.parentFile?.name}/${wav.name} ${wav.length()}B ${SystemClock.elapsedRealtime() - t0}ms")
         return error
     }
 
@@ -189,6 +225,8 @@ class VoiceSampleService : Service() {
         const val EXTRA_RUN = "run"
         const val EXTRA_ONLY = "only"
         const val WAV_HEADER = 44L
+        const val ALIAS_ID = "voice-sample-render"
+        const val LISTED_MS = 10_000L
         const val TIMEOUT_S = 180L
         const val NOTIFICATION_ID = 0xB4
     }

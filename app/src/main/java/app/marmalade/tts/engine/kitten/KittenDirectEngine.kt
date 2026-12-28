@@ -54,8 +54,8 @@ import kotlinx.coroutines.withContext
 // Runs the upstream KittenML acoustic model (15M parameters, fp32)
 // directly on `com.microsoft.onnxruntime:onnxruntime-android`, paired with
 // [EspeakPhonemizer] for text→IPA. espeak-ng (GPL-3.0-or-later) is compiled
-// from source into the APK as libespeak-ng.so and dlopen'd by the MIT JNI
-// shim — Play forbids downloading executable code, so the lib can't ride in
+// from source into the APK as libespeak-ng.so and dlopen'd by the Apache-2.0
+// JNI shim — Play forbids downloading executable code, so the lib can't ride in
 // the engine bundle the way it did through v14. The espeak-ng-data is the
 // app-level shared full-language tree (SharedEspeakData). (An earlier design
 // used a BSD-3 OpenPhonemizer ONNX to stay GPL-free; it was dropped because

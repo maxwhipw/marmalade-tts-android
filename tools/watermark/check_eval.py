@@ -1,15 +1,22 @@
 """Measure check.py on known audio, to set and re-check its thresholds (#211).
 
-  python check_eval.py --marked <app voice-samples dir> --unmarked <dir of speech clips> [--out eval.jsonl]
+  python check_eval.py --marked <dir of the app's audio> --unmarked <dir of speech clips> [--out eval.jsonl]
 
 Runs check.py's Checker (same detector, resampler and decoding) on:
-  marked     the app's voice samples (marked by the app, then Opus 32k);
+  marked     the app's own audio (its voice samples, or WAVs recorded from it);
   unmarked   human speech never marked;
   other      unmarked clips marked here with AudioSeal's base generator and a
              random 16-bit message other than 0x4D54 (another AudioSeal user);
+  other_cut  the same with 0.5-19.5 ms cut off the start (#460);
   splice     one marked sample between two unmarked clips;
+  trimmed    marked samples with 0.5-19.5 ms cut off the start (#460);
+  jump       two marked samples end to end, the second off the first's grid,
+             as after a jump in playback or a cut (#460);
+  long       one-minute files made of marked samples: with the start cut off, with
+             a jump about every 10 s, and after 16 s whose message can't be read
+             (the grid moves every 0.2 s); and one-minute files of unmarked clips;
   noise      silence and white noise;
-each as-is and, except splice and noise, after MP3 64k, Opus 24k and a phone
+each as-is and, except other_cut, splice, jump, long and noise, after MP3 64k, Opus 24k and a phone
 call (300-3400 Hz, 8 kHz G.711). Writes one JSON row per run and prints a
 summary per set and condition. Needs ffmpeg; downloads generator_base.pth
 (pinned, SHA-256 checked) once into check.py's cache.
@@ -73,6 +80,10 @@ def main():
     ap.add_argument("--out", default="eval.jsonl")
     ap.add_argument("--other", type=int, default=150, help="unmarked clips to mark with other messages")
     ap.add_argument("--splice", type=int, default=50)
+    ap.add_argument("--trimmed", type=int, default=0, help="marked samples to trim off the grid")
+    ap.add_argument("--jump", type=int, default=0, help="pairs of marked samples to join off the grid")
+    ap.add_argument("--long", type=int, default=0, help="one-minute files of each kind")
+    ap.add_argument("--marked-max", type=int, help="use only N marked samples, spread over the list")
     ap.add_argument("--unmarked-codecs", type=int, help="codecs on only the first N unmarked clips (the rest as-is)")
     ap.add_argument("--unmarked-max", type=int, help="use only the first N unmarked clips")
     ap.add_argument("--resume", action="store_true", help="append to --out, skipping runs already in it")
@@ -97,10 +108,14 @@ def main():
             out.write(json.dumps(row) + "\n")
             out.flush()
 
-    marked = sorted(glob.glob(os.path.join(args.marked, "**", "*.opus"), recursive=True))
+    marked = sorted(glob.glob(os.path.join(args.marked, "**", "*.opus"), recursive=True)
+                    + glob.glob(os.path.join(args.marked, "**", "*.wav"), recursive=True))
     unmarked = sorted(glob.glob(os.path.join(args.unmarked, "**", "*.wav"), recursive=True)
                       + glob.glob(os.path.join(args.unmarked, "**", "*.flac"), recursive=True))
     unmarked = unmarked[:args.unmarked_max]
+    everything = marked
+    if args.marked_max is not None:
+        marked = marked[::max(1, len(marked) // max(1, args.marked_max))][:args.marked_max]
     print(f"{len(marked)} marked, {len(unmarked)} unmarked", flush=True)
     for p in marked:
         run("marked", os.path.relpath(p, args.marked), *check.read_audio(p))
@@ -108,7 +123,7 @@ def main():
         codecs = args.unmarked_codecs is None or i < args.unmarked_codecs
         run("unmarked", os.path.basename(p), *check.read_audio(p), **({} if codecs else {"conditions": ("as_is",)}))
 
-    gen = generator()
+    gen, cuts = generator(), np.random.default_rng(4602)
     for p in rng.choice(unmarked, size=min(args.other, len(unmarked)), replace=False):
         while True:
             value = int(rng.integers(0, 1 << 16))
@@ -120,13 +135,52 @@ def main():
             y = x16 + gen.get_watermark(x16.reshape(1, 1, -1), check.RATE, message=msg).reshape(-1)
         run("other", os.path.basename(p), y.numpy(), check.RATE, message_sent=value,
             bits_sent=16 - bin(value ^ check.MARMALADE).count("1"))
+        cut = int(cuts.integers(8, check.GRID - 8))
+        run("other_cut", os.path.basename(p), y.numpy()[cut:], check.RATE, conditions=("as_is",), message_sent=value)
 
     for i in range(args.splice):
-        m, a, b = rng.choice(marked), *rng.choice(unmarked, size=2, replace=False)
+        m, a, b = rng.choice(everything), *rng.choice(unmarked, size=2, replace=False)
         parts = [to16(*check.read_audio(p)) for p in (a, m, b)]
         y = torch.cat(parts).numpy()
         run("splice", f"{os.path.basename(a)}+{os.path.relpath(m, args.marked)}+{os.path.basename(b)}", y, check.RATE,
             conditions=("as_is",), marked_part=round(len(parts[1]) / len(y), 3))
+
+    trims = np.random.default_rng(460)
+    for p in trims.choice(everything, size=args.trimmed, replace=False):
+        x, sr = check.read_audio(p)
+        ms = float(trims.uniform(0.5, 19.5))
+        run("trimmed", os.path.relpath(p, args.marked), x[round(sr * ms / 1000):], sr, trimmed_ms=round(ms, 2))
+    for i in range(args.jump):
+        p, q = trims.choice(everything, size=2, replace=False)
+        a, b = (to16(*check.read_audio(f)).numpy() for f in (p, q))
+        off = int(trims.integers(16, check.GRID - 16))
+        a = a[: len(a) // check.GRID * check.GRID - off]
+        run("jump", f"{os.path.relpath(p, args.marked)}+{os.path.relpath(q, args.marked)}", np.concatenate([a, b]), check.RATE,
+            conditions=("as_is",), off_grid=off)
+
+    minute, longs = 60 * check.RATE, np.random.default_rng(4603)
+
+    def joined(paths, seconds):  # whole grid steps of each, so the grid carries on
+        parts, n = [], 0
+        while n < seconds * check.RATE:
+            x = to16(*check.read_audio(longs.choice(paths))).numpy()
+            parts.append(x[: len(x) // check.GRID * check.GRID])
+            n += len(parts[-1])
+        return np.concatenate(parts)[: int(seconds * check.RATE)]
+
+    for i in range(args.long):
+        cut = lambda: int(longs.integers(8, check.GRID - 8))
+        kinds = {}
+        if everything:
+            kinds["trimmed"] = joined(everything, 61)[cut():][:minute]
+            kinds["jumps"] = np.concatenate([joined(everything, 10)[cut():] for _ in range(6)])
+            x = joined(everything, 20)
+            unreadable = np.concatenate([x[k * 3200 + cut():][:3200] for k in range(80)])
+            kinds["unreadable_start"] = np.concatenate([unreadable, joined(everything, 44)])
+        if unmarked:
+            kinds["unmarked"] = joined(unmarked, 60)
+        for kind, y in kinds.items():
+            run("long", f"{kind}-{i}", y, check.RATE, conditions=("as_is",), kind=kind)
 
     n = 5 * check.RATE
     run("noise", "silence", np.zeros(n, np.float32), check.RATE, conditions=("as_is",))
@@ -141,15 +195,16 @@ def summarize(path):
     groups = {}
     for r in rows:
         groups.setdefault((r["set"], r["condition"]), []).append(r)
-    print(f"{'set':9} {'condition':9} {'n':>4}  share min/median/max   bits min/median  verdicts")
+    print(f"{'set':9} {'condition':9} {'n':>4}  share min/median/max   bits min/median  certainty min/median/max  verdicts")
     for (s, c), g in groups.items():
         share = np.array([r["share"] for r in g])
         bits = np.array([r["bits"] for r in g])
+        sure = np.array([r["certainty"] for r in g])
         verdicts = {}
         for r in g:
             verdicts[r["verdict"]] = verdicts.get(r["verdict"], 0) + 1
         print(f"{s:9} {c:9} {len(g):4}  {share.min():.3f} {np.median(share):.3f} {share.max():.3f}   "
-              f"{bits.min():2d} {np.median(bits):4.1f}   {verdicts}")
+              f"{bits.min():2d} {np.median(bits):4.1f}   {sure.min():.2f} {np.median(sure):.2f} {sure.max():.2f}   {verdicts}")
 
 
 if __name__ == "__main__":

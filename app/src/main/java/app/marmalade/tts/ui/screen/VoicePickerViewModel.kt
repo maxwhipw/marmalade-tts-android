@@ -18,6 +18,7 @@ import app.marmalade.tts.data.db.VoiceMetaDao
 import app.marmalade.tts.install.EngineInstaller
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -27,6 +28,7 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 // -----------------------------------------------------------------------------
 // Data flow
@@ -90,6 +92,7 @@ class VoicePickerViewModel @Inject constructor(
     private val installer: EngineInstaller,
     private val voicePaths: VoicePathResolver,
     latencySource: VoiceLatencySource,
+    private val handPicked: HandPickedVoice,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
@@ -304,7 +307,11 @@ class VoicePickerViewModel @Inject constructor(
     fun selectVoice(id: String) {
         stopPreview()
         viewModelScope.launch {
-            settings.setDefaultVoiceId(id)
+            // The screen closes at once, and may take this scope with it.
+            withContext(NonCancellable) {
+                settings.setDefaultVoiceId(id)
+                handPicked.picked()
+            }
         }
     }
 

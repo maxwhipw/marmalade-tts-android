@@ -9,7 +9,7 @@ import androidx.room.PrimaryKey
  *
  * Aliases reference an effect by [id] (nullable on the alias = "no effect").
  * The synth path decodes [blocksJson] to `List<EffectBlock>` and runs it
- * through `EffectChain.applyChain`.
+ * through `StreamingEffectChain`.
  *
  * @property id        Stable identifier. Built-ins use `"builtin:<name>"`
  *                     (see [app.marmalade.tts.data.BuiltinEffects]); custom

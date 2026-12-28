@@ -9,27 +9,36 @@ import app.marmalade.tts.data.cloud.CloudModel
 import app.marmalade.tts.data.cloud.CloudProvider
 import app.marmalade.tts.data.cloud.CloudProviderDirectory
 import app.marmalade.tts.engine.EngineNotInstalledException
+import app.marmalade.tts.engine.SkipPieces
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
+import java.io.SequenceInputStream
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
+import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -300,6 +309,18 @@ class CloudApiEngineTest {
         assertTrue(chunks.all { it.resumePoint })
     }
 
+    /** #420: the reader goes on in a text it was interrupted in; what was heard isn't paid for again. */
+    @Test
+    fun `requests before the place to go on at are not sent again`() = runTest {
+        val text = "This sentence is about sixty characters long, give or take. ".repeat(80).trim()
+        val first = FakeHttp { ByteArrayInputStream(wavBytes(ShortArray(4))) }
+        val place = engine(http = first).synthesizeStream(text, voiceId, 1.0f).toList()[2].piece!!
+        val second = FakeHttp { ByteArrayInputStream(wavBytes(ShortArray(4))) }
+        val rest = withContext(SkipPieces(place)) { engine(http = second).synthesizeStream(text, voiceId, 1.0f).toList() }
+        assertEquals(first.allJson.drop(2), second.allJson)
+        assertEquals("pieces are still counted from the text's start", place, rest.first().piece)
+    }
+
     @Test
     fun `short text is still a single request`() {
         assertEquals(listOf("Hello there. How are you?"), engine().requestChunks("Hello there. How are you?"))
@@ -436,6 +457,119 @@ class CloudApiEngineTest {
         assertEquals("back\\\\slash", CloudApiEngine.escapeJson("back\\slash"))
     }
 
+    // ── #473, #475, #484: a reply has limits ────────────────────────────────
+
+    private suspend fun failureOf(engine: CloudApiEngine): Throwable? =
+        runCatching { engine.synthesizeStream("x", voiceId, 1f).collect {} }.exceptionOrNull()
+
+    /** A WAV reply's header, then [rest]. */
+    private fun wavThen(rest: InputStream): InputStream =
+        SequenceInputStream(ByteArrayInputStream(wavBytes(ShortArray(0))), rest)
+
+    /** [count] zero bytes, each read waiting [waitMs]. */
+    private class Trickle(private var count: Long, private val waitMs: Long = 0, private val atOnce: Int = Int.MAX_VALUE) : InputStream() {
+        override fun read(): Int = if (count-- > 0) 0 else -1
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            if (count <= 0) return -1
+            if (waitMs > 0) Thread.sleep(waitMs)
+            val n = minOf(len.toLong(), count, atOnce.toLong()).toInt()
+            count -= n
+            return n
+        }
+    }
+
+    /** The reader and the service catch exceptions; an Error would end the process that serves system TTS. */
+    @Test
+    fun `a reply too large for memory is a failed reply`() = runBlocking {
+        val failed = failureOf(engine(http = FakeHttp { ByteArrayInputStream(ID3_HEADER) }, decoder = { throw OutOfMemoryError("pcm") }))
+        assertTrue("$failed", failed is IOException)
+    }
+
+    @Test
+    fun `a WAV reply that never ends fails`() = runBlocking {
+        val hour = 3_600L * 24_000 * 2
+        val failed = failureOf(engine(http = FakeHttp { wavThen(Trickle(hour)) }))
+        assertTrue("$failed", failed is IOException)
+    }
+
+    @Test
+    fun `a WAV reply with endless chunks before its audio fails`() = runBlocking {
+        val junk = "junk".toByteArray() + byteArrayOf(0, 0, 0, 64) // 1 GB
+        val head = wavBytes(ShortArray(0)).copyOf(36) // without its data chunk
+        val source = Trickle(1L shl 30)
+        val failed = failureOf(engine(http = FakeHttp { SequenceInputStream(ByteArrayInputStream(head + junk), source) }))
+        assertTrue("$failed", failed is IOException && "too much" in failed.message!!)
+    }
+
+    /** 1000 Chinese characters (about four a second) at the slowest speed: nothing real is longer. */
+    @Test
+    fun `the longest real reply is heard whole`() = runBlocking {
+        var heard = 0L
+        engine(http = FakeHttp { wavThen(Trickle(1_000L * 24_000 * 2)) }).synthesizeStream("x", voiceId, 1f).collect { heard += it.pcm.size }
+        assertEquals(1_000L * 24_000, heard)
+    }
+
+    /** What a decode holds goes on in buffers, the first of them the place to resume. */
+    @Test
+    fun `decoded audio is sent on in parts`() = runBlocking {
+        val pcm = ShortArray(40_000) { it.toShort() }
+        val parts = engine(http = FakeHttp { ByteArrayInputStream(ID3_HEADER) }, decoder = { DecodedAudio(pcm, 24_000) })
+            .synthesizeStream("x", voiceId, 1f).toList()
+        assertEquals(listOf(true, false, false), parts.map { it.resumePoint })
+        assertTrue(parts.flatMap { it.pcm.asList() }.toShortArray().contentEquals(pcm))
+    }
+
+    @Test
+    fun `a reply that only trickles in fails`() = runBlocking {
+        val limits = ReplyLimits(firstAudioMs = 200, compressedMs = 400, wavMs = 600)
+        val bodies = listOf(
+            wavBytes(ShortArray(0)).copyOf(20), // no audio yet
+            wavBytes(ShortArray(0)),
+            ID3_HEADER,
+        )
+        for (body in bodies) {
+            val http = FakeHttp { SequenceInputStream(ByteArrayInputStream(body), Trickle(10_000, waitMs = 20, atOnce = 1)) }
+            val started = System.nanoTime()
+            val failed = failureOf(engine(http = http).also { it.limits = limits })
+            assertTrue("$failed", failed is IOException && "took longer" in failed.message!!)
+            assertTrue((System.nanoTime() - started) / 1_000_000 < 5_000)
+        }
+    }
+
+    /** The limits count waiting for the network, not a listener who paused. */
+    @Test
+    fun `a paused listener uses up none of a reply's time`() = runBlocking {
+        // More than the engine reads ahead (16 MB), so its reader waits for the listener too.
+        val samples = 12_000_000
+        val local = engine(http = FakeHttp { ByteArrayInputStream(wavBytes(ShortArray(samples))) })
+        local.limits = ReplyLimits(firstAudioMs = 700, wavMs = 700)
+        val (heard, failed) = local.pausedAfterTheFirstChunk("hello there") { delay(1_000) }
+        assertNull("$failed", failed)
+        assertEquals(samples, heard)
+    }
+
+    @Test
+    fun `an answer that never gets past its headers fails`() = runBlocking {
+        ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { server ->
+            thread(isDaemon = true) {
+                runCatching {
+                    val out = server.accept().getOutputStream()
+                    out.write("HTTP/1.1 200 OK\r\n".toByteArray())
+                    while (true) {
+                        out.write("X-More: 1\r\n".toByteArray())
+                        out.flush()
+                        Thread.sleep(20)
+                    }
+                }
+            }
+            val local = VENICE.copy(baseUrl = "http://127.0.0.1:${server.localPort}/v1")
+            val engine = CloudApiEngine(FakeKeySettings("venice" to "k"), { local }, UrlCloudSpeechHttp(), REJECTING_DECODER)
+            engine.limits = ReplyLimits(answerMs = 300)
+            val failed = withTimeout(5_000) { failureOf(engine) }
+            assertTrue("$failed", failed is IOException && "didn't answer" in failed.message!!)
+        }
+    }
+
     // ── #120 CORRECT-2: a stop must abort the HTTP request ──────────────
 
     @Test
@@ -445,6 +579,127 @@ class CloudApiEngineTest {
     @Test
     fun `a stop aborts a response body that stalls mid-stream`() =
         assertStopIsPrompt(StallingServer(sendPartialBody = true))
+
+    // ── #414: a reply is read whole while the listener is paused ──────────
+
+    /** The reader's pause: the first chunk is taken, then nothing until [resume]. */
+    private suspend fun CloudApiEngine.pausedAfterTheFirstChunk(text: String, resume: suspend () -> Unit): Pair<Int, Throwable?> {
+        var samples = 0
+        var paused = false
+        val failed = runCatching {
+            // The renderer's own buffer (SegmentRenderer.ENGINE_AHEAD_CHUNKS).
+            synthesizeStream(text, voiceId, 1f).buffer(8).collect {
+                samples += it.pcm.size
+                if (!paused) {
+                    paused = true
+                    resume()
+                }
+            }
+        }.exceptionOrNull()
+        return samples to failed
+    }
+
+    private fun localEngine(server: ReplyServer): CloudApiEngine {
+        val local = VENICE.copy(baseUrl = server.baseUrl)
+        return CloudApiEngine(FakeKeySettings("venice" to "test-key"), { id -> local.takeIf { id == "venice" } }, UrlCloudSpeechHttp(), REJECTING_DECODER)
+    }
+
+    @Test
+    fun `a paused read keeps the whole reply though the server gives up on a slow client`() = runBlocking {
+        // More than the sockets hold (Linux: up to ~10 MB), less than the engine reads ahead.
+        val samples = 7_000_000
+        ReplyServer(samples, dropIfNotTakenInMs = 3_000).use { server ->
+            val (heard, failed) = localEngine(server).pausedAfterTheFirstChunk("hello there") {
+                assertTrue("the server never finished", server.finished.await(20, TimeUnit.SECONDS))
+            }
+            assertNull("the read failed after the pause: $failed", failed)
+            assertEquals(samples, heard)
+            assertEquals(1, server.requests.get())
+        }
+    }
+
+    @Test
+    fun `a reply cut off mid-way plays what arrived, then fails, with no second request`() = runBlocking {
+        ReplyServer(1_000_000, dropAfterSamples = 600_000).use { server ->
+            var stillThere = false
+            val (heard, failed) = localEngine(server).pausedAfterTheFirstChunk("hello there") {
+                assertTrue(server.finished.await(20, TimeUnit.SECONDS))
+                delay(300) // the failure is known, but the listener isn't there yet
+                stillThere = true
+            }
+            assertTrue("the failure ended the read before the listener got to it", stillThere)
+            assertTrue("a cut-off reply must fail: $failed", failed is IOException)
+            assertTrue("only $heard samples of the 600000 that arrived", heard > 400_000)
+            assertEquals(1, server.requests.get())
+        }
+    }
+
+    @Test
+    fun `a server that goes quiet mid-reply doesn't hold a stop up, paused or not`() = runBlocking {
+        for (pause in listOf(true, false)) {
+            ReplyServer(1_000_000, quietAfterSamples = 300_000).use { server ->
+                val took = CountDownLatch(1)
+                val job = launch(Dispatchers.Default) {
+                    localEngine(server).synthesizeStream("hello there", voiceId, 1f).buffer(8).collect {
+                        took.countDown()
+                        if (pause) awaitCancellation()
+                    }
+                }
+                assertTrue(took.await(5, TimeUnit.SECONDS))
+                delay(300)
+                job.cancel()
+                assertTrue("stop waited (paused: $pause)", withTimeoutOrNull(2_000) { job.join() } != null)
+                assertTrue("the request is still open after a stop (paused: $pause)", server.clientGone())
+            }
+        }
+    }
+
+    /** Reading ahead must not send, and bill, the next request before the listener is through the one before. */
+    @Test
+    fun `the next request waits for the listener to finish the one before`() = runBlocking {
+        val text = "This sentence is about sixty characters long, give or take. ".repeat(40).trim()
+        val http = FakeHttp { ByteArrayInputStream(wavBytes(ShortArray(1_000_000))) }
+        val (_, failed) = engine(http = http).pausedAfterTheFirstChunk(text) {
+            delay(500)
+            assertEquals(1, http.allJson.size)
+        }
+        assertNull(failed)
+        assertEquals(engine().requestChunks(text).size, http.allJson.size)
+    }
+
+    /**
+     * #459: audio of one request waited to be taken under the job of an earlier,
+     * finished one, and the read ended as if stopped. A race of nanoseconds
+     * between two threads, so: many short replies, a listener that takes each
+     * at a slightly different moment and no buffer between. Old code: about 100
+     * of these 2000 reads.
+     */
+    @Test
+    fun `a read of many requests never ends on a finished one`() = runBlocking {
+        val text = "This sentence is about sixty characters long, give or take. ".repeat(800).trim()
+        val wav = wavBytes(ShortArray(100))
+        val requests = engine().requestChunks(text).size
+        withContext(Dispatchers.IO) {
+            repeat(4) { lane ->
+                launch {
+                    val random = Random(lane)
+                    val engine = engine(http = { _, _, _, _ -> ByteArrayInputStream(wav) })
+                    repeat(500) {
+                        var heard = 0
+                        val failed = runCatching {
+                            engine.synthesizeStream(text, voiceId, 1f).buffer(Channel.RENDEZVOUS).collect {
+                                heard++
+                                val until = System.nanoTime() + random.nextInt(20_000)
+                                while (System.nanoTime() < until) Thread.onSpinWait()
+                            }
+                        }.exceptionOrNull()
+                        if (failed != null) throw AssertionError("ended after $heard of $requests requests", failed)
+                        assertEquals(requests, heard)
+                    }
+                }
+            }
+        }
+    }
 
     /**
      * Cancels a collection blocked on [server] and asserts the collector's
@@ -571,3 +826,81 @@ private class StallingServer(private val sendPartialBody: Boolean) : AutoCloseab
     }
 }
 
+/**
+ * One-connection HTTP server on loopback that answers with a WAV of
+ * [samples], its length declared as `Content-Length`, and
+ *  - resets the connection when the client hasn't taken all of it within
+ *    [dropIfNotTakenInMs] (a server's own limit on a slow client),
+ *  - or after [dropAfterSamples],
+ *  - or sends nothing more after [quietAfterSamples] and keeps the connection
+ *    (no length then: the JVM's own disconnect() waits for a blocked read of a
+ *    reply with one, which Android's doesn't).
+ */
+private class ReplyServer(
+    samples: Int,
+    private val dropIfNotTakenInMs: Long? = null,
+    private val dropAfterSamples: Int? = null,
+    private val quietAfterSamples: Int? = null,
+) : AutoCloseable {
+    private val server = ServerSocket(0, 1, InetAddress.getLoopbackAddress())
+    val baseUrl = "http://127.0.0.1:${server.localPort}/api/v1"
+    val requests = AtomicInteger()
+
+    /** All of the reply is out, or the connection was reset. */
+    val finished = CountDownLatch(1)
+    @Volatile private var client: Socket? = null
+    private val body = wavBytes(ShortArray(samples) { 1 })
+
+    private val acceptor = thread(isDaemon = true) {
+        runCatching {
+            while (true) serve(server.accept().also { client = it })
+        }
+    }
+
+    private fun serve(socket: Socket) {
+        requests.incrementAndGet()
+        val input = socket.getInputStream()
+        val head = StringBuilder()
+        while (!head.endsWith("\r\n\r\n")) head.append(input.read().toChar())
+        repeat(Regex("content-length: (\\d+)", RegexOption.IGNORE_CASE).find(head)!!.groupValues[1].toInt()) { input.read() }
+        dropIfNotTakenInMs?.let { ms ->
+            thread(isDaemon = true) { if (!finished.await(ms, TimeUnit.MILLISECONDS)) reset(socket) }
+        }
+        val length = if (quietAfterSamples != null) "" else "Content-Length: ${body.size}\r\n"
+        runCatching {
+            val out = socket.getOutputStream()
+            out.write("HTTP/1.1 200 OK\r\nContent-Type: audio/wav\r\n$length\r\n".toByteArray(Charsets.ISO_8859_1))
+            out.write(body, 0, (dropAfterSamples ?: quietAfterSamples)?.let { it * 2 } ?: body.size)
+            out.flush()
+            if (dropAfterSamples != null) Thread.sleep(300) // let the client take what was sent before the reset
+        }
+        if (quietAfterSamples != null) return
+        if (dropAfterSamples != null) reset(socket)
+        finished.countDown()
+    }
+
+    private fun reset(socket: Socket) {
+        runCatching { socket.setSoLinger(true, 0) }
+        runCatching { socket.close() }
+        finished.countDown()
+    }
+
+    /** Whether the client closed its connection (read returns the end, or an error). */
+    fun clientGone(): Boolean {
+        val socket = client ?: return true
+        socket.soTimeout = 2_000
+        return try {
+            socket.getInputStream().read() < 0
+        } catch (e: java.net.SocketTimeoutException) {
+            false
+        } catch (e: IOException) {
+            true
+        }
+    }
+
+    override fun close() {
+        runCatching { client?.close() }
+        server.close()
+        acceptor.join(1_000)
+    }
+}

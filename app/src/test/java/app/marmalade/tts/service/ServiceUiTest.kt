@@ -210,4 +210,18 @@ class ServiceUiTest {
         assertEquals(FocusGrant.Delayed, AudioFocusPort.focusGrantOf(AudioManager.AUDIOFOCUS_REQUEST_DELAYED))
         assertEquals(FocusGrant.Denied, AudioFocusPort.focusGrantOf(AudioManager.AUDIOFOCUS_REQUEST_FAILED))
     }
+
+    /** #479: a call pauses the read, and unplugging during it must still be noticed. */
+    @Test
+    fun `unplugged headphones are watched for while anything will be heard`() {
+        val byCall = Status.Paused(PausedBy.Focus)
+        for (status in listOf(Status.Buffering, Status.Playing, byCall)) {
+            assertTrue("$status", ServiceUi.watchesForUnplug(NarratorState(article = article(status))))
+            assertTrue("$status", ServiceUi.watchesForUnplug(NarratorState(oneShot = shot(status))))
+        }
+        for (status in listOf(Status.Idle, Status.Finished, Status.Paused(PausedBy.User), Status.Paused(PausedBy.FocusLoss))) {
+            assertFalse("$status", ServiceUi.watchesForUnplug(NarratorState(article = article(status))))
+        }
+        assertFalse(render(NarratorState(article = article(byCall))).wakeLock)
+    }
 }

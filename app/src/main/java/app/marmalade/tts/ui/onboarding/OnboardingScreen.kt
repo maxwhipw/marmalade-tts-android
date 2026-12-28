@@ -197,6 +197,7 @@ fun OnboardingScreen(
     val setupDone by viewModel.setupDone.collectAsStateWithLifecycle()
     val offersSkip by viewModel.offersSkip.collectAsStateWithLifecycle()
     val upgrading by viewModel.upgrading.collectAsStateWithLifecycle()
+    val resuming by viewModel.resuming.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     // An upgrader's setup ends here (#268): the host shows "Update completed".
@@ -226,6 +227,10 @@ fun OnboardingScreen(
         LanguagesScreen(onDone = { showLanguages = false }, ownsInsets = true, viewModel = viewModel())
         return
     }
+
+    // Back after a process death (#390): nothing until the disk says which step
+    // still makes sense, so Welcome never flashes or gets read out before it.
+    if (resuming) return
 
     // Each step arrives with the lab's rise (8 dp up and a fade) while the
     // last one fades out (#83). Each content is keyed by its own step.
@@ -1079,6 +1084,16 @@ internal fun NotificationPermissionStep(
         // Smooth path: a grant advances immediately; a denial leaves the
         // user on this step with the Skip affordance.
         if (result) onContinue()
+    }
+    // Granted in Android's settings, where the footnote points: re-read it on
+    // coming back, as the battery and system-voice steps do (#446).
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) granted = isGranted()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     val title = if (granted) {

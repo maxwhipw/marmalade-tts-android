@@ -41,8 +41,7 @@ interface AppAliasMappingDao {
     /**
      * Drop every mapping whose alias no longer exists: rows an older
      * version left behind when it deleted an alias without releasing its
-     * apps. Not a foreign-key cascade, because [VoiceAliasDao.upsert] is a
-     * REPLACE (delete + insert), which would cascade on every alias edit.
+     * apps.
      */
     @Query("DELETE FROM app_alias_mapping WHERE aliasId NOT IN (SELECT id FROM voice_alias)")
     suspend fun deleteOrphans()

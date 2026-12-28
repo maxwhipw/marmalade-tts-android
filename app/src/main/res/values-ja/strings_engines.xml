@@ -54,7 +54,6 @@
     <string name="engines_uninstall_failed">アンインストールに失敗しました</string>
 
     <!-- Cloud API engine card (EnginesScreen) -->
-    <string name="engines_configure">設定</string>
     <string name="engines_voices">ボイス</string>
 
     <!-- EngineDetailScreen -->

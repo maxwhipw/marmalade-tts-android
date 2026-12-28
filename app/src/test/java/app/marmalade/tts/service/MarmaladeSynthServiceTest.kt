@@ -4,7 +4,6 @@ import android.content.Intent
 import app.marmalade.tts.audio.EffectBlock
 import app.marmalade.tts.audio.EffectBlockJson
 import app.marmalade.tts.audio.EffectChain
-import app.marmalade.tts.audio.EffectPreset
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.playback.OneShotVoice
 import app.marmalade.tts.playback.Origin
@@ -18,7 +17,7 @@ import org.robolectric.RobolectricTestRunner
 
 /**
  * The intent shim: how an `ACTION_SPEAK` (Speak screen and previews through
- * Synthesizer, the share sheet through SpeakDispatcher, Tasker) becomes one
+ * Synthesizer, the share sheet through SpeakDispatcher) becomes one
  * Narrator one-shot. What the Narrator then does with it — alias routing, the
  * language-aware share, replacing a paused article — is tested against the
  * real Narrator (NarratorSessionsTest, NarratorResolverTest).
@@ -38,13 +37,13 @@ class MarmaladeSynthServiceTest {
 
     private fun parse(build: Intent.() -> Unit = {}) = service.parseRequest(speak(build))!!
 
-    /** Speak screen, previews, a Tasker call naming a voice: exactly that voice. */
+    /** Speak screen, previews: exactly that voice. */
     @Test
     fun `a named voice is spoken exactly as asked`() {
         val parsed = parse {
             putExtra(MarmaladeSynthService.EXTRA_VOICE, "pocket-tts-en-v2026_04:javert")
             putExtra(MarmaladeSynthService.EXTRA_SPEED, 1.3f)
-            putExtra(MarmaladeSynthService.EXTRA_EFFECT, "CAVE")
+            putExtra(MarmaladeSynthService.EXTRA_EFFECT_BLOCKS, EffectBlockJson.encode(EffectChain.CAVE_BLOCKS))
             putExtra(MarmaladeSynthService.EXTRA_LANG, "en-gb")
         }
 
@@ -52,7 +51,7 @@ class MarmaladeSynthServiceTest {
         assertEquals(
             OneShotVoice.Explicit(
                 voiceId = "pocket-tts-en-v2026_04:javert",
-                effectBlocks = EffectChain.blocksForPreset(EffectPreset.CAVE),
+                effectBlocks = EffectChain.CAVE_BLOCKS,
                 phonemizationLanguage = "en-gb",
                 speed = 1.3f,
                 engine = null,
@@ -129,34 +128,20 @@ class MarmaladeSynthServiceTest {
         assertEquals(Origin.External, external.request.origin)
     }
 
-    /** Custom effects have no preset name, so in-app callers send the exact chain. */
     @Test
-    fun `an in-app effect chain wins over the preset, a broken one falls back to it`() {
+    fun `an effect chain is applied as sent, a broken one is spoken dry`() {
         val chain = listOf(EffectBlock.Reverb(50f))
         val exact = parse {
             putExtra(MarmaladeSynthService.EXTRA_VOICE, "pocket-tts-en-v2026_04:javert")
-            putExtra(MarmaladeSynthService.EXTRA_EFFECT, "CAVE")
             putExtra(MarmaladeSynthService.EXTRA_EFFECT_BLOCKS, EffectBlockJson.encode(chain))
         }.request.voice as OneShotVoice.Explicit
         assertEquals(chain, exact.effectBlocks)
 
         val broken = parse {
             putExtra(MarmaladeSynthService.EXTRA_VOICE, "pocket-tts-en-v2026_04:javert")
-            putExtra(MarmaladeSynthService.EXTRA_EFFECT, "CAVE")
             putExtra(MarmaladeSynthService.EXTRA_EFFECT_BLOCKS, "{not json")
         }.request.voice as OneShotVoice.Explicit
-        assertEquals(EffectChain.blocksForPreset(EffectPreset.CAVE), broken.effectBlocks)
-    }
-
-    /** A typo'd extra from a third-party caller is spoken dry rather than failing. */
-    @Test
-    fun `an unknown effect preset is spoken dry`() {
-        val voice = parse {
-            putExtra(MarmaladeSynthService.EXTRA_VOICE, "pocket-tts-en-v2026_04:javert")
-            putExtra(MarmaladeSynthService.EXTRA_EFFECT, "ECHO_CHAMBER")
-        }.request.voice as OneShotVoice.Explicit
-
-        assertEquals(emptyList<EffectBlock>(), voice.effectBlocks)
+        assertEquals(emptyList<EffectBlock>(), broken.effectBlocks)
     }
 
     @Test

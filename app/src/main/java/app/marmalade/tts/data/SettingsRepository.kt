@@ -1,6 +1,7 @@
 package app.marmalade.tts.data
 
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
@@ -15,6 +16,7 @@ import app.marmalade.tts.data.cloud.EncryptedCloudApiKeys
 import app.marmalade.tts.data.cloud.InMemoryCloudApiKeys
 import app.marmalade.tts.install.EngineCatalog
 import app.marmalade.tts.lang.LanguageChoices
+import app.marmalade.tts.net.BearerAuth
 import app.marmalade.tts.perf.KittenRtfMeasurement
 import app.marmalade.tts.perf.RollingRtf
 import app.marmalade.tts.preprocessing.EngineProfiles
@@ -189,6 +191,18 @@ open class SettingsRepository internal constructor(
     }
 
     /**
+     * The [namedDefaults] an app has since picked itself (#465), as the same
+     * `<app uid>:<alias name>`: kept on disk like them, since the client keeps
+     * its pick across the service process's death.
+     */
+    open val pickedDefaults: Flow<Set<String>> = dataStore.data.map { it[KEY_PICKED_DEFAULTS].orEmpty() }
+
+    /** Add [entry] to [pickedDefaults], or take it out. */
+    open suspend fun setPickedDefault(entry: String, picked: Boolean) {
+        dataStore.edit { it[KEY_PICKED_DEFAULTS] = it[KEY_PICKED_DEFAULTS].orEmpty().let { kept -> if (picked) kept + entry else kept - entry } }
+    }
+
+    /**
      * The languages whose download hint the user turned off with "Don't
      * remind me for <language>" (#334, Max 2026-12-05), as ISO-639-1 codes.
      * Only grows, a language at a time.
@@ -265,7 +279,7 @@ open class SettingsRepository internal constructor(
      * flag — surfacing a dead control as a real Switch was misleading.
      * The storage stays in place (cheap, doesn't hurt, keeps the key
      * stable across the rename) so we can re-add the UI without a
-     * migration when the engines start honouring it. See STUBS.md.
+     * migration when the engines start honouring it.
      */
     open val keepEngineLoaded: Flow<Boolean> = dataStore.data.map { prefs ->
         prefs[KEY_KEEP_LOADED] ?: true
@@ -604,22 +618,30 @@ open class SettingsRepository internal constructor(
 
     /**
      * Persist [providerId]'s Cloud API key, together with the [baseUrl] the
-     * provider had when the user saved it; blank removes both.
+     * provider had when the user saved it; blank removes both. The key is
+     * saved without the line breaks and spaces a copy can add ([BearerAuth.cleanKey], #423).
      *
      * The URL is the pin for providers the app doesn't bundle: a later
      * downloaded provider list may move such a provider only within that
      * URL's site ([cloudApiKeyBaseUrls],
      * [app.marmalade.tts.data.cloud.CloudProviders.pinKeyedSites]).
      *
-     * Throws [app.marmalade.tts.data.cloud.KeysUnavailable], changing
-     * nothing, when the Keystore can't open the saved keys right now.
+     * Two files, so the order matters (#445): the URL is there before the key
+     * and goes after it. A full disk or a killed process in between then
+     * leaves at most a URL without a key, never a key without its pin.
+     *
+     * Throws [app.marmalade.tts.data.cloud.KeysUnavailable], with the saved
+     * keys unchanged, when the Keystore can't open them right now.
      */
     open suspend fun setCloudApiKey(providerId: String, value: String, baseUrl: String) {
-        val trimmed = value.trim()
-        apiKeys.set(providerId, trimmed)
-        dataStore.edit { prefs ->
-            val urlKey = stringPreferencesKey("$CLOUD_API_KEY_BASE_URL_PREFIX$providerId")
-            if (trimmed.isEmpty()) prefs.remove(urlKey) else prefs[urlKey] = baseUrl
+        val key = BearerAuth.cleanKey(value)
+        val urlKey = stringPreferencesKey("$CLOUD_API_KEY_BASE_URL_PREFIX$providerId")
+        if (key.isEmpty()) {
+            apiKeys.set(providerId, key)
+            dataStore.edit { prefs -> prefs.remove(urlKey) }
+        } else {
+            dataStore.edit { prefs -> prefs[urlKey] = baseUrl }
+            apiKeys.set(providerId, key)
         }
     }
 
@@ -760,13 +782,58 @@ open class SettingsRepository internal constructor(
      * ([clearEngineRtf]).
      */
     open val engineRtf: Flow<Map<String, Double>> = dataStore.data.map { prefs ->
-        if (prefs[KEY_ENGINE_RTF_VERSION_CODE] != appVersionCode) return@map emptyMap()
+        measuredRtfs(prefs, ENGINE_RTF_PREFIX)
+    }
+
+    /** Engine name to value of the RTFs stored under [prefix]; none when another app version measured them. */
+    private fun measuredRtfs(prefs: Preferences, prefix: String): Map<String, Double> {
+        if (prefs[KEY_ENGINE_RTF_VERSION_CODE] != appVersionCode) return emptyMap()
         val out = mutableMapOf<String, Double>()
         for ((key, value) in prefs.asMap()) {
-            val name = key.name.removePrefix(ENGINE_RTF_PREFIX)
+            val name = key.name.removePrefix(prefix)
             if (name != key.name && value is Double) out[name] = value
         }
-        out
+        return out
+    }
+
+    /** Before a measured RTF is written: another app version's go, all of them. */
+    private fun dropStaleRtfs(prefs: MutablePreferences) {
+        if (prefs[KEY_ENGINE_RTF_VERSION_CODE] == appVersionCode) return
+        prefs.asMap().keys
+            .filter { key -> MEASURED_RTF_PREFIXES.any { key.name.startsWith(it) } }
+            .forEach { prefs.remove(it) }
+        prefs[KEY_ENGINE_RTF_VERSION_CODE] = appVersionCode
+    }
+
+    /**
+     * How fast each engine rendered for system TTS on this phone (#404):
+     * render ms per audio ms at 1.0×, counted from a piece's first slice on
+     * ([app.marmalade.tts.engine.RenderMeter]), so not comparable with
+     * [engineRtf], which counts the whole segment. Only system TTS's chunk
+     * mode reads it ([app.marmalade.tts.perf.RenderPace]). Dropped with
+     * [engineRtf]: on an app update, or new engine files ([clearEngineRtf]).
+     */
+    open val systemTtsRtf: Flow<Map<String, Double>> = dataStore.data.map { prefs ->
+        measuredRtfs(prefs, SYSTEM_TTS_RTF_PREFIX)
+    }
+
+    /**
+     * Fold one request's [sampleRtf] into [engineName]'s average. [systemTtsRtf]
+     * follows the average only once it has clearly moved ([RollingRtf.settle]).
+     * The average starts from [seed], the figure used until now
+     * ([app.marmalade.tts.perf.RenderPace]'s), so a first reading weighs what
+     * any later one does; without one it starts at the reading. Returns the
+     * figure in use from now on.
+     */
+    open suspend fun recordSystemTtsRtf(engineName: String, sampleRtf: Double, seed: Double?): Double {
+        val key = doublePreferencesKey("$SYSTEM_TTS_RTF_PREFIX$engineName")
+        return dataStore.edit { prefs ->
+            dropStaleRtfs(prefs)
+            val averageKey = doublePreferencesKey("$SYSTEM_TTS_AVERAGE_RTF_PREFIX$engineName")
+            val average = RollingRtf.update(prefs[averageKey] ?: seed, sampleRtf)
+            prefs[averageKey] = average
+            prefs[key] = RollingRtf.settle(prefs[key], average)
+        }.let { checkNotNull(it[key]) }
     }
 
     /**
@@ -782,12 +849,7 @@ open class SettingsRepository internal constructor(
      */
     open suspend fun recordEngineRtf(engineName: String, sampleRtf: Double, language: String? = null) {
         dataStore.edit { prefs ->
-            if (prefs[KEY_ENGINE_RTF_VERSION_CODE] != appVersionCode) {
-                prefs.asMap().keys
-                    .filter { it.name.startsWith(ENGINE_RTF_PREFIX) }
-                    .forEach { prefs.remove(it) }
-                prefs[KEY_ENGINE_RTF_VERSION_CODE] = appVersionCode
-            }
+            dropStaleRtfs(prefs)
             val key = doublePreferencesKey("$ENGINE_RTF_PREFIX$engineName")
             val languageKey = stringPreferencesKey("$ENGINE_RTF_LANGUAGE_PREFIX$engineName")
             val lang = language.orEmpty()
@@ -806,6 +868,37 @@ open class SettingsRepository internal constructor(
         dataStore.edit { prefs ->
             prefs.remove(doublePreferencesKey("$ENGINE_RTF_PREFIX$engineName"))
             prefs.remove(stringPreferencesKey("$ENGINE_RTF_LANGUAGE_PREFIX$engineName"))
+            prefs.remove(doublePreferencesKey("$SYSTEM_TTS_RTF_PREFIX$engineName"))
+            prefs.remove(doublePreferencesKey("$SYSTEM_TTS_AVERAGE_RTF_PREFIX$engineName"))
+        }
+    }
+
+    /**
+     * Forget what describes another phone (#445): Android's device-to-device
+     * transfer copies this file whole, and the old phone's speed measurements
+     * and app uids mean nothing here. [installedAt] is the package's first
+     * install time, which updates keep and a new phone doesn't, so it tells
+     * the two apart. Settings, aliases and everything the user chose stay.
+     *
+     * A file from before this was recorded has nothing to compare and is taken
+     * as this phone's, except a 1.3.x benchmark older than the install.
+     */
+    open suspend fun forgetOtherPhone(installedAt: Long) {
+        dataStore.edit { prefs ->
+            val moved = prefs[KEY_INSTALLED_AT].let { it != null && it != installedAt }
+            if (moved) {
+                prefs.asMap().keys
+                    .filter { key -> PHONE_PREFIXES.any { key.name.startsWith(it) } }
+                    .forEach { prefs.remove(it) }
+                prefs.remove(KEY_NAMED_DEFAULTS)
+                prefs.remove(KEY_NAMED_DEFAULT_ASKS)
+                prefs.remove(KEY_PICKED_DEFAULTS)
+            }
+            if (moved || (prefs[KEY_KITTEN_RTF_AT] ?: Long.MAX_VALUE) < installedAt) {
+                prefs.remove(KEY_KITTEN_RTF)
+                prefs.remove(KEY_KITTEN_RTF_AT)
+            }
+            prefs[KEY_INSTALLED_AT] = installedAt
         }
     }
 
@@ -892,8 +985,8 @@ open class SettingsRepository internal constructor(
     }
 
     companion object {
-        // Stable key names — part of the v1.0 public surface per SPEC.md's
-        // "settings keys all frozen per semver" line. Don't rename.
+        // Stable key names: renaming one loses that setting for every existing
+        // install on update. Don't rename.
         private val KEY_DEFAULT_VOICE_ID = stringPreferencesKey("default_voice_id")
 
         // Onboarding completion flag — part of the same stability contract.
@@ -916,6 +1009,7 @@ open class SettingsRepository internal constructor(
         private val KEY_PRIMARY_ALIAS_IDS = stringSetPreferencesKey("primary_alias_ids")
         private val KEY_NAMED_DEFAULTS = stringSetPreferencesKey("named_default_aliases")
         private val KEY_NAMED_DEFAULT_ASKS = stringSetPreferencesKey("named_default_asks")
+        private val KEY_PICKED_DEFAULTS = stringSetPreferencesKey("picked_default_aliases")
 
         /** Test builds of 2.0.0 only: replaced by [KEY_NAMED_DEFAULTS], removed on its first write. */
         private val KEY_CLOUD_DEFAULT_VOICES = stringSetPreferencesKey("cloud_default_voices")
@@ -1002,10 +1096,23 @@ open class SettingsRepository internal constructor(
         // a String, so [engineRtf] skips it.
         private const val ENGINE_RTF_LANGUAGE_PREFIX = "${ENGINE_RTF_PREFIX}language_"
 
+        // What system TTS measured (#404): the figure in use per engine, and
+        // the rolling average behind it. Derived data too.
+        private const val SYSTEM_TTS_RTF_PREFIX = "system_tts_rtf_"
+        private const val SYSTEM_TTS_AVERAGE_RTF_PREFIX = "system_tts_average_rtf_"
+
+        private val MEASURED_RTF_PREFIXES = listOf(ENGINE_RTF_PREFIX, SYSTEM_TTS_RTF_PREFIX, SYSTEM_TTS_AVERAGE_RTF_PREFIX)
+
         // The versionCode that measured the stored engine RTFs (#40); any
-        // other value marks them stale. Deliberately NOT prefixed with
-        // ENGINE_RTF_PREFIX, which [recordEngineRtf]'s sweep removes.
+        // other value marks them stale. Deliberately NOT prefixed with one of
+        // MEASURED_RTF_PREFIXES, which [dropStaleRtfs] removes.
         private val KEY_ENGINE_RTF_VERSION_CODE = intPreferencesKey("measured_rtf_version_code")
+
+        // What only describes the phone that measured it ([forgetOtherPhone]).
+        private val PHONE_PREFIXES = MEASURED_RTF_PREFIXES + LATENCY_PREFIX + LATENCY_QUOTA_PREFIX
+
+        // The first install time of the phone this file was last used on ([forgetOtherPhone]).
+        private val KEY_INSTALLED_AT = longPreferencesKey("installed_at")
 
         // Reader display settings (step G). All three are absent until the
         // user changes them; the reader applies its own defaults on read.

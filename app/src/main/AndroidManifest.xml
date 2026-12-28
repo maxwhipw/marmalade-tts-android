@@ -108,6 +108,15 @@
         <intent>
             <action android:name="android.view.InputMethod" />
         </intent>
+        <!--
+          The accessibility services the user has turned on: whether one that
+          is restarting is a screen reader (#422, ScreenReaderGrace).
+          Visibility only, no permission: AccessibilityManager lists only the
+          installed services this app can see.
+        -->
+        <intent>
+            <action android:name="android.accessibilityservice.AccessibilityService" />
+        </intent>
     </queries>
 
     <!--
@@ -118,6 +127,10 @@
       https check in CloudProviders.parseDocument), and being explicit
       means a dependency that merges in usesCleartextTraffic="true" fails
       the manifest merge instead of silently winning.
+
+      taskAffinity="": up to Android 10 another app can name our package as
+      its affinity and have its own screen come up when the user opens
+      Marmalade (#480). With none of our own, no app can share it.
     -->
     <application
         android:name="app.marmalade.tts.MarmaladeTtsApplication"
@@ -128,6 +141,7 @@
         android:localeConfig="@xml/locales_config"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
+        android:taskAffinity=""
         android:usesCleartextTraffic="false"
         android:theme="@style/Theme.MarmaladeTts">
 

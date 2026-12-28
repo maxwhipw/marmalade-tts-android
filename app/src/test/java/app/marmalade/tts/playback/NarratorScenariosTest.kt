@@ -400,4 +400,24 @@ class NarratorScenariosTest {
         assertEquals(0.0, h.gapsMs(), 0.0)
         h.done()
     }
+
+    /** #444 3-9: a pause from before the block was heard isn't time spent in it. */
+    @Test
+    fun `18c - after a Next while paused, Previous outside the window restarts the block`() = runTest {
+        val h = harness()
+        h.open(article(3))
+        val id = h.narrator.articleId()!!
+        h.runUntil { h.firstHeard(id, 0) != null }
+        h.narrator.pause()
+        h.settle()
+        h.narrator.next()
+        h.run(5 * 60_000L)
+        h.narrator.play()
+        h.runUntil { h.firstHeard(id, 1) != null }
+        h.run(3_000)
+        h.narrator.previous()
+        h.settle()
+        assertEquals(1, h.article.index)
+        h.done()
+    }
 }

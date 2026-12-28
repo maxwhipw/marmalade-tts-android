@@ -49,7 +49,7 @@ is the copy the app reads. Bundles up to v23 carry their own copy, left
 unused; from v26 the bundle carries no espeak-ng files.
 
 Because espeak-ng ships inside it, the distributed APK is a
-GPL-3.0-or-later combined work; Marmalade's own source files remain MIT.
+GPL-3.0-or-later combined work; Marmalade's own source files are Apache-2.0.
 See [`../NOTICE.md`](../NOTICE.md) for the full licensing posture and
 the espeak corresponding-source pointer.
 

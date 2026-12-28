@@ -79,6 +79,29 @@ class SharedEspeakDataTest {
         assertTrue(File(target, "phondata").isFile)
     }
 
+    /**
+     * #443 2-6: espeak ends the whole process when it can't read its data, so
+     * a file cut short, emptied or blanked (a power cut right after the copy)
+     * must be copied again, not only a missing one.
+     */
+    @Test
+    fun reseedsWhenAFileIsDamagedDespiteMatchingMarker() {
+        for ((name, left) in listOf("phontab" to "", "phondata" to "12", "lang/en" to "", "voices/!v/f1" to "1", "phonindex" to "00000000")) {
+            val target = File(tmp.root, "espeak-ng-data")
+            var copies = 0
+            val data = shared(target, copy = { copies++; completeTreeWriter("12345678")(it) })
+            data.ensure()
+            data.ensure()
+            assertEquals("whole: not copied again", 1, copies)
+
+            File(target, name).writeText(left)
+            data.ensure()
+            assertEquals("$name damaged", 2, copies)
+            assertEquals("12345678", File(target, name).readText())
+            target.deleteRecursively()
+        }
+    }
+
     @Test
     fun incompleteCopyThrowsAndLeavesNoTree() {
         val target = File(tmp.root, "espeak-ng-data")

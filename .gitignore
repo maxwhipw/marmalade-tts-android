@@ -6,7 +6,7 @@
 # The espeak-ng-data is GPL-3.0-or-later and MUST NOT be committed — it's
 # generated at build time into build/generated/ (see tools/espeak-hostgen + the
 # generateEspeakData task). Guard against a manual "drop a full downloaded
-# bundle here + git add -A" mistake that would inject GPL into the MIT repo.
+# bundle here + git add -A" mistake that would inject GPL into the Apache-2.0 repo.
 # (The APK carried a Kitten seed under assets/engines-seed/ until #112.)
 app/src/main/assets/**/phonemizer/
 app/src/main/assets/**/espeak-ng-data/
@@ -47,9 +47,7 @@ build-scratch/
 __pycache__/
 *.pyc
 
-# Internal planning / handoff docs — local + Forgejo only, never GitHub
-# (removed from the tip 2026-08-22; full history scrub queued for after the
-# F-Droid MR !44636 merge, since it re-hashes the pinned v1.0.0 commit).
+# Internal planning / handoff docs: local only, never GitHub.
 HANDOFF.md
 docs/HANDOFF-*.md
 docs/release/*-GAMEPLAN.md
@@ -67,6 +65,59 @@ docs/design/*
 !docs/design/assets/
 !docs/design/build-launcher-icon.mjs
 !docs/design/icon-art.js
+# Private drafts, never tracked.
+docs/legal/
 
-# scripts/store-screenshots run output (raw captures, framed shots)
-scripts/store-screenshots/out/
+# Internal files: tracked in a separate private repo that shares this folder.
+/CLAUDE.md
+/REPO-MAP.md
+/CONTEXT.md
+/.review/
+/docs/UX-NOTES.md
+/docs/ACCESSIBILITY-AUDIT-2026-08.md
+/docs/AUDIT-2026-07-11.md
+/docs/HARDWARE-ACCELERATION-2026-07.md
+/docs/LANGUAGE-AUDIT-2026-07.md
+/docs/PERF-IDEAS-pocket-2026-06.md
+/docs/PERF-POCKET-8a-2026-09-12.md
+/docs/REVIEW-2026-05.md
+/docs/WCAG-2.1-AA-SWEEP-2026-08.md
+/docs/research/
+/docs/release/SIGNING.md
+/docs/release/CI-SIGNING.md
+/scripts/make-keystore-properties.sh
+/scripts/test_make_keystore_properties.py
+/scripts/clone-diagnosis/
+/scripts/voice-roster/
+/scripts/precision-check/
+/scripts/pocket-bundle/
+/scripts/voice-library/build_latents.py
+/scripts/voice-library/config.json
+/scripts/voice-library/library.json
+/scripts/voice-library/write_voices.py
+/scripts/voice-library/test_write_voices.py
+/scripts/pocket-de-finetune/
+/scripts/pocket-ja-finetune/
+/scripts/emulator/
+/scripts/release-smoke/
+/scripts/store-screenshots/
+/scripts/voice-samples/
+/scripts/hidden_languages.py
+/scripts/test_fastlane_metadata.py
+/scripts/voice-library/pacing/
+/scripts/voice-library/build_bundles.py
+/scripts/voice-library/build_small_bundles.py
+/scripts/voice-library/licences.py
+/scripts/voice-library/pacing.py
+/scripts/voice-library/pacing_cer.py
+/scripts/voice-library/pre_upload_check.py
+/scripts/voice-library/repack_latents.py
+/scripts/voice-library/resync_dry_run.py
+/scripts/voice-library/sync_library.py
+/scripts/voice-library/test_licences.py
+/scripts/voice-library/test_pre_upload_check.py
+/scripts/voice-library/test_repack_latents.py
+/scripts/voice-library/test_resync_dry_run.py
+/scripts/voice-library/test_sync_library.py
+/scripts/voice-library/write_catalog.py
+/internal/

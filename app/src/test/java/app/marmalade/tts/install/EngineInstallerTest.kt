@@ -11,6 +11,7 @@ import java.io.InputStream
 import java.security.MessageDigest
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry
 import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream
@@ -801,6 +802,111 @@ class EngineInstallerTest {
         assertFalse(File(filesDir, "engines/${descriptor.name}").exists())
     }
 
+    /** The free space an install of [descriptor] asks for. */
+    private fun spaceFor(descriptor: EngineDescriptor): Long =
+        descriptor.archive.sizeBytes + descriptor.installedSizeBytes + EngineInstaller.FREE_SPACE_MARGIN_BYTES
+
+    /**
+     * What an update from 1.3.4 finds on the phone: English Pocket as it was
+     * (it can't speak in 2.0.0), a Kitten a screen-reader user keeps, German
+     * Pocket from a later release that still speaks, settings and aliases.
+     * Returns the English download's folder.
+     */
+    private fun stage134Files(descriptor: EngineDescriptor): File {
+        fun put(path: String, bytes: ByteArray) = File(filesDir, path).apply { parentFile!!.mkdirs() }.writeBytes(bytes)
+        val older = """{"archive_sha256": "${"0".repeat(64)}"}""".toByteArray()
+        for ((name, bytes) in V34_LAYOUT) put("engines/${descriptor.name}/$name", bytes)
+        put("engines/${descriptor.name}/.install_meta.json", older)
+        put("engines/kitten-direct-v0_8/model.onnx", ByteArray(5_000))
+        for ((name, bytes) in BUNDLE_LAYOUT) put("engines/pocket-tts-de/$name", bytes)
+        put("engines/pocket-tts-de/.install_meta.json", older)
+        put("datastore/settings.preferences_pb", ByteArray(700))
+        put("secrets/cloud-api-keys.bin", ByteArray(90))
+        return File(filesDir, "engines/${descriptor.name}")
+    }
+
+    /** Every file under [filesDir] but the English download's, with its bytes' hash. */
+    private fun otherFiles(english: File): Map<String, String> =
+        filesDir.walkTopDown().filter { it.isFile && !it.path.startsWith(english.path) }
+            .associate { it.relativeTo(filesDir).path to sha256Hex(it.readBytes()) }
+
+    private fun bytesUnder(dir: File): Long = dir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+
+    @Test
+    fun anOldDownloadThatCantSpeakMakesRoomForItsReplacement() = runTest {
+        // #424: 1.3.4's English Pocket held the space its own update lacked, and setup has no way past.
+        val descriptor = stageBundle(BUNDLE_LAYOUT)
+        val english = stage134Files(descriptor)
+        val others = otherFiles(english)
+        val oldSize = bytesUnder(english) - File(english, ".install_meta.json").length()
+        // Room for the replacement only once the old files are gone.
+        installer.diskOf = (bytesUnder(filesDir) + spaceFor(descriptor) - oldSize + 1_000L) to filesDir
+
+        val result = installer.install(descriptor) {}
+
+        assertTrue("got $result", result.isSuccess)
+        assertEquals(InstallState.Installed, installer.verifyAgainst(descriptor))
+        assertEquals("nothing else was touched", others, otherFiles(english))
+    }
+
+    @Test
+    fun anOldDownloadThatCantSpeakStaysAnUpdateWhenItsReplacementFails() = runTest {
+        val descriptor = stageBundle(BUNDLE_LAYOUT)
+        val english = stage134Files(descriptor)
+        val before = installer.verifyAgainst(descriptor)
+        installer.diskOf = (bytesUnder(filesDir) + spaceFor(descriptor) - 1_000L) to filesDir
+        fetcher.streams[descriptor.archive.url] = { throw IOException("HTTP 500") }
+
+        assertTrue(installer.install(descriptor) {}.isFailure)
+
+        assertEquals("setup and the Engines tab offer it as before", before, installer.verifyAgainst(descriptor))
+        assertEquals(listOf(".install_meta.json"), english.list()!!.toList())
+    }
+
+    @Test
+    fun anOldDownloadIsKeptWhenItSpeaksOrWouldNotMakeEnoughRoom() = runTest {
+        val descriptor = stageBundle(BUNDLE_LAYOUT)
+        val english = stage134Files(descriptor)
+        val all = bytesUnder(filesDir)
+
+        // Even without the old files there isn't room.
+        installer.diskOf = (all + spaceFor(descriptor) - bytesUnder(english) - 1_000L) to filesDir
+        assertEquals(InstallFailure.NO_SPACE, (installer.install(descriptor) {}.exceptionOrNull() as InstallException).failure)
+        assertEquals("nothing was deleted", all, bytesUnder(filesDir) - File(filesDir, "engines/${descriptor.name}.archive.sha256").length())
+
+        // A later download that speaks stays, however little is missing.
+        english.deleteRecursively()
+        english.mkdirs()
+        stageBundleLayout(english)
+        File(english, ".install_meta.json").writeText("""{"archive_sha256": "${"0".repeat(64)}"}""")
+        installer.diskOf = (bytesUnder(filesDir) + spaceFor(descriptor) - 1L) to filesDir
+        assertEquals(InstallFailure.NO_SPACE, (installer.install(descriptor) {}.exceptionOrNull() as InstallException).failure)
+        assertTrue(installer.verifyAgainst(descriptor).isUsableOnDisk)
+    }
+
+    @Test
+    fun aSecondInstallLeavesRoomForTheOneRunning() = runTest {
+        // #446: setup starts one download per language. Each fitted alone, so both ran and then filled the disk.
+        val descriptor = stageBundle(BUNDLE_LAYOUT)
+        val pack = stagePack(mapOf("model.onnx" to ByteArray(1_100_000), "model.onnx.json" to PACK_CONFIG_JSON.toByteArray()))
+        installer.usableSpaceOverride = spaceFor(descriptor)
+        val english = fetcher.payloads.getValue(descriptor.archive.url)
+        var second: Result<Unit>? = null
+        fetcher.streams[descriptor.archive.url] = {
+            // While the first one downloads.
+            second = runBlocking { installer.installPack(pack) {} }
+            java.io.ByteArrayInputStream(english)
+        }
+
+        assertTrue(installer.install(descriptor) {}.isSuccess)
+
+        assertEquals(InstallFailure.NO_SPACE, (second!!.exceptionOrNull() as InstallException).failure)
+        assertEquals("the second fetched nothing", listOf(descriptor.archive.url), fetcher.requested)
+
+        // Finished, the first one holds nothing back: the tap that follows installs.
+        assertEquals(Result.success(Unit), installer.installPack(pack) {})
+    }
+
     @Test
     fun exactlyEnoughFreeSpaceInstalls() = runTest {
         val descriptor = stageBundle(BUNDLE_LAYOUT)
@@ -1261,7 +1367,13 @@ internal class TestInstaller(
     /** When set, what the free-space check sees instead of the real volume. */
     var usableSpaceOverride: Long? = null
 
-    override fun usableSpaceBytes(dir: File): Long = usableSpaceOverride ?: super.usableSpaceBytes(dir)
+    /** When set, a disk this big that holds only [files]: what the check sees follows what's on it. */
+    var diskOf: Pair<Long, File>? = null
+
+    override fun usableSpaceBytes(dir: File): Long =
+        diskOf?.let { (size, files) -> size - files.walkBottomUp().filter { it.isFile }.sumOf { it.length() } }
+            ?: usableSpaceOverride
+            ?: super.usableSpaceBytes(dir)
 
     /** When set, runs each folder rename of the final swap: `rename` does the real one. */
     var onRename: ((from: File, to: File, rename: () -> Boolean) -> Boolean)? = null

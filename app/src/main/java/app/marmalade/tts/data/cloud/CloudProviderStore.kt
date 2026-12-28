@@ -6,6 +6,7 @@ import android.util.Log
 import app.marmalade.tts.data.CloudApiVoiceCatalog
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.db.VoiceMetaDao
+import app.marmalade.tts.net.BearerAuth
 import app.marmalade.tts.net.HttpLimits
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -15,6 +16,8 @@ import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONException
 
@@ -75,9 +78,21 @@ class CloudProviderStore @Inject constructor(
     private fun voicesCacheFile(providerId: String): File =
         File(cloudDir, "voices-$providerId.json")
 
-    /** Merged descriptor+discovery view; invalidated by refresh/discovery. */
+    /** Merged descriptor+discovery view; [invalidate]d by refresh/discovery. */
     @Volatile
     private var cached: List<CloudProvider>? = null
+
+    /** Counts [invalidate]s, so a load that began before one doesn't store what it read. */
+    private var generation = 0
+    private val cacheLock = Any()
+
+    /**
+     * One store or sync at a time (#445). A sync reads the keys and then
+     * replaces the rows; overlapping with the sync of a key just saved, it put
+     * the rows from before that key back. [providers] never takes it: it can
+     * run on the main thread.
+     */
+    private val storeMutex = Mutex()
 
     /**
      * The provider list with each discovering provider's model list
@@ -87,6 +102,7 @@ class CloudProviderStore @Inject constructor(
      */
     fun providers(): List<CloudProvider> {
         cached?.let { return it }
+        val loading = synchronized(cacheLock) { generation }
         val base = loadBaseProviders()
         val merged = base.map { provider ->
             if (!provider.discoverVoices) return@map provider
@@ -105,8 +121,14 @@ class CloudProviderStore @Inject constructor(
                 provider.copy(models = CloudProviders.mergeDiscovered(provider.models, discovered))
             }
         }
-        cached = merged
+        synchronized(cacheLock) { if (generation == loading) cached = merged }
         return merged
+    }
+
+    /** The files [providers] reads have changed. */
+    private fun invalidate() = synchronized(cacheLock) {
+        generation++
+        cached = null
     }
 
     override fun providerById(id: String): CloudProvider? =
@@ -157,7 +179,9 @@ class CloudProviderStore @Inject constructor(
             val discovered = try {
                 CloudProviders.parseDiscoveredModels(body)
             } catch (e: JSONException) {
-                return@withContext Result.failure(e)
+                // Not the exception itself: org.json quotes the body, the
+                // failure is logged, and an answer can echo the key (#423).
+                return@withContext Result.failure(IOException("${provider.displayName} sent a voice list that can't be read"))
             }
             // Report what the user will actually be able to speak with, not
             // everything the provider advertises — Venice lists 11 TTS models
@@ -178,9 +202,14 @@ class CloudProviderStore @Inject constructor(
      * IOException or SQLiteFullException took the app down.
      */
     private suspend fun storeAndSync(file: File, body: String): Result<Unit> = try {
-        file.writeText(body)
-        cached = null
-        sync()
+        storeMutex.withLock {
+            // Through a temp file: a full disk mid-write leaves the old list whole.
+            val tmp = File(file.path + ".tmp")
+            tmp.writeText(body)
+            if (!tmp.renameTo(file)) throw IOException("Couldn't replace ${file.name}")
+            invalidate()
+            syncLocked()
+        }
         Result.success(Unit)
     } catch (e: IOException) {
         Log.w(TAG, "couldn't store ${file.name}: ${e.message}")
@@ -208,7 +237,10 @@ class CloudProviderStore @Inject constructor(
      * settings in [pinKeyed], and the synchronous callers (VoicePathResolver,
      * VoiceLatency) can run on the main thread (#312).
      */
-    suspend fun sync() {
+    suspend fun sync() = storeMutex.withLock { syncLocked() }
+
+    /** [sync], under [storeMutex]. */
+    private suspend fun syncLocked() {
         val all = providers()
         val keys = try {
             settings.cloudApiKeysNow()
@@ -224,6 +256,7 @@ class CloudProviderStore @Inject constructor(
                 }
             }
             .distinctBy { it.id }
+            .take(CloudProviders.MAX_VOICES)
         voiceDao.replaceEngine(CloudApiVoiceCatalog.ENGINE, rows)
     }
 
@@ -299,15 +332,17 @@ class CloudProviderStore @Inject constructor(
         // than after the keys flow's retries (#312): as before, nothing is
         // recorded then, and the saved URLs still pin every recorded key.
         val (keys, saved) = runBlocking {
-            val keys = try {
-                settings.cloudApiKeysNow()
+            val urls = settings.cloudApiKeyBaseUrls.first()
+            try {
+                // A URL whose key was never saved (setCloudApiKey stores it first) pins nothing.
+                val keys = settings.cloudApiKeysNow().filterValues { it.isNotBlank() }
+                keys to urls.filterKeys { it in keys }
             } catch (e: KeysUnavailable) {
-                emptyMap()
+                emptyMap<String, String>() to urls
             }
-            keys to settings.cloudApiKeyBaseUrls.first()
         }
         val unrecorded = providers
-            .filter { !keys[it.id].isNullOrBlank() && it.id !in saved }
+            .filter { it.id in keys && it.id !in saved }
             .associate { it.id to it.baseUrl }
         if (unrecorded.isNotEmpty()) {
             Log.i(TAG, "recording key URLs for ${unrecorded.keys} (first use)")
@@ -371,7 +406,7 @@ class UrlCloudJsonHttp @Inject constructor() : CloudJsonHttp {
             val conn = (current.openConnection() as java.net.HttpURLConnection).apply {
                 connectTimeout = 10_000
                 readTimeout = 30_000
-                if (apiKey != null) setRequestProperty("Authorization", "Bearer $apiKey")
+                if (apiKey != null) setRequestProperty("Authorization", BearerAuth.header(apiKey))
                 // A keyed request follows a redirect only by hand, on the same
                 // scheme, host and port, so the key never goes elsewhere (Fa L12,
                 // R3 review L3). An unkeyed one (the provider list) follows any.

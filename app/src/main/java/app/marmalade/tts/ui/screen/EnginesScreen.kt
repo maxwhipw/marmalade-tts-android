@@ -157,8 +157,9 @@ fun EnginesScreen(
     val ownEngines by viewModel.ownEngines.collectAsStateWithLifecycle()
     val userLanguages by viewModel.userLanguages.collectAsStateWithLifecycle()
 
-    var pendingInstall by remember { mutableStateOf<EngineDescriptor?>(null) }
-    var pendingUninstall by remember { mutableStateOf<EngineDescriptor?>(null) }
+    // By name, so the confirmations survive rotation and other config changes (#449 8-14).
+    var pendingInstall by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingUninstall by rememberSaveable { mutableStateOf<String?>(null) }
     // The engine whose Uninstall button gets TalkBack's focus back once its
     // dialog is cancelled (#352); without it focus landed on the On-device tab.
     var refocusUninstall by remember { mutableStateOf<String?>(null) }
@@ -289,8 +290,8 @@ fun EnginesScreen(
                             mayBeSlow = recommendation.mayBeSlow(engine.name),
                             state = states[engine.name] ?: InstallState.NotInstalled,
                             packSummary = packSummaries[engine.name],
-                            onInstallRequested = { pendingInstall = engine },
-                            onUninstallRequested = { pendingUninstall = engine },
+                            onInstallRequested = { pendingInstall = engine.name },
+                            onUninstallRequested = { pendingUninstall = engine.name },
                             refocusUninstall = refocusUninstall == engine.name,
                             onUninstallRefocused = { refocusUninstall = null },
                             onRetry = { viewModel.install(engine.name) },
@@ -319,7 +320,7 @@ fun EnginesScreen(
         }
     }
 
-    pendingInstall?.let { engine ->
+    engines.firstOrNull { it.name == pendingInstall }?.let { engine ->
         InstallConfirmDialog(
             engine = engine,
             onConfirm = {
@@ -330,7 +331,7 @@ fun EnginesScreen(
         )
     }
 
-    pendingUninstall?.let { engine ->
+    engines.firstOrNull { it.name == pendingUninstall }?.let { engine ->
         UninstallConfirmDialog(
             engine = engine,
             onConfirm = {
@@ -789,7 +790,8 @@ private fun InstallConfirmDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.engines_install_confirm_title, engineCardTitle(engine))) },
         text = {
-            Column {
+            // AlertDialog doesn't scroll its text; at a large font the end was cut off (#449 8-13).
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(engineDescription(engine))
                 Spacer(Modifier.height(8.dp))
                 Text(

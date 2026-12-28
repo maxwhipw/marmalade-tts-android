@@ -55,7 +55,6 @@
     <string name="engines_uninstall_failed">Échec de la désinstallation</string>
 
     <!-- Cloud API engine card (EnginesScreen) -->
-    <string name="engines_configure">Configurer</string>
     <string name="engines_voices">Voix</string>
 
     <!-- EngineDetailScreen -->

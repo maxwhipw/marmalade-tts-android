@@ -53,9 +53,11 @@ import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -97,7 +99,6 @@ import app.marmalade.tts.ui.theme.depth
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EffectsScreen(
-    onBack: () -> Unit,
     onCreate: () -> Unit,
     onEdit: (String) -> Unit,
     onDuplicate: (String) -> Unit,
@@ -335,7 +336,7 @@ internal fun EffectCardItem(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                     // Tops up the 8 dp bottom padding to the card's 16 dp.
-                    modifier = Modifier.padding(bottom = 8.dp),
+                    modifier = Modifier.padding(bottom = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
         }

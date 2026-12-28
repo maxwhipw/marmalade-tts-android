@@ -55,7 +55,6 @@
     <string name="engines_uninstall_failed">Falló la desinstalación</string>
 
     <!-- Tarjeta del motor de API en la nube (EnginesScreen) -->
-    <string name="engines_configure">Configurar</string>
     <string name="engines_voices">Voces</string>
 
     <!-- EngineDetailScreen -->

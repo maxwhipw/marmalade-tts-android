@@ -8,7 +8,6 @@ import app.marmalade.tts.lang.LangDetector
 import app.marmalade.tts.lang.LanguageRoute
 import app.marmalade.tts.playback.ResolvedVoice
 import app.marmalade.tts.preprocessing.EngineProfiles
-import app.marmalade.tts.preprocessing.PreprocessingRules
 import app.marmalade.tts.preprocessing.Preprocessor
 import java.io.File
 import java.util.Locale
@@ -22,7 +21,7 @@ class NarratorPreparerTest {
 
     private var locale: Locale = Locale.ENGLISH
     private val preparer = NarratorPreparer(
-        Preprocessor(rulesByName = PreprocessingRules.ALL.associateBy { it.name }),
+        Preprocessor(),
         LanguageRoute(LangDetector(File("src/main/assets/langdetect.tab").readLines(), systemCjk = null)) { locale },
     )
 

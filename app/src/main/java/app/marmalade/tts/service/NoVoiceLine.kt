@@ -86,10 +86,14 @@ internal object NoVoiceLine {
             EnabledService(
                 packageName = resolved.serviceInfo?.packageName ?: return@mapNotNull null,
                 label = resolved.loadLabel(context.packageManager)?.toString().orEmpty(),
-                exploresByTouch = info.capabilities and AccessibilityServiceInfo.CAPABILITY_CAN_REQUEST_TOUCH_EXPLORATION != 0,
+                exploresByTouch = exploresByTouch(info),
             )
         }
     }
+
+    /** Whether the accessibility service [info] describes can explore by touch, as a screen reader does. */
+    fun exploresByTouch(info: AccessibilityServiceInfo): Boolean =
+        info.capabilities and AccessibilityServiceInfo.CAPABILITY_CAN_REQUEST_TOUCH_EXPLORATION != 0
 
     /** An enabled spoken-feedback accessibility service, as [screenReaderOf] needs it. */
     data class EnabledService(val packageName: String, val label: String, val exploresByTouch: Boolean)

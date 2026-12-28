@@ -4,6 +4,8 @@ import app.marmalade.tts.data.SentencePause
 import app.marmalade.tts.engine.LivePlaybackRate
 import app.marmalade.tts.engine.MarkingDelay
 import app.marmalade.tts.engine.SentenceGaps
+import app.marmalade.tts.engine.SkipPieces
+import app.marmalade.tts.engine.TextPiece
 import java.util.TreeMap
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicLong
@@ -75,6 +77,8 @@ data class NarratorConfig(
  * **Decisions (§6, Max 2026-09-29) modelled here:**
  *  - a one-shot arriving while the article plays interrupts it on its own
  *    track; the article resumes from the start of the interrupted chunk;
+ *  - new speech (a one-shot, or Play on the article) queues behind a one-shot
+ *    being read, but replaces one the user paused ([endPausedOneShots], #418);
  *  - on-device voices prepare ~1 min ahead, cloud only this segment + the
  *    next ([RenderPlanner]); preparing continues while paused, except after
  *    a Navigation pause;
@@ -172,8 +176,11 @@ class Narrator(
     override fun setArticleVoice(key: String, voice: app.marmalade.tts.lang.VoiceChoice, startingSpeed: Float) {
         inbox.trySend(Msg.ArticleVoice(key, voice, clampSpeed(startingSpeed)))
     }
+    override fun pinArticleVoice(key: String, voice: app.marmalade.tts.lang.VoiceChoice) {
+        inbox.trySend(Msg.PinArticleVoice(key, voice))
+    }
     override fun stop() { inbox.trySend(Msg.Stop) }
-    override fun cancelOneShot(id: Long) { inbox.trySend(Msg.CancelOneShot(id)) }
+    override fun cancelOneShot(id: Long, forNewSpeech: Boolean) { inbox.trySend(Msg.CancelOneShot(id, forNewSpeech)) }
 
     override fun speakOneShot(request: OneShotRequest): OneShotHandle {
         val id = ids.incrementAndGet()
@@ -184,6 +191,7 @@ class Narrator(
 
     override fun onFocusChange(change: FocusChange) { inbox.trySend(Msg.Focus(change)) }
     override fun onHostChanged(foreground: Boolean) { inbox.trySend(Msg.Host(foreground)) }
+    override fun onScreenOn() { inbox.trySend(Msg.ScreenOn) }
     override fun onNoticeShown(oneShotId: Long) { inbox.trySend(Msg.NoticeShown(oneShotId)) }
 
     // -- messages -----------------------------------------------------------------
@@ -210,11 +218,13 @@ class Narrator(
             val voice: app.marmalade.tts.lang.VoiceChoice,
             val startingSpeed: Float,
         ) : Msg
+        data class PinArticleVoice(val key: String, val voice: app.marmalade.tts.lang.VoiceChoice) : Msg
         data object Stop : Msg
         data class OneShot(val id: Long, val request: OneShotRequest, val outcome: CompletableDeferred<Outcome>) : Msg
-        data class CancelOneShot(val id: Long) : Msg
+        data class CancelOneShot(val id: Long, val forNewSpeech: Boolean) : Msg
         data class Focus(val change: FocusChange) : Msg
         data class Host(val foreground: Boolean) : Msg
+        data object ScreenOn : Msg
         data class NoticeShown(val oneShotId: Long) : Msg
 
         // child-job and writer events
@@ -230,8 +240,9 @@ class Narrator(
     /**
      * [resumePoint]: playback may restart here (see [app.marmalade.tts.engine.SynthAudio.resumePoint]).
      * [addedSilence]: samples of an alias's pause (#96), heard but never rendered.
+     * [piece]: which piece of the segment's text it is from ([app.marmalade.tts.engine.SynthAudio.piece]).
      */
-    private class Chunk(val pcm: ShortArray, val sampleRate: Int, val resumePoint: Boolean, val addedSilence: Int) {
+    private class Chunk(val pcm: ShortArray, val sampleRate: Int, val resumePoint: Boolean, val addedSilence: Int, val piece: TextPiece?) {
         val audioMs: Double get() = pcm.size * 1000.0 / sampleRate
 
         /** The audio the engine rendered: [audioMs] without the added pause. */
@@ -245,10 +256,21 @@ class Narrator(
         var rendered = 0
         var complete = false
 
+        /**
+         * Where in the text [chunks] begin ([SkipPieces]): at the sentence the
+         * listener was in when the segment's unfinished render was cancelled
+         * (#420). Null: at its start.
+         */
+        var from: TextPiece? = null
+
+        /** Rendered to nothing: a scene break ("***"), only emoji, a script the voice can't read. */
+        val silent: Boolean get() = complete && rendered == 0
+
         fun reset() {
             chunks.clear()
             rendered = 0
             complete = false
+            from = null
         }
 
         /** Every chunk from [from] on is still held. */
@@ -298,6 +320,12 @@ class Narrator(
         var pausedInSegmentMs = 0L
         var pausedToken = 0L
 
+        /** When [armRestTimer]'s 30 minutes are up, on [clock], which runs on while the phone sleeps. */
+        var restUntil = Long.MAX_VALUE
+
+        /** Previous brought the listener to [cursor] and nothing was heard since. */
+        var steppedBack = false
+
         /** Next chunk to hand the writer. */
         var writeSeg = 0
         var writeChunk = 0
@@ -335,6 +363,12 @@ class Narrator(
             return c
         }
 
+        /** The piece of [cursor]'s text that [listenerChunk] is from. */
+        fun listenerPiece(): TextPiece? = segs[cursor].let { seg ->
+            val chunk = seg.chunks[listenerChunk()]
+            if (chunk == null) seg.from else chunk.piece?.takeIf { it.index > 0 }
+        }
+
         fun dropPcm() {
             segs.forEach { it.reset() }
         }
@@ -362,18 +396,24 @@ class Narrator(
             Msg.PauseArticle -> article?.let {
                 if (it.wantsAudio || it.status == Status.Paused(PausedBy.Interrupt)) pauseSession(it, PausedBy.User)
             }
-            is Msg.Jump -> article?.let { jump(it, msg.index, msg.play) }
+            is Msg.Jump -> article?.let {
+                if (msg.play) endPausedOneShots()
+                jump(it, msg.index, msg.play)
+            }
             Msg.Next -> article?.let(::nextNow)
             Msg.Previous -> article?.let(::previousNow)
             is Msg.Speed -> article?.let { setSpeedNow(it, msg.speed) }
             is Msg.ArticleVoice -> article?.let { articleVoiceNow(it, msg) }
+            is Msg.PinArticleVoice -> article?.let { pinArticleVoiceNow(it, msg) }
             Msg.Stop -> stopAll()
             is Msg.OneShot -> oneShotNow(msg)
             is Msg.CancelOneShot -> oneShots.firstOrNull { it.id == msg.id }?.let {
-                endOneShot(it, Outcome.Stopped)
+                if (msg.forNewSpeech) endPausedOneShots()
+                if (it in oneShots) endOneShot(it, Outcome.Stopped)
             }
             is Msg.Focus -> focusNow(msg.change)
             is Msg.Host -> if (!msg.foreground) hostLost()
+            Msg.ScreenOn -> screenOnNow()
             is Msg.NoticeShown -> if (notice?.oneShotId == msg.oneShotId) notice = null
             is Msg.Resolved -> resolvedNow(msg)
             is Msg.Rendered -> renderedNow(msg)
@@ -400,11 +440,14 @@ class Narrator(
         if (msg.autoplay) playSession(s) else armRestTimer(s)
     }
 
+    /** The one-shot on air: the one heard, which may have been shared after one it interrupted (#476). */
+    private fun oneShotOnAir(): Session? = playOrder().firstOrNull { !it.isArticle }
+
     /** What play/pause/toggle act on: the one-shot on air, else the article. */
-    private fun controlTarget(): Session? =
-        oneShots.firstOrNull { it.active } ?: article
+    private fun controlTarget(): Session? = oneShotOnAir() ?: article
 
     private fun playSession(s: Session) {
+        if (s.isArticle) endPausedOneShots()
         // The user is asking for audio again: an old failure is no news.
         notice = null
         when (val st = s.status) {
@@ -491,6 +534,9 @@ class Narrator(
     private fun pauseNow(reason: PauseReason) {
         when (reason) {
             PauseReason.User -> controlTarget()?.let { if (it.wantsAudio) pauseSession(it, PausedBy.User) }
+            PauseReason.Unplugged -> controlTarget()?.let {
+                if (it.wantsAudio || it.status == Status.Paused(PausedBy.Focus)) pauseSession(it, PausedBy.User)
+            }
             PauseReason.Navigation -> article?.let { a ->
                 if (a.active) pauseSession(a, PausedBy.Navigation)
             }
@@ -508,13 +554,24 @@ class Narrator(
      * [s] rests: paused by the user, a permanent loss or navigation, or (an
      * article) loaded but stopped, finished or failed. If it still rests
      * after [NarratorConfig.pausedTimeoutMs], [pausedTimeoutNow] ends it.
+     *
+     * A `delay` stands still while the phone sleeps, and nothing keeps it
+     * awake for a paused read. So [screenOnNow] checks too (#444): soon
+     * enough, as the text and the notification bother nobody before that.
      */
     private fun armRestTimer(s: Session) {
         val token = ++renderSeq
         s.pausedToken = token
+        s.restUntil = clock() + config.pausedTimeoutMs
         scope.launch {
             delay(config.pausedTimeoutMs)
             inbox.trySend(Msg.PausedTimeout(s.id, token))
+        }
+    }
+
+    private fun screenOnNow() {
+        for (s in listOfNotNull(article) + oneShots) {
+            if (clock() >= s.restUntil) pausedTimeoutNow(Msg.PausedTimeout(s.id, s.pausedToken))
         }
     }
 
@@ -529,13 +586,15 @@ class Narrator(
             retire(s)
             return
         }
-        // The article this one-shot interrupted stops with it: resuming it
-        // would start speaking by itself half an hour after the user paused.
+        // Everything waiting behind this one-shot stops with it, or it would
+        // start speaking by itself half an hour after the user paused: the
+        // article it interrupted, one waiting its turn, other one-shots (#417).
         article?.let { a ->
             val ast = a.status
-            if (ast is Status.Paused && ast.by == PausedBy.Interrupt) stopArticle(a)
+            val waiting = a.wantsAudio || (ast is Status.Paused && (ast.by == PausedBy.Interrupt || ast.by == PausedBy.Focus))
+            if (waiting) stopArticle(a)
         }
-        endOneShot(s, Outcome.Stopped)
+        for (o in oneShots.toList()) endOneShot(o, Outcome.Stopped)
     }
 
     private fun jump(s: Session, index: Int, play: Boolean) {
@@ -544,6 +603,7 @@ class Narrator(
         val from = s.cursor
         if (s.begun) flushTrack(s)
         s.epoch++
+        s.steppedBack = false
         s.cursor = target
         s.heardChunk = null
         s.heardStartAt = null
@@ -552,9 +612,19 @@ class Narrator(
         s.writeChunk = 0
         s.begun = false
         s.ended = false
+        // A segment without its beginning (#420) is no good to anyone who comes to it afresh.
+        for ((i, seg) in s.segs.withIndex()) {
+            if (seg.from == null) continue
+            render?.takeIf { it.session === s && it.segment == i }?.let {
+                it.job.cancel()
+                render = null
+            }
+            seg.reset()
+        }
         // Keep the target and everything after it, plus the block before it
         // for an instant Back; anything further back goes.
-        for (i in 0 until (target - 1).coerceAtLeast(0)) s.segs[i].reset()
+        // (A silent one holds nothing, and stays known for Previous.)
+        for (i in 0 until (target - 1).coerceAtLeast(0)) if (!s.segs[i].silent) s.segs[i].reset()
         val kept = s.segs[target].audioMsFrom(0)
         log("jump $from→$target epoch=${s.epoch} kept=${kept.toLong()}ms")
         if (s.status == Status.Finished) s.status = Status.Idle
@@ -569,9 +639,19 @@ class Narrator(
         }
     }
 
+    /**
+     * Next and Previous keep the user's pause of the article; else they ask to
+     * hear it. One that only a one-shot interrupted still counts as playing.
+     */
+    private fun stepWantsSpeech(s: Session) {
+        val st = s.status
+        if (st !is Status.Paused || st.by == PausedBy.Interrupt) endPausedOneShots()
+    }
+
     /** Past the last segment Next ends the article, as if it had played to its end. */
     private fun nextNow(s: Session) {
         if (s.cursor + 1 < s.segs.size) {
+            stepWantsSpeech(s)
             jump(s, s.cursor + 1, play = s.status !is Status.Paused)
             return
         }
@@ -581,11 +661,24 @@ class Narrator(
     }
 
     private fun previousNow(s: Session) {
+        stepWantsSpeech(s)
         val heardAt = s.heardStartAt
         val paused = s.pausedAt?.let { clock() - it } ?: 0L
         val elapsed = if (heardAt == null) 0L else clock() - heardAt - s.pausedInSegmentMs - paused
-        val target = if (elapsed < config.restartWindowMs && s.cursor > 0) s.cursor - 1 else s.cursor
-        jump(s, target, play = s.status !is Status.Paused)
+        if (elapsed >= config.restartWindowMs || !stepBack(s)) jump(s, s.cursor, play = s.status !is Status.Paused)
+    }
+
+    /**
+     * To the block before, past silent ones: from one of those, the block
+     * after it would just start again. One not rendered yet shows itself
+     * silent only on arrival, and [renderedNow] steps on. False when there is
+     * none before.
+     */
+    private fun stepBack(s: Session): Boolean {
+        val before = (s.cursor - 1 downTo 0).firstOrNull { !s.segs[it].silent } ?: return false
+        jump(s, before, play = s.status !is Status.Paused)
+        s.steppedBack = true
+        return true
     }
 
     private fun setSpeedNow(s: Session, speed: Float) {
@@ -636,6 +729,13 @@ class Narrator(
         if (s.active) resolve(s)
     }
 
+    /** Only what a later resolution would ask for changes; one not in yet asks again. */
+    private fun pinArticleVoiceNow(s: Session, msg: Msg.PinArticleVoice) {
+        if ((s.kind as Kind.Article).key != msg.key) return
+        s.target = (s.target as ResolveTarget.Article).copy(choice = msg.voice)
+        if (s.voice == null && s.active) resolve(s)
+    }
+
     private fun oneShotNow(msg: Msg.OneShot) {
         val req = msg.request
         val texts = splitParagraphs(req.text)
@@ -652,6 +752,7 @@ class Narrator(
             return
         }
         notice = null
+        endPausedOneShots()
         val a = article
         val policy: String
         when (val st = a?.status) {
@@ -681,6 +782,18 @@ class Narrator(
         log("one-shot id=${s.id} policy=$policy")
         oneShots.add(s)
         startSession(s) // a focus denial resolves and removes it
+    }
+
+    /**
+     * The user asks for new speech while the one-shot in front is one they
+     * paused: it stops, and every one waiting behind it, so the new speech is
+     * heard at once (#418). An article it interrupted still resumes when the
+     * last one-shot is done. A one-shot that is playing, or that a transient
+     * focus loss paused (a call: not the user's doing), keeps its place.
+     */
+    private fun endPausedOneShots() {
+        if (oneShotOnAir()?.status != Status.Paused(PausedBy.User)) return
+        for (s in oneShots.toList()) endOneShot(s, Outcome.Stopped)
     }
 
     private fun endOneShot(s: Session, outcome: Outcome) {
@@ -874,7 +987,7 @@ class Narrator(
         val seg = s.segs[r.segment]
         when (val e = msg.event) {
             is RenderEvent.Chunk -> {
-                seg.chunks[e.index] = Chunk(e.audio.pcm, e.audio.sampleRate, e.audio.resumePoint, e.audio.addedSilence)
+                seg.chunks[e.index] = Chunk(e.audio.pcm, e.audio.sampleRate, e.audio.resumePoint, e.audio.addedSilence, e.audio.piece)
                 seg.rendered = e.index + 1
                 // An alias's added pause renders in no time (#96): counted, it
                 // would make the engine look fast and start playback too soon.
@@ -889,6 +1002,7 @@ class Narrator(
             RenderEvent.Done -> {
                 seg.complete = true
                 render = null
+                if (seg.silent && s.steppedBack && r.segment == s.cursor) stepBack(s)
             }
             is RenderEvent.Failed -> {
                 render = null
@@ -900,7 +1014,9 @@ class Narrator(
     private fun startRender(s: Session, segment: Int) {
         val voice = s.voice ?: return
         val seg = s.segs[segment]
+        val from = seg.from
         seg.reset()
+        seg.from = from
         val token = ++renderSeq
         val permit = MutableStateFlow(true)
         if (voice.sample != null) {
@@ -917,7 +1033,9 @@ class Narrator(
         s.liveTempo.value = rate
         // Marked audio is heard later than the engine emits it (#163): its pacing allows for that.
         val markDelay = if (voice.cloud) null else watermark.delay()
-        val context = workDispatcher + LivePlaybackRate(s.liveTempo) + (markDelay?.let { MarkingDelay(it) } ?: EmptyCoroutineContext)
+        val context = workDispatcher + LivePlaybackRate(s.liveTempo) +
+            (markDelay?.let { MarkingDelay(it) } ?: EmptyCoroutineContext) +
+            (from?.let { SkipPieces(it) } ?: EmptyCoroutineContext)
         val job = scope.launch(context) {
             // Here, not on the loop: Stop, Pause and focus changes mustn't queue behind a release.
             residency.awaitRelease(voice.engine)
@@ -963,11 +1081,14 @@ class Narrator(
         log("render cancelled seg=${r.segment} ($reason)")
         r.job.cancel()
         // A cancelled render's partial segment can't be continued (the engine
-        // stream can't resume mid-segment): drop it; it re-renders from its start.
+        // stream can't resume mid-segment): drop it. It re-renders from its
+        // start, or from the listener's sentence when they are in it (#420).
         val s = r.session
         val seg = s.segs[r.segment]
         if (!seg.complete) {
+            val from = if (s.cursor == r.segment) s.listenerPiece() else null
             seg.reset()
+            seg.from = from
             // Its start may already be on the track; a resume must restart it.
             if (s.cursor == r.segment && s.begun) {
                 flushTrack(s)
@@ -1034,12 +1155,15 @@ class Narrator(
                     segment = i,
                     complete = seg.complete && seg.intactFrom(from),
                     depthLimited = s.cloud || config.todaysDepthOnly,
-                    segmentsAhead = ahead++,
+                    segmentsAhead = ahead,
                     aheadMsBefore = aheadBefore,
                     ownAheadMs = own,
                 )
                 owners += s
                 aheadBefore += own
+                // The listener passes a silent segment without ever being in
+                // it: counted, it would hold back the next one for good (#408).
+                if (!seg.silent) ahead++
             }
         }
         val r = render
@@ -1048,6 +1172,11 @@ class Narrator(
             val firstIncomplete = items.indexOfFirst { !it.complete }
             when {
                 idx < 0 -> cancelRender("no longer needed")
+                // The listener went back to a start that is no longer held
+                // (a long segment's, trimmed). This render never makes it
+                // again, and its audio already fills the budget (#415).
+                r.segment == r.session.cursor && !r.session.segs[r.segment].intactFrom(r.session.listenerChunk()) ->
+                    cancelRender("its start is needed again")
                 firstIncomplete in 0 until idx -> cancelRender("seg ${items[firstIncomplete].segment} needed first")
                 else -> r.permit.value = RenderPlanner.mayContinue(items[idx], config.budgetMs)
             }
@@ -1061,7 +1190,9 @@ class Narrator(
 
     private fun evaluateStarts() {
         for (s in playOrder()) {
-            if (s.status != Status.Buffering || s.startGranted || s.voice == null) continue
+            // Granted and written: under way. (Written but not granted: paused
+            // before its first sound, it needs its grant again.)
+            if (s.status != Status.Buffering || (s.begun && s.startGranted) || s.voice == null) continue
             // The contiguous run of audio from the listener's position, across
             // segment boundaries (a blank segment renders to nothing).
             var segI = s.cursor
@@ -1086,11 +1217,21 @@ class Narrator(
             }
             if (segI >= s.segs.size && chunks == 0) {
                 // Nothing speakable at all (blank / emoji-only): done, silently.
-                if (s.isArticle) s.status = Status.Finished else endOneShot(s, Outcome.Played)
+                // Also one already granted behind another (#416): nothing would
+                // ever be written for it, so no SessionEnded would come.
+                if (s.isArticle) {
+                    s.status = Status.Finished
+                    armRestTimer(s)
+                } else {
+                    endOneShot(s, Outcome.Played)
+                }
                 continue
             }
+            if (s.startGranted) continue
             val seg = s.segs[s.cursor]
             // Speech still to render: added pauses take no rendering (#96).
+            // Too much after an interruption (#420, what was skipped counts
+            // too), which costs at most the hold's cap of one more sentence.
             val remaining = (seg.text.length * learnedMsPerChar(s) - seg.renderedMs()).coerceAtLeast(0.0) / s.tempo
             val listenerSegDone = segI > s.cursor
             val start = StartPolicy.shouldStart(
@@ -1118,7 +1259,7 @@ class Narrator(
         var chars = 0
         var ms = 0.0
         for (seg in s.segs) {
-            if (!seg.complete || seg.chunks.size != seg.rendered) continue
+            if (!seg.complete || seg.from != null || seg.chunks.size != seg.rendered) continue
             chars += seg.text.length
             ms += seg.renderedMs()
         }
@@ -1222,7 +1363,7 @@ class Narrator(
 
     private fun publish() {
         val a = article
-        val shot = oneShots.firstOrNull { it.active }
+        val shot = oneShotOnAir()
         _state.value = NarratorState(
             article = a?.let {
                 ArticleView(
@@ -1257,15 +1398,15 @@ class Narrator(
                 val s = sessionById(event.tag.sessionId) ?: return
                 if (event.tag.epoch != s.epoch) return
                 val newSegment = event.tag.segment != s.cursor || s.heardStartAt == null
-                if (event.tag.segment != s.cursor) {
-                    s.cursor = event.tag.segment
-                    s.pausedInSegmentMs = 0
-                }
+                s.cursor = event.tag.segment
+                s.steppedBack = false
                 // Before trimming: the old segment's heard chunk would mark
                 // this one's unheard chunks as heard.
                 s.heardChunk = event.tag.chunk
                 if (newSegment) {
                     s.heardStartAt = clock()
+                    // A pause from before its first sound isn't time in it (#444).
+                    s.pausedInSegmentMs = 0
                     trimHeard(s)
                 }
                 if (s.status == Status.Buffering) {

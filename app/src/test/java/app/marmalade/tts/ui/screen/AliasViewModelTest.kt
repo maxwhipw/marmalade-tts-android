@@ -1,5 +1,6 @@
 package app.marmalade.tts.ui.screen
 
+import androidx.lifecycle.SavedStateHandle
 import app.marmalade.tts.data.BuiltinEffects
 import app.marmalade.tts.data.CloudApiVoiceCatalog
 import app.marmalade.tts.data.EmptyVoice
@@ -30,6 +31,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
@@ -115,7 +117,7 @@ class AliasViewModelTest {
         //  poke save() to seed the error.) After the validation relaxation,
         // "@" is one of the few chars still rejected.
         vm.onEditorNameChange("narrator@home")
-        vm.onEditorVoiceChange(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
+        vm.pick(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
         vm.save()
         assertNotNull(
             "Invalid name should produce an error after save()",
@@ -140,7 +142,7 @@ class AliasViewModelTest {
         // a blank name is rejected we feed it through save() and check the
         // resulting editor error.
         vm.onEditorNameChange("   ")
-        vm.onEditorVoiceChange(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
+        vm.pick(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
         val saved = vm.save()
         assertFalse("Blank name must not save", saved)
         assertNotNull(
@@ -160,7 +162,7 @@ class AliasViewModelTest {
             val vm = newViewModel()
             vm.openEditor()
             vm.onEditorNameChange(bad)
-            vm.onEditorVoiceChange(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
+            vm.pick(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
             val saved = vm.save()
             assertFalse("'$bad' must not save", saved)
             assertNotNull(
@@ -182,7 +184,7 @@ class AliasViewModelTest {
             val vm = newViewModel()
             vm.openEditor()
             vm.onEditorNameChange(good)
-            vm.onEditorVoiceChange(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
+            vm.pick(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
             val saved = vm.save()
             assertTrue("'$good' should save", saved)
             // save() clears editorState on success, so error is null and the
@@ -204,7 +206,7 @@ class AliasViewModelTest {
 
         vm.openEditor() // create mode (existing = null)
         vm.onEditorNameChange("narrator")
-        vm.onEditorVoiceChange(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
+        vm.pick(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
         val saved = vm.save()
 
         assertFalse("Save with colliding name must be rejected", saved)
@@ -238,8 +240,7 @@ class AliasViewModelTest {
         val vm = newViewModel(aliasDao = aliasDao)
         vm.openEditor()
         vm.onEditorNameChange("storyteller")
-        vm.onEditorEngineChange(PocketVoiceCatalog.ENGINE)
-        vm.onEditorVoiceChange("pocket-tts-en-v2026_04:ramone")
+        vm.pick("pocket-tts-en-v2026_04:ramone")
         vm.onEditorSpeedChange(1.25f)
         vm.onEditorEffectChange(BuiltinEffects.CAVE_ID)
 
@@ -266,7 +267,7 @@ class AliasViewModelTest {
         // Invalid: `@` is one of the few characters still rejected after
         // the validation relaxation (which now accepts uppercase + spaces).
         vm.onEditorNameChange("Invalid@Name")
-        vm.onEditorVoiceChange(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
+        vm.pick(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
 
         val saved = vm.save()
         assertFalse(saved)
@@ -295,7 +296,7 @@ class AliasViewModelTest {
 
         vm.openEditor(existing) // edit mode for "narrator"
         vm.onEditorNameChange("storyteller")
-        vm.onEditorVoiceChange("pocket-tts-en-v2026_04:ramone")
+        vm.pick("pocket-tts-en-v2026_04:ramone")
         vm.onEditorEffectChange(BuiltinEffects.TELEPHONE_ID)
         vm.onEditorSpeedChange(0.9f)
 
@@ -336,7 +337,7 @@ class AliasViewModelTest {
         val vm = newViewModel()
         vm.openEditor()
         vm.onEditorNameChange("narrator")
-        vm.onEditorVoiceChange(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
+        vm.pick(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
 
         val saved = vm.save()
         assertTrue(saved)
@@ -360,7 +361,7 @@ class AliasViewModelTest {
         val vm = newViewModel(aliasDao = dao, settings = settings)
         vm.openEditor()
         vm.onEditorNameChange("narrator")
-        vm.onEditorVoiceChange(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
+        vm.pick(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
         val ok = vm.save()
         assertTrue(ok)
 
@@ -383,7 +384,7 @@ class AliasViewModelTest {
         // First alias — auto-promotes.
         vm.openEditor()
         vm.onEditorNameChange("narrator")
-        vm.onEditorVoiceChange(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
+        vm.pick(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
         vm.save()
         val firstId = dao.findByName("narrator")!!.id
         assertEquals(mapOf("en" to firstId), settings.pointers.value.byLanguage)
@@ -391,7 +392,7 @@ class AliasViewModelTest {
         // Second alias — primary should NOT change.
         vm.openEditor()
         vm.onEditorNameChange("storyteller")
-        vm.onEditorVoiceChange("pocket-tts-en-v2026_04:ramone")
+        vm.pick("pocket-tts-en-v2026_04:ramone")
         vm.save()
 
         assertEquals(
@@ -529,7 +530,7 @@ class AliasViewModelTest {
         val routing = AppRoutingViewModel(
             mappingDao = mappings,
             aliasDao = aliasDao,
-            appsProvider = FakeInstalledAppsProvider(listOf(InstalledApp("com.maps", "Maps", null))),
+            appsProvider = FakeInstalledAppsProvider(listOf(InstalledApp("com.maps", "Maps"))),
             aliasNotices = AliasNotices.NONE,
         )
         vm.aliases.first { it.size == 2 }
@@ -595,8 +596,7 @@ class AliasViewModelTest {
         vm.aliases.first { it.isNotEmpty() }
 
         vm.openEditor(vm.aliases.value.single())
-        vm.onEditorEngineChange(CloudApiVoiceCatalog.ENGINE)
-        vm.onEditorVoiceChange(CloudApiVoiceCatalog.voiceId("openai", "tts-1", "nova"))
+        vm.pick(CloudApiVoiceCatalog.voiceId("openai", "tts-1", "nova"))
         assertTrue(vm.save())
 
         val all = aliasDao.getAll().first { it.size == 2 }
@@ -968,8 +968,7 @@ class AliasViewModelTest {
         assertEquals("still on hidden Hindi", emptyList<String>(), notices.fixed)
 
         vm.openEditor(priya)
-        vm.onEditorEngineChange(PocketVoiceCatalog.ENGINE)
-        vm.onEditorVoiceChange(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
+        vm.pick(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
         assertTrue(vm.save())
         assertEquals(listOf("id-priya"), notices.fixed)
     }
@@ -1014,7 +1013,7 @@ class AliasViewModelTest {
         vm.openEditor(priya)
         assertEquals(emptyList<PrimarySwitch>(), switches())
         // Picking a working voice isn't enough until it is saved.
-        vm.onEditorVoiceChange(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
+        vm.pick(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
         assertEquals(emptyList<PrimarySwitch>(), switches())
 
         vm.openEditor(reading)
@@ -1081,7 +1080,7 @@ class AliasViewModelTest {
         vm.aliases.first { it.isNotEmpty() }
 
         vm.openEditor(priya)
-        vm.onEditorVoiceChange(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
+        vm.pick(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
         assertTrue(vm.save())
 
         assertEquals(mapOf("en" to "id-priya"), settings.pointers.value.byLanguage)
@@ -1154,6 +1153,14 @@ class AliasViewModelTest {
 
     private val kathleen = PocketVoiceCatalog.voices.first { it.id == PocketVoiceCatalog.voiceId("kathleen") }
     private val ramone = PocketVoiceCatalog.voices.first { it.id == PocketVoiceCatalog.voiceId("ramone") }
+
+    /** The picker sheet's row for [voiceId], tapped. */
+    private fun AliasViewModel.pick(voiceId: String) = pickVoice(
+        VoiceMeta(
+            id = voiceId, engine = voiceId.substringBefore(':'), displayName = voiceId.substringAfter(':'),
+            languageCode = "en-US", sampleRate = 24_000, gender = null,
+        ),
+    )
 
     /** A VM with the editor and picker open and a player whose samples play until stopped. */
     private fun previewingViewModel(player: RecordingPlayer): AliasViewModel {
@@ -1304,7 +1311,7 @@ class AliasViewModelTest {
         val vm = newViewModel(aliasDao = aliasDao)
         vm.openEditor()
         vm.onEditorNameChange("plain")
-        vm.onEditorVoiceChange(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
+        vm.pick(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
 
         vm.save()
         assertNull(aliasDao.upsertedAliases.single().phonemizationLanguage)
@@ -1372,7 +1379,7 @@ class AliasViewModelTest {
 
         vm.dismissEditor()
         vm.openEditor()
-        vm.onEditorVoiceChange(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
+        vm.pick(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
         assertTrue(vm.hasUnsavedEdits())
     }
 
@@ -1390,7 +1397,7 @@ class AliasViewModelTest {
         val vm = newViewModel()
         vm.openEditor()
         vm.onEditorNameChange("bedtime")
-        vm.onEditorVoiceChange(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
+        vm.pick(PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
         assertTrue(vm.save())
         assertFalse(vm.hasUnsavedEdits())
 
@@ -1441,8 +1448,7 @@ class AliasViewModelTest {
         vm.openEditor()
         assertEquals(SentencePause.NATURAL, vm.editorState.first().sentencePause)
         vm.onEditorNameChange("bedtime")
-        vm.onEditorEngineChange(PocketLanguages.FRENCH.engine)
-        vm.onEditorVoiceChange(PocketLanguages.FRENCH.voiceId("estelle"))
+        vm.pick(PocketLanguages.FRENCH.voiceId("estelle"))
         vm.onEditorSentencePauseChange(SentencePause.LONG)
 
         assertTrue(vm.save())
@@ -1456,35 +1462,10 @@ class AliasViewModelTest {
         vm.openEditor()
         vm.onEditorNameChange("cloudy")
         vm.onEditorSentencePauseChange(SentencePause.SHORT)
-        vm.onEditorEngineChange(CLOUD_VOICE.engine)
-        vm.onEditorVoiceChange(CLOUD_VOICE.id)
+        vm.pick(CLOUD_VOICE.id)
 
         assertTrue(vm.save())
         assertEquals(0, aliasDao.upsertedAliases.single().sentencePauseMs)
-    }
-
-    @Test
-    fun onEditorEngineChange_resetsVoiceWhenIncompatible() = runTest {
-        // Set up: editor in create mode (defaults to the first installed
-        // engine, English Pocket), pick a Pocket voice, then flip engine. The
-        // voice ID should clear — otherwise a Pocket voice ID would be
-        // smuggled into a non-Pocket alias row.
-        val vm = newViewModel()
-        vm.openEditor()
-        vm.onEditorVoiceChange("pocket-tts-en-v2026_04:kathleen")
-        assertEquals("pocket-tts-en-v2026_04:kathleen", vm.editorState.first().voiceId)
-
-        // Engine names are accepted as opaque strings — no need for a real
-        // second engine in the catalog to exercise this branch.
-        vm.onEditorEngineChange("piper")
-
-        val state = vm.editorState.first()
-        assertEquals("piper", state.engine)
-        assertEquals(
-            "Switching engine must clear the previously-selected voice ID",
-            "",
-            state.voiceId,
-        )
     }
 
     // -- promotion keeps routing (#319) ---------------------------------------
@@ -1738,6 +1719,91 @@ class AliasViewModelTest {
         assertTrue(vm.showSpeedWarning.first())
     }
 
+    /** #449 8-11: Android closed the app in the background with the editor open. */
+    @Test
+    fun `an unsaved alias is back after the app was closed in the background, and still asks before it is lost`() = runTest {
+        val dao = FakeAliasDao(initial = listOf(alias(name = "narrator", speed = 1.0f)))
+        val saved = SavedStateHandle()
+        val before = newViewModel(aliasDao = dao, savedState = saved)
+        before.openEditor(dao.getAll().value.single())
+        before.onEditorNameChange("Night reader")
+        before.onEditorSpeedChange(1.5f)
+        before.onEditorSentencePauseChange(SentencePause.LONG)
+
+        val after = newViewModel(aliasDao = dao, savedState = saved)
+
+        assertEquals(before.editorState.value, after.editorState.value)
+        assertTrue(after.hasUnsavedEdits())
+        assertTrue(after.save())
+        val row = dao.getAll().value.single()
+        assertEquals("Night reader" to 1.5f, row.name to row.speed)
+        // Closed: nothing left to bring back.
+        assertFalse(newViewModel(aliasDao = dao, savedState = saved).editorState.value.isOpen)
+    }
+
+    /** #449 8-11: saved before Room's first answer after the restore, it is still the same alias. */
+    @Test
+    fun `a restored edit saved before the aliases have loaded changes its own row`() = runTest {
+        val dao = FakeAliasDao(initial = listOf(alias(name = "narrator", speed = 1.0f).copy(createdAt = 7L)))
+        val saved = SavedStateHandle()
+        val row = dao.getAll().value.single()
+        newViewModel(aliasDao = dao, savedState = saved).apply {
+            openEditor(row)
+            onEditorSpeedChange(1.5f)
+        }
+
+        val notLoaded = object : VoiceAliasDao by dao {
+            override fun getAll() = MutableStateFlow(emptyList<VoiceAlias>())
+        }
+        assertTrue(newViewModel(aliasDao = notLoaded, savedState = saved).save())
+
+        assertEquals(listOf(row.copy(speed = 1.5f)), dao.getAll().value)
+    }
+
+    /** #449 8-11: the same moment for a cloud alias that is its language's primary: it stays that. */
+    @Test
+    fun `a restored cloud primary saved before the aliases have loaded stays primary`() = runTest {
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID, initialOnboarded = true)
+        settings.pointers.value = app.marmalade.tts.data.PrimaryPointers(oneLanguage = true)
+        val sky = cloudAlias.withLanguage("de")
+        val dao = FakeAliasDao(initial = listOf(alias("narrator"), sky, german("thorsten")))
+        val saved = SavedStateHandle()
+        newViewModel(aliasDao = dao, settings = settings, savedState = saved).apply {
+            aliases.first { it.size == 3 }
+            setPrimary(sky.id, "de", on = true)
+            openEditor(sky)
+            onEditorSpeedChange(1.5f)
+        }
+        assertEquals(sky.id, settings.pointers.value.byLanguage!!["de"])
+
+        val notLoaded = object : VoiceAliasDao by dao {
+            override fun getAll() = MutableStateFlow(emptyList<VoiceAlias>())
+        }
+        assertTrue(newViewModel(aliasDao = notLoaded, primariesDao = dao, settings = settings, savedState = saved).save())
+
+        assertEquals(1.5f, dao.findById(sky.id)!!.speed)
+        assertEquals(sky.id, settings.pointers.value.byLanguage!!["de"])
+    }
+
+    /** #449 8-9: a cloud voice's figure is the network's; a build before this one may have stored it. */
+    @Test
+    fun `a cloud alias never warns about the phone's speed`() = runTest {
+        val settings = FakeSettings(
+            initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID,
+            initialOnboarded = true,
+        )
+        settings.setEngineRtfForTest(CloudApiVoiceCatalog.ENGINE, 0.9)
+        val vm = newViewModel(settings = settings)
+        vm.openEditor(
+            alias(name = "nova", speed = 2.0f).copy(
+                engine = CloudApiVoiceCatalog.ENGINE,
+                voiceId = CloudApiVoiceCatalog.voiceId("openai", "tts-1", "nova"),
+            ),
+        )
+
+        assertFalse(vm.showSpeedWarning.first())
+    }
+
     @Test
     fun `predicted RTF fires the editor warning when no measured value exists only while guessing`() = runTest {
         // Probe measures Kitten at 1.5 RTF (the probe's unit) → predicted
@@ -1797,6 +1863,8 @@ class AliasViewModelTest {
     private fun newViewModel(
         aliasDao: VoiceAliasDao? = null,
         aliases: List<VoiceAlias> = emptyList(),
+        /** What the primaries read, when it isn't [aliasDao]. */
+        primariesDao: VoiceAliasDao? = null,
         settings: FakeSettings = FakeSettings(
             initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID,
             initialOnboarded = true,
@@ -1809,6 +1877,7 @@ class AliasViewModelTest {
         aliasNotices: AliasNotices = AliasNotices.NONE,
         /** #357's fresh alias for an engine left with none: none by default. */
         engineAliasUpkeep: EngineAliasUpkeep = EngineAliasUpkeep.NONE,
+        savedState: SavedStateHandle = SavedStateHandle(),
     ): AliasViewModel {
         require(aliasDao == null || aliases.isEmpty()) {
             "Pass either aliasDao or aliases, not both"
@@ -1819,7 +1888,7 @@ class AliasViewModelTest {
             aliasDao = dao,
             mappingDao = mappingDao,
             primaryAliases = fakePrimaryAliases(
-                settings, dao, mappingDao, voiceDao, engineFiles, works = { emptyVoiceCheck.of(it) == null },
+                settings, primariesDao ?: dao, mappingDao, voiceDao, engineFiles, works = { emptyVoiceCheck.of(it) == null },
             ),
             voiceDao = voiceDao,
             settings = settings,
@@ -1835,6 +1904,7 @@ class AliasViewModelTest {
             engineAliasUpkeep = engineAliasUpkeep,
             engineFiles = engineFiles,
             aliasNotices = aliasNotices,
+            savedState = savedState,
             // The test dispatcher, not the real IO: emptyVoices' and editorVoice's
             // sharing runs on it, so their stop timers can't fire after the test (#314).
             io = mainDispatcherRule.dispatcher,
@@ -1885,7 +1955,7 @@ private val CLOUD_VOICE = VoiceMeta(
     gender = null,
 )
 
-private class AliasFakeInstaller(
+internal class AliasFakeInstaller(
     private val installedEngines: Set<String> = setOf(PocketVoiceCatalog.ENGINE),
 ) : EngineInstaller(
     filesDir = { java.io.File("/tmp/aliasvm-test-unused") },

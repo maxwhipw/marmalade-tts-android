@@ -13,6 +13,7 @@ import app.marmalade.tts.data.db.AppAliasMappingDao
 import app.marmalade.tts.data.db.EffectDao
 import app.marmalade.tts.data.db.MIGRATIONS
 import app.marmalade.tts.data.db.MarmaladeDb
+import app.marmalade.tts.data.db.OversizedCloudVoices
 import app.marmalade.tts.data.db.VoiceAliasDao
 import app.marmalade.tts.data.db.VoiceMetaDao
 import app.marmalade.tts.engine.EngineRegistry
@@ -107,6 +108,7 @@ object AppModule {
             // without its migration would be wiped the same way, so
             // MigrationChainTest fails the build when one is missing (R4 Fa L6).
             .fallbackToDestructiveMigration()
+            .addCallback(OversizedCloudVoices)
             .build()
     }
 
@@ -139,10 +141,10 @@ object AppModule {
     // it without an explicit @Provides. The SpeechPlayer binding below is the
     // only thing we *have* to declare — Kotlin's `: SpeechPlayer` interface
     // implementation on Synthesizer isn't enough for Hilt to auto-route
-    // SpeechPlayer requests to the concrete class.
+    // SpeechPlayer requests to the concrete class. Unscoped: each ViewModel
+    // gets its own client, so its Stop reaches its own request (#421).
 
     @Provides
-    @Singleton
     fun provideSpeechPlayer(impl: Synthesizer): SpeechPlayer = impl
 
     /** Whether the network may carry an automatic update (#270); an interface so AutoUpdates' tests can fake it. */
@@ -308,15 +310,12 @@ object AppModule {
     fun provideHttpFetcher(): HttpFetcher = UrlHttpFetcher
 
     /**
-     * Single shared [Preprocessor], initialised from the static
-     * [PreprocessingRules.ALL] catalog. Stateless; the rules-by-name
-     * map is constructed once at injection time.
+     * Single shared [Preprocessor], which runs the static
+     * [PreprocessingRules.ALL] catalog. Stateless.
      */
     @Provides
     @Singleton
-    fun providePreprocessor(): Preprocessor = Preprocessor(
-        rulesByName = PreprocessingRules.ALL.associateBy { it.name },
-    )
+    fun providePreprocessor(): Preprocessor = Preprocessor()
 
     /**
      * Shared language detector, parsed once from `assets/langdetect.tab`.

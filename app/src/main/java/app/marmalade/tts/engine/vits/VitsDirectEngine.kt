@@ -4,14 +4,15 @@ import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import android.content.Context
-import android.os.Build
 import android.util.Log
 import app.marmalade.tts.audio.TextChunker
 import app.marmalade.tts.engine.EngineNotInstalledException
 import app.marmalade.tts.engine.EngineThreads
 import app.marmalade.tts.engine.OrtRunAbort
 import app.marmalade.tts.engine.SentenceGaps
+import app.marmalade.tts.engine.SkipPieces
 import app.marmalade.tts.engine.SynthAudio
+import app.marmalade.tts.engine.TextPiece
 import app.marmalade.tts.engine.TtsEngine
 import app.marmalade.tts.engine.abortableInference
 import app.marmalade.tts.install.PackVoice
@@ -209,6 +210,14 @@ open class VitsDirectEngine @Inject constructor(
         kotlinx.coroutines.runBlocking { ensureLoadedSuspending(packId = null) }
     }
 
+    /** Whether [voiceId]'s own pack is resident: another pack's doesn't speak it (#443). */
+    override fun isLoaded(voiceId: String): Boolean =
+        env != null && VoicePackCatalog.voiceByKey(ENGINE_NAME, voiceId.substringAfter(':'))?.let { loaded.containsKey(it.packId) } == true
+
+    override fun ensureModelLoaded(voiceId: String) {
+        kotlinx.coroutines.runBlocking { ensureLoadedSuspending(voiceFrom(voiceId).packId) }
+    }
+
     override suspend fun synthesize(
         text: String,
         voiceId: String,
@@ -234,7 +243,7 @@ open class VitsDirectEngine @Inject constructor(
 
     /**
      * Chunk-per-emission streaming. The synthesis pipeline hands engines the
-     * WHOLE utterance (`runSynthesisPipeline` does no splitting), so chunking
+     * WHOLE utterance (nothing before the engine splits it), so chunking
      * is the engine's own job, with the discipline the other engines share: never split mid-word, split only on sentence-end punctuation
      * and newlines, merge runs of tiny sentences up to [MIN_CHARS_PER_CHUNK]
      * (first chunk exempt, so a short opening sentence starts speaking
@@ -281,7 +290,9 @@ open class VitsDirectEngine @Inject constructor(
             if (pinyin) chunks.flatMap { c -> TextChunker.splitToFit(c) { it.length <= maxChars } } else chunks
         }
         val chunks = plan.map { it.first }
+        val skipped = SkipPieces.count(coroutineContext, chunks)
         for ((idx, chunk) in chunks.withIndex()) {
+            if (idx < skipped) continue
             // A cancelled stream (reader tap, Stop, skip) must stop HERE:
             // inference blocks and the uncontended lock/buffered send never
             // suspend, so without this check a cancelled producer rendered
@@ -310,7 +321,7 @@ open class VitsDirectEngine @Inject constructor(
                     "audio=${audioMs}ms rtf=${if (audioMs > 0) inferMs.toDouble() / audioMs else Double.NaN} " +
                     "textLen=${chunk.length}",
             )
-            send(audio)
+            send(audio.copy(piece = TextPiece.of(chunks, idx)))
             if (plan[idx].second > 0) send(SentenceGaps.silence(plan[idx].second, audio.sampleRate))
         }
     }.flowOn(Dispatchers.Default)
@@ -318,7 +329,7 @@ open class VitsDirectEngine @Inject constructor(
     override fun release() {
         // synthLock excludes an in-flight inference (closing a session
         // mid-run() is a native SIGSEGV); loadLock excludes a concurrent load.
-        // Only place both are held, so the order can't deadlock.
+        // Always synthLock first: loadLock's holder never waits for synthLock.
         kotlinx.coroutines.runBlocking {
             synthLock.withLock { loadLock.withLock { releaseInternal() } }
         }
@@ -351,7 +362,7 @@ open class VitsDirectEngine @Inject constructor(
     /**
      * Ensure [packId] is resident and return it. `null` means "whichever pack
      * the engine defaults to" — the first installed catalog pack — which is
-     * what [ensureModelLoaded] and the warm-up paths ask for.
+     * what the voiceless [ensureModelLoaded] (the warm-up paths) asks for.
      *
      * @throws EngineNotInstalledException when no pack (or not that pack) is
      *   on disk.
@@ -402,7 +413,7 @@ open class VitsDirectEngine @Inject constructor(
         // ORT copies the options into the native session; close them after
         // so pack evict/reload cycles don't leak native memory.
         val session = buildSessionOptions(intraOpThreads).use {
-            createSession(ort, it, File(packDir, MODEL_FILE))
+            ort.createSession(File(packDir, MODEL_FILE).absolutePath, it)
         }
         val pinyin = if (config.phonemeType == VitsPhonemeType.PINYIN) {
             val dict = File(packDir, PinyinDictionary.FILE_NAME)
@@ -434,24 +445,6 @@ open class VitsDirectEngine @Inject constructor(
                 Log.w(TAG, "XNNPACK EP unavailable; CPU EP only", t)
             }
         }
-
-    /**
-     * On arm64 ORT mmaps the model by path (cheap). On 32-bit ARM we hand it
-     * the bytes: misaligned weight offsets in the mapped file trip SIGBUS on
-     * ARMv7. Same workaround as PocketEngine + the other direct engines.
-     */
-    private fun createSession(
-        ort: OrtEnvironment,
-        opts: OrtSession.SessionOptions,
-        file: File,
-    ): OrtSession {
-        val primary = Build.SUPPORTED_ABIS.firstOrNull() ?: ""
-        return if (primary == "armeabi-v7a" || primary == "armeabi") {
-            ort.createSession(file.readBytes(), opts)
-        } else {
-            ort.createSession(file.absolutePath, opts)
-        }
-    }
 
     private fun releaseInternal() {
         env = null // marker first — a racing isLoaded() must report false
@@ -500,7 +493,7 @@ open class VitsDirectEngine @Inject constructor(
             Log.w(TAG, "skipped ${encoded.missing.values.sum()} phoneme(s) absent from the pack's map")
             Log.d(TAG, "absent from the pack's map: ${VitsPhonemeIds.describeMissing(encoded.missing)}")
         }
-        val pcm = runInference(pack, encoded.ids, sid)
+        val pcm = if (encoded.speaks) runInference(pack, encoded.ids, sid) else ShortArray(0)
         return SynthAudio(pcm = pcm, sampleRate = pack.config.sampleRate)
     }
 
@@ -512,9 +505,6 @@ open class VitsDirectEngine @Inject constructor(
      */
     private suspend fun runInference(pack: LoadedPack, ids: IntArray, sid: Int?): ShortArray {
         val ort = env ?: error("engine not loaded")
-        // Ids are only the two markers — nothing to say.
-        if (ids.size <= 2) return ShortArray(0)
-
         val config = pack.config
         val inputTensor = directLongTensor(ort, longArrayOf(1, ids.size.toLong())) { buf ->
             for (id in ids) buf.put(id.toLong())

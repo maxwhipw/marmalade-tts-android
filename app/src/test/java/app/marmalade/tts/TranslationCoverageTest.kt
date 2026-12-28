@@ -74,11 +74,6 @@ class TranslationCoverageTest {
     private companion object {
         /** English-only on purpose (#376); each group says why. */
         val UNTRANSLATED: Set<String> = setOf(
-            // Draft notifications posted only after a later upgrade (FirstVoiceNotification.postIfNeeded), not in 2.0.0:
-            // the first-voice offer and the Pocket notice.
-            "first_voice_notification_offer",
-            "pocket_notice_title",
-            "pocket_notice_text",
             // The draft voice-change card (#170): not shown in 2.0.0 (VoiceChangeViewModel.SHOWN).
             "voice_change_title",
             "voice_change_body",

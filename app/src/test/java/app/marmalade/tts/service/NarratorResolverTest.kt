@@ -158,7 +158,7 @@ class NarratorResolverTest {
         assertEquals(plain, resolver.resolve(ResolveTarget.Article(VoiceChoice.Primary, "")))
     }
 
-    /** Tasker with no voice and no primary alias: its own engine, speed and effect extras. */
+    /** A request with no voice and no primary alias: its own engine, speed and effect extras. */
     @Test
     fun `a routed one-shot with no alias speaks its fallback`() = runTest {
         primaryId = null

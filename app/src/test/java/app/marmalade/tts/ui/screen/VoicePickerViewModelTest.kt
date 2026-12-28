@@ -233,11 +233,21 @@ class VoicePickerViewModelTest {
         assertTrue(vm.voices.value.isEmpty())
     }
 
+    /** #449 8-3: Speak hears of the pick even when it's the voice already stored. */
+    @Test
+    fun `picking the voice already in use counts as a pick`() = runTest {
+        val settings = FakeSettings(initialId = kathleen.id)
+        val handPicked = HandPickedVoice()
+        newViewModel(settings = settings, handPicked = handPicked).selectVoice(kathleen.id)
+        assertEquals(1, handPicked.picks.value)
+    }
+
     private fun newViewModel(
         settings: SettingsRepository,
         player: SpeechPlayer = RecordingPlayer(),
         voices: List<VoiceMeta> = PocketVoiceCatalog.voices,
         installer: EngineInstaller = PickerFakeInstaller(),
+        handPicked: HandPickedVoice = HandPickedVoice(),
     ): VoicePickerViewModel {
         val dao = FakeDao(voices = voices)
         return VoicePickerViewModel(
@@ -249,6 +259,7 @@ class VoicePickerViewModelTest {
             // entirely from EngineCatalog, which is what these tests use.
             voicePaths = VoicePathResolver { null },
             latencySource = VoiceLatencySource { flowOf(emptyMap()) },
+            handPicked = handPicked,
             savedStateHandle = SavedStateHandle(),
         )
     }

@@ -32,9 +32,8 @@ import java.text.Normalizer
 // -----------------------------------------------------------------------------
 
 class PocketTokenizer private constructor(
-    private val pieces: Array<String>,
     private val scores: FloatArray,
-    /** UTF-8 piece string → id. Used by the Viterbi inner loop. */
+    /** UTF-8 piece string → id, of the pieces text can match. Used by the Viterbi inner loop. */
     private val pieceByString: HashMap<String, Int>,
     /** id of `<unk>` (the unknown-token piece). Always present in well-formed models. */
     private val unkId: Int,
@@ -43,9 +42,6 @@ class PocketTokenizer private constructor(
     /** Longest piece by UTF-16 char count — bounds the Viterbi inner loop. */
     private val maxPieceChars: Int,
 ) {
-
-    /** Total vocab size. Useful for sanity checks against the text_conditioner embedding. */
-    val vocabSize: Int get() = pieces.size
 
     /**
      * Tokenize [text] into a sequence of piece IDs.
@@ -155,6 +151,9 @@ class PocketTokenizer private constructor(
 
     companion object {
 
+        /** UNKNOWN, CONTROL and BYTE. */
+        private val UNMATCHED_TYPES = setOf(2, 3, 6)
+
         /**
          * SentencePiece's wire format: ModelProto contains a repeated
          * `pieces` field (tag 1, wire type 2 = length-delimited). Each
@@ -216,16 +215,20 @@ class PocketTokenizer private constructor(
             //  - id 0 is `<unk>` (type UNKNOWN=2)
             //  - id 1 is `<s>` BOS (type CONTROL=3)
             //  - id 2 is `</s>` EOS (type CONTROL=3)
-            // We look up <unk> by string for robustness against ordering
+            // We find <unk> by its type for robustness against ordering
             // changes; fall back to id 0 if not found.
+            // As in SentencePiece, text never matches these or the byte pieces:
+            // they score 0, above any real piece, so a "</s>" in the text
+            // ended it for the model (#443).
             val pieceByString = HashMap<String, Int>(pieces.size * 2)
             var maxLen = 0
             for ((i, piece) in pieces.withIndex()) {
+                if (types[i] in UNMATCHED_TYPES) continue
                 pieceByString[piece] = i
                 val len = piece.length
                 if (len > maxLen) maxLen = len
             }
-            val unkId = pieceByString["<unk>"] ?: 0
+            val unkId = types.indexOf(2).coerceAtLeast(0)
 
             // Byte-fallback table: SentencePiece BYTE pieces look like
             // `<0xXX>` for each of the 256 byte values. Build a fast
@@ -241,7 +244,6 @@ class PocketTokenizer private constructor(
             }
 
             return PocketTokenizer(
-                pieces = pieces.toTypedArray(),
                 scores = scores.toFloatArray(),
                 pieceByString = pieceByString,
                 unkId = unkId,

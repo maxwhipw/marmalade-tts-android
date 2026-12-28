@@ -1,5 +1,6 @@
 package app.marmalade.tts.preprocessing
 
+import app.marmalade.tts.audio.shapeWhole
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -54,7 +55,7 @@ class ProsodyApplierTest {
     @Test
     fun `Neutral returns the input untouched`() {
         val input = sineWave(440.0, sampleRate, durationMs = 100, amplitude = 8_000)
-        val out = ProsodyApplier.apply(input, sampleRate, Emotion.Neutral)
+        val out = ProsodyApplier.shapeWhole(input, sampleRate, Emotion.Neutral)
         // Spec budgets ±2 LSB to absorb any internal float pipeline. The
         // production code short-circuits and returns the same reference,
         // so equality is exact — but we honor the spec's tolerance.
@@ -78,8 +79,8 @@ class ProsodyApplierTest {
         // pure resampling (cycles are preserved, only how many samples
         // represent each cycle changes).
         val input = sineWave(200.0, sampleRate, durationMs = 1000, amplitude = 16_384)
-        val neutralOut = ProsodyApplier.apply(input, sampleRate, Emotion.Neutral)
-        val happyOut = ProsodyApplier.apply(input, sampleRate, Emotion.Happy)
+        val neutralOut = ProsodyApplier.shapeWhole(input, sampleRate, Emotion.Neutral)
+        val happyOut = ProsodyApplier.shapeWhole(input, sampleRate, Emotion.Happy)
 
         val neutralDensity = zeroCrossingCount(neutralOut).toDouble() / neutralOut.size
         val happyDensity = zeroCrossingCount(happyOut).toDouble() / happyOut.size
@@ -94,8 +95,8 @@ class ProsodyApplierTest {
     @Test
     fun `Sad lowers volume vs Neutral`() {
         val input = sineWave(440.0, sampleRate, durationMs = 200, amplitude = 16_384)
-        val neutralOut = ProsodyApplier.apply(input, sampleRate, Emotion.Neutral)
-        val sadOut = ProsodyApplier.apply(input, sampleRate, Emotion.Sad)
+        val neutralOut = ProsodyApplier.shapeWhole(input, sampleRate, Emotion.Neutral)
+        val sadOut = ProsodyApplier.shapeWhole(input, sampleRate, Emotion.Sad)
 
         val neutralRms = rms(neutralOut)
         val sadRms = rms(sadOut)
@@ -112,8 +113,8 @@ class ProsodyApplierTest {
     @Test
     fun `Angry raises volume vs Neutral`() {
         val input = sineWave(440.0, sampleRate, durationMs = 200, amplitude = 16_384)
-        val neutralOut = ProsodyApplier.apply(input, sampleRate, Emotion.Neutral)
-        val angryOut = ProsodyApplier.apply(input, sampleRate, Emotion.Angry)
+        val neutralOut = ProsodyApplier.shapeWhole(input, sampleRate, Emotion.Neutral)
+        val angryOut = ProsodyApplier.shapeWhole(input, sampleRate, Emotion.Angry)
 
         val neutralRms = rms(neutralOut)
         val angryRms = rms(angryOut)
@@ -135,8 +136,8 @@ class ProsodyApplierTest {
         // Constant-amplitude 1 kHz sine — many cycles per analysis window
         // so per-window RMS is stable absent any modulation.
         val input = sineWave(1_000.0, sampleRate, durationMs = 1000, amplitude = 16_384)
-        val neutralOut = ProsodyApplier.apply(input, sampleRate, Emotion.Neutral)
-        val nervousOut = ProsodyApplier.apply(input, sampleRate, Emotion.Nervous)
+        val neutralOut = ProsodyApplier.shapeWhole(input, sampleRate, Emotion.Neutral)
+        val nervousOut = ProsodyApplier.shapeWhole(input, sampleRate, Emotion.Nervous)
 
         // 10 ms windows: ten full cycles of a 1 kHz tone → very stable
         // per-window RMS. (50-sample windows as the spec suggests give
@@ -169,7 +170,7 @@ class ProsodyApplierTest {
         assertEquals(n, input.size)
 
         for (emotion in Emotion.values()) {
-            val out = ProsodyApplier.apply(input, sampleRate, emotion)
+            val out = ProsodyApplier.shapeWhole(input, sampleRate, emotion)
             val ratio = out.size.toDouble() / n
             assertTrue(
                 "$emotion produced length ${out.size} (ratio=$ratio), " +
@@ -187,7 +188,7 @@ class ProsodyApplierTest {
         // Uneven slices, like Pocket's 4-frame pieces and a long sentence.
         val sizes = listOf(1_920, 7, 1, 3_840, 333, 1_920)
         for (emotion in Emotion.values()) {
-            val whole = ProsodyApplier.apply(input, sampleRate, emotion)
+            val whole = ProsodyApplier.shapeWhole(input, sampleRate, emotion)
             val stream = ProsodyApplier.Stream(sampleRate, emotion)
             val pieces = ArrayList<ShortArray>()
             var at = 0
@@ -215,7 +216,7 @@ class ProsodyApplierTest {
         // result for any emotion must be a zero-length array; never a
         // crash or a non-empty allocation.
         for (emotion in Emotion.values()) {
-            val out = ProsodyApplier.apply(ShortArray(0), sampleRate, emotion)
+            val out = ProsodyApplier.shapeWhole(ShortArray(0), sampleRate, emotion)
             assertEquals("$emotion should pass empty through", 0, out.size)
         }
     }

@@ -25,7 +25,11 @@ import androidx.core.content.ContextCompat
  * showed at that moment. Neither a notification update nor new media-session
  * metadata changed it (Android 16 emulator, 2026-11-04).
  */
-internal class LockScreenWatch(private val context: Context, private val onChange: () -> Unit) {
+internal class LockScreenWatch(
+    private val context: Context,
+    private val onScreenOn: () -> Unit = {},
+    private val onChange: () -> Unit,
+) {
 
     /** Set by the broadcasts once one arrives ([afterBroadcast]). */
     @Volatile
@@ -36,6 +40,7 @@ internal class LockScreenWatch(private val context: Context, private val onChang
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == Intent.ACTION_SCREEN_ON) onScreenOn()
             val next = afterBroadcast(intent.action, unlocked) { isKeyguardLocked(context) }
             if (next == unlocked) return
             unlocked = next
@@ -48,10 +53,12 @@ internal class LockScreenWatch(private val context: Context, private val onChang
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_USER_PRESENT)
+            addAction(Intent.ACTION_DREAMING_STARTED)
+            addAction(Intent.ACTION_DREAMING_STOPPED)
         }
         // Exported: SystemUI (its own uid, not the system's) sends USER_PRESENT,
         // and a not-exported receiver never gets it (Android 16 emulator). All
-        // three are protected broadcasts, so no ordinary app can send them.
+        // of them are protected broadcasts, so no ordinary app can send them.
         ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
     }
 
@@ -62,16 +69,18 @@ internal class LockScreenWatch(private val context: Context, private val onChang
     internal companion object {
         /**
          * The unlocked state after a broadcast: off at SCREEN_OFF, on at
-         * USER_PRESENT. SCREEN_ON only ever turns it on, when the keyguard
+         * USER_PRESENT. A screensaver starting counts as the screen going off
+         * and its end as the screen coming on: the phone locks behind it with
+         * no SCREEN_OFF (Android 15 emulator, #477). SCREEN_ON only ever turns it on, when the keyguard
          * isn't locked: a screen woken inside the lock delay never locked,
          * so no USER_PRESENT follows (#308 L5). It never turns it off: the
          * keyguard can still read "locked" while USER_PRESENT is delivered
          * (seen on the emulator), so a late SCREEN_ON must not undo it.
          */
         fun afterBroadcast(action: String?, current: Boolean?, keyguardLocked: () -> Boolean): Boolean? = when (action) {
-            Intent.ACTION_SCREEN_OFF -> false
+            Intent.ACTION_SCREEN_OFF, Intent.ACTION_DREAMING_STARTED -> false
             Intent.ACTION_USER_PRESENT -> true
-            Intent.ACTION_SCREEN_ON -> if (keyguardLocked()) current else true
+            Intent.ACTION_SCREEN_ON, Intent.ACTION_DREAMING_STOPPED -> if (keyguardLocked()) current else true
             else -> current
         }
 

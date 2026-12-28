@@ -16,7 +16,7 @@ import kotlin.math.sqrt
 //   pcm (ShortArray, mono PCM16, native sample rate)
 //      │
 //      ▼
-//   ProsodyApplier.apply(pcm, sampleRate, emotion)
+//   ProsodyApplier.Stream(sampleRate, emotion).process(pcm) … finish()
 //      │
 //      ├── lookup Emotion ──► ProsodyParams(rateRatio, semitones, dB, extras)
 //      │
@@ -33,13 +33,12 @@ import kotlin.math.sqrt
 //      └── per-emotion extras: tremolo (Nervous), distortion (Angry),
 //          gentle LPF (Loving). All in-place on the resampled buffer.
 //
-//   Output: a new ShortArray. Input is never mutated. [ProsodyApplier.Stream]
-//   does the same piece by piece, carrying its state, for streamed audio.
+//   Output: a new ShortArray per piece. Input is never mutated.
 // -----------------------------------------------------------------------------
 
 /**
  * DSP parameters for each [Emotion]. Centralized so the values can be
- * tuned by ear in one place, without rewriting `apply`. Starting points
+ * tuned by ear in one place, without rewriting the DSP. Starting points
  * came from the v0.1 task spec; revisit when we collect listener feedback.
  *
  * `rateRatio`: how much faster than native (1.0 = native, 1.05 = +5%).
@@ -76,7 +75,7 @@ private val PARAMS: Map<Emotion, ProsodyParams> = mapOf(
 )
 
 /**
- * Apply an [Emotion]'s prosody curve to a mono PCM16 buffer.
+ * Applies an [Emotion]'s prosody curve to mono PCM16 audio ([Stream]).
  *
  * The hard requirements:
  *   - Neutral is identity. Callers can call this unconditionally; the
@@ -95,19 +94,16 @@ private val PARAMS: Map<Emotion, ProsodyParams> = mapOf(
  */
 object ProsodyApplier {
 
-    /**
-     * Apply [emotion]'s DSP transformation to [pcm] sampled at
-     * [sampleRate] Hz. Returns a new buffer (or the input itself for
-     * Neutral, since no allocation is necessary).
-     */
-    fun apply(pcm: ShortArray, sampleRate: Int, emotion: Emotion): ShortArray {
-        if (emotion == Emotion.Neutral || pcm.isEmpty()) return pcm
-        val stream = Stream(sampleRate, emotion)
-        return stream.process(pcm) + stream.finish()
-    }
+    /** How fast [emotion]'s shaping plays the audio: input samples per output sample, 1 for Neutral. */
+    fun playbackRate(emotion: Emotion): Float = ratioOf(PARAMS.getValue(emotion)).toFloat()
+
+    // Pitch and rate share one resample (see the TODO at the top): the
+    // pitch resample at P, then the duration resample at 1/rateRatio,
+    // read P/rateRatio input samples per output sample.
+    private fun ratioOf(p: ProsodyParams): Double = 2.0.pow(p.semitones.toDouble() / 12.0) / p.rateRatio
 
     /**
-     * The same shaping applied piece by piece as an engine streams (Fa M12):
+     * [emotion]'s shaping applied piece by piece as an engine streams (Fa M12):
      * the resampler, tremolo phase and low-pass carry their state across
      * [process] calls, so slicing the input doesn't change the sound and a
      * segment with an emoji plays as it renders instead of after it.
@@ -117,10 +113,7 @@ object ProsodyApplier {
     class Stream(private val sampleRate: Int, emotion: Emotion) {
         private val p: ProsodyParams? = PARAMS[emotion]?.takeIf { emotion != Emotion.Neutral }
 
-        // Pitch and rate share one resample (see the TODO at the top): the
-        // pitch resample at P, then the duration resample at 1/rateRatio,
-        // read P/rateRatio input samples per output sample.
-        private val ratio: Double = p?.let { 2.0.pow(it.semitones.toDouble() / 12.0) / it.rateRatio } ?: 1.0
+        private val ratio: Double = p?.let(::ratioOf) ?: 1.0
         private val gain = p?.let { 10.0.pow(it.gainDb.toDouble() / 20.0).toFloat() } ?: 1f
         private val tremoloDepth = p?.let { (10.0.pow(it.tremoloDb.toDouble() / 20.0) - 1.0).toFloat() } ?: 0f
         private val distortionK = p?.let { 1f + 4f * it.distortion.coerceIn(0f, 1f) } ?: 1f

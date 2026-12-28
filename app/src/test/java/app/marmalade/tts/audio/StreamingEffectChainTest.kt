@@ -208,7 +208,7 @@ class StreamingEffectChainTest {
 
     @Test
     fun `tempo output length is the input over the factor`() {
-        // 0.25: the slow end of a one-shot's range (Tasker's EXTRA_SPEED);
+        // 0.25: the slow end of a one-shot's range (an alias's speed);
         // the 4.0 end is covered by the above-2x test below.
         for (factor in listOf(2.0f, 1.5f, 0.75f, 0.25f)) {
             for (n in listOf(20_000, 20_300, 24_000 + 777)) {

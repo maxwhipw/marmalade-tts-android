@@ -35,7 +35,7 @@ class ConsentTrailTest {
         assertTrue(VoiceLibraryData.consentRecords.keys.none { it in VoiceLibraryData.withheld })
     }
 
-    /** config.json's consent_exceptions, by key: none yet (Gaijin's goes in both places when it lands in the app). */
+    /** config.json's consent_exceptions, by key: none yet (a new one goes in both places). */
     private val documentedExceptions = emptySet<String>()
 
     @Test

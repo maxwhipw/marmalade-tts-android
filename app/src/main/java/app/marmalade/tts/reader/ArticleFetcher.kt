@@ -1,14 +1,21 @@
 package app.marmalade.tts.reader
 
+import android.content.Context
 import android.util.Log
+import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
+import java.net.InetAddress
+import java.net.Proxy
+import java.net.ProxySelector
+import java.net.URI
 import java.net.URL
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 import javax.inject.Singleton
+import javax.net.ssl.HttpsURLConnection
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
@@ -115,8 +122,10 @@ open class ArticleFetcher internal constructor(
      * server, which an https upgrade would make unreachable.
      */
     private val secureHop: (URL) -> URL,
-    /** [PublicAddress.isPublicHost] in the app; injectable so a JVM test can stand a loopback host in for a public one. */
-    private val isPublicHost: (String) -> Boolean = PublicAddress::isPublicHost,
+    /** [PublicAddress.isPublic] in the app, for every address a host resolves to and the one connected to. */
+    private val isPublic: (InetAddress) -> Boolean = { PublicAddress.isPublic(it) },
+    /** Injectable so a JVM test can stand a loopback host in for a public one. */
+    private val isPublicHost: (String) -> Boolean = { PublicAddress.isPublicHost(it, isPublic) },
     /** The whole fetch, every hop and the body included; a test shortens it. */
     private val deadlineMs: Long = DEADLINE_MS,
     /** The languages each request asks for ([AcceptLanguage]): the phone's, in the app. */
@@ -126,7 +135,13 @@ open class ArticleFetcher internal constructor(
 ) {
 
     @Inject
-    constructor() : this(secureHop = { upgradeToHttps(it) }, locales = AcceptLanguage::deviceLocales)
+    constructor(@ApplicationContext context: Context) : this(
+        secureHop = { upgradeToHttps(it) },
+        isPublic = { PublicAddress.isPublic(it, LocalNetwork.now(context)) },
+        locales = AcceptLanguage::deviceLocales,
+    )
+
+    private val publicPeerSockets by lazy { PublicPeerSockets(HttpsURLConnection.getDefaultSSLSocketFactory(), isPublic) }
 
     /**
      * GET [url], following redirects manually, and return the raw body.
@@ -277,12 +292,19 @@ open class ArticleFetcher internal constructor(
             // We drive redirects ourselves so we can cross http↔https, count
             // hops, and re-validate (and upgrade) the scheme of every target.
             instanceFollowRedirects = false
+            // Behind a proxy the peer is the proxy, which may well be on the home network.
+            if (this is HttpsURLConnection && isDirect(url)) sslSocketFactory = publicPeerSockets
             connectTimeout = CONNECT_TIMEOUT_MS
             readTimeout = READ_TIMEOUT_MS
             setRequestProperty("User-Agent", userAgentFor(url.host))
             setRequestProperty("Accept", ACCEPT)
             AcceptLanguage.header(locales()).takeIf { it.isNotEmpty() }?.let { setRequestProperty("Accept-Language", it) }
         }
+
+    /** Asked by host alone: a URI is stricter than a URL about what a path or query may hold. */
+    private fun isDirect(url: URL): Boolean = runCatching {
+        ProxySelector.getDefault()?.select(URI("https://${url.authority}/")).orEmpty().all { it.type() == Proxy.Type.DIRECT }
+    }.getOrDefault(true)
 
     /**
      * Read the body, giving up as soon as it exceeds [MAX_BODY_BYTES].
@@ -332,11 +354,12 @@ open class ArticleFetcher internal constructor(
     /**
      * The reader shows every refused fetch alike ("the site refused the request"), so the status
      * goes to logcat, at Warn so the release build keeps it: a 429 (rate limit, bot filter) and a
-     * 403 (blocked) call for different fixes (#353, Wikimedia's 429s in B6). The host only: never
-     * the URL, which can carry what the user was reading.
+     * 403 (blocked) call for different fixes (#353, Wikimedia's 429s in B6). Not the host: it says
+     * what the user was reading, and logs get attached to bug reports (#481). Debug builds log it.
      */
     private fun httpError(code: Int, host: String): FetchResult {
-        Log.w(TAG, "HTTP $code from $host")
+        Log.w(TAG, "HTTP $code")
+        Log.d(TAG, "HTTP $code from $host")
         return FetchResult.HttpError(code)
     }
 

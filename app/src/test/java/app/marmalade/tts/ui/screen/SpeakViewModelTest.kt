@@ -1,20 +1,24 @@
 package app.marmalade.tts.ui.screen
 
+import androidx.lifecycle.SavedStateHandle
 import app.marmalade.tts.R
 import app.marmalade.tts.audio.EffectBlock
 import app.marmalade.tts.audio.EffectChain
+import app.marmalade.tts.audio.EffectResolver
 import app.marmalade.tts.audio.SpeechPlayer
 import app.marmalade.tts.audio.SynthesizerException
 import app.marmalade.tts.data.BuiltinEffects
 import app.marmalade.tts.data.CloudApiVoiceCatalog
 import app.marmalade.tts.data.EmptyVoice
 import app.marmalade.tts.data.EmptyVoiceCheck
+import app.marmalade.tts.data.EngineAliasUpkeep
 import app.marmalade.tts.data.KittenDirectVoiceCatalog
 import app.marmalade.tts.data.KokoroDirectVoiceCatalog
 import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.ScreenReaderGrace
 import app.marmalade.tts.data.db.VoiceAlias
+import app.marmalade.tts.data.db.VoiceAliasDao
 import app.marmalade.tts.data.db.VoiceMeta
 import app.marmalade.tts.data.db.VoiceMetaDao
 import app.marmalade.tts.install.EngineFilesSignal
@@ -24,8 +28,10 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -238,7 +244,6 @@ class SpeakViewModelTest {
         vm.applyAlias("id-narrator")
         vm.activeAlias.filter { it == "id-narrator" }.first()
         // Sanity: cached state matches the original alias.
-        assertEquals(emptyList<EffectBlock>(), vm.currentEffectBlocks.value)
         assertEquals(1.0f, vm.currentSpeed.value, 0.0f)
         assertNull(vm.currentPhonemizationLanguage.value)
 
@@ -258,7 +263,6 @@ class SpeakViewModelTest {
         // upsert→DAO flow→combine pipeline has multiple coroutine hops.
         vm.currentSpeed.filter { it == 0.75f }.first()
 
-        assertEquals(EffectChain.CAVE_BLOCKS, vm.currentEffectBlocks.value)
         assertEquals(0.75f, vm.currentSpeed.value, 0.0f)
         assertEquals("en-gb", vm.currentPhonemizationLanguage.value)
     }
@@ -298,7 +302,6 @@ class SpeakViewModelTest {
         // Cached state of the active alias must remain untouched.
         // Drain pending coroutines by reading aliases once.
         vm.aliases.first { it.size == 2 }
-        assertEquals(emptyList<EffectBlock>(), vm.currentEffectBlocks.value)
         assertEquals(1.0f, vm.currentSpeed.value, 0.0f)
     }
 
@@ -322,7 +325,6 @@ class SpeakViewModelTest {
         vm.applyAlias("id-echo")
         // Wait for the alias to fully apply before changing voice manually.
         vm.activeAlias.filter { it == "id-echo" }.first()
-        assertEquals(EffectChain.CAVE_BLOCKS, vm.currentEffectBlocks.value)
         assertEquals(0.9f, vm.currentSpeed.value, 0.0f)
 
         // Simulate the user picking a different voice in the picker.
@@ -331,7 +333,6 @@ class SpeakViewModelTest {
 
         // Manual voice pick should drop the alias and reset effect + speed.
         assertEquals(null, vm.activeAlias.value)
-        assertEquals(emptyList<EffectBlock>(), vm.currentEffectBlocks.value)
         assertEquals(1.0f, vm.currentSpeed.value, 0.0f)
     }
 
@@ -356,7 +357,10 @@ class SpeakViewModelTest {
             // No cloud providers configured — every test voice is on-device.
             voicePaths = VoicePathResolver { null },
             emptyVoiceCheck = EmptyVoiceCheck.NONE,
+            engineAliasUpkeep = EngineAliasUpkeep.NONE,
             engineFiles = EngineFilesSignal(),
+            handPicked = HandPickedVoice(),
+            savedState = SavedStateHandle(),
             io = mainDispatcherRule.dispatcher,
         )
 
@@ -730,6 +734,157 @@ class SpeakViewModelTest {
         vm.currentPersona.first { it?.id == cloudy.id && it.hasVoice }
     }
 
+    // -- the active alias, its effect or its row changes elsewhere (#437, #438) --
+
+    /** #437: an effect edited or deleted on the Effects tab changes no alias row, so nothing told Speak. */
+    @Test
+    fun anEffectEditedOrDeletedElsewhere_isHeardOnTheNextSpeak() = runTest {
+        val radio = pocketAlias("radio", "ramone").copy(effectId = "custom:radio")
+        var stored: List<EffectBlock> = EffectChain.CAVE_BLOCKS
+        val player = RecordingPlayer(behaviour = { Result.success(Unit) })
+        val vm = newViewModel(
+            player = player,
+            aliases = listOf(radio),
+            effectResolver = object : EffectResolver {
+                override suspend fun blocksFor(effectId: String?) = if (effectId == radio.effectId) stored else emptyList()
+            },
+        )
+        vm.activeAlias.first { it == radio.id }
+        vm.currentVoice.first { it?.id == radio.voiceId }
+        vm.onTextChanged("Hello")
+        vm.speak()
+
+        stored = EffectChain.TELEPHONE_BLOCKS
+        vm.speak()
+        stored = emptyList()
+        vm.speak()
+
+        assertEquals(
+            listOf(EffectChain.CAVE_BLOCKS, EffectChain.TELEPHONE_BLOCKS, emptyList()),
+            player.calls.map { it.effectBlocks },
+        )
+    }
+
+    /** #438: the row named the plain voice, but it still spoke at the deleted alias's speed. */
+    @Test
+    fun deletingTheActiveAlias_handsOverToTheOpeningAlias() = runTest {
+        val adam = pocketAlias("adam", "kathleen")
+        val cave = pocketAlias("cave", "ramone").copy(speed = 1.5f, effectId = BuiltinEffects.CAVE_ID, sentencePauseMs = 300)
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
+        settings.setOldPrimary(adam.id)
+        val aliasDao = FakeAliasDao(initial = listOf(adam, cave))
+        val player = RecordingPlayer(behaviour = { Result.success(Unit) })
+        val vm = newViewModel(player = player, settings = settings, aliasDao = aliasDao)
+        vm.personas.first { it.size == 2 }
+        vm.applyAlias(cave.id)
+        vm.activeAlias.first { it == cave.id }
+
+        aliasDao.delete(cave.id)
+
+        assertEquals(adam.id, vm.activeAlias.value)
+        vm.currentVoice.first { it?.id == adam.voiceId }
+        vm.onTextChanged("Hello")
+        vm.speak()
+        assertEquals(Call("Hello", adam.voiceId, 1.0f, emptyList()), player.calls.single())
+    }
+
+    /** #438, #357: an engine's last alias is replaced by a fresh one, which Speak takes, not a cloud alias. */
+    @Test
+    fun deletingAnEnginesLastAlias_takesTheFreshOne_neverACloudOne() = runTest {
+        val only = pocketAlias("only", "ramone").copy(speed = 1.5f, effectId = BuiltinEffects.CAVE_ID)
+        val nova = VoiceAlias(
+            id = "id-nova", name = "Nova", engine = CloudApiVoiceCatalog.ENGINE,
+            voiceId = CloudApiVoiceCatalog.voiceId("openai", "tts-1", "nova"),
+            speed = 1.0f, effectPreset = "NONE", createdAt = 1L,
+        )
+        val fresh = pocketAlias("alba", "alba").copy(createdAt = 2L)
+        val aliasDao = FakeAliasDao(initial = listOf(only, nova))
+        val vm = newViewModel(
+            aliasDao = aliasDao,
+            upkeep = object : EngineAliasUpkeep by EngineAliasUpkeep.NONE {
+                override suspend fun ensure() = aliasDao.upsert(fresh)
+            },
+        )
+        vm.activeAlias.first { it == only.id }
+
+        aliasDao.delete(only.id)
+
+        assertEquals(fresh.id, vm.activeAlias.value)
+        vm.currentVoice.first { it?.id == fresh.voiceId }
+    }
+
+    /** #438: no alias left to take over: the voice stands in, without the deleted alias's settings. */
+    @Test
+    fun deletingTheOnlyAlias_dropsItsSettings() = runTest {
+        val only = pocketAlias("only", "ramone").copy(speed = 1.5f, effectId = BuiltinEffects.CAVE_ID)
+        val aliasDao = FakeAliasDao(initial = listOf(only))
+        val player = RecordingPlayer(behaviour = { Result.success(Unit) })
+        val vm = newViewModel(player = player, aliasDao = aliasDao)
+        vm.activeAlias.first { it == only.id }
+
+        aliasDao.delete(only.id)
+
+        assertNull(vm.activeAlias.value)
+        vm.currentVoice.first { it?.id == only.voiceId }
+        vm.onTextChanged("Hello")
+        vm.speak()
+        assertEquals(Call("Hello", only.voiceId, 1.0f, emptyList()), player.calls.single())
+    }
+
+    /** #438: at launch the list is empty until the database answers; that isn't a deleted alias. */
+    @Test
+    fun anAliasListThatHasntLoaded_dropsNothing() = runTest {
+        val cave = pocketAlias("cave", "ramone").copy(speed = 1.5f)
+        val rows = FakeAliasDao(initial = listOf(cave))
+        val answer = CompletableDeferred<Unit>()
+        val slow = object : VoiceAliasDao by rows {
+            private var asked = 0
+            // Speak's own list waits; the start-up lookups (primaries) don't.
+            override fun getAll(): Flow<List<VoiceAlias>> =
+                if (asked++ == 0) flow { answer.await(); emitAll(rows.getAll()) } else rows.getAll()
+        }
+        val vm = newViewModel(slowAliasDao = slow)
+
+        vm.activeAlias.first { it == cave.id }
+        assertEquals(1.5f, vm.currentSpeed.value, 0.0f)
+        answer.complete(Unit)
+        vm.personas.first { it.size == 1 }
+        assertEquals(cave.id, vm.activeAlias.value)
+    }
+
+    /** #449 8-3: the alias's own voice, picked by hand: the stored voice doesn't change, the choice does. */
+    @Test
+    fun pickingTheAliasesOwnVoice_dropsTheAlias() = runTest {
+        val cave = pocketAlias("cave", "ramone").copy(speed = 1.5f, effectId = BuiltinEffects.CAVE_ID)
+        val player = RecordingPlayer(behaviour = { Result.success(Unit) })
+        val handPicked = HandPickedVoice()
+        val vm = newViewModel(player = player, aliases = listOf(cave), handPicked = handPicked)
+        vm.activeAlias.first { it == cave.id }
+        vm.currentVoice.first { it?.id == cave.voiceId }
+
+        handPicked.picked()
+
+        assertNull(vm.activeAlias.value)
+        vm.onTextChanged("Hello")
+        vm.speak()
+        assertEquals(Call("Hello", cave.voiceId, 1.0f, emptyList()), player.calls.single())
+    }
+
+    /** #449 8-11: Android closed the app in the background; the same screen comes back with its text. */
+    @Test
+    fun typedText_isBackAfterTheAppWasClosedInTheBackground() = runTest {
+        val saved = SavedStateHandle()
+        newViewModel(savedState = saved).onTextChanged("A long letter")
+
+        assertEquals("A long letter", newViewModel(savedState = saved).text.value)
+
+        val huge = "x".repeat(SpeakViewModel.MAX_SAVED_TEXT * 3)
+        val vm = newViewModel(savedState = saved)
+        vm.onTextChanged(huge)
+        assertEquals(huge, vm.text.value)
+        assertEquals(SpeakViewModel.MAX_SAVED_TEXT, newViewModel(savedState = saved).text.value.length)
+    }
+
     // -- helpers ---------------------------------------------------------------
 
 
@@ -739,25 +894,33 @@ class SpeakViewModelTest {
         settings: FakeSettings = FakeSettings(initialId = defaultVoiceId),
         aliases: List<VoiceAlias> = emptyList(),
         aliasDao: FakeAliasDao? = null,
+        slowAliasDao: VoiceAliasDao? = null,
         /** Voice ids that can't speak (the empty check), read at each check. */
         noVoice: () -> Set<String> = { emptySet() },
+        effectResolver: EffectResolver = FakeEffectResolver(),
+        upkeep: EngineAliasUpkeep = EngineAliasUpkeep.NONE,
+        handPicked: HandPickedVoice = HandPickedVoice(),
+        savedState: SavedStateHandle = SavedStateHandle(),
     ): SpeakViewModel {
         require(aliasDao == null || aliases.isEmpty()) {
             "Pass either aliasDao or aliases, not both"
         }
         val dao = FakeDao(voices = PocketVoiceCatalog.voices)
-        val resolvedAliasDao = aliasDao ?: FakeAliasDao(initial = aliases)
+        val resolvedAliasDao = slowAliasDao ?: aliasDao ?: FakeAliasDao(initial = aliases)
         return SpeakViewModel(
             synthesizer = player,
             settings = settings,
             voiceDao = dao,
             aliasDao = resolvedAliasDao,
             primaryAliases = fakePrimaryAliases(settings, resolvedAliasDao, works = { it !in noVoice() }),
-            effectResolver = FakeEffectResolver(),
+            effectResolver = effectResolver,
             // No cloud providers configured — every test voice is on-device.
             voicePaths = VoicePathResolver { null },
             emptyVoiceCheck = { voiceId -> EmptyVoice.NoVoice.takeIf { voiceId in noVoice() } },
+            engineAliasUpkeep = upkeep,
             engineFiles = EngineFilesSignal(),
+            handPicked = handPicked,
+            savedState = savedState,
             io = mainDispatcherRule.dispatcher,
         )
     }

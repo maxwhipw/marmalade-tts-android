@@ -10,8 +10,8 @@ package app.marmalade.tts.install
  *
  * @property name The engine name, or `<engine>:<pack id>` for a voice pack.
  * @property installedUrl / [installedSha256] From `.install_meta.json`; null
- *           when it is missing or unreadable (never stamped here, unlike
- *           [EngineInstaller.verify], which stamps any missing meta).
+ *           when it is missing or unreadable. [EngineInstaller.verify] reads
+ *           an install with no meta as current; here it is unknown.
  */
 data class InstalledBundle(
     val name: String,

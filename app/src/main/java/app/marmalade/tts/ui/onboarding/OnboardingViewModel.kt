@@ -2,8 +2,10 @@ package app.marmalade.tts.ui.onboarding
 
 import android.content.Context
 import android.os.Build
+import android.os.Bundle
 import android.os.SystemClock
 import android.util.Log
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.marmalade.tts.audio.SpeechPlayer
@@ -53,6 +55,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
@@ -131,6 +134,11 @@ import kotlinx.coroutines.launch
 //     │
 //     ├── refuses while aliasCreated == false, unless withoutVoice (no-op)
 //     └── settings.setOnboarded(true)
+//
+//   Android kills the app in the background, the user comes back (#390)
+//     │
+//     SavedStateHandle ──► SavedSetup ──► resume(): the download rows from the
+//                          disk, then resumedStep(); resuming until then
 // -----------------------------------------------------------------------------
 
 private const val TAG = "Onboarding"
@@ -247,6 +255,9 @@ data class EngineCardState(
  *  - the live install state per engine (driven by [EngineInstaller]),
  *  - the voice step's list, pick and sample preview.
  *
+ * It outlives rotation, not a process death: [SavedSetup] carries what setup
+ * needs to go on from there (#390).
+ *
  * Why not split into one VM per step: the steps share state (selected
  * engines, install progress) and the lifecycle of the install operation
  * outlives the EnginePick step. Keeping them in one VM avoids re-creating
@@ -275,6 +286,8 @@ class OnboardingViewModel internal constructor(
     private val engineAliases: EngineAliasRepository,
     /** A screen reader is on ([ScreenReaderGrace.screenReaderOn]), asked when the system-engine step would show (q27). */
     private val screenReaderOn: () -> Boolean = { false },
+    /** Carries [SavedSetup] over a process death (#390). */
+    savedState: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
 
     @Inject constructor(
@@ -288,6 +301,7 @@ class OnboardingViewModel internal constructor(
         primaryAliases: PrimaryAliasRepository,
         engineAliases: EngineAliasRepository,
         @ApplicationContext context: Context,
+        savedState: SavedStateHandle,
     ) : this(
         installer, settings, aliasDao, voiceDao, deviceProbe, player,
         asksNotifications = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
@@ -295,20 +309,41 @@ class OnboardingViewModel internal constructor(
         primaryAliases = primaryAliases,
         engineAliases = engineAliases,
         screenReaderOn = { ScreenReaderGrace.screenReaderOn(context) },
+        savedState = savedState,
     )
+
+    /** Where setup was when Android killed the app (#390); null on an ordinary start. */
+    private val saved: SavedSetup? = savedState.get<Bundle>(SavedSetup.KEY)?.let(SavedSetup::from)
+
+    /** [saved] until setup has gone on from it ([resume]). */
+    private var unresumed: SavedSetup? = saved
+
+    /**
+     * [resume] is checking the disk: the screen draws nothing meanwhile, so
+     * Welcome neither flashes nor gets read out before the step the user was
+     * on. An upgrader's screen waits for [upgrading] instead.
+     */
+    private val _resuming = MutableStateFlow(saved != null && !saved.upgrader)
+    val resuming: StateFlow<Boolean> = _resuming.asStateFlow()
+
+    /** Setup is done ([endSetup]): nothing left to go on with after a process death. */
+    private var setupOver = false
 
     /**
      * Where the Room subscriptions only setup needs run ([aliasCreated],
      * [voiceGroups], [selectedVoice]), ended once setup is done
-     * ([endSetupSubscriptions]). Both OnboardingViewModels are scoped to the
+     * ([endSetup]). Both OnboardingViewModels are scoped to the
      * activity (outside the nav graph), so in [viewModelScope] they ran on
      * for as long as the app stayed open (#308).
      */
     private val setupJob = SupervisorJob(viewModelScope.coroutineContext[Job])
     private val setupScope = CoroutineScope(viewModelScope.coroutineContext + setupJob)
 
-    /** Setup is done: its Room subscriptions stop, their last values stay. */
-    private fun endSetupSubscriptions() = setupJob.cancel()
+    /** Setup is done: its Room subscriptions stop (their last values stay), and there is no step to resume. */
+    private fun endSetup() {
+        setupOver = true
+        setupJob.cancel()
+    }
 
     /**
      * The user's languages (#155), read before the first recommendation
@@ -332,14 +367,17 @@ class OnboardingViewModel internal constructor(
      * already ticked or unticked something keeps their own selection
      * ([selectionTouched]).
      */
-    private val _selectedEngineIds = MutableStateFlow<Set<String>>(emptySet())
+    private val _selectedEngineIds = MutableStateFlow(saved?.selected.orEmpty())
     val selectedEngineIds: StateFlow<Set<String>> = _selectedEngineIds.asStateFlow()
 
-    /** The user has toggled a card, so the probe's verdict no longer ticks one. */
-    private var selectionTouched = false
-
     /** The cards the user ticked or unticked themselves: a language change leaves them alone (#155). */
-    private val toggledByUser = mutableSetOf<String>()
+    private val toggledByUser = saved?.toggled.orEmpty().toMutableSet()
+
+    /** The user has toggled a card, so the probe's verdict no longer ticks one. */
+    private val selectionTouched: Boolean get() = toggledByUser.isNotEmpty()
+
+    /** The recommended engines the ticks were last made by; null before the first recommendation. */
+    private var ticksFrom: List<String>? = saved?.recommended
 
     /**
      * Per-engine install state, keyed by engine name. Only present for
@@ -435,9 +473,7 @@ class OnboardingViewModel internal constructor(
                 // [probeDone], so the cards appear sorted, labelled and
                 // ticked in one frame. Every recommended engine is ticked:
                 // one per user language (#99).
-                if (!selectionTouched) {
-                    _selectedEngineIds.update { it + recommendation.engines }
-                }
+                tickPicks(recommendation)
                 _recommendation.value = recommendation
                 _probeDone.value = true
                 Log.i(TAG, "Phone check done in ${SystemClock.elapsedRealtime() - started} ms: " +
@@ -449,9 +485,7 @@ class OnboardingViewModel internal constructor(
                 // scrolls back to the top), but no longer ticks anything: the
                 // user may be about to tap Install.
                 val byLanguage = recommendFor(null)
-                if (!selectionTouched) {
-                    _selectedEngineIds.update { it + byLanguage.engines }
-                }
+                tickPicks(byLanguage)
                 _recommendation.value = byLanguage
                 _probeDone.value = true
                 Log.i(TAG, "Phone check passed ${PROBE_WAIT_MS} ms; recommending by language alone")
@@ -459,24 +493,54 @@ class OnboardingViewModel internal constructor(
                 _recommendation.value = recommendFor(probed)
             }
         }
-        // "Languages you speak" changed (#155): re-list, tick the picks of a
-        // language just added, untick the picks of one removed (unless the
-        // user ticked them), and untick what moved behind "Show more" unless
-        // the user ticked it there, so Install never fetches an engine the
-        // user can't see.
+        // "Languages you speak" changed (#155).
         viewModelScope.launch {
             userLanguageFlow.collect { languages ->
                 if (languages == _userLanguages.value) return@collect
                 _userLanguages.value = languages
                 val old = _recommendation.value ?: return@collect // still checking: it reads the new list
                 val updated = recommendFor(probed)
-                val direct = split(updated, EngineCatalog.visibleTo(showDeveloper = false)).first.mapTo(HashSet()) { it.name }
-                val added = updated.engines - old.engines.toSet()
-                val dropped = (old.engines - updated.engines.toSet()).filter { it !in toggledByUser }
-                _selectedEngineIds.update { selected -> (selected - dropped.toSet() + added).filterTo(HashSet()) { it in direct || it in toggledByUser } }
+                reselect(old.engines, updated)
                 _recommendation.value = updated
             }
         }
+    }
+
+    /**
+     * Tick the first recommendation's engines, unless the user already toggled
+     * a card. After a process death (#390) the ticks were made before it and
+     * came back with [saved]: only a change of languages since then moves
+     * them, and past the engine step not until the user is back on it, or the
+     * progress step would gain a row that never starts.
+     */
+    private fun tickPicks(recommendation: LocaleRecommendation) {
+        val before = ticksFrom
+        if (saved == null || before == null) {
+            if (!selectionTouched) _selectedEngineIds.update { it + recommendation.engines }
+            ticksFrom = recommendation.engines
+        } else if (saved.step == OnboardingStep.Welcome || saved.step == OnboardingStep.EnginePick) {
+            reselect(before, recommendation)
+        } else {
+            viewModelScope.launch {
+                _step.first { it == OnboardingStep.EnginePick }
+                reselect(before, _recommendation.value ?: recommendation)
+            }
+        }
+    }
+
+    /**
+     * The user's languages changed the recommended engines from [before]:
+     * tick the picks of a language just added, untick the picks of one removed
+     * (unless the user ticked them), and untick what moved behind "Show more"
+     * unless the user ticked it there, so Install never fetches an engine the
+     * user can't see.
+     */
+    private fun reselect(before: Collection<String>, updated: LocaleRecommendation) {
+        val direct = split(updated, EngineCatalog.visibleTo(showDeveloper = false)).first.mapTo(HashSet()) { it.name }
+        val added = updated.engines - before.toSet()
+        val dropped = (before - updated.engines.toSet()).filter { it !in toggledByUser }
+        _selectedEngineIds.update { selected -> (selected - dropped.toSet() + added).filterTo(HashSet()) { it in direct || it in toggledByUser } }
+        ticksFrom = updated.engines
     }
 
     private fun recommendFor(probe: DeviceProbe?): LocaleRecommendation = LanguageRecommender.recommend(
@@ -501,7 +565,6 @@ class OnboardingViewModel internal constructor(
 
     /** Toggle the selection state of [engineName] in the picker. */
     fun toggle(engineName: String) {
-        selectionTouched = true
         toggledByUser += engineName
         _selectedEngineIds.update { current ->
             if (current.contains(engineName)) current - engineName else current + engineName
@@ -581,18 +644,29 @@ class OnboardingViewModel internal constructor(
      * and [OnboardingStep.SystemDefault] the phone still lacks; the others are
      * skipped. [onComplete] runs as setup ends, just before [upgradeComplete]
      * (the host clears the intro's due flag there). Again on a second entry
-     * (the notification tapped later): back to the engine step.
+     * (the notification tapped later): back to the engine step. [resume]: the
+     * app was killed mid-setup (#390), so back to the step it was on ([resume]).
      */
-    fun startUpgrade(missing: Set<OnboardingStep>, onComplete: () -> Unit) {
+    fun startUpgrade(missing: Set<OnboardingStep>, onComplete: () -> Unit, resume: Boolean = false) {
         upgradeMissing = missing intersect PERMISSION_STEPS.toSet()
         onUpgradeComplete = onComplete
         completingUpgrade = false
         _upgradeComplete.value = false
         _withoutVoice.value = false
-        _step.value = OnboardingStep.EnginePick
-        // Last: UpgradeFlow shows setup once [upgrading], which must find the
-        // engine step already there, never Welcome (#308 L15).
-        upgraderMode.value = true
+        setupOver = false
+        // Last in both: UpgradeFlow shows setup once [upgrading], which must find
+        // its step already there, never Welcome (#308 L15).
+        val from = unresumed
+        if (resume && from != null) {
+            viewModelScope.launch {
+                resume(from)
+                upgraderMode.value = true
+            }
+        } else {
+            unresumed = null
+            _step.value = OnboardingStep.EnginePick
+            upgraderMode.value = true
+        }
     }
 
     /**
@@ -721,7 +795,7 @@ class OnboardingViewModel internal constructor(
             _upgradeComplete.value = true
             // An upgrader has no voice step and needs no alias: a later entry
             // (startUpgrade again) needs none of them either.
-            endSetupSubscriptions()
+            endSetup()
         }
     }
 
@@ -772,7 +846,7 @@ class OnboardingViewModel internal constructor(
      * the engine picker when Skip found a voice already on disk (its progress
      * step would list rows that never start, with Continue off).
      */
-    private var voiceStepFrom = OnboardingStep.Installing
+    private var voiceStepFrom = saved?.voiceStepFrom ?: OnboardingStep.Installing
 
     private val InstallState.inFlight: Boolean
         get() = this is InstallState.Downloading || this is InstallState.Extracting
@@ -809,11 +883,11 @@ class OnboardingViewModel internal constructor(
      * download failed. [finish] then completes without an alias, and the app
      * opens on the Engines tab.
      */
-    private val _withoutVoice = MutableStateFlow(false)
+    private val _withoutVoice = MutableStateFlow(saved?.withoutVoiceFrom != null)
     val withoutVoice: StateFlow<Boolean> = _withoutVoice.asStateFlow()
 
     /** Where [continueWithoutVoice] left from, for Back on the battery step. */
-    private var leftWithoutVoiceFrom = OnboardingStep.ChooseVoice
+    private var leftWithoutVoiceFrom = saved?.withoutVoiceFrom ?: OnboardingStep.ChooseVoice
 
     /**
      * Automatic updates on Wi-Fi (#270, Max 2026-11-28: offered on the engine
@@ -913,6 +987,16 @@ class OnboardingViewModel internal constructor(
         installRuns[engineName] = run
         updateInstallState(engineName, InstallState.Downloading(0L, 0L, ""))
         viewModelScope.launch { runInstall(engineName, run) }
+    }
+
+    /** Show the install of [engineName] that is already running, until it settles or the user retries or cancels. */
+    private fun follow(engineName: String) {
+        val run = (installRuns[engineName] ?: 0) + 1
+        installRuns[engineName] = run
+        viewModelScope.launch {
+            installer.state(engineName).transformWhile { emit(it); it.inFlight }
+                .collect { if (installRuns[engineName] == run) updateInstallState(engineName, it) }
+        }
     }
 
     /**
@@ -1025,7 +1109,7 @@ class OnboardingViewModel internal constructor(
         )
 
     /** The voice the user tapped, or null to take the step's default. */
-    private val _pickedVoiceId = MutableStateFlow<String?>(null)
+    private val _pickedVoiceId = MutableStateFlow(saved?.pickedVoiceId)
 
     /**
      * The voice "Use …" will save: the user's pick while it is still listed,
@@ -1150,7 +1234,7 @@ class OnboardingViewModel internal constructor(
             // exists, auto-promote the first one that speaks.
             primaryAliases.settle()
             settings.setOnboarded(true)
-            endSetupSubscriptions()
+            endSetup()
         }
         return true
     }
@@ -1174,6 +1258,71 @@ class OnboardingViewModel internal constructor(
         return installedEngines.firstOrNull { it == recommended }
             ?: installedEngines.firstOrNull()
             ?: PocketVoiceCatalog.ENGINE
+    }
+
+    // -- going on after a process death (#390) ------------------------------------
+
+    // Last in the class: [resume] reads the properties above, and
+    // viewModelScope runs it straight away up to its first suspension.
+    init {
+        savedState.setSavedStateProvider(SavedSetup.KEY) { snapshot()?.toBundle() ?: Bundle() }
+        if (saved != null && !saved.upgrader) {
+            viewModelScope.launch {
+                resume(saved)
+                _resuming.value = false
+            }
+        }
+    }
+
+    /** What to save as the app leaves the screen; null once setup is done. */
+    private fun snapshot(): SavedSetup? = if (setupOver) null else unresumed ?: SavedSetup(
+        step = _step.value,
+        upgrader = upgrader,
+        selected = _selectedEngineIds.value,
+        toggled = toggledByUser.toSet(),
+        recommended = ticksFrom,
+        voiceStepFrom = voiceStepFrom,
+        withoutVoiceFrom = leftWithoutVoiceFrom.takeIf { _withoutVoice.value },
+        pickedVoiceId = _pickedVoiceId.value,
+    )
+
+    /**
+     * Go on where [from] left off, by what is on disk now: a download the
+     * death cut off shows as failed, whose Retry picks up its partial file.
+     * It never starts again by itself: nothing downloads without a tap. One
+     * still running (Android dropped the screen but kept the process) shows
+     * its progress.
+     */
+    private suspend fun resume(from: SavedSetup) {
+        if (from.step != OnboardingStep.Welcome && from.step != OnboardingStep.EnginePick) {
+            for (name in from.selected) {
+                val state = installer.verify(name)
+                when {
+                    state.inFlight -> follow(name)
+                    state is InstallState.Installed -> updateInstallState(name, state)
+                    // Outdated too: its update was cut off, and Retry takes it.
+                    else -> updateInstallState(name, installer.state(name).value as? InstallState.Failed ?: InstallState.Failed(reason = ""))
+                }
+            }
+        }
+        _step.value = resumedStep(from)
+        unresumed = null
+    }
+
+    /**
+     * [from]'s step while it still makes sense. The permission steps come
+     * after a voice was installed: if none can speak any more, back to the
+     * step before them, which says so. Unless setup went on [withoutVoice]:
+     * then only a screen reader turned on meanwhile matters, whose user
+     * doesn't get the system-engine step (q27, [systemEngineStepOrEnd]); the
+     * step before it ends setup when they move on.
+     */
+    private suspend fun resumedStep(from: SavedSetup): OnboardingStep = when {
+        from.step !in PERMISSION_STEPS || onDeviceVoiceInstalled() -> from.step
+        from.upgrader -> OnboardingStep.Installing
+        from.withoutVoiceFrom == null -> OnboardingStep.ChooseVoice
+        from.step == OnboardingStep.SystemDefault && screenReaderOn() -> permissionStepBefore(from.step) ?: from.step
+        else -> from.step
     }
 
     override fun onCleared() {

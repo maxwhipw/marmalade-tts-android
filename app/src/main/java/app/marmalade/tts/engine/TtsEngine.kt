@@ -106,6 +106,15 @@ interface TtsEngine {
     fun ensureModelLoaded()
 
     /**
+     * [isLoaded] and [ensureModelLoaded] for the voice about to speak. The
+     * same as those, except on an engine whose voices come in packs with a
+     * model each (VITS).
+     */
+    fun isLoaded(voiceId: String): Boolean = isLoaded()
+
+    fun ensureModelLoaded(voiceId: String) = ensureModelLoaded()
+
+    /**
      * Synthesize [text] via the given [voiceId] at [speed]. Suspends on
      * `Dispatchers.Default` internally; callers can `runBlocking` on a
      * worker thread without monopolising the dispatcher.

@@ -21,7 +21,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
-/** The notification an update posts when it left the phone without a voice (#235) or without Pocket (#267). */
+/** The upgrade notice (#268) and the missing-voice notice (#267), and who gets which after an update (#293). */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
 class FirstVoiceNotificationTest {
@@ -29,75 +29,77 @@ class FirstVoiceNotificationTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val manager = context.getSystemService(NotificationManager::class.java)
 
-    @Test
-    fun `no engine installed posts one notification offering the system language's voice`() {
-        assertTrue(FirstVoiceNotification.postIfNeeded(context, installed = { false }, systemLanguage = "en"))
-        val posted = shadowOf(manager).allNotifications
-        assertEquals(1, posted.size)
-        val notification = posted.single()
-        assertEquals(FirstVoiceNotification.CHANNEL_ID, notification.channelId)
-        assertEquals("Marmalade needs a voice", shadowOf(notification).contentTitle)
-        assertTrue(text(notification).contains("download the English voice"))
-        // It never downloads (#270): no button, and its tap opens the Engines tab.
-        assertTrue(notification.actions.isNullOrEmpty())
-        val tap = shadowOf(notification.contentIntent).savedIntent
-        assertEquals(ComponentName(context, FirstVoiceNotification.ENTRY), tap.component)
-        assertTrue(FirstVoiceNotification.opensEngines(context, tap))
-    }
-
     private fun text(notification: android.app.Notification) = shadowOf(notification).contentText.toString()
 
+    private val v134 = 10_030_040L
+    private val v200 = 20_000_000L
+    private val v201 = 20_000_010L
+
+    /** The first start of [version] on this phone, as start-up runs it, and whether it posted. */
+    private fun startAfterUpdate(version: Long): Boolean {
+        AppUpgrade.recordStart(context.filesDir, version, hadDatabase = true)
+        return FirstVoiceNotification.postAfterUpgrade(context)
+    }
+
+    /** No voice, no notice in the shade: an app asking for English is what brings the approved one. */
+    private fun assertToldWhenAnAppAsks() {
+        assertTrue("nothing at start-up", shadowOf(manager).allNotifications.isEmpty())
+        assertTrue(FirstVoiceNotification.engineMissingFor(context, "eng", { false }))
+        val posted = shadowOf(manager).allNotifications.single()
+        assertEquals("English voice not installed", shadowOf(posted).contentTitle)
+        assertTrue(text(posted).startsWith("An app wanted Marmalade TTS to speak English."))
+        assertTrue(FirstVoiceNotification.opensEngines(context, shadowOf(posted.contentIntent).savedIntent))
+    }
+
+    /** #293: before the update such an install got nothing until its setup was done; the update posts nothing either. */
     @Test
-    fun `a German phone is offered Pocket German`() {
-        FirstVoiceNotification.postIfNeeded(context, installed = { false }, systemLanguage = "de")
-        assertTrue(text(shadowOf(manager).allNotifications.single()).contains("German voice"))
+    fun `a new 2_0_0 install with no voice gets nothing at the update, then the approved notice when an app asks (#293)`() {
+        FirstVoiceNotification.resetRateLimit(context)
+        AppUpgrade.recordStart(context.filesDir, v200, hadDatabase = false)
+        assertFalse(FirstVoiceNotification.postAfterUpgrade(context))
+        assertFalse(startAfterUpdate(v201))
+        assertToldWhenAnAppAsks()
     }
 
     @Test
-    fun `an installed Pocket engine posts nothing`() {
-        assertFalse(FirstVoiceNotification.postIfNeeded(context, installed = { it == PocketVoiceCatalog.ENGINE }, systemLanguage = "en"))
-        assertFalse(FirstVoiceNotification.postIfNeeded(context, installed = { it == PocketLanguages.ITALIAN.engine }, systemLanguage = "it"))
-        assertTrue(shadowOf(manager).allNotifications.isEmpty())
+    fun `someone who set the 2_0_0 upgrade up and later deleted the engine gets the same (#293)`() {
+        FirstVoiceNotification.resetRateLimit(context)
+        java.io.File(context.filesDir, AppUpgrade.VERSION_FILE).writeText("$v134")
+        assertTrue(startAfterUpdate(v200))
+        FirstVoiceNotification.upgradeCompleted(context)
+        // The upgrade notice counted as offering English; that was more than six hours ago.
+        FirstVoiceNotification.resetRateLimit(context)
+        assertFalse(startAfterUpdate(v201))
+        assertFalse(UpgradeReminder.check(context))
+        assertToldWhenAnAppAsks()
     }
 
     @Test
-    fun `a voice that isn't Pocket gets the install-Pocket notification (#267)`() {
-        assertTrue(
-            FirstVoiceNotification.postIfNeeded(context, installed = { it == VoicePackCatalog.VITS_MARMALADE_ENGINE }, systemLanguage = "en"),
-        )
-        val notification = shadowOf(manager).allNotifications.single()
-        assertEquals("Install Marmalade's new voice engine", shadowOf(notification).contentTitle)
-        assertTrue(text(notification).contains("keep using Marmalade TTS"))
-        assertTrue(text(notification).contains("English voice"))
-        assertTrue(notification.actions.isNullOrEmpty())
-    }
-
-    @Test
-    fun `a screen-reader grace user, speaking with Kitten or Kokoro, gets the install-Pocket text too`() {
-        assertTrue(FirstVoiceNotification.postIfNeeded(context, installed = { false }, systemLanguage = "it", speaksWithoutPocket = true))
-        val notification = shadowOf(manager).allNotifications.single()
-        assertEquals("Install Marmalade's new voice engine", shadowOf(notification).contentTitle)
-        assertTrue(text(notification).contains("Italian voice"))
-    }
-
-    @Test
-    fun `start-up posts it after an upgrade only, once (#267)`() = kotlinx.coroutines.test.runTest {
+    fun `a 2_0_0 upgrade not set up yet gets the upgrade notice again at the next update, and its repeats go on (#293)`() {
         val files = context.filesDir
-        // A fresh install: nothing pending, and the engines aren't even checked.
-        AppUpgrade.recordStart(files, 10040000, hadDatabase = false)
-        assertFalse(FirstVoiceNotification.postAfterUpgrade(context) { error("checked the engines") })
-        assertTrue(shadowOf(manager).allNotifications.isEmpty())
-        // An upgrade from 2.0.0: the first start posts it, the next doesn't.
-        AppUpgrade.recordStart(files, 10040010, hadDatabase = true)
-        assertTrue(FirstVoiceNotification.postAfterUpgrade(context) { emptySet() })
-        assertEquals(1, shadowOf(manager).allNotifications.size)
+        val halfDay = UpgradeReminder.INTERVAL_MS
+        java.io.File(files, AppUpgrade.VERSION_FILE).writeText("$v134")
+        assertTrue(startAfterUpdate(v200))
         FirstVoiceNotification.cancel(context)
-        assertFalse(FirstVoiceNotification.postAfterUpgrade(context) { emptySet() })
-        // An upgrade that finds Pocket: none, and nothing left pending.
-        AppUpgrade.recordStart(files, 10040020, hadDatabase = true)
-        assertFalse(FirstVoiceNotification.postAfterUpgrade(context) { setOf(PocketVoiceCatalog.ENGINE) })
-        assertFalse(AppUpgrade.takeNotice(files))
-        assertTrue(shadowOf(manager).allNotifications.isEmpty())
+
+        assertTrue(startAfterUpdate(v201))
+        assertEquals("Marmalade TTS major update", shadowOf(shadowOf(manager).allNotifications.single()).contentTitle)
+        val postedAt = java.io.File(files, UpgradeReminder.LAST_POSTED_FILE).readText().toLong()
+        FirstVoiceNotification.cancel(context)
+        assertFalse(UpgradeReminder.check(context, nowMs = postedAt + halfDay - 1))
+        for (repeat in 1..2) {
+            assertTrue(UpgradeReminder.check(context, nowMs = postedAt + repeat * halfDay))
+            assertEquals("Marmalade TTS major update", shadowOf(shadowOf(manager).allNotifications.single()).contentTitle)
+            FirstVoiceNotification.cancel(context)
+        }
+    }
+
+    @Test
+    fun `an update straight from 1_3_4 to 2_0_1 gets the upgrade notice, as to 2_0_0 (#293)`() {
+        java.io.File(context.filesDir, AppUpgrade.VERSION_FILE).delete()
+        assertTrue(startAfterUpdate(v201))
+        assertEquals("Marmalade TTS major update", shadowOf(shadowOf(manager).allNotifications.single()).contentTitle)
+        assertTrue(AppUpgrade.introPending(context.filesDir))
     }
 
     @Test
@@ -105,12 +107,12 @@ class FirstVoiceNotificationTest {
         val files = context.filesDir
         java.io.File(files, AppUpgrade.VERSION_FILE).writeText("10030044")
         AppUpgrade.recordStart(files, 10040000, hadDatabase = true)
-        // Whatever is installed (a Pocket engine, a grace user's Kitten): the engines aren't even checked.
-        assertTrue(FirstVoiceNotification.postAfterUpgrade(context) { error("checked the engines") })
+        // Whatever is installed (a Pocket engine, a grace user's Kitten).
+        assertTrue(FirstVoiceNotification.postAfterUpgrade(context))
         val notification = shadowOf(manager).allNotifications.single()
         assertEquals("Marmalade TTS major update", shadowOf(notification).contentTitle)
         assertEquals("Some voices were replaced. Tap to set up the engines and voices.", shadowOf(notification).contentText)
-        // No Download button: the first-voice and install-Pocket texts never go to these upgraders.
+        // No Download button.
         assertNull(notification.actions)
         val tap = shadowOf(notification.contentIntent).savedIntent
         assertEquals(ComponentName(context, FirstVoiceNotification.ENTRY), tap.component)
@@ -118,7 +120,7 @@ class FirstVoiceNotificationTest {
         assertFalse(FirstVoiceNotification.opensEngines(context, tap))
         // Once per upgrade.
         FirstVoiceNotification.cancel(context)
-        assertFalse(FirstVoiceNotification.postAfterUpgrade(context) { emptySet() })
+        assertFalse(FirstVoiceNotification.postAfterUpgrade(context))
         // Only our private entry opens the intro: MainActivity is exported.
         val foreign = Intent().setClassName(context, MainActivity::class.java.name).putExtra(FirstVoiceNotification.EXTRA_OPEN_INTRO, true)
         assertFalse(FirstVoiceNotification.opensIntro(context, foreign))
@@ -136,7 +138,7 @@ class FirstVoiceNotificationTest {
         val files = context.filesDir
         java.io.File(files, AppUpgrade.VERSION_FILE).writeText("10030044")
         AppUpgrade.recordStart(files, 10040000, hadDatabase = true)
-        assertTrue(FirstVoiceNotification.postAfterUpgrade(context) { emptySet() })
+        assertTrue(FirstVoiceNotification.postAfterUpgrade(context))
         assertEquals(1, shadowOf(manager).allNotifications.size)
 
         FirstVoiceNotification.upgradeCompleted(context)
@@ -175,10 +177,6 @@ class FirstVoiceNotificationTest {
         assertFalse(FirstVoiceNotification.engineMissingFor(context, "kor", none, nowMs = 0))
         assertFalse(FirstVoiceNotification.engineMissingFor(context, "fr", { it == PocketLanguages.FRENCH.engine }, nowMs = 0))
         assertEquals(1, shadowOf(manager).allNotifications.size)
-        // The upgrade's notification already offering English isn't replaced by an English request moments later.
-        assertTrue(FirstVoiceNotification.postIfNeeded(context, installed = { false }, systemLanguage = "en"))
-        assertFalse(FirstVoiceNotification.engineMissingFor(context, "eng", none, nowMs = System.currentTimeMillis() + 1_000))
-        assertEquals("Marmalade needs a voice", shadowOf(shadowOf(manager).allNotifications.single()).contentTitle)
     }
 
     @Test
@@ -189,7 +187,7 @@ class FirstVoiceNotificationTest {
         java.io.File(files, AppUpgrade.VERSION_FILE).writeText("10030044")
         AppUpgrade.recordStart(files, 10040000, hadDatabase = true)
         assertTrue(AppUpgrade.introPending(files))
-        assertTrue(FirstVoiceNotification.postAfterUpgrade(context) { emptySet() })
+        assertTrue(FirstVoiceNotification.postAfterUpgrade(context))
 
         assertFalse(FirstVoiceNotification.engineMissingFor(context, "deu", none, nowMs = 0))
         assertEquals("Marmalade TTS major update", shadowOf(shadowOf(manager).allNotifications.single()).contentTitle)
@@ -202,7 +200,7 @@ class FirstVoiceNotificationTest {
 
     @Test
     fun `installing a Pocket engine takes it down, another engine doesn't`() {
-        FirstVoiceNotification.postIfNeeded(context, installed = { false }, systemLanguage = "en")
+        FirstVoiceNotification.postUpgradeNotice(context, systemLanguage = "en")
         FirstVoiceNotification.cancelForInstalled(context, VoicePackCatalog.VITS_MARMALADE_ENGINE)
         FirstVoiceNotification.cancelForInstalled(context, PocketLanguages.HINDI.engine)
         assertEquals(1, shadowOf(manager).allNotifications.size)
@@ -213,7 +211,7 @@ class FirstVoiceNotificationTest {
     @Test
     fun `notifications turned off post nothing`() {
         shadowOf(manager).setNotificationsEnabled(false)
-        assertFalse(FirstVoiceNotification.postIfNeeded(context, installed = { false }, systemLanguage = "en"))
+        assertFalse(FirstVoiceNotification.postUpgradeNotice(context, systemLanguage = "en"))
     }
 
     @Test

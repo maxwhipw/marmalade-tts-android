@@ -478,11 +478,11 @@ sealed class InstallState {
      * soft prompt to update; the existing files still work in the
      * interim. The two SHA-256s are carried for diagnostic logging.
      *
-     * [installedSha256] is `null` when the meta file is unreadable. A
-     * MISSING meta file is different: `checkInstallMeta` stamps it with the
-     * current catalog sha (every install since 1.0.0 writes one, so only
-     * hand-sideloaded dirs lack it), and a sideloaded older layout then
-     * fails the layout check and reads as Corrupt, not Outdated (#45).
+     * [installedSha256] is `null` when the meta file is unreadable. An
+     * install with no meta file at all reads as current: `checkInstallMeta`
+     * only reads (#313), and every install writes one, so only a hand-sideloaded
+     * dir or a failed write lacks it. A sideloaded older layout then fails
+     * the layout check and reads as Corrupt, not Outdated (#45).
      *
      * [usable] is false when the old files can't speak at all: a Pocket
      * download from before engines release v35, whose voices came from its
@@ -536,7 +536,9 @@ val InstallState.isInFlight: Boolean
  *     `<uses-permission android:name="android.permission.INTERNET" />`
  *     in the manifest documents that boundary.
  *  6. **Room checked up front.** An install that can't fit (remaining
- *     download + unpacked size) fails before fetching a byte, and a disk-full
+ *     download + unpacked size) fails before fetching a byte, unless the
+ *     install it replaces can't speak and its files make the room. Installs
+ *     running at once don't count on the same space. A disk-full
  *     failure mid-way deletes its partial archive instead of keeping it for
  *     a resume that would only fail again.
  *  7. **Cancellable until the swap (#131).** [cancelInstall] stops a running
@@ -587,6 +589,15 @@ open class EngineInstaller @Inject constructor(
 
     /** [RangeResult.abort] of each target's running download, for [cancelInstall]. */
     private val liveDownloads = ConcurrentHashMap<String, () -> Unit>()
+
+    /**
+     * What each running install still has to write, by target, measured when
+     * asked (#446): the free-space check of another one leaves room for it.
+     * Read and added to under [spaceLock], so two installs started together
+     * can't both count on the same space.
+     */
+    private val stillToWrite = ConcurrentHashMap<String, () -> Long>()
+    private val spaceLock = Any()
 
     /**
      * The pack the last [install] of a pack-based engine fetched, by engine:
@@ -1067,7 +1078,8 @@ open class EngineInstaller @Inject constructor(
         // (step 7, [swapIn]) and deleted once the new one is in place. The cost is transient double
         // disk usage during an update (old engine + new scratch); the win is
         // that an aborted update on flaky wifi never leaves the user with no
-        // engine at all.
+        // engine at all. The exception is an old install that can't speak,
+        // when its space is what the new one lacks ([freeUnusable]).
         if (scratchDir.exists()) scratchDir.deleteRecursively()
         scratchDir.mkdirs()
         archiveTmp.parentFile?.mkdirs()
@@ -1089,9 +1101,18 @@ open class EngineInstaller @Inject constructor(
             // download (a resumed partial is already on disk) plus the
             // unpacked files; the archive is deleted only after extraction,
             // and an old install being updated stays until the swap — it's
-            // already counted as used. Failing here, before a byte is fetched,
+            // already counted as used, and makes room only when it can't speak
+            // ([freeUnusable]). Failing here, before a byte is fetched,
             // beats a raw ENOSPC halfway through a 200 MB download.
-            requireFreeSpace(label, archive, installedSizeBytes, archiveTmp)
+            synchronized(spaceLock) {
+                requireFreeSpace(label, archive, installedSizeBytes, archiveTmp) { shortBy ->
+                    freeUnusable(label, finalDir, shortBy, release, verify)
+                }
+                stillToWrite[stateKey] = {
+                    (archive.sizeBytes - archiveTmp.length()).coerceAtLeast(0L) +
+                        (installedSizeBytes - sizeOf(scratchDir)).coerceAtLeast(0L)
+                }
+            }
 
             // 1. Download the archive while computing SHA-256 and emitting
             // throttled progress updates.
@@ -1162,6 +1183,8 @@ open class EngineInstaller @Inject constructor(
                 )
             }
             val checkedAt = System.nanoTime()
+            // All written; the swap moves the scratch dir the figure is measured from.
+            stillToWrite.remove(stateKey)
 
             // 7. Swap the new bundle in. Only now — with the download,
             // extraction and layout check all passed — does a reinstall or
@@ -1251,6 +1274,8 @@ open class EngineInstaller @Inject constructor(
                 partialDownloadBytes = if (archiveTmp.isFile) archiveTmp.length() else 0L,
             )
             Result.failure(error)
+        } finally {
+            stillToWrite.remove(stateKey)
         }
     }
 
@@ -1258,22 +1283,60 @@ open class EngineInstaller @Inject constructor(
      * Throw [InstallFailure.NO_SPACE] unless the volume holding [archiveTmp]
      * has room for the rest of [archive]'s download plus [installedSizeBytes]
      * unpacked, with [FREE_SPACE_MARGIN_BYTES] left over for the app's own
-     * databases and caches.
+     * databases and caches and for what the other running installs still
+     * have to write ([stillToWrite]). [makeRoom] is asked once for the missing bytes.
      */
     private fun requireFreeSpace(
         label: String,
         archive: EngineArchive,
         installedSizeBytes: Long,
         archiveTmp: File,
+        makeRoom: (shortBy: Long) -> Unit,
     ) {
         val alreadyDownloaded = if (archiveTmp.isFile) archiveTmp.length() else 0L
         val remaining = (archive.sizeBytes - alreadyDownloaded).coerceAtLeast(0L)
         val needed = remaining + installedSizeBytes + FREE_SPACE_MARGIN_BYTES
-        val available = usableSpaceBytes(archiveTmp.parentFile ?: filesDir.get())
+        fun available() =
+            usableSpaceBytes(archiveTmp.parentFile ?: filesDir.get()) - stillToWrite.values.sumOf { it() }
+        val shortBy = needed - available()
+        if (shortBy > 0L) makeRoom(shortBy)
+        val available = available()
         if (available < needed) {
             Log.w(TAG, "Not enough space for $label: need $needed bytes, $available available")
             throw InstallException(InstallFailure.NO_SPACE, NO_SPACE_MESSAGE)
         }
+    }
+
+    /**
+     * Delete the files of the old install in [finalDir] when they can't speak
+     * (a Pocket download from 1.3.x, 225 MB; a damaged one) and hold the
+     * [shortBy] bytes its replacement lacks (#424). Someone updating from
+     * 1.3.x with a nearly full phone was otherwise stuck: setup covers the
+     * app, so nothing in it could remove the old download. An install that
+     * speaks is never touched, nor one whose files wouldn't be enough.
+     *
+     * The install meta stays, so if the download then fails the engine still
+     * reads as an update to take ([InstallState.Outdated], not usable), as
+     * before.
+     */
+    private fun freeUnusable(
+        label: String,
+        finalDir: File,
+        shortBy: Long,
+        release: () -> Unit,
+        verify: (File) -> InstallState,
+    ) {
+        val files = finalDir.listFiles().orEmpty().filter { it.name != INSTALL_META_FILENAME }
+        val size = files.sumOf(::sizeOf)
+        if (size < shortBy || verify(finalDir).isUsableOnDisk) return
+        Log.i(TAG, "Deleting the old $label ($size bytes): it can't speak, and its replacement is $shortBy bytes short")
+        // Nothing can have loaded it, but files are never deleted while mapped.
+        try {
+            release()
+        } catch (t: Throwable) {
+            Log.w(TAG, "Release of $label failed", t)
+        }
+        files.forEach { it.deleteRecursively() }
     }
 
     /**
@@ -1337,6 +1400,9 @@ open class EngineInstaller @Inject constructor(
         Log.w(TAG, "Could not delete all of ${old.absolutePath}; renaming it for the next start's sweep")
         return renameDir(old, File(old.parentFile, "${old.name}-${System.nanoTime()}.tmp"))
     }
+
+    /** The bytes of [file], or of every file under it. */
+    private fun sizeOf(file: File): Long = file.walkBottomUp().filter { it.isFile }.sumOf { it.length() }
 
     /** [File.renameTo]; a seam so tests can stop the swap between its steps. */
     internal open fun renameDir(from: File, to: File): Boolean = from.renameTo(to)
@@ -1876,6 +1942,12 @@ open class EngineInstaller @Inject constructor(
                 // Final emission so the bar reaches 100% before we flip to Extracting.
                 onProgress(bytesSoFar)
             }
+        } catch (e: IOException) {
+            throw if (e.isEarlyClose()) {
+                java.net.SocketException("Connection closed before the download's end").apply { initCause(e) }
+            } else {
+                e
+            }
         } finally {
             // One install per target at a time (its mutex), so this is ours.
             liveDownloads.remove(stateKey)
@@ -2290,6 +2362,17 @@ internal fun Throwable.isConnectionLoss(): Boolean =
         it is java.io.InterruptedIOException || it is java.net.SocketException ||
             it is java.net.UnknownHostException || it is javax.net.ssl.SSLException
     }
+
+/**
+ * True when [this] or a cause is how Android reports a connection that a
+ * server, proxy or VPN ended with an ordinary close before the body's end
+ * (#425): `ProtocolException("unexpected end of stream")`, or an EOFException
+ * inside or before the response headers. Only [EngineInstaller]'s download may
+ * read them so, and it rethrows one as a [java.net.SocketException]: a damaged
+ * archive's unpacking throws EOFException too.
+ */
+private fun Throwable.isEarlyClose(): Boolean =
+    generateSequence(this) { it.cause }.any { it is java.io.EOFException || it is java.net.ProtocolException }
 
 /** Lowercase hex encoding for SHA-256 output. */
 private fun ByteArray.toHex(): String {

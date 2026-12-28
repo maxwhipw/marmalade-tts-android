@@ -46,7 +46,8 @@ interface NarratorControl {
 
     /**
      * [play] for the article only — the reader's own button. With a one-shot
-     * on air the article starts behind it (or, interrupted, resumes after it).
+     * on air the article starts behind it (or, interrupted, resumes after it);
+     * one the user paused is stopped, and the article is heard at once (#418).
      */
     fun playArticle()
 
@@ -92,13 +93,29 @@ interface NarratorControl {
      */
     fun setArticleVoice(key: String, voice: VoiceChoice, startingSpeed: Float)
 
+    /**
+     * [voice] names the voice article [key] is already read in, so that
+     * nothing else can turn up in its place later (#483). Unlike
+     * [setArticleVoice], what is resolved, rendered or heard stays.
+     */
+    fun pinArticleVoice(key: String, voice: VoiceChoice)
+
     /** Stop everything. The article stays loaded with its cursor kept. */
     fun stop()
 
+    /**
+     * Behind the one-shots being read, over a playing article; instead of
+     * whatever the user has paused, article or one-shot (#418).
+     */
     fun speakOneShot(request: OneShotRequest): OneShotHandle
 
-    /** Stop one one-shot (the `ACTION_STOP_REQUEST` shim); others are untouched. */
-    fun cancelOneShot(id: Long)
+    /**
+     * Stop one one-shot (the `ACTION_STOP_REQUEST` shim); others are untouched.
+     * [forNewSpeech]: it makes way for a preview about to be spoken. If the
+     * user had paused what is in front, everything waiting stops too, as it
+     * does for the preview itself; else the next would start before it (#418).
+     */
+    fun cancelOneShot(id: Long, forNewSpeech: Boolean = false)
 
     companion object {
         /** The article's speed range (the reader's slider uses 0.5–2 of it). */
@@ -123,6 +140,9 @@ interface NarratorShell {
     /** The host service became foreground (true) or was demoted/destroyed (false). */
     fun onHostChanged(foreground: Boolean)
 
+    /** The screen came on: anything that has rested past its time while the phone slept ends now. */
+    fun onScreenOn()
+
     /**
      * The shell has shown [NarratorState.notice] for this one-shot; it is
      * cleared, so a later host (a new service instance) never posts it again.
@@ -135,6 +155,12 @@ enum class PauseReason {
 
     /** The user left the reader: pause AND stop preparing ahead. */
     Navigation,
+
+    /**
+     * Headphones unplugged: as [User], and a read a call has already paused
+     * stays paused after it, or it would carry on over the loudspeaker (#479).
+     */
+    Unplugged,
 }
 
 enum class PausedBy {

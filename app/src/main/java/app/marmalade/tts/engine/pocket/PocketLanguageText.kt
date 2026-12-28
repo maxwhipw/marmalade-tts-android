@@ -174,6 +174,8 @@ internal object PocketNumbers {
         /** How the language writes a time ([CLOCK] and its kin); group 1 the hour, 2 or 3 the minutes. */
         val clockPattern: Regex,
         val minus: String,
+        /** "n°" before a number ([NUMBER_SIGN]). */
+        val numero: String,
         val euro: Unit,
         val dollar: Unit,
         val pound: Unit,
@@ -238,12 +240,15 @@ internal object PocketNumbers {
     private val MINUS = Regex("""(?<![\p{L}0-9.,])[-−](?=[0-9])""")
     private val INTEGER = Regex("""[0-9]+""")
 
+    /** "n° 5", "N°5", "n.º 5", "nº 5": the number sign, with the degree key or the ordinal sign (#411). Group 1 the letter. */
+    private val NUMBER_SIGN = Regex("""(?<!\p{L})([nN])\.?[\s\u00A0\u202F]?[°º][\s\u00A0\u202F]?(?=[0-9])""")
+
     private val INDICATOR = Regex("""(?<![0-9])([0-9]+)\.?([ºª])""")
     private val FEMININE_INDICATOR = { suffix: String -> suffix == "ª" }
 
     private val WORDS: Map<String, Words> = mapOf(
         "fr" to Words(
-            "pour cent", "virgule", { h, m -> if (m == null) "$h heures" else "$h heures $m" }, clockPattern = CLOCK_FR, minus = "moins",
+            "pour cent", "virgule", { h, m -> if (m == null) "$h heures" else "$h heures $m" }, clockPattern = CLOCK_FR, minus = "moins", numero = "numéro",
             euro = Unit("un euro", "euros"), dollar = Unit("un dollar", "dollars"), pound = Unit("une livre", "livres", feminine = true),
             degree = Unit("un degré", "degrés"), cents = " ",
             lettered = mapOf("CHF" to Unit("un franc", "francs"), "R$" to Unit("un réal", "réaux"), "US$" to Unit("un dollar", "dollars")),
@@ -255,7 +260,7 @@ internal object PocketNumbers {
             dateOf = " ", firstDay = "premier",
         ),
         "es" to Words(
-            "por ciento", "coma", { h, m -> if (m == null) h else "$h y $m" }, clockPattern = CLOCK_OR_DOT, minus = "menos",
+            "por ciento", "coma", { h, m -> if (m == null) h else "$h y $m" }, clockPattern = CLOCK_OR_DOT, minus = "menos", numero = "número",
             euro = Unit("un euro", "euros"), dollar = Unit("un dólar", "dólares"), pound = Unit("una libra", "libras", feminine = true),
             degree = Unit("un grado", "grados"), cents = " con ",
             lettered = mapOf("R$" to Unit("un real", "reales"), "US$" to Unit("un dólar", "dólares")),
@@ -268,7 +273,7 @@ internal object PocketNumbers {
             dotClockAfter = setOf("h", "hs", "hrs", "horas"),
         ),
         "pt" to Words(
-            "por cento", "vírgula", { h, m -> if (m == null) h else "$h e $m" }, clockPattern = CLOCK, minus = "menos",
+            "por cento", "vírgula", { h, m -> if (m == null) h else "$h e $m" }, clockPattern = CLOCK, minus = "menos", numero = "número",
             euro = Unit("um euro", "euros"), dollar = Unit("um dólar", "dólares"), pound = Unit("uma libra", "libras", feminine = true),
             degree = Unit("um grau", "graus"), cents = " e ",
             lettered = mapOf("R$" to Unit("um real", "reais"), "US$" to Unit("um dólar", "dólares")),
@@ -279,7 +284,7 @@ internal object PocketNumbers {
             dateOf = " de ", firstDay = "primeiro",
         ),
         "it" to Words(
-            "per cento", "virgola", { h, m -> if (m == null) h else "$h e $m" }, clockPattern = CLOCK_OR_DOT, minus = "meno",
+            "per cento", "virgola", { h, m -> if (m == null) h else "$h e $m" }, clockPattern = CLOCK_OR_DOT, minus = "meno", numero = "numero",
             euro = Unit("un euro", "euro"), dollar = Unit("un dollaro", "dollari"), pound = Unit("una sterlina", "sterline", feminine = true),
             degree = Unit("un grado", "gradi"), cents = " e ",
             lettered = mapOf("CHF" to Unit("un franco", "franchi"), "R$" to Unit("un real", "reais"), "US$" to Unit("un dollaro", "dollari")),
@@ -292,7 +297,7 @@ internal object PocketNumbers {
             dotClockAfter = setOf("h", "ore"),
         ),
         "nl" to Words(
-            "procent", "komma", { h, m -> if (m == null) "$h uur" else "$h uur $m" }, clockPattern = CLOCK_OR_DOT_NL, minus = "min",
+            "procent", "komma", { h, m -> if (m == null) "$h uur" else "$h uur $m" }, clockPattern = CLOCK_OR_DOT_NL, minus = "min", numero = "nummer",
             euro = Unit("een euro", "euro"), dollar = Unit("een dollar", "dollar"), pound = Unit("een pond", "pond"),
             degree = Unit("een graad", "graden"), cents = " ",
             lettered = emptyMap(),
@@ -364,7 +369,12 @@ internal object PocketNumbers {
     private fun expandWith(text: String, language: String, w: Words): String {
         val spell = speller(language, null)
         val p = patterns(language)
-        var s = dates(text, language, w)
+        var s = NUMBER_SIGN.replace(text) { m ->
+            (if (m.groupValues[1] == "N") w.numero.replaceFirstChar(Char::uppercaseChar) else w.numero) + " "
+        }
+        // "1° maggio", typed with the degree key, is "1º maggio" (#411).
+        s = p.dayDegree?.replace(s, "$1º") ?: s
+        s = dates(s, language, w)
         val beforeClocks = s
         s = w.clockPattern.replace(s) { m ->
             val h = m.groupValues[1].toInt()
@@ -508,17 +518,17 @@ internal object PocketNumbers {
     /** Up to 999 999 999 reads as one number; anything longer is digits. */
     private const val MAX_CARDINAL_DIGITS = 9
 
-    private class Patterns(val number: Regex, val percent: Regex, val moneyAfter: Regex, val moneyBefore: Regex, val degree: Regex)
+    private class Patterns(val number: Regex, val percent: Regex, val moneyAfter: Regex, val moneyBefore: Regex, val degree: Regex, val dayDegree: Regex?)
 
     private fun patterns(language: String): Patterns = PATTERNS.getValue(language)
 
-    private fun patternsFor(groupSeparators: String, lettered: Set<String>): Patterns {
+    private fun patternsFor(groupSeparators: String, w: Words): Patterns {
         val num = """(?:[0-9]{1,3}(?:[$groupSeparators][0-9]{3})+(?:,[0-9]+)?|[0-9]+(?:[.,][0-9]+)?)"""
         val start = """(?<![0-9.,])"""
         val end = """(?![0-9]|[.,][0-9])"""
         // Lettered currencies first, so "R$" is not read as a lone "$"; never
         // inside a longer word ("BR$").
-        val currency = (lettered.sortedByDescending { it.length }.map { """(?<!\p{L})${Regex.escape(it)}(?!\p{L})""" } + "[€$£]")
+        val currency = (w.lettered.keys.sortedByDescending { it.length }.map { """(?<!\p{L})${Regex.escape(it)}(?!\p{L})""" } + "[€$£]")
             .joinToString("|", "(", ")")
         return Patterns(
             number = Regex("$start$num$end"),
@@ -526,12 +536,17 @@ internal object PocketNumbers {
             moneyAfter = Regex("$start($num)$end\\s?$currency"),
             moneyBefore = Regex("$currency\\s?($num)$end"),
             // Its minus is read by [MINUS] first.
-            degree = Regex("""(?<![0-9.,\p{L}-])""" + "($num)$end" + """\s?°\s?([CF](?!\p{L}))?"""),
+            degree = Regex("""(?<![0-9.,\p{L}-])""" + "($num)$end" + """(?:\s?°\s?([CF])(?!\p{L})|\s?°)"""),
+            // Only a day (1-31) before a month, in the languages whose ordinals end in º: "20° all'ombra" stays degrees.
+            dayDegree = if (w.ordinal !== INDICATOR) null else Regex(
+                """(?<![0-9.,−-])([1-9]|[12][0-9]|3[01])\s?°(?=\s+(?:de\s+)?(?:${w.months.joinToString("|")})(?!\p{L}))""",
+                RegexOption.IGNORE_CASE,
+            ),
         )
     }
 
     /** French groups thousands with plain spaces too, its usual way of writing them; the others only with dots or no-break spaces. */
     private val PATTERNS: Map<String, Patterns> = WORDS.mapValues { (language, w) ->
-        patternsFor(if (language == "fr") ". \u00A0\u202F" else ".\u00A0\u202F", w.lettered.keys)
+        patternsFor(if (language == "fr") ". \u00A0\u202F" else ".\u00A0\u202F", w)
     }
 }

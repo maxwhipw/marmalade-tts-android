@@ -280,4 +280,30 @@ class PocketLanguageTextTest {
             assertFalse("soft hyphen in '$once'", once.contains('\u00AD'))
         }
     }
+
+    @Test
+    fun `a number sign before a number is the language's word (#411)`() {
+        assertEquals("Voir la page numéro cinq.", numbers("Voir la page n° 5.", "fr"))
+        assertEquals("Numéro cinq", numbers("N°5", "fr"))
+        assertEquals("número cinco", numbers("n.º 5", "es"))
+        assertEquals("número cinco", numbers("nº 5", "pt"))
+        assertEquals("numero cinque", numbers("n° 5", "it"))
+        assertEquals("nummer vijf", numbers("n° 5", "nl"))
+        // Not one: a word ending in n, a temperature.
+        assertEquals("un grado", numbers("1°", "it"))
+        assertEquals("bon ° cinq", numbers("bon ° 5", "fr"))
+        assertEquals("il fait vingt degrés", numbers("il fait 20°", "fr"))
+    }
+
+    @Test
+    fun `a day with a degree sign before its month is an ordinal (#411)`() {
+        assertEquals("il primo maggio", numbers("il 1° maggio", "it"))
+        assertEquals("il primo Maggio", numbers("il 1° Maggio", "it"))
+        assertEquals("el primero de mayo", numbers("el 1° de mayo", "es"))
+        assertEquals("dia primeiro de maio", numbers("dia 1° de maio", "pt"))
+        // Still degrees.
+        assertEquals("venti gradi all'ombra", numbers("20° all'ombra", "it"))
+        assertEquals("un grado", numbers("1°", "it"))
+        assertEquals("quaranta gradi maggio", numbers("40° maggio", "it"))
+    }
 }

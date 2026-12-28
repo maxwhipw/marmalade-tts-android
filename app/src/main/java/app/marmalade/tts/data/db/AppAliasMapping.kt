@@ -34,8 +34,10 @@ import androidx.room.PrimaryKey
  *
  * When an external app invokes the system TTS service without specifying
  * a voice, [MarmaladeTtsService] reads `SynthesisRequest.callerUid`,
- * resolves to a package name via `PackageManager.getNameForUid`, and looks
- * up this table to decide which alias to use. Falls through to the text
+ * resolves it to a package via `PackageManager.getPackagesForUid`, and looks
+ * up this table to decide which alias to use. Apps that share a user id
+ * can't be told apart: they count as routed only where all of them are, to
+ * the same alias (#442). Falls through to the text
  * language's primary alias ([app.marmalade.tts.service.SpeakerResolver])
  * when no mapping matches, or when the referenced alias has been deleted.
  *
@@ -44,16 +46,13 @@ import androidx.room.PrimaryKey
  *
  * @property packageName  Android package name, e.g. `"com.spotify.music"`.
  *                        The PK; matches the value returned by
- *                        `PackageManager.getNameForUid(uid)`.
+ *                        `PackageManager.getPackagesForUid(uid)`.
  * @property aliasId      References [VoiceAlias.id] — the immutable one,
  *                        so renaming an alias no longer orphans every
  *                        mapping that points at it (the bug this column
- *                        was renamed to fix, db v10). **Still not a
- *                        foreign key on purpose**: the alias upsert is a
- *                        REPLACE (delete + insert), so a cascade would
- *                        drop the app's routing on every alias edit.
- *                        Deleting an alias releases its apps explicitly
- *                        instead (GitHub #32).
+ *                        was renamed to fix, db v10). **Not a foreign
+ *                        key**: deleting an alias releases its apps
+ *                        explicitly (GitHub #32).
  * @property displayName  Cached human-readable app label from
  *                        `PackageManager.getApplicationLabel(...)` at
  *                        mapping-creation time. Nullable because the

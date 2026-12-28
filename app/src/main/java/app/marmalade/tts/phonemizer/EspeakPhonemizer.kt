@@ -17,14 +17,14 @@ import java.util.concurrent.atomic.AtomicBoolean
 // by SharedEspeakData); espeak data still present in downloaded engine
 // bundles is ignored legacy.
 // Shipping the lib makes the distributed APK a GPL-3.0-or-later combined
-// work; every source file here stays MIT. See NOTICE.md.
+// work; every source file here stays Apache-2.0. See NOTICE.md.
 //
 // Architecture:
 //
 //   Kotlin                JNI shim               espeak (GPL, in APK)
 //   ──────                ────────               ────────────────────
 //   EspeakPhonemizer ───▶ libespeak-jni.so ───▶ libespeak-ng.so
-//   (MIT source)          (MIT source)           (dlopen'd from the APK's
+//   (Apache-2.0 source)   (Apache-2.0 source)    (dlopen'd from the APK's
 //                                                nativeLibraryDir)
 //
 // Only one espeak engine instance can be alive in a process — espeak's
@@ -133,20 +133,24 @@ class EspeakPhonemizer(
      * The text first goes through [textFor]: Spanish's old-spelling accents
      * (a standalone "á" otherwise reads as "a acentuada"), comparison signs,
      * "#1" and "&" ([SymbolWords]), dates and prices in French, Spanish,
-     * Portuguese and Italian, and degrees.
+     * Portuguese and Italian, and degrees. Then control characters go, and a
+     * clause too long for espeak's buffers is cut ([EspeakInput], #464).
      */
     fun phonemize(text: String, voice: String, tie: Boolean = false): String {
         if (!opened.get()) {
             Log.w(TAG, "phonemize called on a closed phonemizer")
             return ""
         }
-        val input = textFor(text, voice)
+        val input = EspeakInput.withoutControls(textFor(text, voice))
         val raw = stripInWordDots(
             stripDigits(
                 stripLanguageFlags(
                     synchronized(nativeLock) {
                         applyVoiceLocked(voice)
-                        nativePhonemize(input, tie) ?: ""
+                        // Joined as the shim joins the clauses of one text.
+                        EspeakInput.pieces(input)
+                            .mapNotNull { piece -> nativePhonemize(piece, tie)?.takeIf(String::isNotEmpty) }
+                            .joinToString(" ")
                     },
                 ),
             ),

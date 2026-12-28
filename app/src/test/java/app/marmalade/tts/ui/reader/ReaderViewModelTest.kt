@@ -167,6 +167,20 @@ class ReaderViewModelTest {
         )
     }
 
+    /** #448: a crafted page can keep the parser busy for minutes, and nothing can stop it. */
+    @Test
+    fun `an extraction that takes too long fails instead of loading forever`() = runTest {
+        val never = object : CoroutineDispatcher() {
+            override fun dispatch(context: CoroutineContext, block: Runnable) = Unit
+        }
+        val vm = newViewModel(extraction = threeBlocks(), parseDispatcher = never)
+
+        h.run(ReaderViewModel.EXTRACT_LIMIT_MS - 1)
+        assertEquals(ReaderUiState.Loading, vm.state.value)
+        h.run(10)
+        assertEquals(ReaderUiState.Failed(ReaderFailure.ExtractionFailed), vm.state.value)
+    }
+
     @Test
     fun `missing url argument fails instead of fetching`() = runTest {
         val fetcher = FakeFetcher(success())
@@ -397,6 +411,53 @@ class ReaderViewModelTest {
         assertNull(hold.loading.value)
     }
 
+    /** #432: "check your connection and try again", and the user shares the link again. */
+    @Test
+    fun `a re-share after a failed load tries again and reads the article`() = runTest {
+        val hold = ArticleLoadHold({ true }, backgroundScope)
+        val fetcher = FakeFetcher(FetchResult.NetworkError("offline"))
+        val vm = newViewModel(extraction = threeBlocks(), fetcher = fetcher, loadHold = hold)
+        assertEquals(ReaderUiState.Failed(ReaderFailure.Network), vm.state.value)
+
+        // Still offline: it fails again, and the hold ends again.
+        hold.begin(url)
+        h.settle()
+        assertEquals(2, fetcher.fetches)
+        assertEquals(ReaderUiState.Failed(ReaderFailure.Network), vm.state.value)
+        assertNull(hold.loading.value)
+
+        fetcher.result = success()
+        hold.begin(url)
+        h.settle()
+        assertEquals(3, fetcher.fetches)
+        assertTrue("expected Ready, got ${vm.state.value}", vm.state.value is ReaderUiState.Ready)
+        assertNull(hold.loading.value)
+        assertEquals(ReaderPlaybackStatus.Playing, vm.playback.value.status)
+
+        // Loaded now: sharing it once more fetches nothing.
+        hold.begin(url)
+        h.settle()
+        assertEquals(3, fetcher.fetches)
+    }
+
+    /** The same in a reader restored after process death, whose article had played before. */
+    @Test
+    fun `a re-share after a restored reader failed to load reads the article`() = runTest {
+        val hold = ArticleLoadHold({ true }, backgroundScope)
+        val fetcher = FakeFetcher(FetchResult.NetworkError("offline"))
+        val vm = newViewModel(
+            extraction = threeBlocks(),
+            fetcher = fetcher,
+            loadHold = hold,
+            savedState = mapOf(ReaderViewModel.KEY_AUTOPLAYED to true),
+        )
+        fetcher.result = success()
+        hold.begin(url)
+        h.settle()
+
+        assertEquals(ReaderPlaybackStatus.Playing, vm.playback.value.status)
+    }
+
     /** Audio focus refused (a call in progress) reads as a plain failure. */
     @Test
     fun `audio focus refused surfaces as a failure`() = runTest {
@@ -589,6 +650,53 @@ class ReaderViewModelTest {
         h.settle()
         assertEquals(ReaderPlaybackStatus.Playing, vm.playback.first().status)
         h.runUntil(what = "the first block again") { h.firstHeard(articleId(), 0) != null }
+    }
+
+    /** #434: the dial still works on an article forgotten after 30 minutes. */
+    @Test
+    fun `a voice or speed picked past the 30 minutes is what Play then uses`() = runTest {
+        val settings = FakeSettings(initialId = PocketVoiceCatalog.ENGLISH_DEFAULT_VOICE_ID)
+        settings.setOldPrimary("adam")
+        val jenny = alias(id = "jenny", speed = 1.25f)
+        val aliasDao = FakeAliasDao(initial = listOf(alias(id = "adam", speed = 1f), jenny))
+        val controller = newController()
+        val vm = newViewModel(extraction = threeBlocks(), controller = controller, settings = settings, aliasDao = aliasDao)
+        vm.state.first()
+        h.settle()
+
+        fun forget() {
+            vm.onPlayPause()
+            h.run(30 * 60_000L + 10)
+            assertNull(controller.article(url))
+        }
+
+        forget()
+        vm.onAliasPicked("jenny")
+        h.settle()
+        assertEquals(ReaderPlaybackStatus.Idle, vm.playback.value.status)
+        assertEquals(1.25f, vm.playback.value.speed, 0f)
+        vm.onPlayPause()
+        h.settle()
+        assertEquals(ReaderPlaybackStatus.Playing, vm.playback.value.status)
+        assertEquals("jenny", vm.readingVoice.value?.aliasId)
+
+        // Play straight after a pick, before the article is back.
+        forget()
+        vm.onAliasPicked("jenny")
+        vm.onPlayPause()
+        h.settle()
+        assertEquals(ReaderPlaybackStatus.Playing, vm.playback.value.status)
+        assertEquals("jenny", vm.readingVoice.value?.aliasId)
+
+        forget()
+        // A drag of the slider: the last value counts, though the first is still reloading.
+        vm.onSpeedChange(1.4f)
+        vm.onSpeedChange(1.5f)
+        h.settle()
+        assertEquals(1.5f, vm.playback.value.speed, 0f)
+        vm.onPlayPause()
+        h.settle()
+        assertEquals(1.5f, h.article.speed, 0f)
     }
 
     /**
@@ -1225,11 +1333,13 @@ class ReaderViewModelTest {
         ) + saved,
     )
 
-    private class FakeFetcher(private val result: FetchResult) : ArticleFetcher() {
+    private class FakeFetcher(var result: FetchResult) : ArticleFetcher(secureHop = { it }, locales = { emptyList() }) {
         var seenUrl: String? = null
+        var fetches = 0
 
         override suspend fun fetch(url: String): FetchResult {
             seenUrl = url
+            fetches++
             return result
         }
     }

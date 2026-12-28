@@ -1,0 +1,496 @@
+vits-marmalade-v1	昼食は12:00、	twelve o'clock,
+pocket-tts-en-v2026_04	昼食は12:00、	twelve o'clock,
+vits-marmalade-v1	18:30です。	eighteen thirty.
+pocket-tts-en-v2026_04	18:30です。	eighteen thirty.
+vits-marmalade-v1	at 9:05 amの	at nine oh five AM.
+pocket-tts-en-v2026_04	at 9:05 amの	at nine oh five AM.
+vits-marmalade-v1	18:30	eighteen thirty.
+pocket-tts-en-v2026_04	18:30	eighteen thirty.
+vits-marmalade-v1	1:05:30	one:zero five:thirty.
+pocket-tts-en-v2026_04	1:05:30	one:zero five:thirty.
+vits-marmalade-v1	é12:00	é12:zero zero.
+pocket-tts-en-v2026_04	é12:00	é12:zero zero.
+vits-marmalade-v1	x18:30	x18:thirty.
+pocket-tts-en-v2026_04	x18:30	x18:thirty.
+vits-marmalade-v1	7pmに	seven PM.
+pocket-tts-en-v2026_04	7pmに	seven PM.
+vits-marmalade-v1	7 p.m.	seven p.m.
+pocket-tts-en-v2026_04	7 p.m.	seven p.m.
+vits-marmalade-v1	5 pm	five PM.
+pocket-tts-en-v2026_04	5 pm	five PM.
+vits-marmalade-v1	は01/15/2025に	January fifteenth, twenty twenty-five.
+pocket-tts-en-v2026_04	は01/15/2025に	January fifteenth, twenty twenty-five.
+vits-marmalade-v1	25/12/2025	the twenty-fifth of December twenty twenty-five.
+pocket-tts-en-v2026_04	25/12/2025	the twenty-fifth of December twenty twenty-five.
+vits-marmalade-v1	1/2/3/2025	one/February third, twenty twenty-five.
+pocket-tts-en-v2026_04	1/2/3/2025	one/February third, twenty twenty-five.
+vits-marmalade-v1	bob@example.comです	bob at example dot com.
+pocket-tts-en-v2026_04	bob@example.comです	bob at example dot com.
+vits-marmalade-v1	Übob@example.com	Übob at example dot com.
+pocket-tts-en-v2026_04	Übob@example.com	Übob at example dot com.
+vits-marmalade-v1	Müller@example.com	Müller at example dot com.
+pocket-tts-en-v2026_04	Müller@example.com	Müller at example dot com.
+vits-marmalade-v1	is first.last@mail.example.org.	is first.last at mail dot example dot org.
+pocket-tts-en-v2026_04	is first.last@mail.example.org.	is first.last at mail dot example dot org.
+vits-marmalade-v1	joe@example.org、	joe at example dot org、
+pocket-tts-en-v2026_04	joe@example.org、	joe at example dot org、
+vits-marmalade-v1	a_b@x-y.org_	a_b@x-y.org_.
+pocket-tts-en-v2026_04	a_b@x-y.org_	a_b@x-y.org_.
+vits-marmalade-v1	<joe@example.org>まで	joe at example dot org.
+pocket-tts-en-v2026_04	<joe@example.org>まで	joe at example dot org.
+vits-marmalade-v1	See https://example.com/a. Then	See example dot com. Then.
+pocket-tts-en-v2026_04	See https://example.com/a. Then	See example dot com. Then.
+vits-marmalade-v1	https://example.com/a　次	example dot com.
+pocket-tts-en-v2026_04	https://example.com/a　次	example dot com.
+vits-marmalade-v1	https://example.com now	example dot com now.
+pocket-tts-en-v2026_04	https://example.com now	example dot com now.
+vits-marmalade-v1	gelöst.	gelöst.
+pocket-tts-en-v2026_04	gelöst.	gelöst.
+vits-marmalade-v1	gelost.	gelost.
+pocket-tts-en-v2026_04	gelost.	gelost.
+vits-marmalade-v1	Elm St.です	Elm street.
+pocket-tts-en-v2026_04	Elm St.です	Elm street.
+vits-marmalade-v1	東京U.S.A.は	U S A.
+pocket-tts-en-v2026_04	東京U.S.A.は	U S A.
+vits-marmalade-v1	U.S.A.	U S A.
+pocket-tts-en-v2026_04	U.S.A.	U S A.
+vits-marmalade-v1	e.g. this	for example this.
+pocket-tts-en-v2026_04	e.g. this	for example this.
+vits-marmalade-v1	Dr. Smith	doctor Smith.
+pocket-tts-en-v2026_04	Dr. Smith	doctor Smith.
+vits-marmalade-v1	étc. The	étc. The.
+pocket-tts-en-v2026_04	étc. The	étc. The.
+vits-marmalade-v1	in 5 ft. The end	in five feet. The end.
+pocket-tts-en-v2026_04	in 5 ft. The end	in five feet. The end.
+vits-marmalade-v1	I met my ex.	I met my ex.
+pocket-tts-en-v2026_04	I met my ex.	I met my ex.
+vits-marmalade-v1	約50€です	50 euros.
+pocket-tts-en-v2026_04	約50€です	50 euros.
+vits-marmalade-v1	50 €	fifty euros.
+pocket-tts-en-v2026_04	50 €	fifty euros.
+vits-marmalade-v1	50€é	fifty€é.
+pocket-tts-en-v2026_04	50€é	fifty€é.
+vits-marmalade-v1	$1.5bnの	one point five billion dollars.
+pocket-tts-en-v2026_04	$1.5bnの	one point five billion dollars.
+vits-marmalade-v1	$1.5 billion	one point five billion dollars.
+pocket-tts-en-v2026_04	$1.5 billion	one point five billion dollars.
+vits-marmalade-v1	$1.5 billionを	one point five billion dollars.
+pocket-tts-en-v2026_04	$1.5 billionを	one point five billion dollars.
+vits-marmalade-v1	US$100	US one hundred dollars.
+pocket-tts-en-v2026_04	US$100	US one hundred dollars.
+vits-marmalade-v1	$1999	one thousand nine hundred ninety-nine dollars.
+pocket-tts-en-v2026_04	$1999	one thousand nine hundred ninety-nine dollars.
+vits-marmalade-v1	1999 dollars	one thousand nine hundred ninety-nine dollars.
+pocket-tts-en-v2026_04	1999 dollars	one thousand nine hundred ninety-nine dollars.
+vits-marmalade-v1	1999 dollarsé	1999 dollarsé.
+pocket-tts-en-v2026_04	1999 dollarsé	1999 dollarsé.
+vits-marmalade-v1	は21stに	twenty-first.
+pocket-tts-en-v2026_04	は21stに	twenty-first.
+vits-marmalade-v1	1,000th	one thousandth.
+pocket-tts-en-v2026_04	1,000th	one thousandth.
+vits-marmalade-v1	é21st	é21st.
+pocket-tts-en-v2026_04	é21st	é21st.
+vits-marmalade-v1	21sté	21sté.
+pocket-tts-en-v2026_04	21sté	21sté.
+vits-marmalade-v1	notes.txtを	notes dot T X T.
+pocket-tts-en-v2026_04	notes.txtを	notes dot T X T.
+vits-marmalade-v1	Größe.pdf	Größe dot P D F.
+pocket-tts-en-v2026_04	Größe.pdf	Größe dot P D F.
+vits-marmalade-v1	資料.pdf です	dot P D F.
+pocket-tts-en-v2026_04	資料.pdf です	dot P D F.
+vits-marmalade-v1	notes.txté	notes.txté.
+pocket-tts-en-v2026_04	notes.txté	notes.txté.
+vits-marmalade-v1	v1.txt	v1 dot T X T.
+pocket-tts-en-v2026_04	v1.txt	v1 dot T X T.
+vits-marmalade-v1	C#で	C sharp.
+pocket-tts-en-v2026_04	C#で	C sharp.
+vits-marmalade-v1	はC#7	C sharp seven.
+pocket-tts-en-v2026_04	はC#7	C sharp seven.
+vits-marmalade-v1	éC#	éC#.
+pocket-tts-en-v2026_04	éC#	éC#.
+vits-marmalade-v1	C#7	C sharp seven.
+pocket-tts-en-v2026_04	C#7	C sharp seven.
+vits-marmalade-v1	#1	number one.
+pocket-tts-en-v2026_04	#1	number one.
+vits-marmalade-v1	#hello	hashtag hello.
+pocket-tts-en-v2026_04	#hello	hashtag hello.
+vits-marmalade-v1	#été now	hashtag été now.
+pocket-tts-en-v2026_04	#été now	hashtag été now.
+vits-marmalade-v1	#東京 now	hashtag now.
+pocket-tts-en-v2026_04	#東京 now	hashtag now.
+vits-marmalade-v1	1850sに	eighteen fifties.
+pocket-tts-en-v2026_04	1850sに	eighteen fifties.
+vits-marmalade-v1	the 1850s	the eighteen fifties.
+pocket-tts-en-v2026_04	the 1850s	the eighteen fifties.
+vits-marmalade-v1	in 1850 the	in eighteen fifty the.
+pocket-tts-en-v2026_04	in 1850 the	in eighteen fifty the.
+vits-marmalade-v1	in 1201 cases	in one thousand two hundred one cases.
+pocket-tts-en-v2026_04	in 1201 cases	in one thousand two hundred one cases.
+vits-marmalade-v1	in 1201 élèves	in one thousand two hundred one élèves.
+pocket-tts-en-v2026_04	in 1201 élèves	in one thousand two hundred one élèves.
+vits-marmalade-v1	in 1850	in eighteen fifty.
+pocket-tts-en-v2026_04	in 1850	in eighteen fifty.
+vits-marmalade-v1	May 1850	May eighteen fifty.
+pocket-tts-en-v2026_04	May 1850	May eighteen fifty.
+vits-marmalade-v1	1066 AD	ten sixty-six AD.
+pocket-tts-en-v2026_04	1066 AD	ten sixty-six AD.
+vits-marmalade-v1	1066 ADに	ten sixty-six AD.
+pocket-tts-en-v2026_04	1066 ADに	ten sixty-six AD.
+vits-marmalade-v1	from 1914 to 1918	from nineteen fourteen to nineteen eighteen.
+pocket-tts-en-v2026_04	from 1914 to 1918	from nineteen fourteen to nineteen eighteen.
+vits-marmalade-v1	I <3 you	I heart you.
+pocket-tts-en-v2026_04	I <3 you	I heart you.
+vits-marmalade-v1	I <3!です	I heart!
+pocket-tts-en-v2026_04	I <3!です	I heart!
+vits-marmalade-v1	I <3!	I heart!
+pocket-tts-en-v2026_04	I <3!	I heart!
+vits-marmalade-v1	<3.5	<three point five.
+pocket-tts-en-v2026_04	<3.5	<three point five.
+vits-marmalade-v1	a & b	a and b.
+pocket-tts-en-v2026_04	a & b	a and b.
+vits-marmalade-v1	2 + 2	two plus two.
+pocket-tts-en-v2026_04	2 + 2	two plus two.
+vits-marmalade-v1	2　+　2	two plus two.
+pocket-tts-en-v2026_04	2　+　2	two plus two.
+vits-marmalade-v1	x < 5	x less than five.
+pocket-tts-en-v2026_04	x < 5	x less than five.
+vits-marmalade-v1	-5 degrees	minus five degrees.
+pocket-tts-en-v2026_04	-5 degrees	minus five degrees.
+vits-marmalade-v1	at -5	at minus five.
+pocket-tts-en-v2026_04	at -5	at minus five.
+vits-marmalade-v1	99.5	ninety-nine point five.
+pocket-tts-en-v2026_04	99.5	ninety-nine point five.
+vits-marmalade-v1	Take .5 mg	Take point five mg.
+pocket-tts-en-v2026_04	Take .5 mg	Take point five mg.
+vits-marmalade-v1	1,234	one thousand two hundred thirty-four.
+pocket-tts-en-v2026_04	1,234	one thousand two hundred thirty-four.
+vits-marmalade-v1	14.0.1	fourteen point zero point one.
+pocket-tts-en-v2026_04	14.0.1	fourteen point zero point one.
+vits-marmalade-v1	v1.2.3	v one point two point three.
+pocket-tts-en-v2026_04	v1.2.3	v one point two point three.
+vits-marmalade-v1	048213	zero four eight two one three.
+pocket-tts-en-v2026_04	048213	zero four eight two one three.
+vits-marmalade-v1	これは_強調_です	
+pocket-tts-en-v2026_04	これは_強調_です	
+vits-marmalade-v1	_em_ and __bold__	em and bold.
+pocket-tts-en-v2026_04	_em_ and __bold__	em and bold.
+vits-marmalade-v1	été_x_	été_x_.
+pocket-tts-en-v2026_04	été_x_	été_x_.
+vits-marmalade-v1	**b**	b.
+pocket-tts-en-v2026_04	**b**	b.
+vits-marmalade-v1	Run this: `ls -la`.	Run this.
+pocket-tts-en-v2026_04	Run this: `ls -la`.	Run this.
+vits-marmalade-v1	Run `git push　now`.	Run.
+pocket-tts-en-v2026_04	Run `git push　now`.	Run.
+vits-marmalade-v1	~~~python\nx = 1\n~~~\nDone	Done.
+pocket-tts-en-v2026_04	~~~python\nx = 1\n~~~\nDone	Done.
+vits-marmalade-v1	***	
+pocket-tts-en-v2026_04	***	
+vits-marmalade-v1	~ ~ ~	
+pocket-tts-en-v2026_04	~ ~ ~	
+vits-marmalade-v1	a　~ b	a b.
+pocket-tts-en-v2026_04	a　~ b	a b.
+vits-marmalade-v1	note¹ here	note here.
+pocket-tts-en-v2026_04	note¹ here	note here.
+vits-marmalade-v1	Close the door.	Cloze the door.
+pocket-tts-en-v2026_04	Close the door.	Close the door.
+vits-marmalade-v1	Close the door	Cloze the door.
+pocket-tts-en-v2026_04	Close the door	Close the door.
+vits-marmalade-v1	Close theé door	Close theé door.
+pocket-tts-en-v2026_04	Close theé door	Close theé door.
+vits-marmalade-v1	I read it yesterday	I red it yesterday.
+pocket-tts-en-v2026_04	I read it yesterday	I read it yesterday.
+vits-marmalade-v1	は I read it yesterday	I red it yesterday.
+pocket-tts-en-v2026_04	は I read it yesterday	I read it yesterday.
+vits-marmalade-v1	Please record it	Please re-cord it.
+pocket-tts-en-v2026_04	Please record it	Please record it.
+vits-marmalade-v1	the sow	the sau.
+pocket-tts-en-v2026_04	the sow	the sow.
+vits-marmalade-v1	the sowです	the sau.
+pocket-tts-en-v2026_04	the sowです	the sow.
+vits-marmalade-v1	your resumé	your resumé.
+pocket-tts-en-v2026_04	your resumé	your resumé.
+vits-marmalade-v1	your resume	your rez-oo-may.
+pocket-tts-en-v2026_04	your resume	your resume.
+vits-marmalade-v1	regex and CLI	reg-ex and C-L-I.
+pocket-tts-en-v2026_04	regex and CLI	regex and CLI.
+vits-marmalade-v1	a minute amount	a my-newt amount.
+pocket-tts-en-v2026_04	a minute amount	a minute amount.
+vits-marmalade-v1	é-minute amounts	é-minute amounts.
+pocket-tts-en-v2026_04	é-minute amounts	é-minute amounts.
+vits-marmalade-v1	(an aside) goes	an aside; goes.
+pocket-tts-en-v2026_04	(an aside) goes	an aside; goes.
+vits-marmalade-v1	item(s)	items.
+pocket-tts-en-v2026_04	item(s)	items.
+vits-marmalade-v1	a   b	a b.
+pocket-tts-en-v2026_04	a   b	a b.
+vits-marmalade-v1	a　b c	a b c.
+pocket-tts-en-v2026_04	a　b c	a b c.
+vits-marmalade-v1	one\n \nNext line	one.\n\nNext line.
+pocket-tts-en-v2026_04	one\n \nNext line	one.\n\nNext line.
+vits-marmalade-v1	allé\nà Paris	allé à Paris.
+pocket-tts-en-v2026_04	allé\nà Paris	allé à Paris.
+vits-marmalade-v1	Title\nNext	Title.\nNext.
+pocket-tts-en-v2026_04	Title\nNext	Title.\nNext.
+vits-marmalade-v1	क्‍या है	
+pocket-tts-en-v2026_04	क्‍या है	
+vits-marmalade-v1	२०% of २०：３०	twenty percent of twenty：thirty.
+pocket-tts-en-v2026_04	२०% of २०：３०	twenty percent of twenty：thirty.
+vits-marmalade-v1	２０：３０	twenty：thirty.
+pocket-tts-en-v2026_04	２０：３０	twenty：thirty.
+vits-marmalade-v1	ＡＢＣ 5	ＡＢＣ five.
+pocket-tts-en-v2026_04	ＡＢＣ 5	ＡＢＣ five.
+vits-marmalade-v1	Wait...5	Wait…five.
+pocket-tts-en-v2026_04	Wait...5	Wait…five.
+vits-marmalade-v1	Wait!!! What??	Wait! What?
+pocket-tts-en-v2026_04	Wait!!! What??	Wait! What?
+vits-marmalade-v1	100% done	one hundred percent done.
+pocket-tts-en-v2026_04	100% done	one hundred percent done.
+vits-marmalade-v1	12.5%です	twelve point five percent.
+pocket-tts-en-v2026_04	12.5%です	twelve point five percent.
+vits-marmalade-v1	The café opens at 7:30 am, near St. Mary's.	The café opens at seven thirty AM, near saint Mary's.
+pocket-tts-en-v2026_04	The café opens at 7:30 am, near St. Mary's.	The café opens at seven thirty AM, near saint Mary's.
+vits-marmalade-v1	x = 5	x equals five.
+pocket-tts-en-v2026_04	x = 5	x equals five.
+vits-marmalade-v1	🎉 Party at 8:00 🎉	Party at eight o'clock.
+pocket-tts-en-v2026_04	🎉 Party at 8:00 🎉	Party at eight o'clock.
+vits-marmalade-v1	&lt;3 &amp; more	heart and more.
+pocket-tts-en-v2026_04	&lt;3 &amp; more	heart and more.
+vits-marmalade-v1	<b>bold</b> text	bold text.
+pocket-tts-en-v2026_04	<b>bold</b> text	bold text.
+vits-marmalade-v1	<!-- a\nb -->text	text.
+pocket-tts-en-v2026_04	<!-- a\nb -->text	text.
+vits-marmalade-v1	ends here	ends here.
+pocket-tts-en-v2026_04	ends here	ends here.
+vits-marmalade-v1	quote “now”	quote “now”.
+pocket-tts-en-v2026_04	quote “now”	quote “now”.
+vits-marmalade-v1	5 km/h	five km/h.
+pocket-tts-en-v2026_04	5 km/h	five km/h.
+vits-marmalade-v1	on 5th St. now	on fifth street now.
+pocket-tts-en-v2026_04	on 5th St. now	on fifth street now.
+vits-marmalade-v1	at 42 Elm St. Springfield, IL	at forty-two Elm street. Springfield, IL.
+pocket-tts-en-v2026_04	at 42 Elm St. Springfield, IL	at forty-two Elm street. Springfield, IL.
+pocket-tts-de	Um 18:30です	Um achtzehn Uhr dreißig.
+pocket-tts-de	昼食は12:00、	zwölf Uhr,
+pocket-tts-de	Es ist 9.30 Uhr.	Es ist neun Uhr dreißig.
+pocket-tts-de	18:30 Uhr	achtzehn Uhr dreißig.
+pocket-tts-de	am 3. Mai	am dritten Mai.
+pocket-tts-de	am 24.12.2025	am vierundzwanzigsten Dezember zweitausendfünfundzwanzig.
+pocket-tts-de	24.12.25	vierundzwanzigste Dezember fünfundzwanzig.
+pocket-tts-de	28.02.	achtundzwanzigste Februar.
+pocket-tts-de	z. B. so	zum Beispiel so.
+pocket-tts-de	Dr. Müller	Doktor Müller.
+pocket-tts-de	Größe Nr. 5	Größe Nummer fünf.
+pocket-tts-de	Es kostet €5. Dann	Es kostet fünf Euro. Dann.
+pocket-tts-de	1.234,56	eintausendzweihundertvierunddreißig Komma fünf sechs.
+pocket-tts-de	3,14	drei Komma eins vier.
+pocket-tts-de	1.250 €	eintausendzweihundertfünfzig Euro.
+pocket-tts-de	9,99$	neun Dollar und neunundneunzig Cent.
+pocket-tts-de	1985	neunzehnhundertfünfundachtzig.
+pocket-tts-de	2006,2010	zweitausendsechs,zweitausendzehn.
+pocket-tts-de	007	null null sieben.
+pocket-tts-de	030 1234567	null drei null eins zwei drei vier fünf sechs sieben.
+pocket-tts-de	MP3 und 5G	MP drei und fünf G.
+pocket-tts-de	-5 °C	minus fünf Grad.
+pocket-tts-de	20 °C	zwanzig Grad.
+pocket-tts-de	Beethovens 9. Sinfonie	Beethovens neunte Sinfonie.
+pocket-tts-de	Er ist 45. Sie ist 43.	Er ist fünfundvierzig. Sie ist dreiundvierzig.
+pocket-tts-de	der 1. und 2. Weltkrieg	der erste und zweite Weltkrieg.
+pocket-tts-de	E-Mail	E Mail.
+pocket-tts-de	gelöst.	gelöst.
+pocket-tts-de	é5	é fünf.
+pocket-tts-de	5é	fünf é.
+pocket-tts-de	5の	fünf.
+pocket-tts-de	50 %	fünfzig Prozent.
+pocket-tts-de	ab 1. April	ab ersten April.
+pocket-tts-de	GmbH	Gesellschaft mit beschränkter Haftung.
+pocket-tts-de	die AG, die	die Aktiengesellschaft, die.
+pocket-tts-de	„Hallo“	"Hallo".
+pocket-tts-de	18:30	achtzehn Uhr dreißig.
+pocket-tts-de	25:99	25:99.
+pocket-tts-de	U.S.A.	U.S.A.
+pocket-tts-de	notes.txt	notes.txt.
+pocket-tts-de	_kursiv_	kursiv.
+pocket-tts-de	`git push`	
+pocket-tts-de	#5 und #Urlaub	fünf und Urlaub.
+pocket-tts-fr	à 18h30	à dix-huit heures trente.
+pocket-tts-fr	18 h 30	dix-huit heures trente.
+pocket-tts-fr	18 h	dix-huit heures.
+pocket-tts-fr	n° 5	numéro cinq.
+pocket-tts-fr	N° 5	Numéro cinq.
+pocket-tts-fr	le 1er mai	le premier mai.
+pocket-tts-fr	le 24/12/2025	le vingt-quatre décembre deux mille vingt-cinq.
+pocket-tts-fr	20 °C	vingt degrés.
+pocket-tts-fr	12,50 €	douze euros cinquante.
+pocket-tts-fr	1 250 €	mille deux cent cinquante euros.
+pocket-tts-fr	50 %	cinquante pour cent.
+pocket-tts-fr	2e étage	deuxième étage.
+pocket-tts-fr	MP3	MP trois.
+pocket-tts-fr	-5 °C	moins cinq degrés.
+pocket-tts-fr	CHF 5	cinq francs.
+pocket-tts-fr	ceci : `ls -l`	ceci.
+pocket-tts-es	a las 18.30	a las dieciocho y treinta.
+pocket-tts-es	18:30	dieciocho y treinta.
+pocket-tts-es	1.º	primero.
+pocket-tts-es	n.º 5	número cinco.
+pocket-tts-es	5 €	cinco euros.
+pocket-tts-es	$12.50	doce dólares con cincuenta.
+pocket-tts-es	R$ 12,50	doce reales con cincuenta.
+pocket-tts-es	el 28/02	el veintiocho de febrero.
+pocket-tts-es	50 %	cincuenta por ciento.
+pocket-tts-es	20 °C	veinte grados.
+pocket-tts-es	24.12.2025	veinticuatro de diciembre de dos mil veinticinco.
+pocket-tts-es	1º de mayo	primero de mayo.
+pocket-tts-es	1° de mayo	primero de mayo.
+pocket-tts-pt	às 18h30	às dezoito e trinta.
+pocket-tts-pt	R$ 12,50	doze reais e cinquenta.
+pocket-tts-pt	1º de maio	primeiro de maio.
+pocket-tts-pt	1° de maio	primeiro de maio.
+pocket-tts-pt	50 %	cinquenta por cento.
+pocket-tts-pt	n° 5	número cinco.
+pocket-tts-pt	20 °C	vinte graus.
+pocket-tts-pt	1.250,50	mil duzentos e cinquenta vírgula cinquenta.
+pocket-tts-it	alle 10.30	alle dieci e trenta.
+pocket-tts-it	1° maggio	primo maggio.
+pocket-tts-it	20° all'ombra	venti gradi all'ombra.
+pocket-tts-it	n° 5	numero cinque.
+pocket-tts-it	50 %	cinquanta per cento.
+pocket-tts-it	5 €	cinque euro.
+pocket-tts-it	3ª volta	terza volta.
+pocket-tts-it	CHF 5	cinque franchi.
+pocket-tts-nl	om 10.30 uur	om tien uur dertig.
+pocket-tts-nl	10.30 uur	tien uur dertig.
+pocket-tts-nl	3e keer	derde keer.
+pocket-tts-nl	24-10-2026	vierentwintig oktober tweeduizendzesentwintig.
+pocket-tts-nl	€ 5	vijf euro.
+pocket-tts-nl	50 %	vijftig procent.
+pocket-tts-nl	20 °C	twintig graden.
+pocket-tts-nl	n° 5	nummer vijf.
+pocket-tts-hi	12:30 बजे	बारह बजकर तीस मिनट.
+pocket-tts-hi	₹500	पाँच सौ रुपये.
+pocket-tts-hi	₹ 500	पाँच सौ रुपये.
+pocket-tts-hi	50 %	पचास प्रतिशत.
+pocket-tts-hi	२०%	बीस प्रतिशत.
+pocket-tts-hi	24/12/2025	चौबीस दिसंबर दो हज़ार पच्चीस.
+pocket-tts-hi	-5	माइनस पाँच.
+pocket-tts-hi	क्‍या	क्या.
+pocket-tts-hi	MP3 फ़ाइल	एमपीतीन फ़ाइल.
+pocket-tts-hi	5 km	पाँच केएम.
+pocket-tts-ja	12:00です	12時です.
+pocket-tts-ja	１２：３０に	12時30分に.
+pocket-tts-ja	は 12:00 に	は 12時 に.
+pocket-tts-ja	3,500円	3,500円.
+pocket-tts-ja	PDF file	PDF file.
+pocket-tts-ja	文。 次	文。 次.
+pocket-tts-ja	文。　次	文。 次.
+pocket-tts-ja	-5度	-5度.
+pocket-tts-ja	1:23:45	1:23:45.
+vits-marmalade-v1	at 9:05 now	at nine oh five now.
+pocket-tts-en-v2026_04	at 9:05 now	at nine oh five now.
+vits-marmalade-v1	18:30 h	eighteen thirty h.
+pocket-tts-en-v2026_04	18:30 h	eighteen thirty h.
+vits-marmalade-v1	a & b	a and b.
+pocket-tts-en-v2026_04	a & b	a and b.
+vits-marmalade-v1	2 + 2	two plus two.
+pocket-tts-en-v2026_04	2 + 2	two plus two.
+vits-marmalade-v1	50 €	fifty euros.
+pocket-tts-en-v2026_04	50 €	fifty euros.
+vits-marmalade-v1	$1.5 billion	one point five billion dollars.
+pocket-tts-en-v2026_04	$1.5 billion	one point five billion dollars.
+vits-marmalade-v1	1999 dollars	one thousand nine hundred ninety-nine dollars.
+pocket-tts-en-v2026_04	1999 dollars	one thousand nine hundred ninety-nine dollars.
+vits-marmalade-v1	in 1850 the	in eighteen fifty the.
+pocket-tts-en-v2026_04	in 1850 the	in eighteen fifty the.
+vits-marmalade-v1	at -5	at minus five.
+pocket-tts-en-v2026_04	at -5	at minus five.
+vits-marmalade-v1	Dr. Smith	doctor Smith.
+pocket-tts-en-v2026_04	Dr. Smith	doctor Smith.
+vits-marmalade-v1	etc. The end	et cetera. The end.
+pocket-tts-en-v2026_04	etc. The end	et cetera. The end.
+vits-marmalade-v1	Close the door	Cloze the door.
+pocket-tts-en-v2026_04	Close the door	Close the door.
+vits-marmalade-v1	the sow	the sau.
+pocket-tts-en-v2026_04	the sow	the sow.
+vits-marmalade-v1	x < 5	x less than five.
+pocket-tts-en-v2026_04	x < 5	x less than five.
+vits-marmalade-v1	~ ~ ~	
+pocket-tts-en-v2026_04	~ ~ ~	
+vits-marmalade-v1	I <3 you	I heart you.
+pocket-tts-en-v2026_04	I <3 you	I heart you.
+vits-marmalade-v1	https://example.com/a next	example dot com next.
+pocket-tts-en-v2026_04	https://example.com/a next	example dot com next.
+vits-marmalade-v1	_em_ now	em now.
+pocket-tts-en-v2026_04	_em_ now	em now.
+vits-marmalade-v1	Run `git push` now.	Run now.
+pocket-tts-en-v2026_04	Run `git push` now.	Run now.
+vits-marmalade-v1	one\n \nNext	one.\n\nNext.
+pocket-tts-en-v2026_04	one\n \nNext	one.\n\nNext.
+vits-marmalade-v1	a  b	a b.
+pocket-tts-en-v2026_04	a  b	a b.
+vits-marmalade-v1	a b	a b.
+pocket-tts-en-v2026_04	a b	a b.
+vits-marmalade-v1	a b	a b.
+pocket-tts-en-v2026_04	a b	a b.
+vits-marmalade-v1	é12:00	étwelve:zero zero.
+pocket-tts-en-v2026_04	é12:00	étwelve:zero zero.
+vits-marmalade-v1	x‍18:30	x18:thirty.
+pocket-tts-en-v2026_04	x‍18:30	x18:thirty.
+vits-marmalade-v1	ที่18:30	eighteen thirty.
+pocket-tts-en-v2026_04	ที่18:30	eighteen thirty.
+vits-marmalade-v1	18:30ที่	eighteen thirty.
+pocket-tts-en-v2026_04	18:30ที่	eighteen thirty.
+vits-marmalade-v1	18:30в	eighteen thirty.
+pocket-tts-en-v2026_04	18:30в	eighteen thirty.
+vits-marmalade-v1	в18:30	eighteen thirty.
+pocket-tts-en-v2026_04	в18:30	eighteen thirty.
+vits-marmalade-v1	한7pm	seven PM.
+pocket-tts-en-v2026_04	한7pm	seven PM.
+pocket-tts-de	z. B. so	zum Beispiel so.
+pocket-tts-de	18:30 Uhr	achtzehn Uhr dreißig.
+pocket-tts-de	20 °C	zwanzig Grad.
+pocket-tts-de	50 %	fünfzig Prozent.
+pocket-tts-de	1.250 €	eintausendzweihundertfünfzig Euro.
+pocket-tts-de	am 3. Mai	am dritten Mai.
+pocket-tts-de	Dr. Müller	Doktor Müller.
+pocket-tts-de	9.30 Uhr	neun Uhr dreißig.
+pocket-tts-fr	18 h 30	dix-huit heures trente.
+pocket-tts-fr	n° 5	numéro cinq.
+pocket-tts-fr	20 °C	vingt degrés.
+pocket-tts-fr	12,50 €	douze euros cinquante.
+pocket-tts-fr	1 250 €	mille deux cent cinquante euros.
+pocket-tts-fr	50 %	cinquante pour cent.
+pocket-tts-fr	« Oui » !	« Oui » !
+pocket-tts-es	5 €	cinco euros.
+pocket-tts-es	50 %	cincuenta por ciento.
+pocket-tts-es	1° de mayo	primero de mayo.
+pocket-tts-es	a las 18.30	a las dieciocho y treinta.
+pocket-tts-pt	R$ 12,50	doze reais e cinquenta.
+pocket-tts-pt	50 %	cinquenta por cento.
+pocket-tts-it	alle 10.30	alle dieci e trenta.
+pocket-tts-it	1° maggio	primo maggio.
+pocket-tts-nl	om 10.30 uur	om tien uur dertig.
+pocket-tts-nl	€ 5	vijf euro.
+pocket-tts-hi	12:30 बजे	बारह बजकर तीस मिनट.
+pocket-tts-hi	₹ 500	पाँच सौ रुपये.
+pocket-tts-hi	50 %	पचास प्रतिशत.
+pocket-tts-ja	は 12:00 に	は 12時 に.
+vits-marmalade-v1	José@example.com	José at example dot com.
+pocket-tts-en-v2026_04	José@example.com	José at example dot com.
+cloud-api-v1	https://example.com。次は明日です	example dot com。次は明日です.
+pocket-tts-en-v2026_04	https://example.com。次は明日です	example dot com.
+cloud-api-v1	https://example.com/aを見てください	example dot comを見てください.
+pocket-tts-en-v2026_04	https://example.com/aを見てください	example dot com.
+cloud-api-v1	https://example.comを見て	example dot comを見て.
+pocket-tts-en-v2026_04	https://example.comを見て	example dot com.
+cloud-api-v1	「https://example.com/a」と書く	「example dot com」と書く.
+pocket-tts-en-v2026_04	「https://example.com/a」と書く	「example dot com」.
+cloud-api-v1	请看https://example.com/a，然后回来	请看example dot com，然后回来.
+pocket-tts-en-v2026_04	请看https://example.com/a，然后回来	example dot com.
+cloud-api-v1	https://example.com/a?b=1、次	example dot com、次.
+pocket-tts-en-v2026_04	https://example.com/a?b=1、次	example dot com.
+cloud-api-v1	https://example.com/a（資料）	example dot com（資料）.
+pocket-tts-en-v2026_04	https://example.com/a（資料）	example dot com.
+cloud-api-v1	https://example.com/a를 보세요	example dot com를 보세요.
+pocket-tts-en-v2026_04	https://example.com/a를 보세요	example dot com.
+cloud-api-v1	https://example.com/café next	example dot com next.
+pocket-tts-en-v2026_04	https://example.com/café next	example dot com next.

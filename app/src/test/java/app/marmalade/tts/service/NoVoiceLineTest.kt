@@ -7,7 +7,6 @@ import app.marmalade.tts.data.PocketLanguages
 import app.marmalade.tts.data.PocketVoiceCatalog
 import app.marmalade.tts.data.VitsVoiceCatalog
 import app.marmalade.tts.install.VoicePackCatalog
-import app.marmalade.tts.preprocessing.PreprocessingRules
 import app.marmalade.tts.preprocessing.Preprocessor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -60,7 +59,7 @@ class NoVoiceLineTest {
     /** Every app locale translates each line, and its voices read all of it: nothing is skipped by their text rules. */
     @Test
     fun everyLocaleHasIt_andItsVoicesReadAllOfIt() {
-        val preprocessor = Preprocessor(rulesByName = PreprocessingRules.ALL.associateBy { it.name })
+        val preprocessor = Preprocessor()
         for (which in NoVoiceLine.Line.entries) {
             val english = NoVoiceLine.text(context, "en", NoVoiceLine.TALKBACK, "TalkBack", which)
             assertEquals(NoVoiceLine.APP_LOCALES.keys + which.voiceOnly.keys, voices.keys)

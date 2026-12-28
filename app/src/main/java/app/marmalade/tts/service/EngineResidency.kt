@@ -150,7 +150,8 @@ class EngineResidency internal constructor(
     private var selected: String? = null
 
     /**
-     * Engines a sweep has decided to release and is releasing now. Set in
+     * Engines a sweep has decided to release and is releasing now, or an
+     * update is swapping ([swapIfIdle]); a sweep skips the latter. Set in
      * the same locked section as the idle decision, so a synthesis can't
      * slip in between "idle" and `release()` (#119 CORRECT-13): PocketEngine
      * aborts a running synthesis on release. [awaitRelease] waits until the
@@ -285,6 +286,13 @@ class EngineResidency internal constructor(
         var kept = 0
         for ((name, release) in releasers) {
             val why = synchronized(stateLock) {
+                // An update is swapping its files ([swapIfIdle]) and releases it
+                // itself; unmarking it here would let a synthesis load mid-swap
+                // (#442). Its times stay: the next sweep judges it afresh.
+                if (name in evicting) {
+                    kept++
+                    return@synchronized null
+                }
                 // Re-checked here, inside the serialized section, and not at
                 // the top of the sweep: PocketEngine.release() CANCELS an
                 // in-flight synthesis, so a stale "idle" reading would cut a

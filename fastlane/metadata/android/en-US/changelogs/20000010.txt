@@ -1,0 +1,9 @@
+Fixes
+• Reading no longer stops at a line such as "***"
+• The web reader no longer leaves out linked words, and opens more pages
+• Pausing, sharing and stopping work more reliably
+• Better reading of prices, dates, abbreviations and symbols
+• Voice downloads recover from dropped connections
+• Setup continues where you left off
+
+With TalkBack: if the voice goes quiet after an update, turn the screen off and on.

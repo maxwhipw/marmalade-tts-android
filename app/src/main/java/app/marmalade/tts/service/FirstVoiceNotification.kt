@@ -13,7 +13,6 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import app.marmalade.tts.R
 import app.marmalade.tts.data.HiddenLanguages
-import app.marmalade.tts.data.ScreenReaderGrace
 import app.marmalade.tts.install.AppUpgrade
 import app.marmalade.tts.install.EngineCatalog
 import app.marmalade.tts.install.EngineDescriptor
@@ -23,28 +22,22 @@ import java.io.File
 import java.util.Locale
 
 /**
- * The one notification an update posts. An upgrade from 1.3.x or earlier always
- * gets the 2.0.0 upgrade notice (#268, Max's approved text, [postUpgradeNotice]):
- * its tap opens the upgrade intro and downloads nothing, and it replaces the
- * first-voice and install-Pocket texts below for those upgraders. A later
- * upgrade posts it when the phone has no Pocket engine
- * ([FirstVoice.pocketNeeded]; #235 posted it only with no voice at all, #267
- * for everyone without Pocket): it reaches someone who never opens the app,
- * such as a TalkBack user whose engine the update removed, or one who still
- * speaks with Kitten or Kokoro through the screen-reader grace period. Only
- * after an upgrade, never on a fresh install ([AppUpgrade]). It never
- * downloads: a tap opens the app on the Engines tab, where the user picks
- * what to download (#270, Max 2026-11-27: downloads start only in setup, on
- * the Engines tab, or as opted-in automatic updates). It goes once a Pocket engine is
- * installed ([cancelForInstalled]). Posted by the first start after the
- * upgrade ([postAfterUpgrade]); the 2.0.0 upgrade notice comes back silently
- * every 12 hours until that upgrade is set up ([UpgradeReminder], #342).
+ * The notification about a missing voice, one id for its two uses:
+ *  - An upgrade from 1.3.x or earlier gets the 2.0.0 upgrade notice (#268,
+ *    Max's approved text, [postUpgradeNotice]): its tap opens the upgrade
+ *    intro. The first start after the upgrade posts it ([postAfterUpgrade]),
+ *    and it comes back silently every 12 hours until that upgrade is set up
+ *    ([UpgradeReminder], #342), also after an update in between. An update
+ *    of 2.0.0 or later posts nothing by itself (#293).
+ *  - An app asking for a language whose Pocket engine isn't installed posts
+ *    [engineMissingFor]'s approved text (`strings_pocket_missing.xml`), and
+ *    its tap opens the Engines tab. That is also what someone without any
+ *    voice gets after an update.
  *
- * With no voice at all it says so ([R.string.first_voice_notification_offer]);
- * with one that isn't Pocket it asks to install the new engine to keep using
- * Marmalade (`strings_pocket_notice.xml`, a DRAFT for Max's sign-off). An
- * app's request for a missing language posts [engineMissingFor]'s approved
- * text (`strings_pocket_missing.xml`).
+ * Neither downloads anything: the user picks what to download (#270, Max
+ * 2026-11-27: downloads start only in setup, on the Engines tab, or as
+ * opted-in automatic updates). It goes once a Pocket engine is installed
+ * ([cancelForInstalled]).
  */
 object FirstVoiceNotification {
 
@@ -121,33 +114,6 @@ object FirstVoiceNotification {
             // An app's request for the phone's language moments later doesn't replace it.
             recordMissing(context, FirstVoice.engineFor(systemLanguage).name, nowMs)
             UpgradeReminder.recordPosted(context.filesDir, nowMs)
-        }
-    }
-
-    /**
-     * Post the notification when no Pocket engine is [installed]; false when
-     * it wasn't needed or can't show ([canShow]).
-     * [speaksWithoutPocket]: something outside the catalog still speaks (a
-     * screen-reader grace user's Kitten or Kokoro), so the phone isn't
-     * voiceless even when no catalog engine is installed.
-     */
-    fun postIfNeeded(
-        context: Context,
-        installed: (engineName: String) -> Boolean,
-        systemLanguage: String?,
-        speaksWithoutPocket: Boolean = false,
-    ): Boolean {
-        if (!FirstVoice.pocketNeeded(installed)) return false
-        val voiceless = FirstVoice.needed(installed) && !speaksWithoutPocket
-        val engine = FirstVoice.engineFor(systemLanguage)
-        return post(
-            context,
-            engine,
-            if (voiceless) R.string.first_voice_title else R.string.pocket_notice_title,
-            if (voiceless) R.string.first_voice_notification_offer else R.string.pocket_notice_text,
-        ).also { posted ->
-            // It offers [engine] already: an app's request for its language moments later doesn't replace it.
-            if (posted) recordMissing(context, engine.name, System.currentTimeMillis())
         }
     }
 
@@ -294,32 +260,17 @@ object FirstVoiceNotification {
     }
 
     /**
-     * At start-up, once the grace period's start-up has run: post the
-     * notification when this start follows an upgrade whose notice is still
-     * pending ([AppUpgrade.takeNotice]), never on a fresh install. An upgrade
-     * from 1.3.x or earlier ([AppUpgrade.introPending]) gets the upgrade notice
-     * ([postUpgradeNotice], #268) and nothing else. [usable]: the catalog
-     * engines that can speak ([FirstVoice.usableEngines]), asked only for a
-     * later upgrade: every other start skips the disk checks.
+     * At start-up, once the grace period's start-up has run: post the upgrade
+     * notice ([postUpgradeNotice], #268) when this start follows an update
+     * ([AppUpgrade.takeNotice]) and the upgrade from 1.3.x or earlier isn't
+     * set up yet ([AppUpgrade.introPending]). Any other update posts nothing
+     * (#293): someone it finds without a voice gets [engineMissingFor]'s
+     * notice when an app asks them for one.
      */
-    suspend fun postAfterUpgrade(context: Context, usable: suspend () -> Set<String>): Boolean {
-        if (!AppUpgrade.noticePending(context.filesDir)) return false
-        val systemLanguage = android.os.LocaleList.getDefault()[0]?.language
-        if (AppUpgrade.introPending(context.filesDir)) {
-            if (!AppUpgrade.takeNotice(context.filesDir)) return false
-            return postUpgradeNotice(context, systemLanguage).also { Log.i(TAG, "after the upgrade to 2.0.0: posted=$it") }
-        }
-        val engines = usable()
-        if (!AppUpgrade.takeNotice(context.filesDir)) return false
-        val posted = postIfNeeded(
-            context,
-            installed = { it in engines },
-            systemLanguage = systemLanguage,
-            // A screen-reader grace user still speaks with Kitten or Siwis.
-            speaksWithoutPocket = ScreenReaderGrace.read(context.filesDir)?.isNotEmpty() == true,
-        )
-        Log.i(TAG, "after the upgrade: posted=$posted")
-        return posted
+    fun postAfterUpgrade(context: Context): Boolean {
+        if (!AppUpgrade.takeNotice(context.filesDir) || !AppUpgrade.introPending(context.filesDir)) return false
+        return postUpgradeNotice(context, android.os.LocaleList.getDefault()[0]?.language)
+            .also { Log.i(TAG, "after the upgrade to 2.0.0: posted=$it") }
     }
 
     /** Take the notification down when [engineName], just installed, is a Pocket engine: the phone has Pocket now. */
@@ -362,9 +313,8 @@ internal fun languageName(engine: EngineDescriptor, inLocale: Locale): String =
 /**
  * After an update ([Intent.ACTION_MY_PACKAGE_REPLACED]): only wakes the
  * process. Its start-up ([app.marmalade.tts.MarmaladeTtsApplication]) posts
- * [FirstVoiceNotification] when the version before was older ([AppUpgrade])
- * and the phone has no Pocket engine, after the grace period's start-up has
- * run. The start-up does it, not this receiver, because Android doesn't
+ * the upgrade notice when it is due ([FirstVoiceNotification.postAfterUpgrade]).
+ * The start-up does it, not this receiver, because Android doesn't
  * deliver the broadcast to an app in the stopped state (force-stopped, seen
  * on the 6a, #267): its next start, whatever starts it, posts it then.
  */

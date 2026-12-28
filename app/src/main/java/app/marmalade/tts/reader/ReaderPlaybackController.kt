@@ -272,16 +272,21 @@ class ReaderPlaybackController internal constructor(
     fun pickAlias(alias: VoiceAlias) {
         val h = held.value
         val article = h.article ?: return
+        val voice = VoiceChoice.Alias(alias.id, alias.voiceId, alias.engine, alias.speed)
         val reading = when (val current = h.voice) {
             VoiceChoice.Primary -> mainId == alias.id
             is VoiceChoice.Alias -> current.aliasId == alias.id
             is VoiceChoice.Installed, VoiceChoice.None -> false
         }
         if (reading) {
-            if (!h.voicePicked) held.value = h.copy(voicePicked = true)
+            // Named, not "the primary": that may be another alias by the time
+            // the article is played, a cloud one included (#483).
+            if (!h.voicePicked) {
+                held.value = h.copy(voice = voice, voicePicked = true)
+                narrator.pinArticleVoice(article.url, voice)
+            }
             return
         }
-        val voice = VoiceChoice.Alias(alias.id, alias.voiceId, alias.engine, alias.speed)
         val speed = roundedSpeed(alias.speed)
         held.value = h.copy(voice = voice, startingSpeed = speed, voicePicked = true)
         narrator.setArticleVoice(article.url, voice, speed)

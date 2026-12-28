@@ -67,8 +67,8 @@ class SpeakShim internal constructor(
     }
 
     /** Stop one in-app request, leaving everything else (an external read included) alone. */
-    fun stop(requestId: Long) {
-        handles[requestId]?.let(narrator::cancelOneShot)
+    fun stop(requestId: Long, forNewSpeech: Boolean = false) {
+        handles[requestId]?.let { narrator.cancelOneShot(it, forNewSpeech) }
     }
 
     private fun post(requestId: Long, outcome: Outcome) {

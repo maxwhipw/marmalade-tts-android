@@ -1,5 +1,6 @@
 package app.marmalade.tts.reader
 
+import app.marmalade.tts.preprocessing.RegexClasses.SPACE
 import app.marmalade.tts.service.SpeakDispatcher
 import java.io.ByteArrayInputStream
 import java.nio.charset.Charset
@@ -18,7 +19,7 @@ import org.jsoup.nodes.Element
 //      stream parser is the only thing that gets the charset right — see
 //      below), drop the reference/navigation furniture Readability keeps
 //      (nav/aside/footer landmarks, infoboxes, navboxes, footnote markers —
-//      see removeNoise), then run
+//      see removeNoise), put loose text into paragraphs (LooseText), then run
 //      Readability4J over it to strip nav/ads/comments.
 //   2. Re-parse Readability's cleaned HTML and walk it into typed blocks,
 //      dropping the link furniture it leaves in (link lists, tag clouds and
@@ -108,23 +109,82 @@ open class ArticleExtractor @Inject constructor() {
         finalUrl: String,
         contentType: String? = null,
     ): ExtractionResult {
-        val article = try {
-            // charsetName = null → detect from BOM / meta / default UTF-8. A
-            // named charset skips the meta sniff but still loses to a BOM.
-            val document = Jsoup.parse(
-                ByteArrayInputStream(bytes),
-                charsetOf(contentType),
-                finalUrl,
-            )
-            // Before Readability, not after: its cleaned HTML has lost the
-            // class names these rules key on.
-            removeNoise(document)
-            Readability4J(finalUrl, document).parse()
+        return try {
+            extractFrom(bytes, finalUrl, contentType)
         } catch (t: Throwable) {
-            // jsoup and Readability4J both walk arbitrary hostile markup.
-            // A parse blowing up is a failed extraction, not a crash.
-            return ExtractionResult.ExtractionFailed
+            // jsoup, Readability4J and the walk all go through arbitrary
+            // hostile markup. One of them blowing up (out of memory included)
+            // is a failed extraction, not a crash.
+            ExtractionResult.ExtractionFailed
         }
+    }
+
+    private fun extractFrom(bytes: ByteArray, finalUrl: String, contentType: String?): ExtractionResult {
+        // charsetName = null → detect from BOM / meta / default UTF-8. A
+        // named charset skips the meta sniff but still loses to a BOM.
+        fun parse() = Jsoup.parse(ByteArrayInputStream(bytes), charsetOf(contentType), finalUrl)
+
+        val document = parse()
+        val written = articleNoscript(document) ?: return extractFrom(document, finalUrl, contentType)
+        // Some blogs (Google's) write the post with a script and keep the
+        // readable copy in a noscript (#453). That is the post when the page
+        // gives next to nothing without it. Readers' comments aren't the post
+        // either, but only an article element that is empty beside its
+        // noscript shows that they are all there is.
+        val writtenChars = written.text().length
+        val whole = isWholeArticle(written)
+        val result = extractFrom(document, finalUrl, contentType)
+        val rest = if (whole) extractFrom(parse().also(::removeComments), finalUrl, contentType) else result
+        if (textChars(rest) >= (if (whole) writtenChars else NEXT_TO_NO_TEXT_CHARS)) return result
+
+        val shown = parse()
+        articleNoscript(shown)?.let {
+            // A quote in an image's address fails Readability4J (#448).
+            it.select("img").remove()
+            it.unwrap()
+        }
+        removeComments(shown)
+        return extractFrom(shown, finalUrl, contentType).takeIf { textChars(it) > textChars(rest) } ?: result
+    }
+
+    /**
+     * The `noscript` that holds the post: one in an otherwise empty article
+     * element before any other, then the longest. It has an article's worth of text, so
+     * it isn't an image's fallback or a paywall's line. "JavaScript is disabled
+     * in this browser …" can be longer, but it names JavaScript, in any language.
+     */
+    private fun articleNoscript(document: Document): Element? =
+        document.body().select("noscript").filter {
+            val letters = noscriptLetters(it)
+            letters >= ARTICLE_MIN_LETTERS && it.closest("$LANDMARK_SELECTOR, $NOISE_SELECTOR, $COMMENTS_SELECTOR") == null &&
+                (letters >= NOTICE_MAX_LETTERS || !it.text().contains("javascript", ignoreCase = true))
+        }.maxWithOrNull(compareBy(::isWholeArticle, ::noscriptLetters))
+
+    /** [LooseText.letters] counts none in a `noscript`, so its children's. */
+    private fun noscriptLetters(noscript: Element): Int = noscript.childNodes().sumOf(LooseText::letters)
+
+    /** Whether the article element around [noscript] has next to no text but it, headings and readers' comments aside. */
+    private fun isWholeArticle(noscript: Element): Boolean {
+        val article = noscript.closest("[itemprop~=articleBody], article, main") ?: return false
+        val aside = article.select("$COMMENTS_SELECTOR, h1, h2, h3, h4, h5, h6").filter { it.closest("noscript") == null }
+        val counted = aside.filter { element -> element.parents().none { it in aside } }.sumOf(LooseText::letters)
+        return LooseText.letters(article) - counted < BESIDE_NOSCRIPT_MAX_LETTERS
+    }
+
+    private fun removeComments(document: Document) {
+        document.select(COMMENTS_SELECTOR).remove()
+    }
+
+    private fun textChars(result: ExtractionResult): Int = (result as? ExtractionResult.Success)?.totalTextChars ?: 0
+
+    private fun extractFrom(document: Document, finalUrl: String, contentType: String?): ExtractionResult {
+        // Before Readability, not after: its cleaned HTML has lost the
+        // class names these rules key on.
+        removeNoise(document)
+        // Not a plain-text page, nor a body that is one text and no element:
+        // there is no markup to make sense of.
+        if (!isPlainText(contentType) && document.body().childrenSize() > 0) LooseText.wrap(document.body())
+        val article = Readability4J(finalUrl, document).parse()
 
         val cleanedHtml = article.contentWithDocumentsCharsetOrUtf8
         if (cleanedHtml.isNullOrBlank()) return ExtractionResult.ExtractionFailed
@@ -163,7 +223,8 @@ open class ArticleExtractor @Inject constructor() {
      * - **Reference and navigation boxes** by class name ([NOISE_SELECTOR]):
      *   infoboxes (a Wikipedia taxobox arrived as blocks like "C. ×
      *   aurantium", ", 1753", "List" and a long synonym list), navboxes,
-     *   sidebars, hatnotes, edit links, reference lists.
+     *   sidebars, hatnotes, edit links, reference lists; and Blogger's image
+     *   captions (`tr-caption`, a table cell), left out like a `figcaption`.
      * - **Footnote markers**: `sup.reference`, and any superscript whose whole
      *   text is one bracketed marker — "[1]", "[a]", "[note 3]", "[citation
      *   needed]" — so "…and Mexico.[1]" isn't read out. Gone from the display
@@ -171,6 +232,14 @@ open class ArticleExtractor @Inject constructor() {
      *   native reader can't follow them, so they would only dangle there.
      *   Bracketed text that isn't a lone superscript ("arr[1]" in prose) is
      *   left alone.
+     * - **What isn't page text**: `template`, `datalist`, an icon's title in an
+     *   `svg`.
+     * - **`noscript`**: Readability drops them all too, but first looks each
+     *   one's image up by its raw address, and a quote in that address fails
+     *   the whole page (#448). One that holds the article itself is unwrapped
+     *   before this ([articleNoscript], #453).
+     * - **The one form around a whole page** loses its tag, not its content
+     *   ([unwrapPageForm]).
      *
      * Tag-, role- and class-name based rather than site-specific; the
      * MediaWiki names cover every wiki running it, not just Wikipedia.
@@ -181,6 +250,32 @@ open class ArticleExtractor @Inject constructor() {
         document.select("sup")
             .filter { FOOTNOTE_MARKER.matches(normalise(it.text())) }
             .forEach { it.remove() }
+        document.select("noscript, template, datalist, svg").remove()
+        unwrapPageForm(document)
+    }
+
+    /**
+     * Readability removes every `form` with all it holds. Older site software
+     * (WebForms, SharePoint) puts the whole page in one, or the article, and
+     * such a page always failed as "no article" (#431). A form is unwrapped
+     * when it holds an `article` or `main`, when next to nothing is outside it,
+     * or when most of the text and the page's `h1` are inside; and only with an
+     * article's worth of text in it. So a search, comment, sign-in or cookie
+     * consent form still goes.
+     */
+    private fun unwrapPageForm(document: Document) {
+        val forms = document.select("form")
+        if (forms.isEmpty()) return
+        val pageLetters = LooseText.letters(document.body())
+        for (form in forms) {
+            val letters = LooseText.letters(form)
+            if (letters < ARTICLE_MIN_LETTERS) continue
+            val outside = pageLetters - letters
+            val isPage = outside < ARTICLE_MIN_LETTERS ||
+                form.selectFirst("article, main") != null ||
+                (letters > outside && form.selectFirst("h1") != null)
+            if (isPage) form.unwrap()
+        }
     }
 
     /**
@@ -192,9 +287,8 @@ open class ArticleExtractor @Inject constructor() {
      * and again as a Paragraph. Readability's output is full of such
      * nesting, so this is not a theoretical case.
      *
-     * Text sitting loose in a `<div>` with no block wrapper is dropped. That
-     * costs nothing on real articles (Readability's output is p/li/h*-shaped)
-     * and avoids emitting fragments of markup scaffolding as paragraphs.
+     * Text still loose here, with no block wrapper, is dropped: [LooseText] has
+     * put what reads as text into paragraphs, and left out what doesn't.
      *
      * Link lists and loose rows of links ([LinkFurniture]) are not walked;
      * each leaves a [LinkFurniture.Walked.Removed] marker in their place.
@@ -222,15 +316,16 @@ open class ArticleExtractor @Inject constructor() {
      */
     private fun blockFor(element: Element): ArticleBlock? {
         val tag = element.normalName()
+        // The tag first: reading a wrapper's text at every level re-reads the page.
+        if (tag !in SPOKEN_TAGS) return null
         val text = normalise(element.text())
         if (text.isEmpty()) return null
         return when (tag) {
             "h1", "h2", "h3", "h4", "h5", "h6" ->
                 ArticleBlock.Heading(level = tag[1].digitToInt(), text = text)
-            "p" -> ArticleBlock.Paragraph(text)
             "li" -> ArticleBlock.ListItem(text)
             "blockquote" -> ArticleBlock.Quote(text)
-            else -> null
+            else -> ArticleBlock.Paragraph(text)
         }
     }
 
@@ -259,9 +354,29 @@ open class ArticleExtractor @Inject constructor() {
     }
 
     companion object {
-        private val WHITESPACE = Regex("\\s+")
+        private val WHITESPACE = Regex("[$SPACE]+")
 
-        private val LIST_TAGS = setOf("ul", "ol")
+        private val LIST_TAGS = setOf("ul", "ol", "dl")
+
+        /** The tags [blockFor] makes a block of. */
+        private val SPOKEN_TAGS = setOf("h1", "h2", "h3", "h4", "h5", "h6", "p", "li", "blockquote")
+
+        /** Letters and digits a form or `noscript` must hold to be the article: a few sentences. */
+        private const val ARTICLE_MIN_LETTERS = 250
+
+        /** Fewer characters than this read from a page is next to nothing: a date, a byline, "Post a comment". */
+        private const val NEXT_TO_NO_TEXT_CHARS = 250
+
+        /** A `noscript` about JavaScript is a notice up to this length, an article above it. */
+        private const val NOTICE_MAX_LETTERS = 1000
+
+        /** An article element with fewer letters than this beside its `noscript` has only a date, a byline, a share button. */
+        private const val BESIDE_NOSCRIPT_MAX_LETTERS = 100
+
+        /** Readers' comments, as Blogger, WordPress and Disqus mark them. */
+        private const val COMMENTS_SELECTOR =
+            "#comments, .comments, .comments-area, .comments-section, .comment-section, .post-comments, " +
+                ".comment-list, #disqus_thread, #respond, [itemprop=comment]"
 
         /** Page landmarks removed before extraction — see [removeNoise]. */
         private const val LANDMARK_SELECTOR =
@@ -270,7 +385,7 @@ open class ArticleExtractor @Inject constructor() {
         /** Reference/navigation furniture removed before extraction — see [removeNoise]. */
         private const val NOISE_SELECTOR =
             ".infobox, .navbox, .vertical-navbox, .sidebar, .hatnote, " +
-                ".mw-editsection, sup.reference, .reflist, ol.references"
+                ".mw-editsection, sup.reference, .reflist, ol.references, .tr-caption"
 
         /**
          * A superscript that is nothing but a footnote/editorial marker:
@@ -278,7 +393,7 @@ open class ArticleExtractor @Inject constructor() {
          * "[clarification needed]", "[who?]".
          */
         private val FOOTNOTE_MARKER =
-            Regex("""\[(?:\d{1,3}|[a-z]|(?:note|nb|n) ?\d{1,3}|[a-z][a-z ]{0,30}(?: needed|\?))]""")
+            Regex("""\[(?:[0-9]{1,3}|[a-z]|(?:note|nb|n) ?[0-9]{1,3}|[a-z][a-z ]{0,30}(?: needed|\?))]""")
 
         /** Longest block text the extractor emits — one speak request's worth. */
         internal const val MAX_BLOCK_CHARS = SpeakDispatcher.MAX_TEXT_LENGTH
@@ -288,7 +403,7 @@ open class ArticleExtractor @Inject constructor() {
          * closing quote or bracket) and before whitespace, or straight after
          * CJK full-width terminators, which take no space.
          */
-        private val SENTENCE_BREAK = Regex("""(?<=[.!?…।॥]['"’”)\]]?)\s|(?<=[。！？])""")
+        private val SENTENCE_BREAK = Regex("(?<=[.!?…।॥]['\"’”“‘)\\]]?)[$SPACE]|(?<=[。！？])")
 
         /**
          * Split [text] into pieces of at most [max] chars, preferring the last
@@ -314,6 +429,9 @@ open class ArticleExtractor @Inject constructor() {
             if (rest.isNotEmpty()) pieces += rest
             return pieces
         }
+
+        private fun isPlainText(contentType: String?): Boolean =
+            contentType?.substringBefore(';')?.trim().equals("text/plain", ignoreCase = true)
 
         /**
          * The `charset=` parameter of an HTTP Content-Type, or null when there

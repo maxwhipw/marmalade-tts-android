@@ -43,4 +43,4 @@ Plus de 20 effets intégrés, comme 8 bits, cyborg, mégaphone ou radio vintage,
 Marmalade continue de lire les longs textes écran éteint, avec commandes sur écran verrouillé et en Bluetooth. Partagez du texte depuis toute appli, ou sélectionnez-le et choisissez « Lire avec Marmalade ».
 
 <b>OPEN SOURCE</b>
-Le code propre à Marmalade est sous licence MIT et ne contient aucun code GPL. L'appli publiée inclut aussi le phonémiseur espeak-ng, compilé depuis ses sources : elle est donc distribuée sous GPL-3.0-or-later. L'appli détaille la licence de chaque composant.
+Le code propre à Marmalade est sous licence Apache 2.0 et ne contient aucun code GPL. L'appli publiée inclut aussi le phonémiseur espeak-ng, compilé depuis ses sources : elle est donc distribuée sous GPL-3.0-or-later. L'appli détaille la licence de chaque composant.

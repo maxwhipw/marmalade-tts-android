@@ -1,44 +1,61 @@
-# Contributing to marmalade-tts-android
+# Contributing to Marmalade TTS
 
-Thanks for the interest. This project is in early development, so the
-contribution path is a bit different than a stable project.
+Thanks for helping. Every issue and pull request is read.
 
-## Right now
+## Licence
 
-v0.1.0 has shipped as a debug-signed APK on
-[GitHub Releases](https://github.com/maxwhipw/marmalade-tts-android/releases).
-Focus for the next milestones is on the items called out in
-[ROADMAP.md](ROADMAP.md) (Piper / Kokoro engines, production signing key,
-audible-test automation).
+Marmalade TTS is licensed under the Apache License 2.0 ([LICENSE](LICENSE)).
+By opening a pull request you agree that your contribution is licensed under
+it too (Apache-2.0 §5). Your name stays on your commits.
 
-If you want to:
+## Issues first
 
-- **Discuss the design:** open a discussion or an issue.
-  Architecture decisions in [SPEC.md](SPEC.md) are documented, but
-  pre-1.0 we're still willing to revisit them.
-- **Help with v0.2:** the next-milestone items are scoped in ROADMAP.md.
-  Comment on the tracking issue (once filed) saying which feature
-  you'd take.
-- **Suggest features beyond v0.2:** ROADMAP.md lists v0.3 → v1.0; PRs
-  to ROADMAP.md proposing additions are welcome.
+- **Bugs:** say what you did, what you expected and what happened, plus your
+  phone, Android version, app version (and where you installed it: F-Droid,
+  Google Play or GitHub), voice and the app that was speaking, and a logcat
+  if you can. We reproduce every bug before fixing it, so steps that make it
+  happen again help most. Logs can contain the text being read, so remove
+  anything private first.
+- **Voices and languages:** requests go in issue
+  [#51](https://github.com/maxwhipw/marmalade-tts-android/issues/51). Every
+  voice needs its speaker's consent, and every model a licence and
+  provenance check, before it can ship.
+- **Features:** open an issue before you write a lot of code, so we can agree
+  on the approach first.
+- **Security problems:** report them privately, not in an issue: see
+  [SECURITY.md](SECURITY.md).
 
-## Once code lands
+## Pull requests
 
-The PR workflow will be:
+Pull requests are welcome.
 
-1. Fork + branch
-2. Build locally with Android Studio
-3. `./gradlew test` and `./gradlew connectedAndroidTest` (the latter
-   needs a connected device or emulator)
-4. Open PR — keep it focused on one logical change
-5. Update CHANGELOG.md under `[Unreleased]`
+- Keep each one to a single change, with tests where the code has them
+  (`./gradlew testFdroidDebugUnitTest testPlayDebugUnitTest`; clone with
+  `--recurse-submodules`), and a line in [CHANGELOG.md](CHANGELOG.md) under
+  Unreleased.
+- New text people see in the app goes in all 8 of its languages. English is
+  fine for the ones you can't translate; we'll fill them in.
+- Don't copy code from other projects unless its licence is compatible with
+  Apache-2.0 and you say where it came from. Code under the GPL or LGPL, or
+  under a source-available licence, can't be accepted: the source code must
+  stay Apache-2.0.
+- The app reads aloud: it never saves audio files and never clones voices,
+  and text stays on the phone unless the user sets up a cloud voice. Changes
+  must keep it that way: no audio export, no voice cloning, and no
+  analytics.
+- We may add follow-up commits after merging yours, to fit it in with the
+  rest of the app.
 
-## Code of conduct
+The GitHub repository is published from the main working copy at each
+release, so a merged pull request shows up there with that release.
 
-By participating you agree to the
-[Code of Conduct](CODE_OF_CONDUCT.md).
+## Sign-off (optional)
 
-## License
+If you can, end your commit messages with a `Signed-off-by:` line
+(`git commit -s`). It certifies the [Developer Certificate of
+Origin](https://developercertificate.org/): that you wrote the change, or
+otherwise have the right to submit it under the Apache License 2.0.
 
-By contributing, you agree your contributions will be licensed under
-the project's MIT license.
+## Code of Conduct
+
+By taking part you agree to the [Code of Conduct](CODE_OF_CONDUCT.md).

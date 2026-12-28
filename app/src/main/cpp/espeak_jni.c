@@ -6,8 +6,8 @@
 // from a path provided by Kotlin — normally the APK's own nativeLibraryDir.
 // espeak-ng-data ships in the engine bundle (data, not code). This shim is
 // Marmalade's own code and contains no espeak source (no espeak headers, no
-// copied code), so the FILE is cleanly MIT — that follows from its authorship
-// plus MIT being GPL-compatible, NOT from the dlopen/arm's-length linking. The
+// copied code), so the FILE is cleanly Apache-2.0 — from its authorship plus
+// Apache-2.0 being GPL-3.0-compatible, NOT from the dlopen/arm's-length link. The
 // distributed APK as a whole is a GPL-3.0-or-later combined work regardless of
 // link method, because it carries the espeak lib.
 //

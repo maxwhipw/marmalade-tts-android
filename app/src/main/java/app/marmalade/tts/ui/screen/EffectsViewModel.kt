@@ -87,7 +87,7 @@ class EffectsViewModel @Inject constructor(
      */
     fun preview(card: EffectCard) {
         val generation = ++previewGeneration
-        synthesizer.cancel()
+        synthesizer.cancelAll()
         _preview.value = EffectsPreviewState(playingId = card.id)
         viewModelScope.launch {
             val voiceId = settings.defaultVoiceId.first()

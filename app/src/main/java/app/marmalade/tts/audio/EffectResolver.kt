@@ -5,7 +5,7 @@ import app.marmalade.tts.data.db.EffectDao
 /**
  * Resolves a stored effect reference — an [app.marmalade.tts.data.db.Effect]
  * row id such as `"builtin:cave"` or a custom effect's id — to the playable
- * [EffectBlock] chain that the DSP ([EffectChain.applyChain]) consumes.
+ * [EffectBlock] chain that the DSP ([StreamingEffectChain]) consumes.
  *
  * Null, unknown, or un-decodable ids resolve to the empty chain (dry — no
  * effect), so a stale `alias.effectId` left over from an uninstalled custom

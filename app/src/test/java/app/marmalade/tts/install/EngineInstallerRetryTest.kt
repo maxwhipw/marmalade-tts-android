@@ -1,9 +1,11 @@
 package app.marmalade.tts.install
 
 import app.marmalade.tts.R
+import java.io.EOFException
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.net.ProtocolException
 import java.net.SocketException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -153,6 +155,82 @@ class EngineInstallerRetryTest {
         assertEquals("AutoUpdates retries it later, not the installer", 1, fetcher.offsets.size)
         assertTrue(result.isFailure)
         assertEquals(InstallFailure.CONNECTION, (installer.state(descriptor.name).value as InstallState.Failed).failure)
+    }
+
+    /**
+     * What Android's HttpURLConnection throws when the other end closes the
+     * connection normally before the body is complete (#425).
+     */
+    private val earlyCloses = listOf<() -> IOException>(
+        { ProtocolException("unexpected end of stream") },
+        { EOFException("Read error") },
+        { IOException("unexpected end of stream on Connection", EOFException("no content")) },
+    )
+
+    @Test
+    fun `a download the other end closed early is retried like a dropped one`() = runTest {
+        val (descriptor, archive) = bundle()
+        for ((i, close) in earlyCloses.withIndex()) {
+            val files = tempFolder.newFolder("early$i")
+            val fetcher = DroppingFetcher(archive, drops = 2, dropWith = close)
+            val installer = TestInstaller(EngineFilesDir { files }, FakeNativeEngineHandle(), fetcher)
+
+            val result = installer.install(descriptor) {}
+
+            assertTrue("${close()}: $result", result.isSuccess)
+            val third = archive.size / 3
+            assertEquals(listOf(0L, third.toLong(), 2L * third), fetcher.offsets)
+        }
+    }
+
+    @Test
+    fun `a download closed early on every try fails with the connection reason`() = runTest {
+        val (descriptor, archive) = bundle()
+        for ((i, close) in earlyCloses.withIndex()) {
+            val files = tempFolder.newFolder("closed$i")
+            val fetcher = DroppingFetcher(archive, drops = 0, openFailure = close())
+            val installer = TestInstaller(EngineFilesDir { files }, FakeNativeEngineHandle(), fetcher)
+
+            installer.install(descriptor) {}
+
+            assertEquals(4, fetcher.offsets.size)
+            assertEquals(InstallFailure.CONNECTION, (installer.state(descriptor.name).value as InstallState.Failed).failure)
+        }
+    }
+
+    @Test
+    fun `an automatic update closed early counts as cut off`() = runTest {
+        val (descriptor, archive) = bundle()
+        for ((i, close) in earlyCloses.withIndex()) {
+            val files = tempFolder.newFolder("auto$i")
+            val fetcher = DroppingFetcher(archive, drops = 9, dropWith = close)
+            val installer = TestInstaller(EngineFilesDir { files }, FakeNativeEngineHandle(), fetcher)
+
+            val inBackground = installer.installViaDescriptor(descriptor, {}, InstallStop(backgrounded = { true }))
+            assertTrue("${inBackground.exceptionOrNull()}", inBackground.exceptionOrNull() is InstallInterruptedException)
+            assertEquals("no error card for it", InstallState.NotInstalled, installer.state(descriptor.name).value)
+
+            val onScreen = installer.installViaDescriptor(descriptor, {}, InstallStop())
+            assertTrue("AutoUpdates tries it again", onScreen.exceptionOrNull()!!.isConnectionLoss())
+        }
+    }
+
+    @Test
+    fun `a damaged archive that ends early while unpacking is not a connection problem`() = runTest {
+        // A whole download (its sha is right) that is only the start of a gzip: unpacking throws an EOFException.
+        val broken = byteArrayOf(0x1F, 0x8B.toByte(), 8)
+        val (descriptor, _) = bundle()
+        val damaged = descriptor.copy(
+            archive = descriptor.archive.copy(sha256 = sha256Hex(broken), sizeBytes = broken.size.toLong()),
+        )
+        val fetcher = DroppingFetcher(broken, drops = 0)
+        val installer = TestInstaller(EngineFilesDir { filesDir }, FakeNativeEngineHandle(), fetcher)
+
+        val error = installer.install(damaged) {}.exceptionOrNull()
+
+        assertTrue("got $error", error is EOFException)
+        assertEquals(1, fetcher.offsets.size)
+        assertEquals(null, (installer.state(descriptor.name).value as InstallState.Failed).failure)
     }
 
     @Test

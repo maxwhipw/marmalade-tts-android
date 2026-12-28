@@ -67,7 +67,7 @@
     <string name="onboarding_system_hint">Tocca il pulsante qui sotto: su quasi tutti i telefoni si apre direttamente la pagina giusta. Se sul tuo non succede, cerca \"Sintesi vocale\" in Sistema → Lingue, in Accessibilità → Audio oppure in Lingue e immissione.</string>
     <string name="onboarding_system_open_settings">Apri le impostazioni TTS di sistema</string>
     <string name="onboarding_system_finish_later">Fine — lo farò dopo</string>
-    <string name="onboarding_system_footnote">Puoi riaprire questa schermata da Impostazioni → Imposta come motore TTS di sistema.</string>
+    <string name="onboarding_system_footnote">Puoi riaprire questa schermata da Opzioni → Imposta come motore TTS di sistema.</string>
     <string name="onboarding_finish">Fine</string>
     <string name="onboarding_install_failed">Installazione non riuscita</string>
 </resources>

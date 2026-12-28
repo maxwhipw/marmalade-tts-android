@@ -15,7 +15,11 @@ import app.marmalade.tts.engine.pocket.PocketVoiceLatentsTest
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import org.junit.After
@@ -98,6 +102,29 @@ class PocketReleaseRaceTest {
         synthLock.unlock()
         queued.join(10_000)
         assertFalse("the queued request is stuck", queued.isAlive)
+    }
+
+    /**
+     * #443 2-5: the async warm-up holds the synth lock while it runs, and
+     * release() cancelled it only once it had that lock: every release right
+     * after a load waited the whole warm-up out.
+     */
+    @Test
+    fun `a release cancels the warm-up that holds the synth lock`() {
+        val engine = PocketEngine(ctx, SettingsRepository(DefaultSettings))
+        val synthLock = fakeLoaded(engine, layOutBundle(PocketVoiceCatalog.ENGINE), tokenizer = false)
+        runBlocking { synthLock.lock() }
+        val warmup = CoroutineScope(Dispatchers.Default).launch {
+            try {
+                awaitCancellation()
+            } finally {
+                synthLock.unlock()
+            }
+        }
+        set(engine, "warmupJob", warmup)
+        val releasing = thread(isDaemon = true) { engine.release() }
+        releasing.join(3_000)
+        assertFalse("release() waited for the warm-up", releasing.isAlive)
     }
 
     /**

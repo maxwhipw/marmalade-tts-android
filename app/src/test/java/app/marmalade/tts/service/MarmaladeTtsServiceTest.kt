@@ -16,6 +16,8 @@ import app.marmalade.tts.data.PrimaryPointers
 import app.marmalade.tts.data.PrimaryAliasRepository
 import app.marmalade.tts.audio.EffectBlock
 import app.marmalade.tts.audio.EffectResolver
+import app.marmalade.tts.audio.applyChain
+import app.marmalade.tts.audio.shapeWhole
 import app.marmalade.tts.audio.watermark.MarkingLatency
 import app.marmalade.tts.audio.watermark.Watermark
 import app.marmalade.tts.audio.watermark.WatermarkModel
@@ -47,13 +49,13 @@ import app.marmalade.tts.lang.LangDetector
 import app.marmalade.tts.lang.LanguageRoute
 import app.marmalade.tts.preprocessing.EngineProfiles
 import app.marmalade.tts.preprocessing.Preprocessor
-import app.marmalade.tts.preprocessing.PreprocessingRules
 import java.util.Locale
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import kotlin.math.sin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.onEach
@@ -61,9 +63,11 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.runBlocking
 import app.marmalade.tts.engine.EngineRegistry
 import app.marmalade.tts.engine.MarkingDelay
+import app.marmalade.tts.engine.RenderMeter
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.After
@@ -146,9 +150,7 @@ class MarmaladeTtsServiceTest {
             PocketVoiceCatalog.voices +
                 VitsVoiceCatalog.voices,
         )
-        preprocessor = Preprocessor(
-            rulesByName = PreprocessingRules.ALL.associateBy { it.name },
-        )
+        preprocessor = Preprocessor()
         service = MarmaladeTtsService()
         // A real base context, so filesDir resolves: liveVoiceId reads it to
         // see which engines a retired voice's replacements are installed on.
@@ -331,6 +333,8 @@ class MarmaladeTtsServiceTest {
             kotlinx.coroutines.flow.flowOf(emptyList())
         override suspend fun findByName(name: String) = null
         override suspend fun upsert(alias: app.marmalade.tts.data.db.VoiceAlias) = Unit
+        override suspend fun insert(alias: app.marmalade.tts.data.db.VoiceAlias) = Unit
+        override suspend fun update(alias: app.marmalade.tts.data.db.VoiceAlias) = 0
         override suspend fun delete(id: String) = Unit
         override suspend fun repointEngine(fromEngine: String, toEngine: String) = Unit
         override suspend fun repointVoice(fromVoiceId: String, toVoiceId: String, toEngine: String) = Unit
@@ -724,6 +728,19 @@ class MarmaladeTtsServiceTest {
     )
 
     /**
+     * What Android says about [CALLER_UID]: one app, or the [packages] it can
+     * tell us of that share a user id (`sharedUserId`), whose name is
+     * "<id>:<app id>" and no package's.
+     */
+    private fun behindCallerUid(vararg packages: String, shared: Boolean = packages.size > 1, uid: Int = CALLER_UID) {
+        val ctx: Context = ApplicationProvider.getApplicationContext()
+        org.robolectric.Shadows.shadowOf(ctx.packageManager).apply {
+            setNameForUid(uid, if (shared) "com.example.shared:$uid" else packages.single())
+            setPackagesForUid(uid, *packages)
+        }
+    }
+
+    /**
      * An app (uid [CALLER_UID], package [CALLER]) routed to [perApp]; [primary]
      * set as the primary when given; [others] after them in the alias list.
      */
@@ -733,13 +750,15 @@ class MarmaladeTtsServiceTest {
         others: List<app.marmalade.tts.data.db.VoiceAlias> = emptyList(),
     ) {
         val ctx: Context = ApplicationProvider.getApplicationContext()
-        org.robolectric.Shadows.shadowOf(ctx.packageManager).setNameForUid(CALLER_UID, CALLER)
+        behindCallerUid(CALLER)
         val rows = (listOfNotNull(perApp, primary) + others).sortedBy { it.createdAt }
         val aliasDao = object : app.marmalade.tts.data.db.VoiceAliasDao {
             override fun getAll() = kotlinx.coroutines.flow.flowOf(rows)
             override suspend fun findById(id: String) = rows.firstOrNull { it.id == id }
             override suspend fun findByName(name: String) = rows.firstOrNull { it.name == name }
             override suspend fun upsert(alias: app.marmalade.tts.data.db.VoiceAlias) = Unit
+            override suspend fun insert(alias: app.marmalade.tts.data.db.VoiceAlias) = Unit
+            override suspend fun update(alias: app.marmalade.tts.data.db.VoiceAlias) = 0
             override suspend fun delete(id: String) = Unit
             override suspend fun repointEngine(fromEngine: String, toEngine: String) = Unit
             override suspend fun repointVoice(fromVoiceId: String, toVoiceId: String, toEngine: String) = Unit
@@ -757,9 +776,9 @@ class MarmaladeTtsServiceTest {
     }
 
     /** A request from the routed app ([installRoutes]). */
-    private fun fromCaller(text: String = "hello"): SynthesisRequest =
+    private fun fromCaller(text: String = "hello", uid: Int = CALLER_UID): SynthesisRequest =
         SynthesisRequest(text, Bundle()).also { req ->
-            SynthesisRequest::class.java.getDeclaredField("mCallerUid").apply { isAccessible = true }.setInt(req, CALLER_UID)
+            SynthesisRequest::class.java.getDeclaredField("mCallerUid").apply { isAccessible = true }.setInt(req, uid)
         }
 
     private val hindiVoice = RetiredKokoro.voiceId("hf_alpha")
@@ -1053,6 +1072,51 @@ class MarmaladeTtsServiceTest {
         } finally {
             java.io.File(ctx.filesDir, app.marmalade.tts.data.ScreenReaderGrace.STATE_FILE).delete()
             java.io.File(ctx.filesDir, app.marmalade.tts.engine.GraceWarning.HEARD_FILE).delete()
+        }
+    }
+
+    /**
+     * #442 1-10: a voice standing in for one that failed runs under the
+     * request's own job, as the main path does, so a grace warning the user
+     * swiped away isn't stored as heard because its render had finished.
+     */
+    @Test
+    fun standIn_442_aGraceVoiceStandingInRunsUnderTheRequestsJob() {
+        val ctx: Context = ApplicationProvider.getApplicationContext()
+        val bella = KittenDirectVoiceCatalog.voiceId("Bella")
+        try {
+            java.io.File(ctx.filesDir, "engines/${PocketVoiceCatalog.ENGINE}").deleteRecursively()
+            java.io.File(ctx.filesDir, "engines/${KittenDirectVoiceCatalog.ENGINE}").mkdirs()
+            app.marmalade.tts.data.ScreenReaderGrace.write(ctx.filesDir, setOf(bella))
+            fakeDao.rows += KittenDirectVoiceCatalog.voices.associateBy { it.id }
+            // Italian Pocket is installed and fails to load (no ONNX Runtime here).
+            installPocket(PocketLanguages.ITALIAN.engine)
+            installPrimary(PocketLanguages.ITALIAN.engine, "${PocketLanguages.ITALIAN.engine}:paola", null)
+            val requests = mutableListOf<app.marmalade.tts.engine.SpeechRequest?>()
+            val spoken = RecordingEngine(KittenDirectVoiceCatalog.ENGINE)
+            register(object : TtsEngine by spoken {
+                override fun synthesizeStream(
+                    text: String,
+                    voiceId: String,
+                    speed: Float,
+                    phonemizationLanguage: String?,
+                    playbackRate: Float,
+                    sentencePauseMs: Int,
+                ): Flow<SynthAudio> = kotlinx.coroutines.flow.flow {
+                    requests += kotlinx.coroutines.currentCoroutineContext()[app.marmalade.tts.engine.SpeechRequest]
+                    // The user swipes on.
+                    service.onStop()
+                    emit(SynthAudio(ShortArray(2_400) { 1_000 }, sampleRate))
+                }
+            })
+
+            service.onSynthesizeText(newRequestWithLanguage(italianParagraph, "ita", "ITA"), FakeSynthesisCallback())
+
+            assertEquals("Bella stood in once", 1, requests.size)
+            assertNotNull("under the request's job", requests.single())
+            assertTrue("the job a stop cancels", requests.single()!!.job.isCancelled)
+        } finally {
+            java.io.File(ctx.filesDir, app.marmalade.tts.data.ScreenReaderGrace.STATE_FILE).delete()
         }
     }
 
@@ -1447,6 +1511,8 @@ class MarmaladeTtsServiceTest {
             override suspend fun findById(id: String) = rows.firstOrNull { it.id == id }
             override suspend fun findByName(name: String) = rows.firstOrNull { it.name == name }
             override suspend fun upsert(alias: app.marmalade.tts.data.db.VoiceAlias) = Unit
+            override suspend fun insert(alias: app.marmalade.tts.data.db.VoiceAlias) = Unit
+            override suspend fun update(alias: app.marmalade.tts.data.db.VoiceAlias) = 0
             override suspend fun delete(id: String) = Unit
             override suspend fun repointEngine(fromEngine: String, toEngine: String) = Unit
             override suspend fun repointVoice(fromVoiceId: String, toVoiceId: String, toEngine: String) = Unit
@@ -1507,6 +1573,56 @@ class MarmaladeTtsServiceTest {
         // An app that picked it itself still has it.
         speak(named("Heart", text, uid = CALLER_UID + 1))
         assertEquals(2, cloud.calls)
+    }
+
+    /** Alba is English's primary and told to the app as its default; then the user makes the cloud's Heart primary. */
+    private fun albaToldThenCloudPrimary() {
+        installCloudVoices("af_heart")
+        fakeSettings.keys.value = mapOf("venice" to "k")
+        val heart = alias("Heart", "${CloudApiVoiceCatalog.ENGINE}:venice:tts-kokoro:af_heart").withLanguage("en")
+        aliasesOn(alias("Alba", englishDefault), heart)
+        fakeSettings.setPrimaries(mapOf("en" to "Alba"))
+        setLanguage("eng", "USA")
+        fakeSettings.setPrimaries(mapOf("en" to "Heart"))
+    }
+
+    /** What Android's `TextToSpeech.setLanguage` asks of us (AOSP 9 to 16): our default, then to load it. */
+    private fun setLanguage(lang: String, country: String): String =
+        service.onGetDefaultVoiceNameFor(lang, country, "").also { assertEquals(TextToSpeech.SUCCESS, service.onIsValidVoiceName(it)) }
+
+    private val longEnglish = "hello there, the weather is nice today and we are going out"
+
+    /** #465: the app's user picks Alba, on the phone, once a cloud alias is primary: the text stays there. */
+    @Test
+    fun anOnDeviceAliasPickedWhileACloudOneIsPrimaryKeepsTheText() {
+        albaToldThenCloudPrimary()
+        assertEquals(TextToSpeech.SUCCESS, service.onIsValidVoiceName("Alba")) // setVoice
+        assertEquals(englishDefault, resolve(named("Alba", longEnglish)).voiceId)
+
+        // Also from an app that connected since, and was told Heart.
+        assertEquals("Heart", setLanguage("eng", "USA"))
+        assertEquals(TextToSpeech.SUCCESS, service.onIsValidVoiceName("Alba"))
+        assertEquals(englishDefault, resolve(named("Alba", longEnglish)).voiceId)
+    }
+
+    /** ... while an app that never picked anything gets the cloud voice the user chose, whichever default it still names. */
+    @Test
+    fun anAppThatOnlyUsesTheDefaultFollowsTheUserToTheCloudVoice() {
+        albaToldThenCloudPrimary()
+        assertTrue(resolve(named("Alba", longEnglish)).voiceId.endsWith("af_heart"))
+        assertEquals("Heart", setLanguage("eng", "USA"))
+        assertTrue(resolve(named("Heart", longEnglish)).voiceId.endsWith("af_heart"))
+    }
+
+    /** Told Alba again since its pick, the app may only carry Android's stamp. */
+    @Test
+    fun aPickEndsWhenTheAppIsToldThatNameAsItsDefaultAgain() {
+        albaToldThenCloudPrimary()
+        service.onIsValidVoiceName("Alba")
+        fakeSettings.setPrimaries(mapOf("en" to "Alba"))
+        setLanguage("eng", "USA")
+        fakeSettings.setPrimaries(mapOf("en" to "Heart"))
+        assertTrue(resolve(named("Alba", longEnglish)).voiceId.endsWith("af_heart"))
     }
 
     /**
@@ -3006,7 +3122,7 @@ class MarmaladeTtsServiceTest {
 
         init {
             val ctx: Context = ApplicationProvider.getApplicationContext()
-            org.robolectric.Shadows.shadowOf(ctx.packageManager).setNameForUid(CALLER_UID, CALLER)
+            behindCallerUid(CALLER)
             installCloudVoices("bf_alice")
             fakeSettings.setPrimaries(mapOf("en" to "alba"))
             val dao = object : app.marmalade.tts.data.db.VoiceAliasDao by aliases {
@@ -3034,6 +3150,88 @@ class MarmaladeTtsServiceTest {
         }
 
         fun snapshot(): Any? = MarmaladeTtsService::class.java.getDeclaredField("primariesSnapshot").apply { isAccessible = true }.get(service)
+    }
+
+    // -- #442 1-8: the voice-sample renderer speaks through an alias per voice --
+
+    /** Its line must stay with the alias: text clearly in another language would go to that language's voice. */
+    @Test
+    fun sampleLines_eachVoicesLineIsSpokenByTheAliasOnIt() {
+        val voices = app.marmalade.tts.data.VoiceSampleSet.voices
+        installPocket(*voices.map { it.engine }.distinct().toTypedArray())
+        assertTrue(voices.isNotEmpty())
+        for (v in voices) {
+            aliasesOn(alias("sample", v.id))
+            assertEquals(v.id, resolve(newRequestWithVoice(app.marmalade.tts.data.PreviewLines.lineFor(v), "sample")).voiceId)
+        }
+    }
+
+    // -- #442 1-4: an app with a shared user id ------------------------------
+
+    /** [Followed]'s app routed to Kathleen, with a user id that others may share. */
+    @Test
+    fun sharedUserId_anAppAloneWithItsId_getsItsOwnVoice() {
+        val f = Followed()
+        behindCallerUid(CALLER, shared = true)
+        assertEquals(kathleen, f.routedVoice())
+    }
+
+    /** Which of the two is asking can't be told: the companion must not get a voice the user gave the other app. */
+    @Test
+    fun sharedUserId_withAnAppTheUserChoseNothingFor_keepsThePrimary() {
+        val f = Followed()
+        behindCallerUid(CALLER, "com.example.companion")
+        assertEquals(englishDefault, f.routedVoice())
+    }
+
+    @Test
+    fun sharedUserId_appsWithTheSameVoice_getIt_andWithDifferentOnesThePrimary() {
+        val f = Followed()
+        behindCallerUid(CALLER, "com.example.companion")
+        runBlocking { f.routes.upsert(app.marmalade.tts.data.db.AppAliasMapping("com.example.companion", "kath", null, 0L)) }
+        assertEquals(kathleen, f.routedVoice())
+        runBlocking { f.routes.upsert(app.marmalade.tts.data.db.AppAliasMapping("com.example.companion", "nova", null, 0L)) }
+        assertEquals(englishDefault, f.routedVoice())
+    }
+
+    /** Android's own ids (Settings' `android.uid.system`) are shared by system packages of all kinds. */
+    @Test
+    fun sharedUserId_ofTheSystem_keepsThePrimary() {
+        val f = Followed()
+        val system = android.os.Process.SYSTEM_UID
+        behindCallerUid(CALLER, shared = true, uid = system)
+        assertEquals(englishDefault, resolve(fromCaller(uid = system)).voiceId)
+    }
+
+    /** What [CALLER_UID]'s text is spoken with when a cloud alias is English's primary and [CALLER] is routed to Alba, on the phone. */
+    private fun keptOnPhone(vararg behind: String, uid: Int = CALLER_UID, name: String? = null): MarmaladeTtsService.SynthParams {
+        installCloudVoices("af_heart")
+        fakeSettings.keys.value = mapOf("venice" to "k")
+        val alba = alias("Alba", englishDefault)
+        val heart = alias("Heart", "${CloudApiVoiceCatalog.ENGINE}:venice:tts-kokoro:af_heart").withLanguage("en")
+        installRoutes(perApp = alba, primary = null, others = listOf(heart))
+        fakeSettings.setPrimaries(mapOf("en" to "Heart"))
+        behindCallerUid(*behind, shared = true, uid = uid)
+        val text = "hello there, the weather is nice today and we are going out"
+        return resolve(if (name == null) fromCaller(text, uid) else named(name, text, uid))
+    }
+
+    /** #472: one of the apps behind the id is kept on the phone, so no cloud voice gets what may be its text. */
+    @Test
+    fun sharedUserId_withAnAppRoutedToThePhone_neverReachesACloudVoice() {
+        assertEquals(englishDefault, keptOnPhone(CALLER, "com.example.companion").voiceId)
+        assertEquals("nor by name", englishDefault, keptOnPhone(CALLER, "com.example.companion", name = "Heart").voiceId)
+    }
+
+    @Test
+    fun sharedUserId_ofTheSystem_withAnAppRoutedToThePhone_neverReachesACloudVoice() {
+        assertEquals(englishDefault, keptOnPhone(CALLER, uid = android.os.Process.SYSTEM_UID).voiceId)
+    }
+
+    /** The user chose the cloud voice, and nothing behind this id is kept on the phone. */
+    @Test
+    fun sharedUserId_withNoRouteAtAll_keepsTheCloudPrimary() {
+        assertTrue(keptOnPhone("com.example.one", "com.example.companion").voiceId.endsWith("af_heart"))
     }
 
     /** Before the first emission a request reads them itself. */
@@ -3532,7 +3730,7 @@ class MarmaladeTtsServiceTest {
     }
 
     @Test
-    fun onSynthesizeText_batchedEmotion_isWatermarked() {
+    fun onSynthesizeText_emotionEmoji_isWatermarked() {
         fakeEngine.nextPcm = ShortArray(30_000) { (it % 200).toShort() }
         val plain = FakeSynthesisCallback()
         service.onSynthesizeText(pickedAlias("hello world 😭", englishDefault), plain)
@@ -3544,6 +3742,74 @@ class MarmaladeTtsServiceTest {
         assertEquals(a.size, b.size)
         assertTrue(a.isNotEmpty())
         for (i in 100 until a.size - 100) if (i % 24_000 !in 100..23_900) continue else assertEquals("sample $i", (a[i] + 328).toDouble(), b[i].toDouble(), 2.0)
+    }
+
+    // -- an emotion emoji streams like any other text (#120 CORRECT-7) -------
+
+    /** [request]'s speech rate in percent, as Android sets it. */
+    private fun setRate(request: SynthesisRequest, percent: Int) {
+        SynthesisRequest::class.java.getDeclaredField("mSpeechRate").apply { isAccessible = true }.setInt(request, percent)
+    }
+
+    private val emotionEmoji = listOf("😍", "😡", "😎", "😭", "🙄", "😁", "🙂", "🤣", "😮", "😅", "🤔")
+
+    @Test
+    fun onSynthesizeText_emotionEmoji_isHeardBeforeTheEngineFinishes() {
+        val callback = FakeSynthesisCallback()
+        var heardMeanwhile = false
+        fakeEngine.slices = listOf(ShortArray(24_000) { (it % 200).toShort() }, ShortArray(24_000) { (it % 150).toShort() })
+        fakeEngine.beforeSlice = { i ->
+            if (i == 1) {
+                heardMeanwhile = kotlinx.coroutines.withTimeoutOrNull(2_000) {
+                    while (audioBytes(callback) == 0) kotlinx.coroutines.delay(5)
+                } != null
+            }
+        }
+        service.onSynthesizeText(pickedAlias("What a day 😍 and more to say.", englishDefault), callback)
+        assertTrue("no audio until the engine had rendered everything", heardMeanwhile)
+        assertEquals(FakeSynthesisCallback.Event.Done, callback.events.last())
+    }
+
+    /** The audio is what shaping the finished render gave, whatever the slices, with a speed and an effect after it. */
+    @Test
+    fun onSynthesizeText_emotionEmoji_soundsAsItDidWhenRenderedWhole() {
+        val voice = ShortArray(30_000) { (8_000 * kotlin.math.sin(it * 0.05) + it % 37).toInt().toShort() }
+        val blocks = listOf(EffectBlock.Echo(0.8f, 0.7f, 60f, 0.4f))
+        setField(service, "effectResolver", object : EffectResolver {
+            override suspend fun blocksFor(effectId: String?): List<EffectBlock> = blocks
+        })
+        // A slice too short to give a shaped sample, and one of nothing, among them.
+        val cuts = listOf(0, 7_001, 7_002, 7_002, 19_999, 30_000)
+        fakeEngine.slices = cuts.zipWithNext { a, b -> voice.copyOfRange(a, b) }
+        for (emoji in emotionEmoji) {
+            val shaped = app.marmalade.tts.preprocessing.ProsodyApplier.shapeWhole(voice, 24_000, app.marmalade.tts.preprocessing.EmojiProsody.detect(emoji).emotion)
+            for (rate in listOf(100, 150)) {
+                val request = pickedAlias("Well now $emoji there.", englishDefault).also { setRate(it, rate) }
+                val chain = listOfNotNull(EffectBlock.Tempo(1.5f).takeIf { rate == 150 }) + blocks
+                assertArrayEquals("$emoji at $rate%", app.marmalade.tts.audio.EffectChain.applyChain(shaped, 24_000, chain), pcmOf(speak(request)))
+            }
+        }
+    }
+
+    /** The emotion plays the audio faster or slower too, and chunk mode counts on the played rate. */
+    @Test
+    fun onSynthesizeText_emotionEmoji_engineKnowsHowFastItPlays() {
+        // Long enough that the speed change's own tail (~15 ms) doesn't count.
+        fakeEngine.nextPcm = ShortArray(240_000) { 1 }
+        for (emoji in listOf("", "😮", "😭")) {
+            val request = pickedAlias("Oh $emoji really.", englishDefault).also { setRate(it, 200) }
+            val played = pcmOf(speak(request)).size
+            assertEquals(emoji, 240_000.0 / played, fakeEngine.playbackRates.last().toDouble(), 0.02)
+        }
+    }
+
+    @Test
+    fun onSynthesizeText_emotionEmoji_isMeasuredLikeAnyRequest() {
+        fakeEngine.nextPcm = ShortArray(2_400)
+        fakeEngine.loaded = true
+        fakeEngine.onRender = { it.firstSlice(700.0, 480.0); it.pieceDone(2_500.0, 2_480.0) }
+        service.onSynthesizeText(pickedAlias("hello world 😭", englishDefault), FakeSynthesisCallback())
+        assertEquals(0.9, fakeSettings.recordedRtfs.poll(5, java.util.concurrent.TimeUnit.SECONDS)!!.second, 1e-9)
     }
 
     @Test
@@ -3559,6 +3825,44 @@ class MarmaladeTtsServiceTest {
         fakeEngine.nextPcm = ShortArray(2_400)
         service.onSynthesizeText(pickedAlias("hello world", englishDefault), FakeSynthesisCallback())
         assertEquals(listOf<Long?>(null), fakeEngine.markingDelays)
+    }
+
+    // -- the measured render speed chunk mode decides on (#404) --------------
+
+    @Test
+    fun onSynthesizeText_warmRequest_recordsItsMeasuredRtf() {
+        fakeEngine.nextPcm = ShortArray(2_400)
+        fakeEngine.loaded = true
+        // 480 ms, then 2 s more in 1.8 s; the 700 ms before the first slice don't count.
+        fakeEngine.onRender = { it.firstSlice(700.0, 480.0); it.pieceDone(2_500.0, 2_480.0) }
+        service.onSynthesizeText(pickedAlias("hello world", englishDefault), FakeSynthesisCallback())
+        val (engine, rtf) = fakeSettings.recordedRtfs.poll(5, java.util.concurrent.TimeUnit.SECONDS)!!
+        assertEquals(PocketVoiceCatalog.ENGINE, engine)
+        assertEquals(0.9, rtf, 1e-9)
+        assertEquals("the average starts from what requests decided on so far", listOf(0.4), fakeSettings.rtfSeeds.toList())
+    }
+
+    @Test
+    fun onSynthesizeText_requestThatLoadsTheEngine_orMeasuresTooLittle_recordsNoRtf() {
+        fakeEngine.nextPcm = ShortArray(2_400)
+        fakeEngine.onRender = { it.firstSlice(0.0, 480.0); it.pieceDone(1_800.0, 2_480.0) }
+        service.onSynthesizeText(pickedAlias("hello world", englishDefault), FakeSynthesisCallback())
+        fakeEngine.loaded = true
+        fakeEngine.onRender = { it.firstSlice(0.0, 480.0); it.pieceDone(900.0, 1_000.0) }
+        service.onSynthesizeText(pickedAlias("hello world", englishDefault), FakeSynthesisCallback())
+        assertNull(fakeSettings.recordedRtfs.poll(300, java.util.concurrent.TimeUnit.MILLISECONDS))
+    }
+
+    @Test
+    fun onSynthesizeText_requestThatFails_stillRecordsThePiecesItRendered() {
+        fakeEngine.loaded = true
+        fakeEngine.onRender = {
+            it.firstSlice(0.0, 480.0)
+            it.pieceDone(1_800.0, 2_480.0)
+            throw kotlinx.coroutines.CancellationException("stopped")
+        }
+        service.onSynthesizeText(pickedAlias("hello world", englishDefault), FakeSynthesisCallback())
+        assertEquals(0.9, fakeSettings.recordedRtfs.poll(5, java.util.concurrent.TimeUnit.SECONDS)!!.second, 1e-9)
     }
 
     @Test
@@ -3672,9 +3976,9 @@ class MarmaladeTtsServiceTest {
         assertEquals(emptyList<String>(), shade())
     }
 
-    /** The batched path (an emotion emoji) is filtered too. */
+    /** Text with an emotion emoji is filtered too. */
     @Test
-    fun unreadText_theBatchedPathSkipsItToo() {
+    fun unreadText_withAnEmotionEmojiSkipsItToo() {
         fakeEngine.nextPcm = ShortArray(1024) { 1 }
         speak(pickedAlias("So sad 東京 today 😭", englishDefault))
         assertEquals("So sad today", fakeEngine.calls.single().first.trimEnd('.'))
@@ -4016,7 +4320,7 @@ class MarmaladeTtsServiceTest {
     /** A request from [caller], a screen reader that is on unless [screenReader] is false. */
     private fun fromScreenReader(text: String, caller: String = talkBack, screenReader: Boolean = true): SynthesisRequest {
         val ctx: Context = ApplicationProvider.getApplicationContext()
-        org.robolectric.Shadows.shadowOf(ctx.packageManager).setNameForUid(CALLER_UID, caller)
+        behindCallerUid(caller)
         service.screenReaderLabelOf = { if (screenReader && it == caller) "TalkBack" else null }
         return SynthesisRequest(text, Bundle()).also { req ->
             SynthesisRequest::class.java.getDeclaredField("mCallerUid").apply { isAccessible = true }.setInt(req, CALLER_UID)
@@ -4109,6 +4413,28 @@ class MarmaladeTtsServiceTest {
         assertEquals(1, fakeEngine.calls.size)
         assertSpokeWithoutError(second)
         assertEquals(audioBytes(first), audioBytes(second))
+    }
+
+    /** #404: a request's measured speed is a settings write, and every settings flow emits again after one. */
+    @Test
+    fun noVoiceLine_staysInMemoryWhenAMeasuredSpeedIsFiled() {
+        installPocketPrimary()
+        service.onLoadLanguage("eng", "USA", "") // follows the engines' rules
+        val following = service.followPrimaries()
+        fakeEngine.nextPcm = ShortArray(4096) { (it % 100).toShort() }
+        Thread.sleep(300) // their first emissions, which clear the lines
+        speak(fromScreenReader(devanagari))
+        assertEquals(1, fakeEngine.calls.size)
+        runBlocking { fakeSettings.recordSystemTtsRtf(PocketVoiceCatalog.ENGINE, 0.5, seed = null) }
+        Thread.sleep(300)
+        speak(fromScreenReader(devanagari))
+        assertEquals("said again from memory", 1, fakeEngine.calls.size)
+        // A real change still drops it.
+        runBlocking { fakeSettings.setEnabledRules(PocketVoiceCatalog.ENGINE, emptySet()) }
+        Thread.sleep(300)
+        speak(fromScreenReader(devanagari))
+        assertEquals(2, fakeEngine.calls.size)
+        following.cancel()
     }
 
     /**
@@ -4654,7 +4980,22 @@ internal class FakePocketEngine(
      */
     var streamForever: Boolean = false
 
+    /** If set, a render emits these instead of [nextPcm], each after [beforeSlice]. */
+    var slices: List<ShortArray>? = null
+    var beforeSlice: suspend (Int) -> Unit = {}
+
+    /** playbackRate of each stream. */
+    val playbackRates: MutableList<Float> = mutableListOf()
+
+    /** Whether the engine reads as loaded before a request (#404: only warm requests are measured). */
+    var loaded: Boolean = false
+
+    /** What the render reports to the request's [RenderMeter] (#404). */
+    var onRender: (RenderMeter) -> Unit = {}
+
     override val sampleRate: Int get() = 24_000
+
+    override fun isLoaded(): Boolean = loaded
 
     override fun isInstalled(): Boolean = synthesizeException !is EngineNotInstalledException
 
@@ -4669,11 +5010,10 @@ internal class FakePocketEngine(
         phonemizationLanguage: String?,
         sentencePauseMs: Int,
     ): SynthAudio {
-        calls += Triple(text, voiceId, speed)
-        languages += phonemizationLanguage
-        sentencePauses += sentencePauseMs
-        synthesizeException?.let { throw it }
-        return SynthAudio(pcm = nextPcm, sampleRate = sampleRate)
+        // As the real engine: the stream, whole.
+        var pcm = ShortArray(0)
+        synthesizeStream(text, voiceId, speed, phonemizationLanguage, sentencePauseMs = sentencePauseMs).collect { pcm += it.pcm }
+        return SynthAudio(pcm = pcm, sampleRate = sampleRate)
     }
 
     // The service's streaming path collects synthesizeStream; the real
@@ -4690,7 +5030,9 @@ internal class FakePocketEngine(
         calls += Triple(text, voiceId, speed)
         languages += phonemizationLanguage
         sentencePauses += sentencePauseMs
+        playbackRates += playbackRate
         markingDelays += kotlinx.coroutines.currentCoroutineContext()[MarkingDelay]?.ms?.invoke()
+        kotlinx.coroutines.currentCoroutineContext()[RenderMeter]?.let(onRender)
         synthesizeException?.let { throw it }
         if (streamForever) {
             while (true) {
@@ -4698,7 +5040,10 @@ internal class FakePocketEngine(
                 kotlinx.coroutines.delay(5)
             }
         }
-        emit(SynthAudio(pcm = nextPcm, sampleRate = sampleRate))
+        (slices ?: listOf(nextPcm)).forEachIndexed { i, pcm ->
+            beforeSlice(i)
+            emit(SynthAudio(pcm = pcm, sampleRate = sampleRate, resumePoint = i == 0))
+        }
     }
 }
 
@@ -4810,7 +5155,7 @@ internal class FakeVoiceMetaDao(seed: List<VoiceMeta>) : VoiceMetaDao {
 // collected in this test).
 // ---------------------------------------------------------------------------
 
-internal class FakePreprocessSettings(
+internal open class FakePreprocessSettings(
     initialRules: Set<String> = EngineProfiles.defaultsFor(PocketVoiceCatalog.ENGINE),
 ) : SettingsRepository(NoOpPreferencesDataStoreForService) {
     private val rules = MutableStateFlow(initialRules)
@@ -4819,11 +5164,32 @@ internal class FakePreprocessSettings(
     val rulesByEngine = HashMap<String, Set<String>>()
     override fun enabledRules(engineName: String): Flow<Set<String>> {
         if (rulesFail) throw java.io.IOException("rules unreadable")
-        return rulesByEngine[engineName]?.let { MutableStateFlow(it) } ?: rules
+        return (rulesByEngine[engineName]?.let { MutableStateFlow(it) } ?: rules).again()
     }
     override suspend fun setEnabledRules(engineName: String, rules: Set<String>) {
         this.rules.value = rules
     }
+
+    /** Every measured render speed filed, engine to RTF (#404). */
+    val recordedRtfs = java.util.concurrent.LinkedBlockingQueue<Pair<String, Double>>()
+    /** The averages' starting points asked for with them. */
+    val rtfSeeds = java.util.concurrent.LinkedBlockingQueue<Double>()
+    override suspend fun recordSystemTtsRtf(engineName: String, sampleRtf: Double, seed: Double?): Double {
+        seed?.let { rtfSeeds += it }
+        writes.value++
+        recordedRtfs += engineName to sampleRtf
+        return sampleRtf
+    }
+    /** What the app measured itself: where system TTS's average starts. */
+    override val engineRtf: Flow<Map<String, Double>> = flowOf(mapOf(PocketVoiceCatalog.ENGINE to 0.4))
+
+    /**
+     * Writes of settings this fake keeps apart. The real ones share a
+     * DataStore, so every flow emits again after any write, unchanged or not:
+     * the flows the service follows do here too ([again]).
+     */
+    private val writes = MutableStateFlow(0)
+    private fun <T> Flow<T>.again(): Flow<T> = combine(writes) { value, _ -> value }
 
     /** The cloud providers' keys, in memory. */
     val keys = MutableStateFlow(emptyMap<String, String>())
@@ -4851,6 +5217,10 @@ internal class FakePreprocessSettings(
     }
 
     /** The languages asked for with them (#370), on "disk". */
+    private val pickedDefaultsOnDisk = MutableStateFlow(emptySet<String>()) // #465
+    override val pickedDefaults: Flow<Set<String>> = pickedDefaultsOnDisk // #465
+    override suspend fun setPickedDefault(entry: String, picked: Boolean) { pickedDefaultsOnDisk.value = pickedDefaultsOnDisk.value.let { if (picked) it + entry else it - entry } } // #465
+
     val namedDefaultAsksOnDisk = MutableStateFlow(emptySet<String>())
     override val namedDefaultAsks: Flow<Set<String>> = namedDefaultAsksOnDisk
     /** Writes of [namedDefaultAsks] throw while set: a DataStore failure. */
@@ -4862,7 +5232,7 @@ internal class FakePreprocessSettings(
 
     // In memory: the parent's flow is on the no-op DataStore, which never emits.
     private val pointers = MutableStateFlow(PrimaryPointers())
-    override val primaryPointers: Flow<PrimaryPointers> = pointers
+    override val primaryPointers: Flow<PrimaryPointers> = pointers.again()
     override suspend fun updatePrimaryPointers(change: suspend (PrimaryPointers) -> PrimaryPointers) {
         pointers.value = change(pointers.value)
     }

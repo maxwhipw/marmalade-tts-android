@@ -61,7 +61,7 @@ import app.marmalade.tts.ui.theme.depth
 /**
  * Settings → About → Open-source licenses. Lists every third-party component
  * Marmalade ships or downloads, grouped by license, each with its correct
- * copyright holder — and fronts the app's licensing posture: MIT source,
+ * copyright holder — and fronts the app's licensing posture: Apache-2.0 source,
  * and a 2.0.0 APK that is GPL-3.0-or-later again because it compiles in
  * espeak-ng for the screen-reader grace period (#266; the text is
  * [LicenseCatalog.POSTURE]).

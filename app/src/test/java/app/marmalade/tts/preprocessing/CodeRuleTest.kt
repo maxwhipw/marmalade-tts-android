@@ -14,7 +14,7 @@ import org.junit.Test
  */
 class CodeRuleTest {
 
-    private val preprocessor = Preprocessor(rulesByName = PreprocessingRules.ALL.associateBy { it.name })
+    private val preprocessor = Preprocessor()
 
     private fun code(text: String) = preprocessor.apply(text, setOf("code"))
     /** The rule alone, without the pipeline's whitespace collapse. */

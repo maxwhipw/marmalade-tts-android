@@ -7,6 +7,7 @@ import app.marmalade.tts.BuildConfig
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.IOException
+import java.util.zip.CRC32
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -66,13 +67,15 @@ class SharedEspeakData internal constructor(
 
     /**
      * Returns the seeded espeak-ng-data dir, seeding or re-seeding first if
-     * the version marker is absent or stale. Throws [IOException] when the
+     * the version marker is absent or stale, or the files aren't what was
+     * copied (#443: espeak doesn't return an error for data it can't read,
+     * it ends the process). Throws [IOException] when the
      * seed can't be produced — callers (engine `doLoad`) already surface
      * load failures with context.
      */
     fun ensure(): File = synchronized(lock) {
         val marker = File(targetDir, MARKER_NAME)
-        if (marker.isFile && marker.readText() == dataVersion && isComplete(targetDir)) {
+        if (marker.isFile && isComplete(targetDir) && marker.readText() == runCatching(::stamp).getOrNull()) {
             return targetDir
         }
         Log.i(TAG, "seeding espeak-ng-data v$dataVersion to $targetDir")
@@ -84,8 +87,18 @@ class SharedEspeakData internal constructor(
         }
         // Marker written LAST: a crash mid-copy leaves no (or a stale)
         // marker, so the next ensure() re-seeds from scratch.
-        marker.writeText(dataVersion)
+        marker.writeText(stamp())
         targetDir
+    }
+
+    /**
+     * What the marker holds: [dataVersion], how many files and bytes the tree
+     * has now, and a checksum of [CORE_FILES]. Throws when one can't be read.
+     */
+    private fun stamp(): String {
+        val files = targetDir.walk().filter { it.isFile && it.name != MARKER_NAME }.toList()
+        val core = CRC32().apply { CORE_FILES.forEach { update(File(targetDir, it).readBytes()) } }
+        return "$dataVersion ${files.size} ${files.sumOf { it.length() }} ${core.value}"
     }
 
     companion object {
@@ -99,14 +112,16 @@ class SharedEspeakData internal constructor(
         /** Dot-file so the marker stays out of espeak's own directory scans. */
         private const val MARKER_NAME = ".seed-version"
 
+        /** What espeak reads when it starts, and ends the process over: under 1 MB together. */
+        private val CORE_FILES = listOf("phondata", "phonindex", "phontab", "intonations")
+
         /**
          * Files a usable seed must contain: the phoneme tables plus one dict
          * per language Kokoro actually feeds through espeak. Doubling as the
          * post-copy integrity check and the fast-path staleness probe — a
          * partially deleted tree re-seeds even with a matching marker.
          */
-        private val REQUIRED_FILES = listOf(
-            "phondata", "phonindex", "phontab", "intonations",
+        private val REQUIRED_FILES = CORE_FILES + listOf(
             "en_dict", "es_dict", "fr_dict", "hi_dict", "it_dict", "pt_dict",
             // Partial-support tier (Max, 2026-09-20): the Kokoro voices
             // phonemize German and Bulgarian (accented). Their dicts must be

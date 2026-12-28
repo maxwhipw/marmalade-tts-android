@@ -54,7 +54,6 @@
     <string name="engines_uninstall_failed">अनइंस्टॉल नहीं हो सका</string>
 
     <!-- Cloud API engine card (EnginesScreen) -->
-    <string name="engines_configure">सेट करें</string>
     <string name="engines_voices">वॉइस</string>
 
     <!-- EngineDetailScreen -->

@@ -55,7 +55,6 @@
     <string name="engines_uninstall_failed">Falha na desinstalação</string>
 
     <!-- Cartão do motor de API na nuvem (EnginesScreen) -->
-    <string name="engines_configure">Configurar</string>
     <string name="engines_voices">Vozes</string>
 
     <!-- EngineDetailScreen -->
@@ -82,7 +81,7 @@
     <string name="engines_cloud_disclaimer_other_apps_body">O Marmalade pode ser a voz de todo o sistema. Se você definir uma voz na nuvem como principal, ou direcionar um app para ela, o texto desses apps — e-books, mensagens, qualquer coisa lida em voz alta para você — também é enviado a esse provedor. As vozes no dispositivo não são afetadas.</string>
     <string name="engines_cloud_disclaimer_billing_title">Você paga a eles, não a nós</string>
     <string name="engines_cloud_disclaimer_billing_body">Cada provedor cobra da sua própria conta pelo que você usar. O Marmalade em si é gratuito e não fica com nenhuma parte.</string>
-    <string name="engines_cloud_disclaimer_footer">Isso também consta na política de privacidade, com link em Configurações → Sobre, onde você pode reler quando quiser.</string>
+    <string name="engines_cloud_disclaimer_footer">Isso também consta na política de privacidade, com link em Ajustes → Sobre, onde você pode reler quando quiser.</string>
     <string name="engines_cloud_disclaimer_agree">Entendi e concordo</string>
     <string name="engines_cloud_disclaimer_decline">Agora não</string>
 

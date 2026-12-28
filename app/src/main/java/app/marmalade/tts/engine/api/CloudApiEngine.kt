@@ -5,27 +5,38 @@ import app.marmalade.tts.data.CloudApiVoiceCatalog
 import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.cloud.CloudProviderDirectory
 import app.marmalade.tts.engine.EngineNotInstalledException
+import app.marmalade.tts.engine.SkipPieces
 import app.marmalade.tts.engine.SynthAudio
+import app.marmalade.tts.engine.TextPiece
 import app.marmalade.tts.engine.TtsEngine
+import app.marmalade.tts.net.BearerAuth
 import app.marmalade.tts.net.HttpLimits
 import java.io.DataInputStream
 import java.io.EOFException
+import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 
@@ -141,7 +152,12 @@ class CloudApiEngine @Inject constructor(
         phonemizationLanguage: String?,
         playbackRate: Float, // unused — cloud voices speak at native speed, no downstream stretch
         sentencePauseMs: Int, // unused — one block per request; see SentencePause.appliesTo
-    ): Flow<SynthAudio> = flow {
+    ): Flow<SynthAudio> = channelFlow {
+        // Not flow {}: each request's audio leaves from a coroutineScope of its
+        // own ([readAhead]), and flow {}'s emit can wait under the scope of an
+        // earlier request. That one being over, the read ended as if stopped,
+        // rarely (#459; kotlinx.coroutines issue 4774). send() waits under its
+        // caller's.
         val ref = CloudApiVoiceCatalog.parseVoiceId(voiceId)
             ?: throw IOException("Not a cloud voice id: $voiceId")
         val key = settings.cloudApiKeyFor(ref.providerId).first()
@@ -159,16 +175,60 @@ class CloudApiEngine @Inject constructor(
 
         // One request per chunk, each streamed as it arrives, so a long
         // read is never rejected whole. flowOn's buffer lets the next
-        // request start while the previous chunk's audio is still playing.
-        for (chunk in requestChunks(text)) {
+        // request start while the previous chunk's audio is still playing,
+        // but not before the collector has taken all of the one before
+        // ([readAhead]): each request costs the user credit.
+        val chunks = requestChunks(text)
+        val skipped = SkipPieces.count(currentCoroutineContext(), chunks)
+        for ((i, chunk) in chunks.withIndex()) {
+            if (i < skipped) continue
+            val piece = TextPiece.of(chunks, i)
             val body = requestJson(chunk, ref.modelId, ref.voice, speed)
-            abortOnCancel { onAbort ->
-                http.post("$baseUrl/audio/speech", key, body, onAbort).use { rawStream ->
-                    emitResponse(rawStream, expectedRate, ref.modelId)
+            readAhead {
+                abortOnCancel { onAbort ->
+                    answerInTime(onAbort) { http.post("$baseUrl/audio/speech", key, body, it) }.use { rawStream ->
+                        emitResponse(PatientStream(rawStream, limits.firstAudioMs), expectedRate, ref.modelId, piece)
+                    }
                 }
             }
         }
     }.flowOn(Dispatchers.IO)
+
+    /**
+     * Runs [request] in a coroutine of its own and sends its audio on in order,
+     * so a reply is read to its end however long the collector waits (#414).
+     * The reader stops taking audio when it is a minute ahead, or paused; read
+     * straight from the socket, the rest of the reply then sat on a connection
+     * that a pause outlived (the server gave up, the phone changed networks),
+     * and the article ended in an error on resume. At most
+     * [READ_AHEAD_CHUNKS] wait here; past that the connection waits for the
+     * collector, as before.
+     *
+     * A failure is handed over after the audio that came before it, so none
+     * of that is lost to whoever collects. It is never asked again here: a
+     * second request is a second charge.
+     *
+     * Running out of memory on a reply is such a failure too (#473, #484):
+     * what it filled is free again by then, and as an [IOException] it reaches
+     * the stand-in voice. As an Error it ended the process that serves system
+     * TTS. Android's HTTP client puts no limit on a reply's headers.
+     */
+    private suspend fun SendChannel<SynthAudio>.readAhead(request: suspend FlowCollector<SynthAudio>.() -> Unit) {
+        val listener = this
+        coroutineScope {
+            val reply = Channel<Result<SynthAudio>>(READ_AHEAD_CHUNKS)
+            launch {
+                try {
+                    FlowCollector<SynthAudio> { reply.send(Result.success(it)) }.request()
+                } catch (t: Throwable) {
+                    ensureActive() // cancelled: nobody is waiting for it
+                    reply.send(Result.failure(if (t is OutOfMemoryError) IOException("The provider's reply doesn't fit in memory", t) else t))
+                }
+                reply.close()
+            }
+            for (audio in reply) listener.send(audio.getOrThrow())
+        }
+    }
 
     /**
      * Runs one request so that a cancel (a system-TTS stop) aborts it.
@@ -207,6 +267,51 @@ class CloudApiEngine @Inject constructor(
         }
 
     /**
+     * [post], aborted when no answer has begun after [ReplyLimits.answerMs]
+     * (#484): a server that sends header after header restarts the
+     * connection's own read timeout each time.
+     */
+    private suspend fun answerInTime(
+        onAbort: (() -> Unit) -> Unit,
+        post: (onAbort: (() -> Unit) -> Unit) -> InputStream,
+    ): InputStream {
+        var answer: InputStream? = null
+        try {
+            return coroutineScope { timedAnswer(onAbort, post).also { answer = it } }
+        } catch (e: CancellationException) {
+            answer?.close() // a stop as it arrived: nobody else has it to close
+            throw e
+        }
+    }
+
+    private fun CoroutineScope.timedAnswer(
+        onAbort: (() -> Unit) -> Unit,
+        post: (onAbort: (() -> Unit) -> Unit) -> InputStream,
+    ): InputStream {
+        val abort = AtomicReference<(() -> Unit)?>()
+        val late = AtomicBoolean()
+        val timer = launch {
+            delay(limits.answerMs)
+            late.set(true)
+            abort.get()?.invoke()
+        }
+        return try {
+            post { action ->
+                abort.set(action)
+                onAbort(action)
+            }
+        } catch (e: IOException) {
+            if (late.get()) throw IOException("The provider didn't answer within ${limits.answerMs} ms", e)
+            throw e
+        } finally {
+            timer.cancel()
+        }
+    }
+
+    /** See [ReplyLimits]; tests set shorter ones. */
+    internal var limits = ReplyLimits()
+
+    /**
      * [text] as provider requests: the whole text when it fits
      * [maxInputChars] (the common case — one request, as before), else
      * sentence-packed chunks. A single sentence over the limit splits at
@@ -226,9 +331,10 @@ class CloudApiEngine @Inject constructor(
 
     /** Decode one `/audio/speech` response body and emit its PCM. */
     private suspend fun FlowCollector<SynthAudio>.emitResponse(
-        rawStream: InputStream,
+        rawStream: PatientStream,
         expectedRate: Int,
         modelId: String,
+        piece: TextPiece,
     ) {
         // Sniff the body, never the content-type header. Three Venice
         // models send `audio/mpeg` with a RIFF body and others send
@@ -242,8 +348,8 @@ class CloudApiEngine @Inject constructor(
 
         if (read >= SNIFF_BYTES && !isRiff(magic)) {
             // Compressed payload (MP3). These models never stream, so
-            // the whole body is already waiting — buffer, decode, emit
-            // once. See CompressedAudioDecoder for why this is a seam.
+            // the whole body is already waiting — buffer, then decode. See CompressedAudioDecoder for why this is a seam.
+            rawStream.maxWaitMs = limits.compressedMs
             val bytes = HttpLimits.readCapped(stream, MAX_COMPRESSED_BYTES)
             // Interruptible, so a Stop ends a decode that hangs (#309 L17).
             val decoded = kotlinx.coroutines.runInterruptible { decoder.decode(bytes) }
@@ -254,7 +360,12 @@ class CloudApiEngine @Inject constructor(
                         "(expected $expectedRate Hz for $modelId)",
                 )
             }
-            emit(SynthAudio(decoded.pcm, decoded.sampleRate))
+            // In buffers like a WAV's: each step after this copies what it gets,
+            // and ten minutes at once is too much for some phones (#473).
+            for (from in decoded.pcm.indices step CHUNK_BYTES / 2) {
+                val part = decoded.pcm.copyOfRange(from, minOf(from + CHUNK_BYTES / 2, decoded.pcm.size))
+                emit(SynthAudio(part, decoded.sampleRate, resumePoint = from == 0, piece = piece))
+            }
             return
         }
 
@@ -271,6 +382,7 @@ class CloudApiEngine @Inject constructor(
             )
         }
         val buf = ByteArray(CHUNK_BYTES)
+        var room = limits.wavSeconds * expectedRate * 2
         var carry: Byte? = null
         var first = true
         while (true) {
@@ -293,7 +405,10 @@ class CloudApiEngine @Inject constructor(
             // A request is whole sentences: only its first buffer starts one,
             // so only there may the Narrator resume (#11).
             if (filled > 0) {
-                emit(SynthAudio(pcm16ToShorts(buf, filled), header.sampleRate, resumePoint = first))
+                room -= filled
+                if (room < 0) throw IOException("The provider's reply is longer than ${limits.wavSeconds} s")
+                rawStream.maxWaitMs = limits.wavMs
+                emit(SynthAudio(pcm16ToShorts(buf, filled), header.sampleRate, resumePoint = first, piece = piece))
                 first = false
             }
             if (filled < buf.size) break // EOF reached mid-buffer
@@ -314,6 +429,13 @@ class CloudApiEngine @Inject constructor(
     companion object {
         /** ~0.68 s of 24 kHz mono PCM16 per emitted chunk. */
         private const val CHUNK_BYTES = 32 * 1024
+
+        /**
+         * How much of a WAV reply may wait for the listener ([readAhead]):
+         * 16 MB, almost 3 minutes at 48 kHz and twice that at 24 kHz, where a
+         * request's 1000 characters are about a minute at normal speed.
+         */
+        private const val READ_AHEAD_CHUNKS = 16 * 1024 * 1024 / CHUNK_BYTES
 
         /** Enough to tell RIFF from anything else. */
         private const val SNIFF_BYTES = 4
@@ -368,6 +490,52 @@ class CloudApiEngine @Inject constructor(
 }
 
 /**
+ * How long one reply may take and last (#475, #484). A request holds at most
+ * [CloudApiEngine.maxInputChars] characters: a minute or two of speech, and
+ * under 17 minutes for 1000 Chinese characters at the slowest speed (0.25x).
+ * Without limits a broken or hostile provider holds up every app's speech,
+ * since Android renders one request at a time. Past one the reply fails, and
+ * the stand-in voice reads the text when nothing was heard yet.
+ *
+ * The times count only waiting for the network ([PatientStream]), so a paused
+ * listener uses none.
+ *
+ * @property answerMs     until the answer begins, its headers included.
+ * @property firstAudioMs for the body, until a WAV reply's first audio.
+ * @property compressedMs for a whole compressed reply (1-3 MB, so a slow connection still makes it).
+ * @property wavMs        for a whole WAV reply, which plays while it arrives.
+ * @property wavSeconds   of audio in a WAV reply.
+ */
+internal data class ReplyLimits(
+    val answerMs: Long = 120_000,
+    val firstAudioMs: Long = 120_000,
+    val compressedMs: Long = 300_000,
+    val wavMs: Long = 1_200_000,
+    val wavSeconds: Long = 1_200,
+)
+
+/**
+ * [source], failing with an [IOException] once its reads have waited
+ * [maxWaitMs] altogether. The connection's own timeout is per read, so a
+ * server that sends a byte a minute never meets it.
+ */
+internal class PatientStream(source: InputStream, var maxWaitMs: Long) : FilterInputStream(source) {
+    private var waitedNs = 0L
+
+    override fun read(): Int = timed { super.read() }
+
+    override fun read(b: ByteArray, off: Int, len: Int): Int = timed { super.read(b, off, len) }
+
+    private inline fun timed(read: () -> Int): Int {
+        val start = System.nanoTime()
+        val n = read()
+        waitedNs += System.nanoTime() - start
+        if (waitedNs > maxWaitMs * 1_000_000) throw IOException("The provider's reply took longer than $maxWaitMs ms")
+        return n
+    }
+}
+
+/**
  * Minimal RIFF/WAVE header reader for a streaming response: consumes the
  * container preamble and chunk list up to (and including) the `data`
  * chunk header, leaving the stream positioned at the first PCM byte.
@@ -384,6 +552,7 @@ internal data class WavStreamHeader(
     companion object {
         fun parse(stream: InputStream): WavStreamHeader {
             val din = DataInputStream(stream)
+            var preamble = 0L
             val riff = ByteArray(12)
             din.readFully(riff)
             if (!riff.startsWith("RIFF") || String(riff, 8, 4) != "WAVE") {
@@ -403,6 +572,11 @@ internal data class WavStreamHeader(
                 // RIFF pads every odd-sized chunk with one byte that its
                 // size field doesn't count; the next header starts after it.
                 val pad = size and 1L
+                // Some chunks before the audio are normal, endless ones aren't (#475).
+                if (id != "data") {
+                    preamble += chunkHeader.size + size + pad
+                    if (preamble > MAX_PREAMBLE_BYTES) throw IOException("WAV stream has too much before its audio")
+                }
                 when (id) {
                     "fmt " -> {
                         if (size !in 16L..MAX_FMT_BYTES) {
@@ -428,6 +602,9 @@ internal data class WavStreamHeader(
                 }
             }
         }
+
+        /** Names, cues and the like take a few KB. */
+        private const val MAX_PREAMBLE_BYTES = 1024L * 1024
 
         /** Largest fmt chunk we accept (WAVE_FORMAT_EXTENSIBLE is 40). */
         private const val MAX_FMT_BYTES = 64L
@@ -517,7 +694,7 @@ class UrlCloudSpeechHttp @Inject constructor() : CloudSpeechHttp {
             doOutput = true
             // A redirect would carry the key to wherever it points (Fa L12).
             instanceFollowRedirects = false
-            setRequestProperty("Authorization", "Bearer $apiKey")
+            setRequestProperty("Authorization", BearerAuth.header(apiKey))
             setRequestProperty("Content-Type", "application/json")
             setRequestProperty("User-Agent", HttpLimits.USER_AGENT)
         }
@@ -527,7 +704,7 @@ class UrlCloudSpeechHttp @Inject constructor() : CloudSpeechHttp {
         val code = try {
             conn.outputStream.use { it.write(json.toByteArray()) }
             conn.responseCode
-        } catch (e: IOException) {
+        } catch (e: Throwable) { // an OutOfMemoryError too: endless headers (#484)
             conn.disconnect()
             throw e
         }

@@ -31,6 +31,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.marmalade.tts.R
@@ -90,7 +92,9 @@ fun PersonaSheet(
         Text(
             text = stringResource(R.string.speak_sheet_title),
             style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 4.dp),
+            modifier = Modifier
+                .padding(start = 24.dp, end = 24.dp, bottom = 4.dp)
+                .semantics { heading() },
         )
         LazyColumn(modifier = Modifier.weight(1f, fill = false)) {
             items(personas, key = { it.id }) { persona ->

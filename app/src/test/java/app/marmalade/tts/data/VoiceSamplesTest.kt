@@ -80,12 +80,12 @@ class VoiceSamplesTest {
     }
 
     @Test
-    fun `the set is the offered voices, minus config_json's withheld Pocket voices and the explicit exclusions`() {
+    fun `the set is the offered voices, minus the withheld Pocket voices and the explicit exclusions`() {
         // Once #205 retires a withheld voice from the catalogs, nothing here changes.
         val offered = EngineCatalog.all.filter { !it.developerOnly && !it.fdroidOnly }.map { it.name }.toSet()
         val pocket = PocketVoiceCatalog.voices + PocketLanguages.all.flatMap { it.voices }
         val withheld = pocket.filter { it.id.substringAfter(':') in withheldKeys() }.map { it.id }
-        assertTrue("config.json withholds voices the catalogs still offer", withheld.isNotEmpty())
+        assertTrue("voices.json withholds voices the catalogs still offer", withheld.isNotEmpty())
         val packs = VitsVoiceCatalog.voices.filter { voice ->
             VitsVoiceCatalog.packIdOf(voice.id).let { it?.let(VoicePackCatalog::byId)?.released == true }
         }
@@ -126,8 +126,5 @@ class VoiceSamplesTest {
         assertNull("no manifest: every preview is live", VoiceSamples { null }.find("x:a", "Hello, I'm A."))
     }
 
-    /** `scripts/voice-library/config.json`'s `withheld` keys (#203), read as SharedVoicesTest does. */
-    private fun withheldKeys(): Set<String> = Regex(""""([a-z0-9_]+)": "[^"]*"""")
-        .findAll(File("../scripts/voice-library/config.json").readText().substringAfter("\"withheld\": {").substringBefore("}"))
-        .mapTo(HashSet()) { it.groupValues[1] }
+    private fun withheldKeys(): Set<String> = VoiceListFile.withheld
 }

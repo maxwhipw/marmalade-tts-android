@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="first_voice_title">Marmalade a besoin d\'une voix</string>
     <string name="first_voice_channel">Configuration de la voix</string>
 </resources>

@@ -177,7 +177,6 @@
     <string name="engines_uninstall_failed">Uninstall failed</string>
 
     <!-- Cloud API engine card (EnginesScreen) -->
-    <string name="engines_configure">Configure</string>
     <string name="engines_voices">Voices</string>
 
     <!-- EngineDetailScreen -->
